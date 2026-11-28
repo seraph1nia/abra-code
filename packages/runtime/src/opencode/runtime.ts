@@ -65,6 +65,7 @@ export type SessionIdentity = {
   metadata?: Record<string, unknown>;
 };
 export interface Runtime {
+  readonly sandbox?: import("../sandbox/workers.ts").SandboxWorkers;
   ensureProposalReader?(
     e: import("../domain.ts").Execution,
     revision: ReviewRevision,
@@ -424,7 +425,7 @@ export class NativeRuntime implements Runtime {
     { self: this },
     function* (id: SessionId, assignment?: MessageId) {
       return yield* observeSession(
-        this.ctx,
+        this.ctx.session,
         this.records.store,
         yield* this.client(),
         id,
@@ -492,7 +493,12 @@ export class NativeRuntime implements Runtime {
   promptAdmissions = Effect.fn("NativeRuntime.promptAdmissions")(
     { self: this },
     function* (sessionID: SessionId, requests: readonly PromptIdentity[]) {
-      return yield* observePromptAdmissions(this.ctx, yield* this.client(), sessionID, requests);
+      return yield* observePromptAdmissions(
+        this.ctx.session,
+        yield* this.client(),
+        sessionID,
+        requests,
+      );
     },
   );
 

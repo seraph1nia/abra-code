@@ -27,6 +27,7 @@ export const queryOptions = (issue: string) => ({
   timeToLive: "30 seconds" as const,
 });
 export const bootstrapQuery = WorkspaceApi.query("workspace", "bootstrap", {});
+export const workerInventoryQuery = WorkspaceApi.query("workspace", "workerInventory", {});
 export const agentsQuery = WorkspaceApi.query("workspace", "agents", { timeToLive: "30 seconds" });
 export const memoryEnabledQuery = WorkspaceApi.query("workspace", "memoryEnabled", {
   timeToLive: "30 seconds",

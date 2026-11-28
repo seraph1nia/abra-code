@@ -202,7 +202,10 @@ export const createPlugin = (
           Effect.repeat(Schedule.spaced(config.reconcile_interval_ms)),
           Effect.forkScoped,
         );
-        if (central) yield* monitor(ctx, c, application.scheduler).pipe(provide);
+        if (central) {
+          yield* application.sandbox.monitor(c).pipe(provide);
+          yield* monitor(ctx, c, application.scheduler).pipe(provide);
+        }
       }).pipe(Effect.orDie);
     },
   });

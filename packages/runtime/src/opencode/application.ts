@@ -1,3 +1,5 @@
+import { sandboxRuntime } from "../sandbox/runtime.ts";
+import { SandboxWorkers } from "../sandbox/workers.ts";
 import { type InboxDetailCache } from "../work/inbox-cache.ts";
 import { answerSelection } from "../workflow/messaging/selected-requests.ts";
 import { AgentMemory } from "../memory/service.ts";
@@ -574,6 +576,7 @@ export class Crew extends Context.Service<
   Crew,
   Effect.Success<ReturnType<typeof createWorkflow>> & {
     readonly store: NativeStore;
+    readonly sandbox: SandboxWorkers;
     readonly runtime: NativeRuntime;
     readonly central: boolean;
     readonly locks: FileLocks;
@@ -594,6 +597,8 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
       const coordination = new Coordination(locks);
       const records = new Records(store, coordination);
       const nativeRuntime = new NativeRuntime(ctx, config, records);
+      const sandbox = new SandboxWorkers(records);
+      const routedRuntime = sandboxRuntime(nativeRuntime, sandbox, config);
       const thoughts = new PersonalThoughts(config, work);
       const operations = yield* Effect.acquireRelease(
         Operations.make(records, locks, coordination, work),
@@ -610,7 +615,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
         work,
         new OpenSpec(runner, config.commands.openspec),
         git,
-        nativeRuntime,
+        routedRuntime,
         new GitHubDelivery(git, runner, config.commands.forge),
         locks,
         bundledAssets,
@@ -641,6 +646,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
         ...application,
         store,
         runtime: nativeRuntime,
+        sandbox,
         central,
         locks,
       };

@@ -48,7 +48,18 @@ export function verificationCommand(command: VerificationCommand) {
 }
 import { AutomationFields, QualityProfile } from "./policy.ts";
 
+export const SubstrateEnvironment = Schema.Struct({
+  mode: Schema.Literal("substrate"),
+  state_directory: AbsolutePath,
+  template: Schema.String.check(Schema.isPattern(/^worker-[0-9a-f]{48}$/)),
+  api_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
+  router_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
+});
+export const LightweightEnvironment = Schema.Union([Schema.Literal("local"), SubstrateEnvironment]);
+
 export const ProjectInputFields = {
+  coding_execution: Schema.optional(LightweightEnvironment),
+  lightweight_execution: Schema.optional(LightweightEnvironment),
   dispatch: Schema.optional(ProjectDispatchSchema),
   ...AutomationFields,
   quality_profile: Schema.optional(QualityProfile),

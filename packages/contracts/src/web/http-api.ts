@@ -1,3 +1,4 @@
+import { WorkerInventorySchema } from "./worker-inventory.ts";
 import { DiffScopeSchema } from "../visibility/document-contracts.ts";
 import { FeedbackQuery } from "../workflow/feedback-contracts.ts";
 import {
@@ -201,6 +202,7 @@ export const workspaceApi = HttpApi.make("abra-workspace")
       apiGet("agents", "/api/settings/agents", {
         success: AgentCatalogSchema,
       }),
+      apiGet("workerInventory", "/api/settings/workers", { success: WorkerInventorySchema }),
       apiGet("repositories", "/api/settings/repositories", {
         success: ProjectsSchema,
       }),

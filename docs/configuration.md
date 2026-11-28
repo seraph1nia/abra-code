@@ -343,6 +343,8 @@ The root `compose.yaml` runs Memos 26.11.1 on `http://127.0.0.1:5230` by default
 docker compose up -d --wait
 ```
 
+When two checkouts run side by side, give each notebook its own loopback port. For example, add `ABRACODE_MEMOS_PORT=5231` to the second checkout’s root `.env` file. Compose reads it on each launch, and AbraCode discovers the published port automatically.
+
 On a fresh local notebook `pnpm dev` creates the account **abra** with password **abra-local-dev**, obtains a Memos-issued API token, and saves the connection in the installation’s ignored `.abracode/` directory with owner-only permissions. Later launches reuse the token. Personal YAML settings take precedence. An existing notebook with different credentials requires an explicit connection.
 
 For phone access on your trusted network, expose that loopback port through your private network gateway or authenticated HTTPS reverse proxy. Anyone who can reach this development notebook can use the documented login. Open the resulting URL on your phone, sign in, choose your personal notebook, set visibility to Private and save your thought. Tags are optional. Phone capture requires connectivity to Memos.

@@ -509,6 +509,7 @@ export async function startMockProvider(
         name: "abra_review_report",
         args: {
           passed:
+            user.includes("Sandbox parser journey") ||
             !user.includes("Approved short scope:") ||
             (user.includes("Correction round") &&
               !user.includes("Exhaust native correction budget")),

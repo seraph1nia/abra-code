@@ -32,6 +32,21 @@ test("definition selection defaults by role and stays independent from the nativ
   );
 });
 
+test("personal repository configuration exposes sandbox opt-in and validates the template", async () => {
+  const yaml =
+    base +
+    "repositories:\n  - id: api\n    path: /repo\n    lightweight_execution:\n      mode: substrate\n      state_directory: /private/sandbox\n      template: worker-" +
+    "a".repeat(48) +
+    "\n";
+  const load = (value: string) =>
+    run(resolveConfig("/installation", "/installation/abracode.yaml", value));
+  const config = await load(yaml);
+  assert.equal(presentConfig(config).repositories[0].lightweight_execution, "substrate");
+  const shared = await load(yaml.replace("lightweight_execution", "coding_execution"));
+  assert.equal(presentConfig(shared).repositories[0].coding_execution, "substrate");
+  await assert.rejects(load(yaml.replace("worker-", "unregistered-")));
+});
+
 test("model overrides replace the whole selection without inheriting another model's variant", async () => {
   const config = await run(
     resolveConfig(

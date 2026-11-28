@@ -1,0 +1,17 @@
+**
+!packages/
+!packages/agents/
+!packages/agents/package.json
+!packages/agents/src/
+!packages/agents/src/**
+!packages/agents/assets/
+!packages/agents/assets/**
+!packages/contracts/
+!packages/contracts/package.json
+!packages/contracts/src/
+!packages/contracts/src/**
+!scripts/
+!scripts/sandbox/
+!scripts/sandbox/worker/
+!scripts/sandbox/worker/plugin/
+!scripts/sandbox/worker/plugin/**

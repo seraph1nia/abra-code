@@ -1,3 +1,4 @@
+import { approvedArtifactText } from "./approved-artifacts.ts";
 import { GitError } from "../errors.ts";
 import {
   RelativePath,
@@ -290,7 +291,7 @@ export class Git {
                 );
               let content = yield* readFile(name, "utf8");
               observeDocument?.(name.slice(root.length + 1), content);
-              if (item.name === "tasks.md") content = content.replace(/\[[xX ]\]/g, "[ ]");
+              content = approvedArtifactText(item.name, content);
               hash.update(name.slice(root.length)).update(content);
             }
           }

@@ -1,3 +1,4 @@
+import { workerDirectory } from "../worker-assignment.ts";
 import { canonicalJSON } from "../../presentation/identity.ts";
 import { sha256 } from "../../digest.ts";
 import { WorkflowError } from "../../errors.ts";
@@ -238,7 +239,7 @@ export function queryDiagnostics(
           const model_source = e.configuration_snapshot?.dispatch_sources?.[r];
           return yield* Effect.gen(function* () {
             const state = yield* deps.runtime.session(sessionID);
-            if (state.directory !== e.worktree_directory)
+            if (state.directory !== workerDirectory(e, state.id))
               return yield* new WorkflowError(
                 "SESSION_LOCATION",
                 "Managed session moved out of owned worktree",

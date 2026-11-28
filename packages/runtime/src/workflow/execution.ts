@@ -107,8 +107,23 @@ export function createConfiguredExecution(
           ),
         ),
       );
+      const shared =
+        !input.setup &&
+        input.workflow_policy !== "research-only" &&
+        typeof project.coding_execution === "object";
+      const environment = shared
+        ? project.coding_execution
+        : !project.coding_execution && !input.setup && input.workflow_policy === "lightweight-fix"
+          ? project.lightweight_execution
+          : undefined;
       return {
         ...snapshot,
+        ...(shared && { sandbox_session_scope: "issue" as const }),
+        ...(environment &&
+          environment !== "local" && {
+            sandbox: structuredClone(environment),
+            sandbox_checks: structuredClone(project.verification),
+          }),
         agent_selection_version: 1 as const,
         definitions: Object.fromEntries(definitions),
       };

@@ -94,6 +94,7 @@ export function workspaceHandlers(backend: WebBackend, feed: WorkspaceFeed) {
       .handle("memoryRead", ({ payload }) => handle(backend.memoryRead(payload)))
       .handle("memoryEnabled", () => handle(backend.memoryEnabled))
       .handle("memoryPublish", ({ payload }) => handle(backend.memoryPublish(payload)))
+      .handle("workerInventory", () => handle(backend.workerInventory))
       .handle("agents", () => handle(backend.agents))
       .handle("repositories", () => handle(backend.repositories))
       .handle("prepareDiagrams", ({ payload }) => handle(backend.prepareDiagrams(payload)))

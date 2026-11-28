@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./canonical-json": "./src/canonical-json.ts",
+    "./web/worker-inventory": "./src/web/worker-inventory.ts",
     "./web/agent-settings": "./src/web/agent-settings.ts",
     "./config/dispatch": "./src/config/dispatch.ts",
     "./config/paths": "./src/config/paths.ts",
@@ -52,6 +53,8 @@
     "./web/worker-history": "./src/web/worker-history.ts",
     "./web/workspace-wire": "./src/web/workspace-wire.ts",
     "./work/batch-dependency": "./src/work/batch-dependency.ts",
+    "./workflow/worker-channel": "./src/workflow/worker-channel.ts",
+    "./workflow/worker-report": "./src/workflow/worker-report.ts",
     "./workflow/action-contracts": "./src/workflow/action-contracts.ts",
     "./workflow/attention-contracts": "./src/workflow/attention-contracts.ts",
     "./workflow/delivery-contracts": "./src/workflow/delivery-contracts.ts",

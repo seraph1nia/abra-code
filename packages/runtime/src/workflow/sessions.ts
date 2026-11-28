@@ -1,3 +1,4 @@
+import { sandboxRole } from "./worker-assignment.ts";
 import { currentReview } from "./proposal-review-contracts.ts";
 import { WorkflowError } from "../errors.ts";
 import type { SessionInspection } from "./worker-assignment.ts";
@@ -257,6 +258,17 @@ export class WorkerSessions {
         });
         return yield* turn.error;
       }
+      if (turn.kind === "completed" && turn.role === "apply" && e.configuration_snapshot?.sandbox) {
+        if (!this.runtime.sandbox)
+          return yield* new WorkflowError(
+            "SANDBOX_UNAVAILABLE",
+            "Missing sandbox candidate transport",
+          );
+        e = yield* this.runtime.sandbox.adopt(e);
+      }
+      if (turn.kind === "completed" && turn.role !== "apply" && sandboxRole(e, turn.role!)) {
+        yield* this.runtime.sandbox!.finishRole(e, this.sessionID(e, turn.role)!);
+      }
       e = yield* this.records.commitOwned(e, idleCapacity);
       if (turn.kind !== "completed") {
         const outcome = turn.kind === "stopped" ? turn.phase : (turn.outcome ?? "unknown");
@@ -321,6 +333,18 @@ export class WorkerSessions {
           "Unadmitted legacy prompt has no captured payload; inspect native evidence and explicitly retry a new turn",
         );
       const context = yield* readWorkerContext(this.records.store, e.worker_context_id);
+      if (sandboxRole(e, e.active_role)) {
+        const admission = yield* this.runtime.promptAdmission(
+          turn.sessionID,
+          e.prompt_id,
+          context.prompt,
+        );
+        if (admission !== "absent") return { execution: e, kind: "waiting" };
+        return yield* new WorkflowError(
+          "PROMPT_AMBIGUOUS",
+          "The assigned actor has no conclusive receipt for the retained prompt. The writer reservation is unresolved.",
+        );
+      }
       yield* this.runtime.prompt(turn.sessionID, context.prompt, e.prompt_id);
       return { execution: e, kind: "waiting" };
     },
@@ -345,6 +369,11 @@ export class WorkerSessions {
   private prepareAdmission = Effect.fn("WorkerSessions.admit")(
     { self: this },
     function* (e: Execution, role: Role) {
+      if (sandboxRole(e, role) && !this.runtime.sandbox)
+        return yield* new WorkflowError(
+          "SANDBOX_UNAVAILABLE",
+          "The assigned Substrate Apply transport is unavailable on this controller",
+        );
       if (externalOwns(e))
         return yield* new WorkflowError(
           "EXTERNAL_CUSTODY",
@@ -368,10 +397,11 @@ export class WorkerSessions {
                 }),
               ),
             );
+      const remoteSession = sandboxRole(e, role);
       if (e.configuration_snapshot?.agent_selection_version === 1) {
         const intent = e.session_intent ?? {
           role,
-          id: this.sessionID(e, role) ?? Session.ID.create(),
+          id: (!remoteSession && this.sessionID(e, role)) || Session.ID.create(),
           prompt: SessionMessage.ID.create(),
         };
         if (intent.role !== role || !intent.prompt)
@@ -380,9 +410,11 @@ export class WorkerSessions {
             "Retained preparation identity conflicts with the assigned role",
           );
         e = yield* this.records.commitOwned(e, { session_intent: intent });
-        yield* this.contexts
+        const prepared = yield* this.contexts
           .prepareAgent(e, role, yield* loadIssue(), intent.prompt)
           .pipe(Effect.tapError((error) => this.contexts.failure(e, role, error)));
+        if (remoteSession && prepared && this.runtime.sandbox)
+          e = yield* this.runtime.sandbox.prepare(e, prepared);
       }
       const environment = yield* this.runtime
         .preflight(e, role)
@@ -397,7 +429,7 @@ export class WorkerSessions {
           session_intent: { ...e.session_intent, native_started: true },
         });
       }
-      let id = this.sessionID(e, role);
+      let id = remoteSession ? undefined : this.sessionID(e, role);
       if (!id) {
         const intent = e.session_intent ?? { role, id: Session.ID.create() };
         if (intent.role !== role)
@@ -487,6 +519,9 @@ export class WorkerSessions {
       return saved;
     },
   );
+  get sandbox() {
+    return this.runtime.sandbox;
+  }
   /** Called under exclusive execution ownership, outside shared coordination. */
   confirmStopped = Effect.fn("WorkerSessions.confirmStopped")(
     { self: this },
@@ -499,6 +534,16 @@ export class WorkerSessions {
             () => Effect.void,
           ),
         );
+      if (
+        e.session_intent &&
+        sandboxRole(e, e.session_intent.role) &&
+        !e.session_intent.native_started &&
+        e.configuration_snapshot?.sandbox &&
+        this.runtime.sandbox
+      ) {
+        const route = yield* this.runtime.sandbox.route(e.session_intent.id);
+        if (route) yield* this.runtime.sandbox.stop(route, "interrupted");
+      }
       const intent = nativeSessionIntent(e);
       if (intent) {
         const state = yield* this.runtime.session(intent.id);

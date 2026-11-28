@@ -44,6 +44,8 @@ export const presentConfig = (config: Config) => ({
     remote: repo.remote,
     path: repo.path,
     dispatch: repo.dispatch,
+    coding_execution: typeof repo.coding_execution === "object" ? "substrate" : "local",
+    lightweight_execution: typeof repo.lightweight_execution === "object" ? "substrate" : "local",
     target_branch: repo.target_branch ?? "remote default",
     verification_commands: repo.verification?.length ?? 0,
     status: "declared; live registration not inspected",

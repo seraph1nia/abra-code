@@ -1,3 +1,4 @@
+import { WorkerInventorySchema } from "@abracode/contracts/web/worker-inventory";
 import { CheckpointResponseSchema, exactParseOptions } from "@abracode/contracts/primitives";
 import {
   ScopedMemorySearch,
@@ -87,6 +88,7 @@ export const webGateway = Rpc.define({
       MemoryReference,
     ),
     memoryEnabled: method(Schema.Struct({ session_id: SessionId }), Schema.Boolean),
+    workerInventory: method(Schema.Struct({ session_id: SessionId }), WorkerInventorySchema),
     agents: method(Schema.Struct({ session_id: SessionId }), AgentCatalogSchema),
     reviewReceipt: method(
       Schema.Struct({ session_id: SessionId, ...ReviewResponseQuerySchema.fields }),

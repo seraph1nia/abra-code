@@ -1,3 +1,4 @@
+import { recordReport, type Delivery } from "../sandbox/report-receipts.ts";
 import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
 import type { ApprovalActorCheck, CheckpointEvidence } from "./authorization.ts";
@@ -73,7 +74,7 @@ export class Obligations {
       return e;
     },
   );
-  question = (session: SessionId, input: typeof QuestionInputSchema.Type) =>
+  question = (session: SessionId, input: typeof QuestionInputSchema.Type, delivery?: Delivery) =>
     this.coordination.with(() =>
       Effect.gen({ self: this }, function* () {
         const a = yield* decode(QuestionInputSchema, input, "worker question");
@@ -101,6 +102,7 @@ export class Obligations {
               "DECISION_REBIND",
               "Decision key already identifies a different question",
             );
+          if (delivery) yield* this.records.commitOwned(e, recordReport(e, delivery, existing));
           return existing;
         }
         const decision: Decision = {
@@ -119,7 +121,10 @@ export class Obligations {
             "Decision history is full; inspect retained work",
           ),
         };
-        yield* this.records.saveOwned(e, ["decisions"]);
+        yield* this.records.commitOwned(e, {
+          decisions: e.decisions,
+          ...recordReport(e, delivery, decision),
+        });
         return decision;
       }),
     );
@@ -129,13 +134,22 @@ export class Obligations {
     summary: string,
     capture?: CaptureInput,
     references?: readonly WorkerReference[],
+    delivery?: Delivery,
+    actorBytes?: Buffer,
   ) =>
     Effect.gen({ self: this }, function* () {
       const initial = yield* this.assigned(session, generation);
       if (!(summary.length > 0 && summary.length <= 8192))
         return yield* new WorkflowError("PROGRESS", "Progress must contain 1–8192 characters");
       const prepared = capture
-        ? yield* captureEvidence(this.records.store, this.home, initial, session, capture)
+        ? yield* captureEvidence(
+            this.records.store,
+            this.home,
+            initial,
+            session,
+            capture,
+            actorBytes,
+          )
         : undefined;
       const capturedRefs: RetainedReference[] = [];
       if (references?.length) {
@@ -214,21 +228,18 @@ export class Obligations {
           };
           e = { ...e, progress };
           yield* persist;
-          e = yield* this.records.saveOwned(e, [
-            "progress",
-            ...(capture ? ["worker_evidence" as const] : []),
-            ...(references?.length ? ["worker_references" as const] : []),
-          ]);
-          return {
-            ...progress,
-            ...(capture && {
-              capture: e.worker_evidence?.find((item) => item.request_id === capture.request_id),
-            }),
-          };
+          const result = { ...progress, ...(receipt && { capture: receipt }) };
+          yield* this.records.commitOwned(e, {
+            progress,
+            ...(capture && { worker_evidence: e.worker_evidence }),
+            ...(references?.length && { worker_references: e.worker_references }),
+            ...recordReport(e, delivery, result),
+          });
+          return result;
         }),
       );
     });
-  wait = (session: SessionId, input: typeof WaitInputSchema.Type) =>
+  wait = (session: SessionId, input: typeof WaitInputSchema.Type, delivery?: Delivery) =>
     this.coordination.with(() =>
       Effect.gen({ self: this }, function* () {
         const a = yield* decode(WaitInputSchema, input, "worker wait");
@@ -246,6 +257,7 @@ export class Obligations {
               "WAIT_REBIND",
               "Wait key already identifies another condition",
             );
+          if (delivery) yield* this.records.commitOwned(e, recordReport(e, delivery, previous));
           return previous;
         }
         if (!((e.waits?.length ?? 0) < 256))
@@ -284,7 +296,7 @@ export class Obligations {
           status: "waiting",
         };
         e = { ...e, waits: [...(e.waits ?? []), wait] };
-        yield* this.records.saveOwned(e, ["waits"]);
+        yield* this.records.commitOwned(e, { waits: e.waits, ...recordReport(e, delivery, wait) });
         return wait;
       }),
     );

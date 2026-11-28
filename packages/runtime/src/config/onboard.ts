@@ -192,6 +192,8 @@ export class Onboarding {
         merge_approval: input.merge_approval ?? previous?.merge_approval ?? true,
         delivery: input.delivery ?? previous?.delivery ?? "github-pr",
         dispatch: input.dispatch ?? previous?.dispatch,
+        coding_execution: input.coding_execution ?? previous?.coding_execution,
+        lightweight_execution: input.lightweight_execution,
         diagnostic_turns: input.diagnostic_turns ?? previous?.diagnostic_turns ?? 1,
         repair_rounds: input.repair_rounds ?? previous?.repair_rounds ?? 0,
         generated_paths: input.generated_paths ?? previous?.generated_paths ?? [],

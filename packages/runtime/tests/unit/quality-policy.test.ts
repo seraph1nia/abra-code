@@ -222,3 +222,49 @@ test("a captured task requirement survives registry changes, restart and replan 
   const saved = await run(f.records.execution(issue.id));
   assert.equal(saved?.effective_policy.plan_approval_source, "task_requirement");
 });
+
+test("only newly claimed lightweight fixes retain the repository's sandbox selection", async (t) => {
+  const f = await run(fixture);
+  t.onTestFinished(() => run(f.close()));
+  const p = (await run(f.records.project(Id.RepositoryId.make("api"))))!;
+  const claim = (workflow_policy: "lightweight-fix" | "full-openspec" | "research-only") =>
+    run(
+      createConfiguredExecution(
+        p,
+        {
+          issue_id: Id.IssueId.make("sandbox"),
+          repository_id: p.id,
+          execution_id: Id.ExecutionId.make("abra-sandbox"),
+          workflow_policy,
+          current_phase: "claiming",
+          branch: Id.BranchName.make("work/sandbox"),
+          openspec_change: Id.ChangeName.make("sandbox"),
+        },
+        f.config,
+      ),
+    );
+  const before = await claim("lightweight-fix");
+  const selection = {
+    mode: "substrate",
+    state_directory: "/private/sandbox",
+    template: "worker-" + "a".repeat(48),
+  } as const;
+  const input = Schema.decodeUnknownSync(ProjectInputSchema);
+  p.lightweight_execution = input({
+    id: p.id,
+    lightweight_execution: selection,
+  }).lightweight_execution;
+  const sandbox = await claim("lightweight-fix");
+  assert.equal(before.configuration_snapshot?.sandbox, undefined);
+  for (const policy of ["full-openspec", "research-only"] as const)
+    assert.equal((await claim(policy)).configuration_snapshot?.sandbox, undefined);
+  p.lightweight_execution = "local";
+  assert.deepEqual(sandbox.configuration_snapshot?.sandbox, selection);
+  assert.equal((await claim("lightweight-fix")).configuration_snapshot?.sandbox, undefined);
+  for (const invalid of [
+    { ...selection, mode: "unknown" },
+    { ...selection, api_port: 65536 },
+    { ...selection, template: "latest" },
+  ])
+    assert.throws(() => input({ id: p.id, lightweight_execution: invalid }));
+});

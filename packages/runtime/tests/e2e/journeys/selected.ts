@@ -1,3 +1,4 @@
+import { sandboxJourney } from "./sandbox.ts";
 import { proposalReviewJourney } from "./proposal-review.ts";
 import { thoughtsJourney } from "../memos-thoughts.ts";
 import { inboxJourney } from "../github-inbox.ts";
@@ -34,6 +35,10 @@ export async function runSelectedJourney(h: NativeHarness, companions: Companion
   const { providerRequests, memory, streamProof, releaseStreamProof, controls } = h.mock;
   const { runParallel, runModels, runLeads, runReports, runAcceptance, runReplyRecovery } =
     companions;
+  if (journey === "sandbox" || journey === "sandbox-gateway" || journey === "sandbox-issue") {
+    await sandboxJourney(h);
+    return true;
+  }
   if (journey === "proposal-review") {
     controls.failFirstExplore = false;
     await proposalReviewJourney(h);

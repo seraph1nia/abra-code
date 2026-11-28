@@ -269,6 +269,7 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
     memoryRead: (input) => source.memoryRead(input),
     memoryPublish: (input) => source.memoryPublish(input),
     repositories: Effect.suspend(() => source.repositories),
+    workerInventory: Effect.suspend(() => source.workerInventory),
     agents: Effect.suspend(() => source.agents),
     get reviews() {
       return source.reviews;

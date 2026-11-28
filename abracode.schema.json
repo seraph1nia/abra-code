@@ -741,6 +741,110 @@
           "items": {
             "type": "object",
             "properties": {
+              "coding_execution": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["local"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": ["substrate"]
+                      },
+                      "state_directory": {
+                        "$ref": "#/$defs/AbsolutePath"
+                      },
+                      "template": {
+                        "type": "string"
+                      },
+                      "api_port": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "router_port": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["mode", "state_directory", "template"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lightweight_execution": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["local"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": ["substrate"]
+                      },
+                      "state_directory": {
+                        "$ref": "#/$defs/AbsolutePath"
+                      },
+                      "template": {
+                        "type": "string"
+                      },
+                      "api_port": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "router_port": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["mode", "state_directory", "template"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "dispatch": {
                 "anyOf": [
                   {

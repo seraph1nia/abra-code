@@ -31,6 +31,11 @@ export class WorkspaceFixture implements WebBackend {
   memoryPublish: WebBackend["memoryPublish"] = () =>
     Effect.fail(new CrewError("MEMORY_DISABLED", "Memory disabled."));
   repositories: WebBackend["repositories"] = Effect.sync(() => this.value.projects);
+  workerInventory: WebBackend["workerInventory"] = Effect.succeed({
+    observed_at: "2026-01-01T12:00:00Z",
+    assignments: [],
+    environments: [],
+  });
   agents: WebBackend["agents"] = Effect.succeed({ agents: [] });
   reviews?: NonNullable<WebBackend["reviews"]>;
   readonly sessionID = SessionId.make("ses_webfixture");

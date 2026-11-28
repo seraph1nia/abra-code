@@ -182,6 +182,9 @@ export class NativeWebBackend implements WebBackend {
     this.gatewayCall("read", (rpc) => rpc.memoryRead, input);
   memoryPublish = (input: MemoryPublication) =>
     this.gatewayCall("write", (rpc) => rpc.memoryPublish, input);
+  readonly workerInventory = Effect.suspend(() =>
+    this.gatewayCall("read", (rpc) => rpc.workerInventory, {}),
+  );
   readonly agents = Effect.suspend(() => this.gatewayCall("read", (rpc) => rpc.agents, {}));
   readonly repositories = Effect.suspend(() => this.gatewayCall("read", (rpc) => rpc.projects, {}));
   private location() {

@@ -210,6 +210,9 @@ export function Settings() {
           <Link className="settings-tab" to="/settings" activeOptions={{ exact: true }}>
             Agents
           </Link>
+          <Link className="settings-tab" to="/settings/workers">
+            Workers &amp; actors
+          </Link>
           <Link className="settings-tab" to="/settings/repositories">
             Repositories
           </Link>

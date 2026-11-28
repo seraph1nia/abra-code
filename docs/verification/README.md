@@ -1,5 +1,7 @@
 # AbraCode verification recipe
 
+For the opt-in k3d deployment, worker image watch and lost-reply probe, see [local Substrate verification](sandbox-lightweight.md).
+
 For the responsive shell, search, shared reader width and notebook handoffs, see [workspace layout verification](workspace-layout.md).
 
 The focused controlled-replanning recipe is

@@ -1,3 +1,8 @@
+import {
+  ActorUid,
+  ReportReceipt,
+  WorkerAssignment,
+} from "@abracode/contracts/workflow/worker-report";
 import { ProposalReviewSelection } from "@abracode/contracts/visibility/proposal-review";
 import { ReviewRevision } from "../workflow/proposal-review-contracts.ts";
 import {
@@ -101,7 +106,7 @@ import { FinishingSchema, validFinishingGenerations } from "../workflow/finishin
 
 import { ForgeObservationSchema } from "../git/readiness-contracts.ts";
 
-import { VerificationSchema } from "../config/contracts.ts";
+import { LightweightEnvironment, VerificationSchema } from "../config/contracts.ts";
 
 export { PhaseSchema } from "@abracode/contracts/primitives";
 import {
@@ -129,6 +134,8 @@ export const PolicySnapshotSchema = Schema.Struct({
 });
 const metadata = { schema_version: Schema.Literal(1), revision: Positive };
 export const ProjectRecordSchema = Schema.Struct({
+  coding_execution: Schema.optional(LightweightEnvironment),
+  lightweight_execution: Schema.optional(LightweightEnvironment),
   dispatch: Schema.optional(ProjectDispatchSchema),
   declaration_digest: Schema.optional(NonEmpty),
   ...AutomationFields,
@@ -161,7 +168,48 @@ const fields = {
   planning: Schema.optional(PlanningSchema),
   finishing: Schema.optional(FinishingSchema),
   configuration_snapshot: Schema.optional(ConfigurationSnapshotSchema),
+  sandbox_checks: Schema.optional(
+    Schema.Struct({
+      head: Commit,
+      actor_uid: ActorUid,
+      actor: Schema.optional(
+        Schema.Struct({ name: NonEmpty, uid: ActorUid, template_uid: ActorUid }),
+      ),
+      operation_id: Schema.optional(OperationId),
+      retired: Schema.optional(Schema.Boolean),
+      results: Schema.Array(
+        Schema.Struct({
+          index: Count,
+          command: Schema.String,
+          exit: Schema.Int,
+          output: Schema.String,
+          timed_out: Schema.Boolean,
+          overflow: Schema.Boolean,
+          mutated: Schema.Boolean,
+        }),
+      ),
+    }),
+  ),
   worker_context_id: Schema.optional(MessageId),
+  sandbox_actor: Schema.optional(
+    Schema.Struct({
+      name: NonEmpty,
+      uid: ActorUid,
+      template_uid: Schema.optional(ActorUid),
+      template: NonEmpty,
+      generation: Count,
+      assignment: Schema.optional(WorkerAssignment),
+      candidate: Schema.optional(
+        Schema.Struct({
+          head: Commit,
+          base: Commit,
+          scope: Fingerprint,
+          assignment: WorkerAssignment,
+        }),
+      ),
+      receipts: Schema.optional(Schema.Array(ReportReceipt).check(Schema.isMaxLength(512))),
+    }),
+  ),
   delivery_block: Schema.optional(Schema.Literals(["CI_FAILED", "CI_CANCELLED", "REVIEW_FAILED"])),
   feedback: Schema.optional(FeedbackSchema),
   provisional: Schema.optional(ProvisionalSchema),

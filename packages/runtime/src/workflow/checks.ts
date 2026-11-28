@@ -1,3 +1,4 @@
+import { verifyRemote } from "../sandbox/verifier.ts";
 import { WorkflowError } from "../errors.ts";
 import { readReviewChanges } from "../git/review-changes.ts";
 import { progress } from "../opencode/progress.ts";
@@ -49,6 +50,8 @@ export class CodingChecks {
     return yield* this.checkpoints.assertPlan(e);
   });
   verify = Effect.fn("CodingChecks.verify")({ self: this }, function* (e: Execution, p: Project) {
+    const sandbox = e.configuration_snapshot?.sandbox;
+    if (sandbox) p = { ...p, verification: e.configuration_snapshot?.sandbox_checks ?? [] };
     if (e.workflow_policy === "full-openspec") yield* this.spec.implemented(e);
     const approved = yield* this.assertPlan(e);
     if (!(p.verification.length > 0))
@@ -56,6 +59,24 @@ export class CodingChecks {
         "CHECKS_MISSING",
         "Configure at least one explicit verification command",
       );
+    const assertCandidate = () =>
+      Effect.gen({ self: this }, function* () {
+        if (!sandbox) return;
+        const head = yield* this.git.run(approved.worktree_directory, ["rev-parse", "HEAD"]);
+        if (
+          head !== e.sandbox_actor?.candidate?.head ||
+          (yield* this.git.run(approved.worktree_directory, [
+            "status",
+            "--porcelain=v1",
+            "--untracked-files=all",
+          ]))
+        )
+          return yield* new WorkflowError(
+            "CHECKS_MUTATED",
+            "The local checkout differs from the adopted sandbox candidate",
+          );
+      });
+    yield* assertCandidate();
     const before = yield* this.git.fingerprint(approved.worktree_directory);
     let completed = 0;
     yield* progress({
@@ -64,7 +85,11 @@ export class CodingChecks {
       completed,
       total: p.verification.length,
     });
-    for (const command of p.verification) {
+    if (sandbox) {
+      e = yield* verifyRemote(this.records, e);
+      completed = p.verification.length;
+    }
+    for (const command of sandbox ? [] : p.verification) {
       const {
         argv: [file, ...args],
         env,
@@ -176,6 +201,7 @@ export class CodingChecks {
       completed,
       total: p.verification.length,
     });
+    yield* assertCandidate();
     if (before !== (yield* this.git.fingerprint(approved.worktree_directory)))
       return yield* new WorkflowError(
         "CHECKS_MUTATED",

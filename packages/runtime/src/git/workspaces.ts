@@ -183,6 +183,8 @@ export class Workspaces {
             "CLEANUP_REPLACEMENT",
             "Owned worktree changed before native removal",
           );
+        if (!e.setup && e.sandbox_actor && this.runtime.sandbox)
+          yield* this.runtime.sandbox.retire(e);
         e = { ...e, retirement: { generated: e.retirement?.generated ?? [], native: "requested" } };
         e = yield* save(e, ["retirement"]);
         yield* this.runtime.removeWorktree(p, e);

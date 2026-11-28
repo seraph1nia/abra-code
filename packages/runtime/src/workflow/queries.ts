@@ -1,3 +1,4 @@
+import { readWorkerInventory } from "../sandbox/inventory.ts";
 import { WorkflowError } from "../errors.ts";
 import { executionAuthority } from "./execution-authority.ts";
 import { feedbackPage } from "./read-model/feedback-page.ts";
@@ -102,6 +103,12 @@ export class Queries {
 
   feedback = (id: IssueId, page = 0, finding_id?: FindingId, revision?: FindingRevisionId) =>
     feedbackPage(this.records, id, page, finding_id, revision);
+  workerInventory = () =>
+    Effect.all([this.records.projects, this.records.capacityRecords()], { concurrency: 2 }).pipe(
+      Effect.flatMap(([projects, { executions, setups }]) =>
+        readWorkerInventory([...this.config.repositories, ...projects], [...executions, ...setups]),
+      ),
+    );
   projects = () => this.records.projects;
   project = (id: RepositoryId) => this.records.project(id);
   executions = () => this.records.executions;

@@ -1,3 +1,4 @@
+import { recordReport, type Delivery } from "../../sandbox/report-receipts.ts";
 import { sha256 } from "../../digest.ts";
 import { admittedSelection, captureCheck } from "./selected-requests.ts";
 import { externalOwns } from "@abracode/contracts/validation/contracts";
@@ -234,7 +235,7 @@ export class Messages {
   /** Worker replies use only fresh short commits, including during native admission. */
   reply = Effect.fn("Messages.reply")(
     { self: this },
-    function* (session: SessionId, raw: typeof WorkerReplySchema.Type) {
+    function* (session: SessionId, raw: typeof WorkerReplySchema.Type, delivery?: Delivery) {
       const input = yield* decode(WorkerReplySchema, raw, "Worker message reply");
       const e = yield* this.queries.assignment(session);
       if (!(e && isActiveWorker(e, session, { generation: input.generation })))
@@ -317,6 +318,7 @@ export class Messages {
         }
         return {
           ...current,
+          ...recordReport(current, delivery, result),
           messages: old
             ? current.messages!.map((m) => (m === old ? result : m))
             : [...(current.messages ?? []), result],

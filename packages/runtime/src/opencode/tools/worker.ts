@@ -1,14 +1,8 @@
+import { workerProgress } from "../../workflow/worker-report.ts";
 import { Effect, Schema } from "effect";
 import { ArtifactId } from "@abracode/contracts/identities";
-import { Count, NonEmpty } from "@abracode/contracts/primitives";
-import {
-  CaptureInputSchema,
-  EvidenceQuerySchema,
-  WorkerReferenceSchema,
-} from "@abracode/contracts/web/worker-evidence";
-import { WorkerReplySchema } from "@abracode/contracts/workflow/message-contracts";
+import { workerReports } from "@abracode/contracts/workflow/worker-report";
 import type { Controller } from "../../workflow/controller.ts";
-import { QuestionInputSchema, WaitInputSchema } from "../../workflow/obligation-contracts.ts";
 import { ReportInputSchema } from "../../reporting/report-contracts.ts";
 import { assertActiveWorker } from "../session-authority.ts";
 import { toolOutputs } from "../tool-contracts.ts";
@@ -18,10 +12,8 @@ export function workerTools(c: Controller): DefinedTool[] {
   return [
     define({
       name: "worker_reply",
-      description:
-        "Acknowledge or answer a controller request, or submit keyed findings for Abra to route. Findings grant no authority.",
+      ...workerReports.worker_reply,
       access: "worker",
-      input: WorkerReplySchema,
       output: toolOutputs.worker_reply,
       run: (a, s) => c.workerReply(s, a),
     }),
@@ -37,55 +29,21 @@ export function workerTools(c: Controller): DefinedTool[] {
     define({
       name: "worker_question",
       output: toolOutputs.worker_question,
-      description:
-        "Open a durable keyed scope question. Answers never authorize plan, merge or delivery.",
-      input: QuestionInputSchema,
+      ...workerReports.worker_question,
       access: "worker",
       run: (a, s) => c.workerQuestion(s, a),
     }),
     define({
       name: "worker_progress",
-      description:
-        "Report progress, retain chosen evidence, or read an exact retained item from the current assignment.",
+      ...workerReports.worker_progress,
       output: toolOutputs.worker_progress,
-      input: Schema.Union([
-        Schema.Struct({
-          generation: Count,
-          summary: NonEmpty.check(Schema.isMaxLength(8192)),
-          capture: Schema.optionalKey(CaptureInputSchema),
-          references: Schema.optionalKey(
-            Schema.Array(WorkerReferenceSchema).check(Schema.isMaxLength(8)),
-          ),
-        }),
-        Schema.Struct({ generation: Count, read_evidence: EvidenceQuerySchema }),
-      ]),
       access: "worker",
-      run: (input, session) => {
-        if ("summary" in input)
-          return c.workerProgress(
-            session,
-            input.generation,
-            input.summary,
-            input.capture,
-            input.references,
-          );
-        return Effect.gen(function* () {
-          yield* assertActiveWorker(c, session, {
-            generation: input.generation,
-            issueId: input.read_evidence.issue_id,
-            code: "WORKER_ASSIGNMENT",
-            message: "An active assignment on this issue and generation is required",
-          });
-          return yield* c.queries.evidence(input.read_evidence);
-        });
-      },
+      run: (input, session) => workerProgress(c, session, input),
     }),
     define({
       name: "worker_wait",
       output: toolOutputs.worker_wait,
-      description:
-        "Declare a bounded dependency, decision or controller-owned command wait with its clearing evidence.",
-      input: WaitInputSchema,
+      ...workerReports.worker_wait,
       access: "worker",
       run: (a, s) => c.workerWait(s, a),
     }),

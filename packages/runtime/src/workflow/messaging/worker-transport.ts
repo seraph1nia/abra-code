@@ -1,3 +1,4 @@
+import { workerDirectory } from "../worker-assignment.ts";
 import { Effect } from "effect";
 import { type MessageId, type SessionId } from "@abracode/contracts/identities";
 import { externalOwns } from "@abracode/contracts/validation/contracts";
@@ -190,7 +191,7 @@ export class WorkerMessageTransport {
                     : Effect.fail(error),
                 ),
               );
-            if (state && state.directory !== e.worktree_directory)
+            if (state && state.directory !== workerDirectory(e, state.id))
               return yield* new CrewError(
                 "SESSION_LOCATION",
                 stage === "queued"
@@ -230,7 +231,7 @@ export class WorkerMessageTransport {
         yield* new DurableRequestChannel(this.runtime, m).recover("worker", {
           manual: this.queries.settings.supervisionMode === "manual",
           validateState: (state) =>
-            state.directory === e.worktree_directory
+            state.directory === workerDirectory(e, state.id)
               ? Effect.void
               : Effect.fail(
                   new CrewError(
@@ -382,7 +383,7 @@ export class WorkerMessageTransport {
         if (state !== observation)
           queued = state.queued_prompt_ids ? new Set(state.queued_prompt_ids) : undefined;
         observation = state;
-        if (state.directory !== e.worktree_directory)
+        if (state.directory !== workerDirectory(e, state.id))
           return yield* new CrewError(
             "SESSION_LOCATION",
             "Message recipient moved outside its owned worktree",

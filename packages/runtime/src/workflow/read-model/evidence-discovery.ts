@@ -60,6 +60,24 @@ function retained(e: Execution, add: Collect) {
     );
   for (const c of e.check_history ?? [])
     add("check", c.fingerprint + "/" + c.at, c.commands.join(" · "), c.fingerprint);
+  for (const result of e.sandbox_checks?.results ?? []) {
+    const head = e.sandbox_checks!.head;
+    add(
+      "check",
+      head + "/" + result.index,
+      result.command,
+      [
+        head,
+        "exit " + result.exit,
+        result.timed_out && "timed out",
+        result.overflow && "output limit exceeded",
+        result.mutated && "checkout changed",
+        result.output,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
+  }
   if (e.verification_receipt) {
     const c = e.verification_receipt;
     add(

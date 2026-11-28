@@ -16,6 +16,7 @@ apm_modules/
 /.agents/skills/grilling/
 
 /projects.yaml
+/.env
 /abracode.yaml
 /abracode.yaml.*.tmp
 /.abracode/

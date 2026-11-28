@@ -1,7 +1,7 @@
+import { sandboxRole } from "./worker-assignment.ts";
 import { sha256 } from "../digest.ts";
 import type { Git } from "../git/repository.ts";
-import { constants } from "node:fs";
-import { open, realpath, lstat } from "node:fs/promises";
+import { readOwned } from "@abracode/agents/worker-file";
 import { resolve } from "node:path";
 import { Effect, Schema } from "effect";
 import {
@@ -30,47 +30,13 @@ const fail = (message: string) => new CrewError("WORKER_EVIDENCE", message);
 const digest = (bytes: Buffer) => ContentHash.make(sha256(bytes));
 const key = (hash: ContentHash) => StorageKey.make("work/evidence/bytes/" + hash);
 
-/** Compare every path component with its canonical spelling. Never follow a replaced final link. */
-async function readOwned(root: string, relative: string, limit: number) {
-  const path = resolve(root, relative);
-  if (
-    (await realpath(root)) !== root ||
-    (await realpath(path)) !== path ||
-    !path.startsWith(root + "/")
-  )
-    throw fail("Evidence must be a regular file inside its assigned directory");
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const stat = await file.stat();
-    if (!stat.isFile() || stat.size < 1 || stat.size > limit)
-      throw fail("Evidence file is empty, unavailable or exceeds the capture size limit");
-    const buffer = Buffer.alloc(stat.size + 1);
-    let length = 0;
-    while (length < buffer.length) {
-      const { bytesRead } = await file.read(buffer, length, buffer.length - length, length);
-      if (!bytesRead) break;
-      length += bytesRead;
-    }
-    const current = await lstat(path);
-    if (
-      length !== stat.size ||
-      (await realpath(path)) !== path ||
-      current.ino !== stat.ino ||
-      current.dev !== stat.dev ||
-      current.mtimeMs !== stat.mtimeMs
-    )
-      throw fail("Evidence changed during capture");
-    return buffer.subarray(0, length);
-  } finally {
-    await file.close();
-  }
-}
 export function captureEvidence(
   store: Store,
   home: AbsolutePath,
   e: Execution,
   session: SessionId,
   input: CaptureInput,
+  actorBytes?: Buffer,
 ) {
   return Effect.gen(function* () {
     const source = yield* decode(CaptureInputSchema, input, "Worker evidence");
@@ -89,11 +55,17 @@ export function captureEvidence(
       return yield* fail("The task already has 64 retained evidence items");
     const root =
       source.kind === "trace" ? e.worktree_directory : resolve(home, ".abracode/browser", session);
-    if (!root) return yield* fail("The owned worktree is unavailable");
-    const bytes = yield* Effect.tryPromise({
-      try: () => readOwned(root, source.path, maxBytes),
-      catch: CrewError.from,
-    });
+    if (sandboxRole(e, e.active_role) && !actorBytes)
+      return yield* fail("The sandbox must supply capture bytes from the actor");
+    if (!root && !actorBytes) return yield* fail("The owned worktree is unavailable");
+    const bytes =
+      actorBytes ??
+      (yield* Effect.tryPromise({
+        try: () => readOwned(root!, source.path, maxBytes),
+        catch: (error) => fail(error instanceof Error ? error.message : "Evidence read failed"),
+      }));
+    if (!bytes.length || bytes.length > maxBytes)
+      return yield* fail("Evidence exceeds the capture size limit");
     const common = {
       ...source,
       issue_id: e.issue_id,

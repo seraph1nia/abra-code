@@ -297,6 +297,7 @@ export function registerWebGateway(
         controller.memory.publish(input),
       ),
       memoryEnabled: sessionHandler(() => Effect.succeed(controller.memory.enabled)),
+      workerInventory: sessionHandler(() => controller.queries.workerInventory()),
       agents: sessionHandler(() => agents),
       reviewReceipt: sessionHandler(({ session_id, ...selection }) =>
         reviews.receipt(session_id, selection, admissions),

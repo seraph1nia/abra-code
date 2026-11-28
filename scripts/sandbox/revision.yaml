@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: abra-worker-build
+  namespace: abra-client
+data:
+  image: abra-worker

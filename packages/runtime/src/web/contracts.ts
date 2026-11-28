@@ -1,3 +1,4 @@
+import type { WorkerInventory } from "@abracode/contracts/web/worker-inventory";
 import {
   ScopedMemorySearch,
   ScopedMemoryRead,
@@ -83,6 +84,7 @@ export interface WebBackend {
   memoryRead(input: typeof ScopedMemoryRead.Type): Effect.Effect<typeof MemoryBody.Type, CrewError>;
   memoryPublish(input: MemoryPublication): Effect.Effect<MemoryReference, CrewError>;
   readonly repositories: Effect.Effect<WorkspaceSnapshot["projects"], CrewError>;
+  readonly workerInventory: Effect.Effect<WorkerInventory, CrewError>;
   readonly agents: Effect.Effect<AgentCatalog, CrewError>;
   readonly snapshot: Effect.Effect<WorkspaceSnapshot, CrewError>;
   observe(scope: ChangeScope): Effect.Effect<WorkspaceSnapshot, CrewError>;
