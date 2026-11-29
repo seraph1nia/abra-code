@@ -1,3 +1,5 @@
+import { DiffSessions } from "../visibility/document-contracts.ts";
+import { DiffSource } from "../visibility/document-contracts.ts";
 import { ProposalReviewView } from "../visibility/proposal-review.ts";
 import {
   PlanBriefSchema,
@@ -66,6 +68,8 @@ export const WorkDetailSchema = Schema.Struct({
   progress: Schema.optional(Schema.Struct({ total: Count, complete: Count, remaining: Count })),
 });
 export const WorkDiffSchema = Schema.Struct({
+  source: Schema.optional(DiffSource),
+  sessions: Schema.optional(DiffSessions),
   base: Schema.optional(Schema.String),
   head: Schema.optional(Schema.String),
   at: Timestamp,

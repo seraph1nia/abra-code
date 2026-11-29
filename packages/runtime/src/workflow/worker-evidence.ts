@@ -1,8 +1,5 @@
-import { sandboxRole } from "./worker-assignment.ts";
 import { sha256 } from "../digest.ts";
 import type { Git } from "../git/repository.ts";
-import { readOwned } from "@abracode/agents/worker-file";
-import { resolve } from "node:path";
 import { Effect, Schema } from "effect";
 import {
   CaptureInputSchema,
@@ -14,13 +11,7 @@ import {
   type EvidenceReceipt,
 } from "@abracode/contracts/web/worker-evidence";
 import { CrewError, type Execution } from "../domain.ts";
-import {
-  ContentHash,
-  StorageKey,
-  timestamp,
-  type AbsolutePath,
-  type SessionId,
-} from "@abracode/contracts/identities";
+import { ContentHash, StorageKey, timestamp, type SessionId } from "@abracode/contracts/identities";
 import { decode } from "../decode.ts";
 import type { Store } from "../storage/store.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
@@ -32,7 +23,6 @@ const key = (hash: ContentHash) => StorageKey.make("work/evidence/bytes/" + hash
 
 export function captureEvidence(
   store: Store,
-  home: AbsolutePath,
   e: Execution,
   session: SessionId,
   input: CaptureInput,
@@ -53,17 +43,8 @@ export function captureEvidence(
     }
     if ((e.worker_evidence?.length ?? 0) >= 64)
       return yield* fail("The task already has 64 retained evidence items");
-    const root =
-      source.kind === "trace" ? e.worktree_directory : resolve(home, ".abracode/browser", session);
-    if (sandboxRole(e, e.active_role) && !actorBytes)
-      return yield* fail("The sandbox must supply capture bytes from the actor");
-    if (!root && !actorBytes) return yield* fail("The owned worktree is unavailable");
-    const bytes =
-      actorBytes ??
-      (yield* Effect.tryPromise({
-        try: () => readOwned(root!, source.path, maxBytes),
-        catch: (error) => fail(error instanceof Error ? error.message : "Evidence read failed"),
-      }));
+    if (!actorBytes) return yield* fail("The assigned actor did not supply evidence bytes");
+    const bytes = actorBytes;
     if (!bytes.length || bytes.length > maxBytes)
       return yield* fail("Evidence exceeds the capture size limit");
     const common = {
@@ -153,10 +134,15 @@ export function captureReference(
       generation: e.control_generation,
     };
     if (source.kind === "documentation") return result;
-    const root = e.worktree_directory;
+    const root = e.object_directory;
     if (
       !root ||
-      ![e.base_commit, e.implementation_head, e.delivered_commit].includes(source.revision)
+      ![
+        e.base_commit,
+        e.implementation_head,
+        e.sandbox_actor?.candidate?.head,
+        e.delivered_commit,
+      ].includes(source.revision)
     )
       return result;
     const entry = yield* git

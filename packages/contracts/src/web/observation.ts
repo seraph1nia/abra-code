@@ -5,7 +5,7 @@ import type { Observation } from "./changes.ts";
 function semanticOutcome(outcome: DeliveryOutcome) {
   const { observed_at: _observed, finishing, ...evidence } = outcome;
   if (!finishing) return evidence;
-  const { preflight_age_ms: _age, questions, ...details } = finishing;
+  const { questions, ...details } = finishing;
   return {
     ...evidence,
     finishing: {

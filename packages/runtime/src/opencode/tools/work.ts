@@ -9,7 +9,6 @@ import {
   WebSubmissionId,
 } from "@abracode/contracts/identities";
 import { Count, NonEmpty, RoleSchema } from "@abracode/contracts/primitives";
-import { ValidationInput } from "@abracode/contracts/validation/contracts";
 import { BriefingQuery, WorkBriefing } from "@abracode/contracts/visibility/briefing";
 import { MessageInputSchema } from "@abracode/contracts/workflow/message-contracts";
 import { CrewError } from "../../domain.ts";
@@ -71,14 +70,6 @@ export function workTools(c: Controller): DefinedTool[] {
       }),
       output: toolOutputs.work_messages,
       run: (a) => c.queries.messages(a.issue_id, a.offset, a.limit),
-    }),
-    define({
-      name: "work_validation",
-      output: toolOutputs.work_validation,
-      description:
-        "Inspect selected no-mistakes preflight or explicitly approve setup, a bound gate response, abort, or guarded custody adoption. Never selects blanket yes or native fallback.",
-      input: ValidationInput,
-      run: (a, s) => c.validation(a, s),
     }),
     define({
       name: "work_report",
@@ -196,7 +187,7 @@ export function workTools(c: Controller): DefinedTool[] {
       name: "work_start",
       output: toolOutputs.work_start,
       description:
-        "Atomically claim ready work and start/recover its native worktree and Explore session.",
+        "Atomically claim ready work and start/recover its Substrate workspace and role session.",
       input: issueInput,
       run: (a, s) => c.start(a.issue_id, s),
     }),
@@ -237,19 +228,14 @@ export function workTools(c: Controller): DefinedTool[] {
                 ? null
                 : e.archive_path
                   ? { archive: e.archive_path }
-                  : e.worktree_directory
+                  : e.actor_spec
                     ? yield* c.queries
                         .specStatus(e)
                         .pipe(
                           Effect.catch((error) => Effect.sync(() => ({ error: error.message }))),
                         )
                     : null,
-            git:
-              e.worktree_directory && e.current_phase !== "completed"
-                ? yield* c.queries
-                    .dirty(e.worktree_directory)
-                    .pipe(Effect.catch((error) => Effect.sync(() => ({ error: error.message }))))
-                : null,
+            git: e.delivered_commit ?? e.sandbox_actor?.candidate?.head ?? e.base_commit ?? null,
             sessions: yield* Effect.forEach(
               [
                 e.explore_session_id,

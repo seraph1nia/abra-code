@@ -55,7 +55,14 @@ const unsigned = ({ hash: _hash, ...record }: ReviewRecord) => record;
 export type ReviewSourceReader = (
   session: SessionId,
   source: ReviewSource,
-) => Effect.Effect<{ text: string; root?: AbsolutePath }, CrewError>;
+) => Effect.Effect<
+  {
+    text: string;
+    root?: AbsolutePath;
+    readPreview?: (path: string) => Effect.Effect<Buffer, CrewError>;
+  },
+  CrewError
+>;
 export interface ReviewAdmissions {
   submit(
     session: SessionId,
@@ -250,7 +257,12 @@ export class Reviews {
           head = { schema_version: 1, committed };
         }
         const source = yield* this.source(session, value.review.source);
-        const assets = yield* this.assets.capture(session, source.root, value.previews ?? []);
+        const assets = yield* this.assets.capture(
+          session,
+          source.root,
+          value.previews ?? [],
+          source.readPreview,
+        );
         const referenced = value.review.fields.flatMap((f) =>
           f.component === "DesignChoiceGroup" ? f.options.map((o) => o.preview) : [],
         );

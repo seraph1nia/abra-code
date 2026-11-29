@@ -35,15 +35,13 @@ test("definition selection defaults by role and stays independent from the nativ
 test("personal repository configuration exposes sandbox opt-in and validates the template", async () => {
   const yaml =
     base +
-    "repositories:\n  - id: api\n    path: /repo\n    lightweight_execution:\n      mode: substrate\n      state_directory: /private/sandbox\n      template: worker-" +
+    "repositories:\n  - id: api\n    path: /repo\n    coding_execution:\n      mode: substrate\n      state_directory: /private/sandbox\n      template: worker-" +
     "a".repeat(48) +
     "\n";
   const load = (value: string) =>
     run(resolveConfig("/installation", "/installation/abracode.yaml", value));
   const config = await load(yaml);
-  assert.equal(presentConfig(config).repositories[0].lightweight_execution, "substrate");
-  const shared = await load(yaml.replace("lightweight_execution", "coding_execution"));
-  assert.equal(presentConfig(shared).repositories[0].coding_execution, "substrate");
+  assert.equal(presentConfig(config).repositories[0].coding_execution, "substrate");
   await assert.rejects(load(yaml.replace("worker-", "unregistered-")));
 });
 
@@ -211,57 +209,6 @@ test("supervision postures compose scheduling without granting execution policy"
     ).auto_schedule,
     true,
   );
-});
-
-test("documented attended opt-in resolves without changing shipped defaults or registered execution authority", async (t) => {
-  const { readFile } = await import("node:fs/promises");
-  const { fixture, planned } = await import("../fixtures.ts");
-  const { registrationPolicy, planPolicy } = await import("../../src/config/policy.ts");
-  const { RepositoryId, IssueId } = await import("@abracode/contracts/identities");
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const e = await run(planned(f, IssueId.make("before-opt-in")));
-  const retained = await run(f.records.execution(e.issue_id));
-  const projects = await run(f.records.projects);
-  const config = await run(
-    resolveConfig(
-      f.root,
-      join(f.root, "opt-in.yaml"),
-      await readFile("docs/examples/attended-automatic.yaml", "utf8"),
-    ),
-  );
-  assert.equal(config.supervision_mode, "attended-automatic");
-  assert.equal(config.auto_schedule, true);
-  assert.equal(config.repositories.length, 1);
-  const selected = config.repositories[0]!;
-  assert.equal(planPolicy(registrationPolicy(selected), "full-openspec").plan_approval, false);
-  assert.equal(
-    planPolicy(registrationPolicy(selected), "full-openspec", undefined, true).plan_approval,
-    true,
-  );
-  assert.equal(selected.merge_approval, true);
-  assert.equal(selected.repair_rounds, 2);
-  assert.deepEqual(selected.verification, [
-    ["pnpm", "test"],
-    ["pnpm", "build"],
-  ]);
-  const defaults = await run(
-    resolveConfig(
-      f.root,
-      join(f.root, "default.yaml"),
-      await readFile("abracode.example.yaml", "utf8"),
-    ),
-  );
-  assert.equal(defaults.auto_schedule, false);
-  assert.equal(defaults.supervision_mode, undefined);
-  assert.deepEqual(defaults.repositories, []);
-  assert.equal(registrationPolicy({}).plan_approval, true);
-  const foreign = await run(f.records.project(RepositoryId.make("frontend")));
-  assert.equal(foreign?.plan_approval, true);
-  assert.equal(foreign?.merge_approval, true);
-  assert.equal(foreign?.repair_rounds, 0);
-  assert.deepEqual(await run(f.records.projects), projects);
-  assert.deepEqual(await run(f.records.execution(e.issue_id)), retained);
 });
 
 test("Memos credentials stay out of offline settings and process environments with zero projects", async (t) => {

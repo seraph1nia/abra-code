@@ -3,10 +3,9 @@ import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHmac, X509Certificate } from "node:crypto";
-import { NodeHttpClient } from "@effect/platform-node";
+import { actorClient } from "./actor-connection.ts";
 import { Effect, Schema } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
-import { OpenCode, type OpenCodeClient } from "@opencode/client/effect";
+import { type OpenCodeClient } from "@opencode/client/effect";
 import { ActorUid } from "@abracode/contracts/workflow/worker-report";
 import { SubstrateEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../domain.ts";
@@ -163,7 +162,10 @@ export class Substrate {
       actor.actorTemplate.name !== name ||
       actor.actorTemplate.atespace !== space
     )
-      throw fail();
+      throw new CrewError(
+        "SANDBOX_IDENTITY",
+        "Substrate returned a different actor or template. Reconcile the recorded assignment before retrying.",
+      );
     return actor;
   }
   async provision(
@@ -188,14 +190,21 @@ export class Substrate {
         "json",
       ]),
     );
+    if (!base.status?.goldenSnapshotStatus?.goldenTag?.name)
+      throw new CrewError(
+        "SANDBOX_TEMPLATE",
+        "Pinned worker template has no ready golden snapshot. Check template status and available Substrate worker capacity, then retry.",
+      );
     if (
-      !base.status?.goldenSnapshotStatus?.goldenTag?.name ||
       base.containers?.length !== 1 ||
       !/^localhost\/abra-worker@sha256:[0-9a-f]{64}$/.test(base.containers[0].image) ||
       "worker-" + base.containers[0].image.split("@sha256:")[1].slice(0, 48) !==
         this.environment.template
     )
-      throw fail();
+      throw new CrewError(
+        "SANDBOX_TEMPLATE",
+        "The configured template does not match its worker image digest. Publish the pinned image and select its template.",
+      );
     const settings = verifier
       ? {}
       : await readFile(join(this.clientDir, "provider.json"), "utf8")
@@ -283,7 +292,7 @@ export class Substrate {
     );
     if (!actors.actors?.some((a) => a.metadata.name === name))
       await this.api(["create", "actor", name, "-a", space, "--template", name]);
-    let actor = await this.get(name);
+    const actor = await this.get(name);
     if (actor.status.state === "ACTOR_STATE_SUSPENDED") {
       const rules = [
         ...(provider.hostnames?.length
@@ -309,9 +318,22 @@ export class Substrate {
             "Actor egress differs from the configured provider hosts",
           );
       }
+    }
+    return {
+      name,
+      uid: actor.metadata.uid,
+      template_uid: Schema.decodeUnknownSync(Metadata)(existing.metadata).uid,
+      template: this.environment.template,
+    };
+  }
+  async resume(actor: { name: string; uid: string }) {
+    const current = await this.get(actor.name);
+    if (current.metadata.uid !== actor.uid)
+      throw new CrewError("SANDBOX_IDENTITY", "The assigned actor has been replaced");
+    if (current.status.state === "ACTOR_STATE_SUSPENDED") {
       for (let attempt = 0; ; attempt++) {
         try {
-          await this.api(["resume", "actor", name, "-a", space]);
+          await this.api(["resume", "actor", actor.name, "-a", space]);
           break;
         } catch (error) {
           if (
@@ -323,14 +345,18 @@ export class Substrate {
           await new Promise((resolve) => setTimeout(resolve, 500));
         }
       }
-      actor = await this.get(name);
     }
-    return {
-      name,
-      uid: actor.metadata.uid,
-      template_uid: Schema.decodeUnknownSync(Metadata)(existing.metadata).uid,
-      template: this.environment.template,
-    };
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const after = await this.get(actor.name);
+      if (after.metadata.uid !== actor.uid)
+        throw new CrewError("SANDBOX_IDENTITY", "Actor UID changed while confirming resumption");
+      if (after.status.state === "ACTOR_STATE_RUNNING") return;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    throw new CrewError(
+      "SANDBOX_STOPPED",
+      "The assigned actor did not confirm resumption. Check Substrate capacity and retry.",
+    );
   }
   async suspend(actor: { name: string; uid: string }) {
     const current = await this.get(actor.name);
@@ -373,51 +399,43 @@ export class Substrate {
       await this.api(["delete", "actor-template", actor.name, "-a", space]);
     }
   }
+  client(actor: { name: string; uid: string }) {
+    return Effect.gen({ self: this }, function* () {
+      const { name, uid } = actor;
+      const [cert, ca, password] = yield* sandboxIO(() =>
+        Promise.all([
+          readFile(join(this.clientDir, "client.pem")),
+          readFile(join(this.clientDir, "ca.pem")),
+          this.password(name),
+        ]),
+      );
+      return yield* actorClient(
+        "https://127.0.0.1:" + (this.environment.router_port ?? 18444),
+        space + "/" + name,
+        { cert, ca, key: cert, servername: "atenet-router.ate-system.svc" },
+        password,
+        async () => {
+          const current = await this.get(name);
+          if (current.metadata.uid !== uid)
+            throw new CrewError(
+              "SANDBOX_IDENTITY",
+              "The assigned actor was replaced. Reconcile the issue before sending more work.",
+            );
+          if (current.status.state !== "ACTOR_STATE_RUNNING")
+            throw new CrewError(
+              "SANDBOX_STOPPED",
+              "The assigned actor is stopped. Resume the issue before sending work.",
+            );
+        },
+      );
+    });
+  }
   withClient<A>(
     actor: { name: string; uid: string },
     use: (client: OpenCodeClient) => Effect.Effect<A, CrewError>,
   ) {
-    return Effect.gen({ self: this }, function* () {
-      const { name, uid } = actor;
-      const identity = yield* sandboxIO(async () => {
-        const current = await this.get(name);
-        if (current.status.state !== "ACTOR_STATE_RUNNING")
-          throw new CrewError("SANDBOX_STOPPED", "The assigned actor is not running");
-        if (current.metadata.uid !== uid)
-          throw new CrewError("SANDBOX_IDENTITY", "The retained actor UID has changed");
-        const [cert, ca, password] = await Promise.all([
-          readFile(join(this.clientDir, "client.pem")),
-          readFile(join(this.clientDir, "ca.pem")),
-          this.password(name),
-        ]);
-        return { cert, ca, password };
-      });
-      const headers = {
-        "ate-target-actor": space + "/" + name,
-        authorization: "Basic " + Buffer.from("opencode:" + identity.password).toString("base64"),
-      };
-      const baseUrl = "https://127.0.0.1:" + (this.environment.router_port ?? 18444);
-      return yield* Effect.gen(function* () {
-        const http = yield* HttpClient.HttpClient;
-        const client = yield* OpenCode.make({ baseUrl }).pipe(
-          Effect.provideService(
-            HttpClient.HttpClient,
-            HttpClient.mapRequest(http, (req) => HttpClientRequest.setHeaders(req, headers)),
-          ),
-        );
-        return yield* use(client);
-      }).pipe(
-        Effect.provide(
-          NodeHttpClient.layerNodeHttpOptions({
-            cert: identity.cert,
-            key: identity.cert,
-            ca: identity.ca,
-            servername: "atenet-router.ate-system.svc",
-            timeout: 30000,
-          }),
-        ),
-        Effect.mapError(nativeError),
-      );
-    });
+    return Effect.scoped(
+      this.client(actor).pipe(Effect.flatMap(use), Effect.mapError(nativeError)),
+    );
   }
 }

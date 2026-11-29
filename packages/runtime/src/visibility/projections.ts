@@ -48,16 +48,6 @@ export function supervision(mode: Config["supervision_mode"], e?: Execution) {
     generation: e?.control_generation,
     delivered_head: e?.delivered_commit,
     implementation_head: e?.implementation_head,
-    external_summary: e?.external_validation
-      ? {
-          custody: e.external_validation.custody,
-          status: e.external_validation.status,
-          run: e.external_validation.launch?.run_id,
-          gate: e.external_validation.observation?.gate?.step,
-          runs: (e.external_history?.length ?? 0) + 1,
-          observed_at: e.external_validation.observed_at,
-        }
-      : undefined,
     feedback_summary: e?.feedback
       ? {
           complete: e.feedback.complete,
@@ -107,7 +97,6 @@ export function supervision(mode: Config["supervision_mode"], e?: Execution) {
           reviewers: e.effective_policy.reviewers,
           discussion: e.effective_policy.discussion,
           ci_retry: e.effective_policy.ci_retry,
-          validation: e.effective_policy.validation,
           plan_approval: e.effective_policy.plan_approval,
           merge_approval: e.effective_policy.merge_approval,
           merge_method: e.effective_policy.merge_method,

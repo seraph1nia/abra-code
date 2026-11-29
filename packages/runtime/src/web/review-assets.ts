@@ -29,36 +29,41 @@ export class ReviewAssets {
     session: SessionId,
     root: AbsolutePath | undefined,
     previews: NonNullable<typeof ReviewPublishSchema.Type.previews>,
+    readPreview?: (path: string) => Effect.Effect<Buffer, CrewError>,
   ) {
     return Effect.gen({ self: this }, function* () {
-      if (previews.length && !root)
+      if (previews.length && !root && !readPreview)
         return yield* fail("Design images require an owned source worktree");
       const assets: ReviewRecord["assets"][number][] = [];
       let total = 0;
       for (const preview of previews) {
         if (assets.some((a) => a.id === preview.id))
           return yield* fail("Preview identifiers must be unique");
-        const bytes = yield* Effect.tryPromise({
-          try: async () => {
-            const tree = AbsolutePath.make(await realpath(root!));
-            const original = resolve(tree, preview.path),
-              canonical = AbsolutePath.make(await realpath(original));
-            if (!within(tree, canonical) || canonical !== original)
-              throw fail("Preview must be a regular, non-symlink file inside its owned worktree");
-            const handle = await open(canonical, constants.O_RDONLY | constants.O_NOFOLLOW);
-            try {
-              const stat = await handle.stat();
-              if (!stat.isFile() || stat.size > 2 * 1024 * 1024)
-                throw fail("Preview exceeds 2 MiB or is not a regular file");
-              const { buffer, limited } = await readFilePrefix(handle, 2 * 1024 * 1024);
-              if (limited) throw fail("Preview exceeds 2 MiB");
-              return buffer;
-            } finally {
-              await handle.close();
-            }
-          },
-          catch: CrewError.from,
-        });
+        const bytes = readPreview
+          ? yield* readPreview(preview.path)
+          : yield* Effect.tryPromise({
+              try: async () => {
+                const tree = AbsolutePath.make(await realpath(root!));
+                const original = resolve(tree, preview.path),
+                  canonical = AbsolutePath.make(await realpath(original));
+                if (!within(tree, canonical) || canonical !== original)
+                  throw fail(
+                    "Preview must be a regular, non-symlink file inside its owned worktree",
+                  );
+                const handle = await open(canonical, constants.O_RDONLY | constants.O_NOFOLLOW);
+                try {
+                  const stat = await handle.stat();
+                  if (!stat.isFile() || stat.size > 2 * 1024 * 1024)
+                    throw fail("Preview exceeds 2 MiB or is not a regular file");
+                  const { buffer, limited } = await readFilePrefix(handle, 2 * 1024 * 1024);
+                  if (limited) throw fail("Preview exceeds 2 MiB");
+                  return buffer;
+                } finally {
+                  await handle.close();
+                }
+              },
+              catch: CrewError.from,
+            });
         total += bytes.length;
         if (total > 8 * 1024 * 1024) return yield* fail("Review previews exceed 8 MiB");
         const mime =

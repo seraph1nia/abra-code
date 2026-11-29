@@ -5,6 +5,8 @@ description: Browse websites, interact with pages and check application behavior
 
 The Supervisor delegates browser work to a worker. Explore, Apply, Review and Research use the centrally installed `agent-browser` through the native shell tool; no global or managed-repository installation is needed.
 
+Sandbox actors include `agent-browser` and Chromium in their worker image. `AGENT_BROWSER_EXECUTABLE_PATH` selects the baked Chromium. If either is missing in an actor, report that the operator must rebuild the worker image and select its new template; do not install packages inside the assigned workspace to repair the image.
+
 Before browsing, load the installed version's workflow instructions:
 
 ```sh

@@ -1,18 +1,22 @@
+import { candidateRef } from "./objects.ts";
 import { checkCandidatePlan } from "../git/approved-artifacts.ts";
 import { Effect, Schema } from "effect";
-import { workingTree } from "@abracode/agents/sandbox-plan";
+import { ActorSpec } from "../openspec/contracts.ts";
+import { RelativePath } from "@abracode/contracts/identities";
 import { Commit, type GitTree } from "@abracode/contracts/identities";
 import { WorkerAssignment } from "@abracode/contracts/workflow/worker-report";
 import { git, storeBundle, temporaryGit } from "@abracode/agents/sandbox-git";
 import { decode } from "../decode.ts";
 import { CrewError, type Execution } from "../domain.ts";
-import { directoryIdentity, sameDirectory } from "../git/retirement.ts";
 import type { Records } from "../storage/store.ts";
 import { assertAssignment } from "./report-receipts.ts";
 import { tryDomainValue } from "../effect.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 
 const Candidate = Schema.Struct({
+  spec: Schema.optional(ActorSpec),
+  archive: Schema.optional(RelativePath),
+  implementation: Schema.optional(Commit),
   base: Commit,
   head: Commit,
   assignment: WorkerAssignment,
@@ -24,11 +28,32 @@ const adoptionIO = <A>(run: () => Promise<A>) =>
     catch: (error) =>
       error instanceof CrewError
         ? error
-        : new CrewError(
-            "SANDBOX_ADOPTION",
-            "Git rejected the sandbox candidate or the owned worktree changed",
-          ),
+        : new CrewError("SANDBOX_ADOPTION", "Git rejected the submitted candidate"),
   });
+export function importBundle(root: string, base: Commit, offered: { head: Commit; data: string }) {
+  return adoptionIO(() =>
+    temporaryGit(async (stage) => {
+      await git(stage, "init", "--bare", "-q");
+      await git(stage, "fetch", "--no-tags", root, base);
+      const file = await storeBundle(stage, offered.data);
+      if ((await git(stage, "bundle", "list-heads", file)) !== offered.head + " HEAD")
+        throw Error("Unexpected bundle head");
+      await git(stage, "bundle", "verify", file);
+      await git(
+        stage,
+        "-c",
+        "fetch.fsckObjects=true",
+        "fetch",
+        "--no-tags",
+        file,
+        "HEAD:refs/heads/candidate",
+      );
+      await git(stage, "merge-base", "--is-ancestor", base, offered.head);
+      await git(stage, "fsck", "--strict", "--no-reflogs", offered.head);
+      await git(root, "fetch", "--no-tags", "--no-write-fetch-head", stage, offered.head);
+    }),
+  );
+}
 export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
   records: Records,
   e: Execution,
@@ -37,8 +62,7 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
   source?: { head: Commit; tree: GitTree },
 ) {
   if (
-    !e.worktree_directory ||
-    !e.worktree_identity ||
+    !e.object_directory ||
     !e.branch ||
     !e.base_commit ||
     (!e.scope && !(source && e.workflow_policy === "full-openspec" && e.plan_fingerprint)) ||
@@ -46,15 +70,9 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
   )
     return yield* new CrewError(
       "SANDBOX_ADOPTION",
-      "Missing approved source or owned worktree identity",
+      "Missing approved source or retained object repository",
     );
-  const {
-    worktree_directory: root,
-
-    branch,
-
-    worktree_identity: owned,
-  } = e;
+  const root = e.object_directory;
   const base = source?.head ?? e.base_commit;
   const scope = e.scope?.fingerprint ?? e.plan_fingerprint!;
   const validate = () =>
@@ -65,12 +83,11 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
         current.scope?.fingerprint !== e.scope?.fingerprint ||
         current.plan_fingerprint !== scope ||
         current.base_commit !== e.base_commit ||
-        !sameDirectory(owned, yield* directoryIdentity(root)) ||
-        (yield* adoptionIO(() => git(root, "symbolic-ref", "--short", "HEAD"))) !== branch
+        current.object_directory !== e.object_directory
       )
         return yield* new CrewError(
           "SANDBOX_ADOPTION",
-          "Candidate scope, base or worktree ownership has changed",
+          "Candidate scope, base or assigned object repository changed",
         );
       return current;
     });
@@ -87,33 +104,82 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
         "SANDBOX_ADOPTION",
         "Candidate belongs to another base or assignment",
       );
-    yield* adoptionIO(() =>
-      temporaryGit(async (stage) => {
-        await git(stage, "init", "--bare", "-q");
-        await git(stage, "fetch", "--no-tags", root, base);
-        const file = await storeBundle(stage, offered.data);
-        if ((await git(stage, "bundle", "list-heads", file)) !== offered.head + " HEAD")
-          throw Error("Unexpected bundle head");
-        await git(stage, "bundle", "verify", file);
-        await git(
-          stage,
-          "-c",
-          "fetch.fsckObjects=true",
-          "fetch",
-          "--no-tags",
-          file,
-          "HEAD:refs/heads/candidate",
-        );
-        await git(stage, "merge-base", "--is-ancestor", base, offered.head);
-        await git(stage, "fsck", "--strict", "--no-reflogs", offered.head);
-        await git(root, "fetch", "--no-tags", "--no-write-fetch-head", stage, offered.head);
-      }),
-    );
-    current = yield* validate();
-    candidate = { base, head: offered.head, scope, assignment };
-    yield* records.commitOwned(current, {
-      sandbox_actor: { ...current.sandbox_actor!, candidate },
+    yield* importBundle(root, base, offered);
+    yield* adoptionIO(async () => {
+      for (const round of e.rounds ?? []) {
+        if (
+          round.archive_path &&
+          (await git(
+            root,
+            "--literal-pathspecs",
+            "diff",
+            "--name-only",
+            round.starting_head,
+            offered.head,
+            "--",
+            round.archive_path,
+          ))
+        )
+          throw Error("Candidate changed a prior archived plan");
+      }
     });
+    current = yield* validate();
+    if (e.workflow_policy === "full-openspec") {
+      const { spec, archive, implementation } = offered;
+      if (
+        !source ||
+        !spec ||
+        !archive ||
+        !implementation ||
+        !e.actor_spec ||
+        spec.binding.hash !== e.actor_spec.binding.hash ||
+        spec.status.changeName !== e.openspec_change ||
+        spec.apply.state !== "all_done" ||
+        !spec.apply.tasks.length ||
+        !spec.validation?.summary.totals.passed ||
+        spec.validation.summary.totals.failed ||
+        !/^openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-/.test(archive) ||
+        archive.slice("openspec/changes/archive/YYYY-MM-DD-".length) !== e.openspec_change
+      )
+        return yield* new CrewError(
+          "SANDBOX_ADOPTION",
+          "Missing validated archive for the approved change",
+        );
+      yield* adoptionIO(async () => {
+        await git(root, "merge-base", "--is-ancestor", base, implementation);
+        await git(root, "merge-base", "--is-ancestor", implementation, offered.head);
+        await checkCandidatePlan(root, source.tree, implementation, e.openspec_change);
+        const active = "openspec/changes/" + e.openspec_change;
+        if (
+          (await git(root, "ls-tree", offered.head, "--", active)) ||
+          (await git(root, "rev-parse", implementation + ":" + active)) !==
+            (await git(root, "rev-parse", offered.head + ":" + archive))
+        )
+          throw Error("Archived plan differs from the implementation");
+        const paths = (
+          await git(root, "diff", "--no-renames", "--name-only", "-z", implementation, offered.head)
+        )
+          .split("\0")
+          .filter(Boolean);
+        if (
+          paths.some(
+            (p) =>
+              ![active, archive, "openspec/specs"].some((prefix) => p.startsWith(prefix + "/")),
+          )
+        )
+          throw Error("Archiving changed unrelated files");
+      });
+    }
+    yield* adoptionIO(async () => {
+      const ref = candidateRef(assignment.session_id);
+      const prior = await git(root, "for-each-ref", "--format=%(objectname)", ref);
+      if (prior !== offered.head) await git(root, "update-ref", ref, offered.head, "");
+    });
+    candidate = { base, head: offered.head, scope, assignment };
+    yield* records.commitOwned(current, (latest) => ({
+      ...(offered.spec && { actor_spec: offered.spec, archive_path: offered.archive }),
+      sandbox_actor: { ...latest.sandbox_actor!, candidate },
+    }));
   }
   if (
     candidate.scope !== scope ||
@@ -124,42 +190,5 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
       "SANDBOX_ADOPTION",
       "Retained candidate no longer matches approval",
     );
-  const head = candidate.head;
-  yield* validate();
-  yield* adoptionIO(async () => {
-    if (source && e.workflow_policy === "full-openspec")
-      await checkCandidatePlan(root, source.tree, head, e.openspec_change);
-    const actual = await git(root, "rev-parse", "HEAD");
-    if (actual !== head) {
-      if (actual !== base) throw Error("Unexpected local revision");
-      if (source && e.workflow_policy === "full-openspec") {
-        const desired = await git(root, "rev-parse", head + "^{tree}");
-        const index = await git(root, "write-tree");
-        const tree = await workingTree(root);
-        if (index === source.tree && tree === source.tree)
-          await git(root, "read-tree", "-m", "-u", source.tree, head);
-        else if (index !== desired || tree !== desired)
-          throw Error("Approved planning checkout changed during Apply");
-        await git(root, "update-ref", "HEAD", head, base);
-      } else {
-        if (await git(root, "status", "--porcelain=v1", "--untracked-files=all"))
-          throw Error("Unexpected edits");
-        await git(
-          root,
-          "-c",
-          "merge.autoStash=false",
-          "merge",
-          "--ff-only",
-          "--no-overwrite-ignore",
-          head,
-        );
-      }
-    }
-    if (
-      (await git(root, "rev-parse", "HEAD")) !== head ||
-      (await git(root, "status", "--porcelain=v1", "--untracked-files=all"))
-    )
-      throw Error("Worktree differs from candidate");
-  });
   return yield* validate();
 });

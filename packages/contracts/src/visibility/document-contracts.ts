@@ -1,5 +1,12 @@
 import { Schema } from "effect";
-import { Commit, Fingerprint, Timestamp, RelativePath, SafeRelativePath } from "../identities.ts";
+import {
+  SessionId,
+  Commit,
+  Fingerprint,
+  Timestamp,
+  RelativePath,
+  SafeRelativePath,
+} from "../identities.ts";
 import { FilePatchId } from "../web/resources.ts";
 import { Count } from "../primitives.ts";
 export const TaskIntentSchema = Schema.Struct({
@@ -38,11 +45,28 @@ export const PlanStepsSchema = Schema.Struct({
   ).check(Schema.isMaxLength(100)),
 });
 export const PlanningObservationSchema = Schema.Struct({
-  source: Schema.Literals(["worktree", "archive"]),
+  source: Schema.Literals(["worktree", "sandbox", "archive"]),
   commit: Schema.optional(Commit),
   limited: Schema.Boolean,
 });
+export const DiffSource = Schema.Literals([
+  "Live sandbox",
+  "Last observed",
+  "Submitted candidate",
+  "Delivered revision",
+]);
+export const DiffSessions = Schema.Struct({
+  selected: SessionId,
+  options: Schema.Array(
+    Schema.Struct({
+      id: SessionId,
+      role: Schema.Literals(["explore", "apply", "review", "research"]),
+    }),
+  ),
+});
 export const WorkDiffSchema = Schema.Struct({
+  source: Schema.optional(DiffSource),
+  sessions: Schema.optional(DiffSessions),
   base: Schema.optional(Commit),
   head: Schema.optional(Commit),
   at: Timestamp,
@@ -63,6 +87,6 @@ export const WorkDiffSchema = Schema.Struct({
   message: Schema.optional(Schema.String),
   limited: Schema.Boolean,
 });
-export const DiffScopeSchema = Schema.Literals(["all", "uncommitted"]);
+export const DiffScopeSchema = Schema.Literals(["all", "uncommitted", "session"]);
 export type DiffScope = typeof DiffScopeSchema.Type;
 export type WorkDiff = typeof WorkDiffSchema.Type;

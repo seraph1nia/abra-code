@@ -75,13 +75,12 @@ test("finishing ages advance without invalidating work and changed routing remai
             finishing: {
               consumed: 0,
               automatic_remaining: 2,
-              preflight_age_ms: at - 10,
               questions: [
                 {
                   key: ObligationKey.make("finish"),
                   owner: "user",
-                  question: "Preserve files?",
-                  choices: ["preserve"],
+                  question: "Adopt this planning baseline?",
+                  choices: ["authorize", "reject", "defer"],
                   age_ms: at - 20,
                   routing,
                 },
@@ -89,7 +88,7 @@ test("finishing ages advance without invalidating work and changed routing remai
             },
             approval: { kind: "merge", state: "recorded" },
             delivery: { kind: "branch", state: "verified" },
-            cleanup: { state: "blocked", generated_paths: [] },
+            cleanup: { state: "blocked" },
             closure: "open",
             next_action: "Inspect the remaining files",
           },

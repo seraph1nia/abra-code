@@ -12,7 +12,7 @@ import { Queries } from "../../src/workflow/queries.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { FileLocks } from "../../src/storage/lock.ts";
 import { Visibility } from "../../src/visibility/read-model.ts";
-import { fixture, applying } from "../fixtures.ts";
+import { fixture } from "../fixtures.ts";
 import { run } from "../effects.ts";
 
 const goal = (id: string) => ({
@@ -246,66 +246,4 @@ test("a suspended fleet refresh cannot delay finder pages and keeps stale totals
   assert.equal(refreshed.fleet?.total, 2);
   assert.equal(refreshed.fleet_observation.state, "current");
   assert.equal(refreshed.fleet_observation.work_revision, refreshed.work_revision);
-});
-
-test("a slow retained scan times out without starving pause or retaining its lock", async (t) => {
-  const { f, queries } = await observation(t);
-  const execution = await run(applying(f));
-  const entered = Deferred.makeUnsafe<void>();
-  const spy = vi
-    .spyOn(f.records, "projectScan", "get")
-    .mockReturnValue(Deferred.succeed(entered, undefined).pipe(Effect.andThen(Effect.never)));
-  await run(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const reader = yield* queries.observe().pipe(Effect.result, Effect.forkScoped);
-        yield* Deferred.await(entered);
-        const paused = yield* f.controller
-          .control(execution.issue_id, "pause")
-          .pipe(Effect.timeout("2 seconds"));
-        assert.equal(paused.current_phase, "interrupted");
-        assert.equal(paused.stop_status, "confirmed");
-        const result = yield* Fiber.join(reader);
-        assert.equal(result._tag, "Failure");
-        if (result._tag === "Failure") assert.equal(result.failure.code, "OBSERVATION_UNAVAILABLE");
-      }),
-    ),
-  );
-  assert.equal(f.locks.held, false);
-  spy.mockRestore();
-  await run(queries.observe());
-});
-
-test("native observations after retained capture leave pause independently available", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const execution = await run(applying(f));
-  const entered = Deferred.makeUnsafe<void>();
-  const release = Deferred.makeUnsafe<void>();
-  const session = f.runtime.session.bind(f.runtime);
-  let first = true;
-  f.runtime.session = (id) =>
-    Effect.gen(function* () {
-      if (first) {
-        first = false;
-        assert.equal(f.locks.held, false, "Native reads must be outside capture coordination");
-        yield* Deferred.succeed(entered, undefined);
-        yield* Deferred.await(release);
-      }
-      return yield* session(id);
-    });
-  await run(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const reader = yield* new Visibility(f.controller).snapshot().pipe(Effect.forkScoped);
-        yield* Deferred.await(entered);
-        const paused = yield* f.controller
-          .control(execution.issue_id, "pause")
-          .pipe(Effect.timeout("1 second"));
-        assert.equal(paused.stop_status, "confirmed");
-        yield* Deferred.succeed(release, undefined);
-        yield* Fiber.join(reader);
-      }),
-    ),
-  );
 });

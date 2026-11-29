@@ -1,3 +1,4 @@
+import { contentFingerprint } from "../sandbox/objects.ts";
 import { reviewSatisfied } from "./proposal-review-contracts.ts";
 import { type ProposalReviews } from "./proposal-reviews.ts";
 import { WorkflowError } from "../errors.ts";
@@ -141,15 +142,8 @@ export class ExecutionRecovery {
           return yield* this.c.finalization.recoverPublication(e, yield* this.project(e));
         case "cleaning":
           return yield* this.c.finalization.recoverFinalization(e, yield* this.project(e));
-        case "awaiting_merge": {
-          const p = yield* this.project(e);
-          const issue = yield* this.c.work.show(e.issue_id);
-          if (issue.status === "in_progress" && issue.assignee === e.execution_id) {
-            const admission = yield* this.c.finishing.recoverAdmission(e, p);
-            if (admission) return admission;
-          }
-          return yield* this.c.finalization.recoverFinalization(e, p);
-        }
+        case "awaiting_merge":
+          return yield* this.c.finalization.recoverFinalization(e, yield* this.project(e));
         default:
           return undefined;
       }
@@ -223,18 +217,10 @@ export class ExecutionRecovery {
       return yield* new WorkflowError("POLICY_DRIFT", "Issue workflow policy changed");
     const p = yield* this.project(e);
     if (e.current_phase === "cleaning") {
-      if (
-        e.cleanup_blocker?.generation === e.control_generation &&
-        !e.error_or_recovery_reason &&
-        (yield* Clock.currentTimeMillis) < e.cleanup_blocker.next_check_at
-      )
-        return e;
       return yield* this.c.finalization.cleanup(e, p);
     }
     yield* this.c.git.validate(p, e);
     yield* this.c.sessions.validateLocations(e);
-    if (e.current_phase === "validating_external")
-      return { action: "checkpoint", execution: e } as const;
     if (e.current_phase === "awaiting_merge") {
       const finishing = yield* this.c.finishing.prepare(e, p);
       e = finishing.execution;
@@ -256,10 +242,7 @@ export class ExecutionRecovery {
         yield* this.assertPlan(e);
       }
       if (role === "review") {
-        if (
-          e.verification_receipt?.fingerprint !==
-          (yield* this.c.git.fingerprint(e.worktree_directory!))
-        )
+        if (e.verification_receipt?.fingerprint !== (yield* contentFingerprint(this.c.git, e)))
           return yield* new WorkflowError(
             "VERIFICATION_STALE",
             "Content changed while awaiting Review capacity",

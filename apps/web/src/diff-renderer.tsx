@@ -28,7 +28,7 @@ export default function DiffRenderer({
 }) {
   const search = useSearch({ from: "__root__" });
   const navigate = useWorkspaceNavigate();
-  const routeKey = JSON.stringify([issue, search.file, search.scope]);
+  const routeKey = JSON.stringify([issue, search.file, search.scope, search.diff_session]);
   const [edit, setEdit] = useState({ routeKey, text: search.file ?? "", address: "" });
   const filter = edit.routeKey === routeKey ? edit.text : (search.file ?? "");
   const debounced = useDebouncedValue(edit, 200);
@@ -63,16 +63,78 @@ export default function DiffRenderer({
       setEdit((current) =>
         current === edit
           ? {
-              routeKey: JSON.stringify([issue, selected, search.scope]),
+              routeKey: JSON.stringify([issue, selected, search.scope, search.diff_session]),
               text: edit.text,
               address: "",
             }
           : current,
       );
     });
-  }, [edit, debounced, routeKey, exact, needle, issue, search.file, search.scope, navigate]);
+  }, [
+    edit,
+    debounced,
+    routeKey,
+    exact,
+    needle,
+    issue,
+    search.file,
+    search.scope,
+    search.diff_session,
+    navigate,
+  ]);
   return (
     <div className="space-y-3 min-w-0">
+      {diff.source && (
+        <div>
+          <span>{diff.source}</span>{" "}
+          {diff.source === "Last observed" && (
+            <time dateTime={diff.at}>{new Date(diff.at).toLocaleString()}</time>
+          )}
+          {diff.head && <code>{diff.head}</code>}
+        </div>
+      )}
+      {(diff.source === "Live sandbox" || search.scope === "session") && (
+        <label>
+          Compare{" "}
+          <NativeSelect
+            value={
+              search.scope === "session"
+                ? (diff.sessions?.selected ?? "session")
+                : (search.scope ?? "all")
+            }
+            onChange={(event) => {
+              const selected = diff.sessions?.options.find((s) => s.id === event.target.value);
+              const scope =
+                selected || event.target.value === "session"
+                  ? "session"
+                  : event.target.value === "uncommitted"
+                    ? "uncommitted"
+                    : "all";
+              void navigate({
+                search: (previous: WorkspaceSearch) => ({
+                  ...previous,
+                  scope,
+                  diff_session: selected?.id,
+                  file: undefined,
+                  resource: undefined,
+                }),
+              });
+            }}
+          >
+            <option value="all">Since issue started</option>
+            <option value="uncommitted">Uncommitted changes</option>
+            {diff.sessions ? (
+              diff.sessions.options.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.role} · {s.id}
+                </option>
+              ))
+            ) : (
+              <option value="session">Current session</option>
+            )}
+          </NativeSelect>
+        </label>
+      )}
       <Input
         type="search"
         aria-label="Search changes"
@@ -83,7 +145,10 @@ export default function DiffRenderer({
       {search.file && filter === search.file && !exact ? (
         <output>This changed file is unavailable.</output>
       ) : exact ? (
-        <RequestState query={queries.diff(issue, exact, search.scope ?? "all")} showRefresh={false}>
+        <RequestState
+          query={queries.diff(issue, exact, search.scope ?? "all", search.diff_session)}
+          showRefresh={false}
+        >
           {(selected) =>
             search.resource?.action === "open_changes" &&
             search.resource.head &&
@@ -122,7 +187,7 @@ function DiffFiles({
 }: {
   diff: Diff;
   issue: string;
-  scope: "all" | "uncommitted";
+  scope: "all" | "uncommitted" | "session";
   filter: string;
   theme: "light" | "dark";
 }) {
@@ -176,6 +241,7 @@ function DiffFiles({
               patchId={entry.patch_id}
               issue={issue}
               scope={scope}
+              session={diff.sessions?.selected}
               options={options}
             />
           ) : (
@@ -198,13 +264,15 @@ function SelectableFile({
   patchId,
   issue,
   scope,
+  session,
   options,
 }: {
   file: FileDiffMetadata;
   entry: Diff["files"][number];
   patchId: NonNullable<Diff["files"][number]["patch_id"]>;
   issue: string;
-  scope: "all" | "uncommitted";
+  scope: "all" | "uncommitted" | "session";
+  session?: NonNullable<Diff["sessions"]>["selected"];
   options: NonNullable<React.ComponentProps<typeof FileDiff>["options"]>;
 }) {
   const [range, setRange] = useState<SelectedLineRange | null>(null);
@@ -294,6 +362,7 @@ function SelectableFile({
             file: entry.path,
             patch_id: patchId,
             scope,
+            ...(scope === "session" && session && { session_id: session }),
             start,
             end,
             side,

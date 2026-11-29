@@ -1,4 +1,4 @@
-import { sha256 } from "../../digest.ts";
+import { candidateFingerprint } from "../../sandbox/objects.ts";
 import { WorkflowError } from "../../errors.ts";
 import type { IssueId, FindingId, FindingRevisionId } from "@abracode/contracts/identities";
 import {
@@ -43,12 +43,29 @@ export const feedbackPage = (
       head: e.delivered_commit,
       page,
       page_size: 20 as const,
-      external_validation: e.external_validation,
-      external_gate_digest: e.external_validation?.observation?.gate
-        ? sha256(JSON.stringify(e.external_validation.observation.gate))
-        : undefined,
-      external_history: e.external_history?.slice(page, page + 1) ?? [],
-      external_history_total: e.external_history?.length ?? 0,
+      checks: e.sandbox_checks && {
+        head: e.sandbox_checks.head,
+        actor_uid: e.sandbox_checks.actor_uid,
+        passed:
+          !!e.verification_receipt &&
+          e.sandbox_checks.head === e.sandbox_actor?.candidate?.head &&
+          e.verification_receipt.fingerprint === candidateFingerprint(e.sandbox_checks.head),
+        results: e.sandbox_checks.results.map((r) => ({
+          command: r.command,
+          exit: r.exit,
+          passed: r.exit === 0 && !r.timed_out && !r.overflow && !r.mutated,
+        })),
+      },
+      review:
+        e.review_receipt?.head && e.review_receipt.actor_uid
+          ? {
+              head: e.review_receipt.head,
+              actor_uid: e.review_receipt.actor_uid,
+              session_id: e.review_receipt.session_id,
+              passed: e.review_receipt.passed,
+              findings: e.review_receipt.findings,
+            }
+          : undefined,
       observation: f
         ? {
             head: f.head,

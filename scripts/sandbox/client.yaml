@@ -15,7 +15,7 @@ automountServiceAccountToken: false
 apiVersion: v1
 kind: Pod
 metadata:
-  name: controller-route
+  name: controller-tunnel
   namespace: abra-client
 spec:
   serviceAccountName: controller
@@ -27,9 +27,9 @@ spec:
       args:
         - |
           const net = require('node:net');
-          function forward(port, host) {
+          function forward(port, host, upstreamPort = 443) {
             net.createServer(client => {
-              const upstream = net.connect(443, host);
+              const upstream = net.connect(upstreamPort, host);
               upstream.on('error', () => client.destroy());
               client.on('error', () => upstream.destroy());
               client.on('close', () => upstream.destroy());
@@ -38,7 +38,8 @@ spec:
             }).listen(port, '127.0.0.1');
           }
           forward(8443, 'api.ate-system.svc');
-          forward(8444, 'atenet-router.ate-system.svc');
+          forward(8444, 'atenet-router.ate-system.svc', 8444);
+          forward(8445, 'atenet-router.ate-system.svc');
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -73,11 +74,11 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: [pods]
-    resourceNames: [controller-route]
+    resourceNames: [controller-tunnel]
     verbs: [get]
   - apiGroups: [""]
     resources: [pods/portforward]
-    resourceNames: [controller-route]
+    resourceNames: [controller-tunnel]
     verbs: [get, create]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

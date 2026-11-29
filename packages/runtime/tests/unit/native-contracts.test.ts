@@ -88,12 +88,12 @@ test("expected errors and defects stay distinct and phase evidence has required 
       ["Die"],
     );
   expectTypeOf<
-    typeof ProvisionedEvidenceSchema.Type.worktree_directory
+    typeof ProvisionedEvidenceSchema.Type.object_directory
   >().toEqualTypeOf<AbsolutePath>();
   expectTypeOf<typeof DeliveredEvidenceSchema.Type.delivered_commit>().toEqualTypeOf<Commit>();
   assert.throws(() =>
     Schema.decodeUnknownSync(DeliveredEvidenceSchema)({
-      worktree_directory: "/tmp/work",
+      object_directory: "/tmp/work.git",
       base_commit: "a".repeat(40),
       target_branch: "main",
     }),
@@ -172,33 +172,4 @@ test("worker inventory preserves explicit model variants and rejects missing/nat
     ),
     /does not support tools/,
   );
-});
-
-test("adapter preconditions fail in the typed channel before invoking commands", async (t) => {
-  const { fixture, planned } = await import("../fixtures.ts");
-  const { OpenSpec } = await import("../../src/openspec/adapter.ts");
-  const { Forge } = await import("../../src/git/forge.ts");
-  const { forgeFixture } = await import("../forge.ts");
-  const Id = await import("@abracode/contracts/identities");
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const e = await run(planned(f));
-  const spec = new OpenSpec(f.git.runner, f.config.commands.openspec);
-  const missing = await run(
-    Effect.exit(spec.call({ ...e, worktree_directory: undefined }, Schema.Unknown, ["status"])),
-  );
-  assert.equal(missing._tag, "Failure");
-  if (missing._tag === "Failure") assert.equal(missing.cause.reasons[0]._tag, "Fail");
-  const project = (await run(f.records.project(e.repository_id)))!;
-  const native = forgeFixture(project, () => undefined);
-  const mismatch = await run(
-    Effect.exit(
-      new Forge(native.runner, f.config.commands.forge).repo({
-        ...project,
-        remote: Id.GitRemote.make(`${project.remote}-different`),
-      }),
-    ),
-  );
-  assert.equal(mismatch._tag, "Failure");
-  if (mismatch._tag === "Failure") assert.equal(mismatch.cause.reasons[0]._tag, "Fail");
 });

@@ -61,7 +61,7 @@ export class ConfigApplication {
       this.config.repositories = fresh.repositories;
       this.config.config_digest = fresh.config_digest;
       for (const declaration of fresh.repositories) {
-        yield* this.onboarding.register(declaration, false).pipe(
+        yield* this.onboarding.register(declaration).pipe(
           Effect.catch((error) =>
             saveDeclarationOutcome(this.records, {
               id: declaration.id,

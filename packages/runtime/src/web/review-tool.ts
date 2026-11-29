@@ -1,3 +1,4 @@
+import { retainedFile } from "../git/retained-file.ts";
 import { Effect, Schema } from "effect";
 import {
   ReviewSurfaceSourceSchema,
@@ -47,13 +48,15 @@ export function nativeReviews(
               ? text
               : text.slice(0, 65400) +
                 "\n[Surface excerpt truncated; source identity selects the complete immutable revision.]",
-          ...(execution?.worktree_directory ? { root: execution.worktree_directory } : {}),
+          ...(execution && {
+            readPreview: (path: string) => retainedFile(execution, path, 2 * 1024 * 1024),
+          }),
         };
       }
       const execution = yield* controller.queries.execution(selection.issue_id);
       if (!execution)
         return yield* new CrewError("REVIEW_REFUSED", "Review source execution is unavailable");
-      const root = execution.worktree_directory;
+      const readPreview = (path: string) => retainedFile(execution, path, 2 * 1024 * 1024);
       if (selection.kind === "report") {
         const report = yield* controller.visualDocument(
           selection.issue_id,
@@ -66,7 +69,7 @@ export function nativeReviews(
               ? report.json
               : report.json.slice(0, 65400) +
                 "\n[Report excerpt truncated; source identity selects the complete immutable document.]",
-          ...(root ? { root } : {}),
+          readPreview,
         };
       }
       const text = yield* controller.queries.planDocument(execution, selection.path);
@@ -78,7 +81,7 @@ export function nativeReviews(
           "REVIEW_REFUSED",
           "Planning content or execution generation changed; publish an updated review",
         );
-      return { text, ...(root ? { root } : {}) };
+      return { text, readPreview };
     });
   const reviews = new Reviews(store, locks, source, surfaces, associations);
   const resolveSource = (session: SessionId, selection: typeof sourceQuery.Type) =>

@@ -6,7 +6,7 @@ license: MIT
 
 # Verify the actual behavior
 
-Use for relevant behavior changed by the assigned contract. Discover repository instructions, testing documentation and applicable local recipes/skills first. Use existing documented checks when no recipe exists. Absence of a recipe does not authorize setup, installation, new control files or a new approval workflow. Report a concrete missing runtime prerequisite if existing checks cannot exercise the applicable behavior.
+Use for relevant behavior changed by the assigned contract. Discover repository instructions, testing documentation and applicable local recipes/skills first. Use existing documented checks when no recipe exists. When an Apply check reports a missing tool, inspect the package manifest, lockfile and CI setup. Run the repository’s documented dependency installation in the assigned workspace when its permissions and accepted scope allow it. Retry the failing check and report its exit status. If the required tool or configuration is absent from the repository, or the sandbox cannot reach a required dependency, report the command and first specific failure through worker progress. Ask a keyed scope question with the smallest repair when a tracked change or environment change needs authorization. Keep the configured check in force while Abra obtains a decision.
 
 A useful recipe contains:
 

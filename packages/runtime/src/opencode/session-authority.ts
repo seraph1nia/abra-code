@@ -201,7 +201,9 @@ export const authorizeHybridPrincipal = (
     );
     if (
       native.agent !== call.agent ||
-      native.directory !== assignment.worktree_directory ||
+      !("issue_id" in native) ||
+      native.issue_id !== assignment.issue_id ||
+      native.directory !== "/workspace" ||
       !workerToolAllowed(role, profile, tool)
     )
       return yield* new CrewError(failure.code, failure.message);

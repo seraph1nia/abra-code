@@ -1,4 +1,3 @@
-import { sandboxRole } from "../workflow/worker-assignment.ts";
 import { Effect } from "effect";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import type { SessionId } from "@abracode/contracts/identities";
@@ -17,6 +16,22 @@ export function sandboxRuntime(
   sandbox: SandboxWorkers,
   config: Config,
 ): Runtime {
+  function central<A>(id: SessionId, operation: () => Effect.Effect<A, CrewError>) {
+    return sandbox.records
+      .workerAssignment(id)
+      .pipe(
+        Effect.flatMap((execution) =>
+          execution
+            ? Effect.fail(
+                new CrewError(
+                  "SANDBOX_IDENTITY",
+                  "Worker session has no actor route. Reconcile the assigned execution.",
+                ),
+              )
+            : operation(),
+        ),
+      );
+  }
   function routed<A>(
     id: SessionId,
     remote: (client: OpenCodeClient, route: Route) => Effect.Effect<A, CrewError>,
@@ -26,7 +41,7 @@ export function sandboxRuntime(
       .route(id)
       .pipe(
         Effect.flatMap((route) =>
-          route ? sandbox.withClient(route, (c) => remote(c, route)) : fallback(),
+          route ? sandbox.withClient(route, (c) => remote(c, route)) : central(id, fallback),
         ),
       );
   }
@@ -37,9 +52,6 @@ export function sandboxRuntime(
     requestDisposition: local.requestDisposition,
     disposition: local.disposition,
     project: local.project,
-    inventory: local.inventory,
-    createWorktree: local.createWorktree,
-    removeWorktree: local.removeWorktree,
     supervisorModel: local.supervisorModel,
     notify: local.notify,
     requestQuestion: local.requestQuestion,
@@ -47,8 +59,10 @@ export function sandboxRuntime(
     requestApproval: local.requestApproval,
     approval: local.approval,
     sandbox,
-    preflight: (e, role, prompt) =>
-      !e.setup && sandboxRole(e, role) ? sandbox.inventory(e) : local.preflight(e, role, prompt),
+    preflight: (e) =>
+      e.setup
+        ? Effect.fail(new CrewError("SANDBOX_ASSIGNMENT", "Setup has no model worker session"))
+        : sandbox.inventory(e),
     createSession: (e, role, id) =>
       routed(
         id,
@@ -83,7 +97,13 @@ export function sandboxRuntime(
               return yield* new CrewError("SESSION_LOCATION", "Unexpected actor session identity");
             return id;
           }),
-        () => local.createSession(e, role, id),
+        () =>
+          Effect.fail(
+            new CrewError(
+              "SANDBOX_ASSIGNMENT",
+              "Provision the assigned actor before creating its session",
+            ),
+          ),
       ),
     refreshPermissions: (e, role, id) =>
       routed(
@@ -100,7 +120,10 @@ export function sandboxRuntime(
               ),
             })
             .pipe(Effect.asVoid),
-        () => local.refreshPermissions(e, role, id),
+        () =>
+          Effect.fail(
+            new CrewError("SANDBOX_ASSIGNMENT", "No actor route for worker session permissions"),
+          ),
       ),
     switchAgent: (id, agent) =>
       routed(
@@ -117,7 +140,7 @@ export function sandboxRuntime(
     session: (id, prompt) =>
       sandbox.route(id).pipe(
         Effect.flatMap((route) => {
-          if (!route) return local.session(id, prompt);
+          if (!route) return central(id, () => local.session(id, prompt));
           if (route.stopped)
             return Effect.succeed({
               id,
@@ -175,7 +198,7 @@ export function sandboxRuntime(
     interrupt: (id, prompt, additional) =>
       sandbox.route(id).pipe(
         Effect.flatMap((route) => {
-          if (!route) return local.interrupt(id, prompt, additional);
+          if (!route) return central(id, () => local.interrupt(id, prompt, additional));
           if (route.stopped) return Effect.void;
           return sandbox
             .withClient(route, (c) =>

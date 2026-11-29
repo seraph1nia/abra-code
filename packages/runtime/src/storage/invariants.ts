@@ -131,40 +131,12 @@ function validateSchemaAndPolicy(
   return undefined;
 }
 
-const externalIdentityFields = [
-  "nonce",
-  "submitted_head",
-  "intent_digest",
-  "validation_generation",
-  "preflight",
-] as const;
-
 function validateRetainedHistories(
   prior: SavedManagedRecord,
   next: ManagedExecution,
 ): CrewError | undefined {
   if (prior.rounds && !hasAppendOnlyPrefix(prior.rounds, next.rounds)) {
     return new StorageError("ROUND_HISTORY", "Correction history cannot be rewritten or removed");
-  }
-  if (
-    prior.external_history &&
-    !hasAppendOnlyPrefix(prior.external_history, next.external_history)
-  ) {
-    return new StorageError(
-      "EXTERNAL_HISTORY",
-      "External run history cannot be rewritten or removed",
-    );
-  }
-  if (prior.external_validation && prior.external_validation.custody !== "returned") {
-    const nextExternal = next.external_validation;
-    for (const field of externalIdentityFields) {
-      if (!nextExternal || !jsonEqual(nextExternal[field], prior.external_validation[field])) {
-        return new StorageError(
-          "EXTERNAL_IDENTITY",
-          "Active external launch cannot be rebound or removed",
-        );
-      }
-    }
   }
   if (
     prior.feedback?.history &&

@@ -63,7 +63,7 @@ kubectl -n ate-system wait --for=condition=complete job/rustfs-bucket-init --tim
 kubectl -n ate-system rollout status deployment/ate-api-server --timeout=2m
 kubectl apply -f "$dir/worker-pool.yaml" -f "$dir/client.yaml" -f "$dir/registry.yaml" -f "$dir/deployer.yaml"
 kubectl -n abra-workers wait --for=jsonpath='{.status.readyReplicas}'=1 workerpool/lightweight --timeout=3m
-kubectl -n abra-client wait --for=condition=Ready pod/controller-route --timeout=2m
+kubectl -n abra-client wait --for=condition=Ready pod/controller-tunnel --timeout=2m
 
 if ! "$ate" get atespaces -o json | jq -e 'any(.atespaces[]?; .metadata.name == "abra-lightweight")' >/dev/null; then
   "$ate" create atespace abra-lightweight
@@ -96,7 +96,7 @@ for audience in kube api; do
   mv "$state/client/$audience.token.tmp" "$state/client/$audience.token"
 done
 for file in client.pem ca.pem; do
-  kubectl -n abra-client exec controller-route -- cat "/identity/$file" > "$state/client/$file.tmp"
+  kubectl -n abra-client exec controller-tunnel -- cat "/identity/$file" > "$state/client/$file.tmp"
   mv "$state/client/$file.tmp" "$state/client/$file"
 done
 kubectl -n ate-system rollout status statefulset/abra-registry --timeout=2m

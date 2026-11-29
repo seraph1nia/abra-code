@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Schema } from "effect";
 import {
-  WorkSnapshotSchema,
-  WorkDetailSchema,
   MessagesPageSchema,
   FeedbackPageSchema,
   WorkerInspectionSchema,
@@ -11,40 +9,6 @@ import {
   DecisionSchema,
   DeclaredWaitSchema,
 } from "@abracode/contracts/web/wire";
-import { Visibility } from "../../src/visibility/read-model.ts";
-import { fixture, planned } from "../fixtures.ts";
-import { run } from "../effects.ts";
-
-test("browser task codecs preserve native supervision, delivery, decisions and omitted evidence", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const execution = await run(planned(f));
-  const view = new Visibility(f.controller);
-  const native = await run(view.snapshot());
-  const codec = Schema.fromJsonString(WorkSnapshotSchema);
-  const snapshot = Schema.decodeSync(codec)(JSON.stringify(native));
-  const task = snapshot.work.find((item) => item.issue_id === execution.issue_id)!;
-  assert.equal(task.supervision?.primary, "human_decision");
-  assert.equal(task.outcome?.approval.state, "pending");
-  assert.equal(task.outcome?.delivery.state, "unconfirmed");
-  assert.equal(task.outcome?.cleanup.state, "not_started");
-  assert.equal(task.outcome?.closure, "open");
-  assert.equal(task.outcome?.execution_id, execution.execution_id);
-  assert.equal(task.outcome?.generation, execution.control_generation);
-  assert.equal(task.outcome?.delivery.evidence_at, undefined);
-  assert.equal(snapshot.fleet?.total, native.fleet?.total);
-  assert.equal(snapshot.at, native.at);
-  const detail = Schema.decodeSync(WorkDetailSchema)(await run(view.detail(execution.issue_id)));
-  assert.equal(detail.work.supervision?.primary, task.supervision?.primary);
-  assert.deepEqual(Schema.decodeSync(codec)(Schema.encodeSync(codec)(snapshot)), snapshot);
-  assert.throws(() => Schema.decodeSync(WorkSnapshotSchema)({ ...native, at: "yesterday" }));
-  assert.throws(() =>
-    Schema.decodeUnknownSync(WorkDetailSchema)({
-      ...detail,
-      work: { ...task, outcome: { ...task.outcome, closure: "delivered" } },
-    }),
-  );
-});
 
 test("browser communication codecs distinguish native admission from retained answers and recovery", () => {
   const record = {
@@ -167,8 +131,7 @@ test("browser review and worker codecs reject malformed consumed fields and pres
     findings: [finding],
     history: [],
     actions: [],
-    external_history: [],
-    external_history_total: 0,
+
     finding_total: 1,
     history_total: 0,
     action_total: 0,

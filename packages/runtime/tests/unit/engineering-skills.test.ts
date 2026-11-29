@@ -1,10 +1,9 @@
 import { ExpressPromptGenerator } from "@a2ui/agent";
 import { catalog } from "@abracode/contracts/web/catalog";
 import { compileWorkView } from "../../src/web/express.ts";
-import { goal as workGoal } from "../helpers/work-goal.ts";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Effect } from "effect";
 import { Skill } from "@opencode/schema/skill";
@@ -12,16 +11,14 @@ import { Agent } from "@opencode/schema/agent";
 import { Model } from "@opencode/schema/model";
 import { Provider } from "@opencode/schema/provider";
 import { type Context } from "@opencode/plugin/effect/plugin";
-import { AbsolutePath, ObligationKey } from "@abracode/contracts/identities";
+import { AbsolutePath } from "@abracode/contracts/identities";
 import { registerSkills } from "@abracode/agents/native";
 import { bundledSkills } from "@abracode/agents/bundled";
 import { platformLayer } from "../../src/platform.ts";
 import { capabilityRequirements } from "../../src/opencode/role-policy.ts";
 import { engineeringGuidance } from "@abracode/agents/engineering-skills";
 import { resolveSkills, resolveCapturedSkills } from "../../src/opencode/worker-environment.ts";
-import { assignmentDecisions, workerPrompt } from "../../src/workflow/worker-context.ts";
-import { fixture } from "../fixtures.ts";
-import { access, cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, cp, mkdtemp, rm } from "node:fs/promises";
 import { run } from "../effects.ts";
 
 const expected = {
@@ -158,66 +155,5 @@ test("new admissions select the role matrix additively and load only relevant pr
         /conditionally.*does not require every procedure/s,
       );
     } else assert.equal(engineeringGuidance(role, workflow), "");
-  }
-});
-
-test("conditional prompts and role leaves retain policy-specific assignments", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const { id } = await run(f.work.create(workGoal("engineering-prompt")));
-  const e = await run(f.controller.start(id));
-  const issue = await run(f.work.show(id));
-  const decision = {
-    key: ObligationKey.make("storage"),
-    scope: "Storage",
-    schema_version: 1 as const,
-    question: "Choose storage",
-    owner: "user" as const,
-    session_id: "controller" as const,
-    status: "answered" as const,
-    opened_at: 1,
-    answer: "SQLite",
-    generation: 2,
-  };
-  const active = {
-    ...e,
-    control_generation: 2,
-    decisions: [{ ...decision, generation: 1, answer: "Redis" }, decision],
-  };
-  const prompt = workerPrompt(active, issue, "apply");
-  assert.match(prompt, /SQLite/);
-  assert.doesNotMatch(prompt, /Redis/);
-  assert.equal(assignmentDecisions(active)[0].basis, "current_generation");
-  assert.throws(
-    () =>
-      assignmentDecisions({ ...active, decisions: [decision, { ...decision, answer: "Other" }] }),
-    /Conflicting current answers/,
-  );
-  for (const role of ["explore", "apply", "review", "research"] as const) {
-    const workflow = role === "research" ? "research-only" : "full-openspec";
-    const prompt = workerPrompt({ ...e, workflow_policy: workflow }, issue, role);
-    const leaf = await readFile(resolve(`packages/agents/assets/${role}.md`), "utf8");
-    for (const name of expected[role]) {
-      assert.ok(prompt.includes(`abra-${name}`));
-      assert.ok(leaf.includes(`abra-${name}`));
-    }
-    if (role === "explore") {
-      const procedure = await readFile(
-        resolve("packages/agents/assets/skills/openspec-execution/SKILL.md"),
-        "utf8",
-      );
-      assert.match(prompt, /abra-openspec-execution/);
-      assert.match(procedure, /Apply prerequisite closure/);
-      assert.match(procedure, /neither design nor a redundant report/);
-      assert.match(procedure, /captured plan requirement/);
-    }
-    if (role === "research") assert.ok(!prompt.includes("abra-codebase-design"));
-    else assert.match(prompt, /does not require every procedure/);
-    if (role === "apply" || role === "review") {
-      const lightweight = workerPrompt({ ...e, workflow_policy: "lightweight-fix" }, issue, role);
-      assert.match(lightweight, /Approved short scope:/);
-      assert.ok(!lightweight.includes("abra_spec apply"));
-      assert.ok(lightweight.includes("abra-verification"));
-    }
   }
 });

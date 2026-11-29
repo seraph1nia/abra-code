@@ -1,22 +1,11 @@
 import { spawn } from "node:child_process";
 import { Schema } from "effect";
 import { canonicalJson } from "@abracode/contracts/canonical-json";
-import { Commit } from "@abracode/contracts/identities";
-import { CommandArgs, Count, Positive } from "@abracode/contracts/primitives";
-import { WorkerAssignment } from "@abracode/contracts/workflow/worker-report";
+import { CommandRequest as Check } from "@abracode/contracts/workflow/worker-channel";
 import type { Plugin } from "@opencode/plugin";
 import { git } from "./sandbox-git.ts";
 import type { WorkerMailbox } from "./worker-mailbox.ts";
 
-const Check = Schema.Struct({
-  assignment: WorkerAssignment,
-  head: Commit,
-  index: Count,
-  argv: CommandArgs,
-  deadline_ms: Positive,
-  max_output_bytes: Schema.optional(Positive),
-  env: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-});
 export async function executeVerifierCommand(
   cwd: string,
   c: Pick<typeof Check.Type, "argv" | "head" | "env" | "deadline_ms" | "max_output_bytes">,

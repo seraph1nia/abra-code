@@ -8,7 +8,7 @@ import { CrewError } from "../domain.ts";
 export const approvedArtifactText = (name: string, text: string) =>
   name === "tasks.md" ? text.replace(/\[[xX ]\]/g, "[ ]") : text;
 
-/** Compare approved artifacts before a remote commit can change the controller's worktree. */
+/** Compare approved artifacts before accepting a submitted commit. */
 export async function checkCandidatePlan(
   root: string,
   before: GitTree,

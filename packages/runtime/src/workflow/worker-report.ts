@@ -31,8 +31,7 @@ export function workerProgress(
       message: "An active assignment on this issue and generation is required",
     });
     const reviewingIssue =
-      execution.configuration_snapshot?.sandbox_session_scope === "issue" &&
-      execution.active_role === "review";
+      !!execution.configuration_snapshot?.sandbox && execution.active_role === "review";
     if (
       delivery &&
       !execution.worker_evidence?.some(

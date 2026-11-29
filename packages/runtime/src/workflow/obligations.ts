@@ -30,7 +30,7 @@ import { canonicalJSON } from "../presentation/identity.ts";
 import {
   type FinishingTarget,
   type FinishingAnswer,
-  validFinishingAnswer,
+  FinishingAnswerSchema,
 } from "./finishing/contracts.ts";
 import {
   QuestionInputSchema,
@@ -43,7 +43,6 @@ import {
   collectPendingDecisions,
   openFinishingDecision,
   reconsiderFinishingDecision,
-  supersedeResidueDecisions,
 } from "./finishing/decisions.ts";
 
 export class Obligations {
@@ -52,14 +51,11 @@ export class Obligations {
     private runtime: Runtime,
     private work: WorkGraph,
     private coordination: Coordination,
-    private home: AbsolutePath,
+    _home: AbsolutePath,
     private git: Git,
     private assertActor: ApprovalActorCheck,
     private checkpoints: CheckpointEvidence,
   ) {}
-  /** Fresh absence resolves only the residue questions inspected by the owning operation. */
-  supersedeResidue = (e: Execution, keys: readonly ObligationKey[]) =>
-    supersedeResidueDecisions(this.records, e, keys);
   openFinishing = (e: Execution, target: FinishingTarget, question: string) =>
     openFinishingDecision(this.records, e, target, question);
   private assigned = Effect.fn("Obligations.assigned")(
@@ -142,14 +138,7 @@ export class Obligations {
       if (!(summary.length > 0 && summary.length <= 8192))
         return yield* new WorkflowError("PROGRESS", "Progress must contain 1–8192 characters");
       const prepared = capture
-        ? yield* captureEvidence(
-            this.records.store,
-            this.home,
-            initial,
-            session,
-            capture,
-            actorBytes,
-          )
+        ? yield* captureEvidence(this.records.store, initial, session, capture, actorBytes)
         : undefined;
       const capturedRefs: RetainedReference[] = [];
       if (references?.length) {
@@ -265,7 +254,18 @@ export class Obligations {
         if (a.kind === "dependency") {
           if (a.reference === e.issue_id)
             return yield* new WorkflowError("WAIT_REFERENCE", "Cannot wait on self");
-          yield* this.work.show(a.reference);
+          yield* this.work
+            .show(a.reference)
+            .pipe(
+              Effect.mapError((error) =>
+                error.code === "ISSUE_MISSING"
+                  ? new WorkflowError(
+                      "WAIT_REFERENCE",
+                      "A dependency wait requires an existing issue ID. Use a user wait with an open decision key for a question.",
+                    )
+                  : error,
+              ),
+            );
         }
         if (a.kind === "user") {
           if (
@@ -407,10 +407,11 @@ export class Obligations {
           if (result.status === "pending") return yield* pending();
           action = result.status === "answered" ? "answer" : "cancel";
           finishingAnswer = result.status === "answered" ? result.answer : undefined;
-          if (finishingAnswer && !validFinishingAnswer(retained.finishing_target, finishingAnswer))
-            return yield* new WorkflowError(
-              "DECISION_ANSWER",
-              "Native disposition does not match its target",
+          if (finishingAnswer)
+            finishingAnswer = yield* decode(
+              FinishingAnswerSchema,
+              finishingAnswer,
+              "Planning baseline decision",
             );
           answer = finishingAnswer ? JSON.stringify(finishingAnswer) : undefined;
         } else {
@@ -492,15 +493,9 @@ export class Obligations {
                 ),
               },
             };
-            e = { ...e, cleanup_blocker: undefined };
           }
           e = { ...e, decisions: e.decisions!.map((d) => (d === current ? next : d)) };
-          yield* this.records.saveOwned(e, [
-            "resume_after_decision",
-            "finishing",
-            "cleanup_blocker",
-            "decisions",
-          ]);
+          yield* this.records.saveOwned(e, ["resume_after_decision", "finishing", "decisions"]);
           return next;
         }),
       );

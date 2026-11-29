@@ -1,11 +1,7 @@
 import { MemoryFixture } from "./agent-memory.ts";
 import { roadExcerpt, roadQuestion } from "./memos-thoughts.ts";
 import { briefingFixtureAnswer, briefingQuestion } from "./work-briefing.ts";
-import { simplifyCalls } from "./simplify-loop.ts";
-import { planningCalls as planningWorkerCalls } from "./planning-recovery.ts";
-import { acceptanceJourney } from "./acceptance.ts";
 import { leadJourney } from "./leads.ts";
-import { parallelJourney } from "./parallel.ts";
 
 import { browserCalls, browserPage } from "./browser.ts";
 import { engineeringCalls } from "./engineering.ts";
@@ -48,8 +44,6 @@ export async function startMockProvider(
   const providerRequests: Record<string, number> = {};
   const reviewedTrees = new Set<string>();
   const leads = leadJourney();
-  const parallel = parallelJourney();
-  const acceptance = acceptanceJourney();
   const streamProof = { tool: false, text: false };
   const releaseStreamProof: { tool?: () => void; text?: () => void } = {};
   const provider = createServer(async (req, res) => {
@@ -154,8 +148,6 @@ export async function startMockProvider(
       });
     }
     providerRequests[role] = (providerRequests[role] ?? 0) + 1;
-    await acceptance.observe(role, user);
-    await parallel.observe(role, user);
     await leads.observe(role, user);
     if (
       role === "research" &&
@@ -517,7 +509,6 @@ export async function startMockProvider(
             user.includes("Approved short scope:") && !user.includes("Correction round")
               ? "Correct the scoped edge case"
               : "Specification implemented; deterministic check passes.",
-          ...acceptance.review(user),
           scope_status: "in_scope",
           ...(!user.includes("Approved short scope:")
             ? {
@@ -662,8 +653,6 @@ export async function startMockProvider(
       );
     if (role === "research" && user.includes("Use its private PR procedure"))
       calls.unshift({ name: "skill", args: { id: "abra-open-code-review-delegate" } });
-    await simplifyCalls(user, role, calls);
-    planningWorkerCalls(user, role, calls);
     calls.unshift(...browserCalls(user, role, `http://127.0.0.1:${address.port}`, messages));
     calls.unshift(...engineeringCalls(user, role, journey === "engineering"));
     if (
@@ -829,8 +818,6 @@ export async function startMockProvider(
     provider,
     address,
     controls,
-    parallel,
-    acceptance,
     leads,
     memory,
     streamProof,

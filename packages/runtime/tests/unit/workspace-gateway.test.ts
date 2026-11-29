@@ -58,7 +58,19 @@ async function registeredGateway(f: Effect.Success<typeof fixture>, workspace: W
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The native registration API exposes an unknown error channel.
     registerWebGateway(
       ctx,
-      { store: new NativeStore(ctx.storage), locks: f.locks, runtime: f.runtime },
+      {
+        store: new NativeStore(ctx.storage),
+        locks: f.locks,
+        runtime: {
+          prompt: f.runtime.prompt.bind(f.runtime),
+          promptAdmission: f.runtime.promptAdmission.bind(f.runtime),
+          client: () => Effect.die("Unexpected native read"),
+        },
+        sandbox: {
+          route: () => Effect.undefined,
+          withClient: () => Effect.die("Unexpected actor read"),
+        },
+      },
       f.controller,
       reviews,
       Effect.succeed({ agents: [] }),

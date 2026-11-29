@@ -1,4 +1,4 @@
-import { ExternalRecord } from "../validation/contracts.ts";
+import { ActorUid } from "../primitives.ts";
 import { Schema } from "effect";
 import { Commit, Count, exactParseOptions, NonEmpty, Positive } from "../primitives.ts";
 import {
@@ -6,6 +6,7 @@ import {
   FindingId,
   FindingRevisionId,
   IssueId,
+  SessionId,
   PullRequestUrl,
   ObligationKey,
 } from "../identities.ts";
@@ -205,10 +206,25 @@ export const FeedbackQuery = Schema.Struct({
   )
   .annotate(exactParseOptions);
 export const FeedbackPageSchema = Schema.Struct({
-  external_validation: Schema.optional(ExternalRecord),
-  external_gate_digest: Schema.optional(NonEmpty),
-  external_history: Schema.Array(ExternalRecord).check(Schema.isMaxLength(1)),
-  external_history_total: Count,
+  checks: Schema.optional(
+    Schema.Struct({
+      head: Commit,
+      actor_uid: ActorUid,
+      passed: Schema.Boolean,
+      results: Schema.Array(
+        Schema.Struct({ command: Schema.String, exit: Schema.Int, passed: Schema.Boolean }),
+      ),
+    }),
+  ),
+  review: Schema.optional(
+    Schema.Struct({
+      head: Commit,
+      actor_uid: ActorUid,
+      session_id: SessionId,
+      passed: Schema.Boolean,
+      findings: Schema.String,
+    }),
+  ),
   issue_id: IssueId,
   generation: Count,
   head: Schema.optional(Commit),

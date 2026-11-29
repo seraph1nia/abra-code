@@ -1,3 +1,4 @@
+import { ActorSpec } from "../openspec/contracts.ts";
 import {
   ActorUid,
   ReportReceipt,
@@ -21,7 +22,6 @@ import {
   MessageIntentsSchema,
   validMessageGenerations,
 } from "@abracode/contracts/workflow/message-contracts";
-import { ExternalRecord } from "@abracode/contracts/validation/contracts";
 import { FeedbackSchema, ProvisionalSchema } from "@abracode/contracts/workflow/feedback-contracts";
 import {
   DeliveryPolicySchema,
@@ -90,12 +90,7 @@ import {
   DeclaredWaitSchema,
   ProgressSchema,
 } from "../workflow/obligation-contracts.ts";
-import { GeneratedPathsSchema } from "@abracode/contracts/config/paths";
-import {
-  DirectoryIdentitySchema,
-  RetirementSchema,
-  CleanupBlockerSchema,
-} from "@abracode/contracts/git/retirement-contracts";
+import { RetirementSchema } from "@abracode/contracts/git/retirement-contracts";
 import { Schema } from "effect";
 import {
   PlanningSchema,
@@ -106,7 +101,7 @@ import { FinishingSchema, validFinishingGenerations } from "../workflow/finishin
 
 import { ForgeObservationSchema } from "../git/readiness-contracts.ts";
 
-import { LightweightEnvironment, VerificationSchema } from "../config/contracts.ts";
+import { SubstrateEnvironment, VerificationSchema } from "../config/contracts.ts";
 
 export { PhaseSchema } from "@abracode/contracts/primitives";
 import {
@@ -128,21 +123,18 @@ export const PolicySnapshotSchema = Schema.Struct({
   merge_method: MergeMethodSchema,
   ci_policy: CIPolicySchema,
   allow_no_checks: Schema.Boolean,
-  generated_paths: GeneratedPathsSchema,
   diagnostic_turns: Count,
   repair_rounds: Count,
 });
 const metadata = { schema_version: Schema.Literal(1), revision: Positive };
 export const ProjectRecordSchema = Schema.Struct({
-  coding_execution: Schema.optional(LightweightEnvironment),
-  lightweight_execution: Schema.optional(LightweightEnvironment),
+  coding_execution: Schema.optional(SubstrateEnvironment),
   dispatch: Schema.optional(ProjectDispatchSchema),
   declaration_digest: Schema.optional(NonEmpty),
   ...AutomationFields,
   ...QualityFields,
   diagnostic_turns: Count.check(Schema.isLessThanOrEqualTo(5)),
   repair_rounds: Count.check(Schema.isLessThanOrEqualTo(5)),
-  generated_paths: GeneratedPathsSchema,
   merge_method: MergeMethodSchema,
   ci_policy: CIPolicySchema,
   allow_no_checks: Schema.Boolean,
@@ -164,10 +156,38 @@ export const ProjectRecordSchema = Schema.Struct({
   merge_approval: Schema.Boolean,
   delivery: DeliveryPolicySchema,
 });
+export const ActorRoute = Schema.Struct({
+  location_ready: Schema.optional(Schema.Literal(true)),
+  environment: SubstrateEnvironment,
+  name: Schema.String,
+  template_uid: Schema.String,
+  retired: Schema.optional(Schema.Boolean),
+  assignment: WorkerAssignment,
+  previous: Schema.optional(WorkerAssignment),
+  source: Schema.optional(Schema.Struct({ head: Commit, tree: GitTree })),
+  completed_plan: Schema.optional(GitTree),
+  completed_head: Schema.optional(Commit),
+  stopped: Schema.optional(Schema.Literals(["completed", "interrupted", "paused"])),
+});
 const fields = {
+  setup_runtime: Schema.optional(
+    Schema.Struct({
+      session: SessionId,
+      prompt: MessageId,
+      source_ready: Schema.optional(Schema.Boolean),
+      actor: Schema.optional(
+        Schema.Struct({ name: NonEmpty, uid: ActorUid, template_uid: ActorUid }),
+      ),
+      head: Schema.optional(Commit),
+    }),
+  ),
   planning: Schema.optional(PlanningSchema),
   finishing: Schema.optional(FinishingSchema),
   configuration_snapshot: Schema.optional(ConfigurationSnapshotSchema),
+  actor_spec: Schema.optional(ActorSpec),
+  approved_plan_tree: Schema.optional(GitTree),
+  object_directory: Schema.optional(AbsolutePath),
+  paused_session_id: Schema.optional(SessionId),
   sandbox_checks: Schema.optional(
     Schema.Struct({
       head: Commit,
@@ -193,12 +213,8 @@ const fields = {
   worker_context_id: Schema.optional(MessageId),
   sandbox_actor: Schema.optional(
     Schema.Struct({
-      name: NonEmpty,
-      uid: ActorUid,
-      template_uid: Schema.optional(ActorUid),
-      template: NonEmpty,
-      generation: Count,
-      assignment: Schema.optional(WorkerAssignment),
+      current: ActorRoute,
+      earlier: Schema.Array(ActorRoute),
       candidate: Schema.optional(
         Schema.Struct({
           head: Commit,
@@ -242,9 +258,7 @@ const fields = {
     }),
   ),
   research_session_id: Schema.optional(SessionId),
-  worktree_identity: Schema.optional(DirectoryIdentitySchema),
   retirement: Schema.optional(RetirementSchema),
-  cleanup_blocker: Schema.optional(CleanupBlockerSchema),
   intent: Schema.optional(Schema.Struct({ title: NonEmpty, description: Schema.String })),
   forge_observation: Schema.optional(ForgeObservationSchema),
   ...metadata,
@@ -268,8 +282,6 @@ const fields = {
     }),
   ),
   implementation_head: Schema.optional(Commit),
-  external_validation: Schema.optional(ExternalRecord),
-  external_history: Schema.optional(Schema.Array(ExternalRecord).check(Schema.isMaxLength(6))),
   validation_setup: Schema.optional(
     Schema.Struct({
       form_id: FormId,
@@ -290,7 +302,6 @@ const fields = {
   openspec_base_change: Schema.optional(ChangeName),
   approval_receipts: Schema.Array(ApprovalSchema),
   updated_at: Timestamp,
-  worktree_directory: Schema.optional(AbsolutePath),
   base_commit: Schema.optional(Commit),
   target_branch: Schema.optional(BranchName),
   setup: Schema.optional(Schema.Literal(false)),
@@ -356,6 +367,8 @@ const fields = {
   ),
   review_receipt: Schema.optional(
     Schema.Struct({
+      actor_uid: Schema.optional(ActorUid),
+      head: Schema.optional(Commit),
       fingerprint: Fingerprint,
       passed: Schema.Boolean,
       findings: Schema.String,
@@ -391,7 +404,7 @@ type Evidence<
   P extends RecordFields["current_phase"],
   K extends keyof RecordFields = never,
 > = RecordFields & { readonly current_phase: P } & Required<Pick<RecordFields, K>>;
-type Provisioned = "worktree_directory" | "base_commit" | "target_branch";
+type Provisioned = "base_commit" | "target_branch";
 type Approved = Provisioned | "plan_fingerprint";
 type Verified = Approved | "verification_receipt" | "review_receipt";
 type PersistedExecution =
@@ -406,7 +419,7 @@ type PersistedExecution =
     >
   | Evidence<"exploring" | "planning", Provisioned>
   | Evidence<"researching", Approved | "scope">
-  | Evidence<"awaiting_plan_approval" | "applying" | "verifying" | "validating_external", Approved>
+  | Evidence<"awaiting_plan_approval" | "applying" | "verifying", Approved>
   | Evidence<"archiving", Verified>
   | Evidence<"delivering", Verified | "archived_tree">
   | Evidence<"awaiting_merge", Provisioned | "delivered_commit">
@@ -415,9 +428,9 @@ type PersistedExecution =
 function phaseEvidence(e: RecordFields): true | string {
   if (
     e.pending_issue_status === "closed" &&
-    (e.current_phase !== "cleaning" || e.retirement?.native !== "confirmed")
+    (e.current_phase !== "cleaning" || e.retirement?.actors !== "confirmed")
   )
-    return "Closing the issue requires confirmed worktree retirement during cleaning";
+    return "Closing the issue requires confirmed actor retirement during cleaning";
   if (e.pending_issue_status === "blocked" && !["blocked", "failed"].includes(e.current_phase))
     return "Blocking the issue requires a stopped execution";
   if (
@@ -427,12 +440,12 @@ function phaseEvidence(e: RecordFields): true | string {
     )
   )
     return "Resuming the issue requires an active execution phase";
-  const provisioned = !!(e.worktree_directory && e.base_commit && e.target_branch);
+  const provisioned = !!(e.object_directory && e.base_commit && e.target_branch);
   const approved = provisioned && !!e.plan_fingerprint;
   switch (e.current_phase) {
     case "exploring":
     case "planning":
-      if (!provisioned) return "Planning requires a provisioned worktree";
+      if (!provisioned) return "Planning requires a retained object repository";
       break;
     case "researching":
       if (e.workflow_policy !== "research-only" || !approved || !e.scope)
@@ -441,9 +454,8 @@ function phaseEvidence(e: RecordFields): true | string {
     case "awaiting_plan_approval":
     case "applying":
     case "verifying":
-    case "validating_external":
       if (!approved)
-        return "Phase requires worktree_directory, base_commit, target_branch and plan_fingerprint";
+        return "Phase requires object_directory, base_commit, target_branch and plan_fingerprint";
       break;
     case "archiving":
     case "delivering":
@@ -464,7 +476,7 @@ function phaseEvidence(e: RecordFields): true | string {
         !provisioned ||
         (e.workflow_policy !== "research-only" && !(e.delivered_commit && e.delivery_receipt))
       )
-        return "Completion requires a provisioned worktree, delivered_commit and delivery_receipt";
+        return "Completion requires a retained object repository, delivered_commit and delivery_receipt";
       break;
   }
   if (e.setup) return "Use the setup record contract";
@@ -530,7 +542,7 @@ export const SetupRecordSchema = Schema.Struct({
       e.current_phase === "queued" &&
       (!e.supervisor_session_id ||
         e.base_commit ||
-        e.worktree_directory ||
+        e.object_directory ||
         e.operation ||
         e.capacity_reservation ||
         e.active_role)
@@ -540,7 +552,7 @@ export const SetupRecordSchema = Schema.Struct({
       return "Setup preservation receipt is missing";
     if (["awaiting_merge", "cleaning"].includes(e.current_phase))
       return (
-        !!(e.base_commit && e.worktree_directory && e.delivered_commit) ||
+        !!(e.base_commit && e.object_directory && e.delivered_commit) ||
         "Setup delivery identity is missing"
       );
     return true;

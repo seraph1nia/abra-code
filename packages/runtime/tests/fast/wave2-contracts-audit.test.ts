@@ -101,7 +101,6 @@ test("createConfiguredExecution returns failing Effect on policy rejection witho
     merge_method: "squash",
     ci_policy: "all-reported",
     allow_no_checks: true,
-    generated_paths: [],
     diagnostic_turns: 3,
     repair_rounds: 2,
   };

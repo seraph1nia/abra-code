@@ -30,7 +30,7 @@ test("registered memory tools bind all worker roles, captured policy, actual use
     prompt = Id.MessageId.make("msg_assignment"),
     message = Id.MessageId.make("msg_tool");
   const repo = Id.RepositoryId.make("frontend"),
-    directory = Id.AbsolutePath.make("/assigned");
+    issue = Id.IssueId.make("fixture-worker");
   const ref = {
     scope: { kind: "repository" as const, repository_id: repo },
     path: "note.md",
@@ -94,7 +94,8 @@ test("registered memory tools bind all worker roles, captured policy, actual use
       sessionIdentity: () =>
         Effect.succeed({
           agent,
-          directory: current ? directory : f.config.home,
+          directory: current ? "/workspace" : f.config.home,
+          ...(current ? { issue_id: issue } : {}),
           metadata: { abracode_supervisor_home: f.config.home },
         }),
     },
@@ -161,6 +162,7 @@ test("registered memory tools bind all worker roles, captured policy, actual use
     assert.ok(!workerToolAllowed(role, profile, "abra_memory_publish"));
     agent = Agent.ID.make(profile.id);
     const e = {
+      issue_id: issue,
       active_role: role,
       current_phase: phase,
       [role + "_session_id"]: session,
@@ -168,7 +170,6 @@ test("registered memory tools bind all worker roles, captured policy, actual use
       prompt_id: prompt,
       worker_context_id: prompt,
       repository_id: repo,
-      worktree_directory: directory,
       configuration_snapshot: { memory_reads: true },
     };
     current = e;

@@ -4,7 +4,9 @@ AbraCode is a local coding orchestrator powered by **OpenCode 2.3.0** and **Open
 
 OpenSpec workflows use one shared skill tree; see [instruction ownership and refresh behavior](docs/openspec.md).
 
-Each issue has one owned worktree. SQLite owns the work graph, OpenSpec owns planning artifacts and implementation tasks, and OpenCode owns persistent sessions and worktree inventory. Work and decisions survive service restart.
+Each issue gets a Substrate workspace actor with one checkout at `/workspace` and one OpenCode server. Explore and Apply use separate sessions on that server. Independent checks and Review each start on a fresh actor at the submitted commit. Abra retains Git objects, approvals and delivery receipts on the controller. The central Abra session survives suspension and retirement of task actors.
+
+Configure the repository’s pinned worker template and authenticated Substrate gateway before starting an issue. The Diff tab shows live workspace edits, the last observation while paused, the submitted candidate during review and the delivered revision after publication. [Substrate setup and acceptance](docs/verification/sandbox-lightweight.md) · [Reset disposable task state](docs/verification/actor-work-reset.md)
 
 ## Requirements
 
@@ -17,7 +19,6 @@ AbraCode targets **Linux and macOS**. The tested environment is Linux x86-64 wit
 | GitHub PR delivery            | GitHub CLI (`gh`, tested 2.102.0), `gh auth login`, repository/PR permissions; CI/review permissions as applicable                          |
 | Browser assignments           | Chrome for Testing via `mise run setup`, or explicit browser setup; Linux browser libraries                                                 |
 | Managed project checks        | That project's own languages, package managers and verification tools                                                                       |
-| Optional external validation  | Separately installed/configured no-mistakes v1.84.0; native validation is the default                                                       |
 
 `fs-ext` builds during dependency installation through `node-gyp`. Install Python and a C/C++ toolchain (`make` and a compiler on Linux; Xcode Command Line Tools on macOS). Node callers lock directly; the embedded OpenCode runtime uses a scoped Node holder for native-addon compatibility. No `flock` executable is required. After changing Node versions, reinstall or rebuild `fs-ext` for the new native ABI.
 
@@ -87,12 +88,12 @@ repositories: []
 
 Overrides are complete selections. The five override keys are `supervisor`, `explore`, `apply`, `review` and `research`; Supervisor is **Abra**. A variant is the selected model's native reasoning-effort option, not a universal setting. Omit it for that model's default. Models and variants are validated against native inventory before work; there is no silent provider/model fallback.
 
-| Path                                                                 | Ownership                                                                                             |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `abracode.example.yaml`, `abracode.schema.json`, skills and defaults | Tracked application assets                                                                            |
-| `abracode.yaml`                                                      | Ignored personal models, repository declarations and policies                                         |
-| `.abracode/`                                                         | Ignored database, service registration, generated host config, clones, worktrees and scratch evidence |
-| Native provider auth storage / environment                           | Credentials                                                                                           |
+| Path                                                                 | Ownership                                                                                                                   |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `abracode.example.yaml`, `abracode.schema.json`, skills and defaults | Tracked application assets                                                                                                  |
+| `abracode.yaml`                                                      | Ignored personal models, repository declarations and policies                                                               |
+| `.abracode/`                                                         | Ignored database, service registration, generated host config, repository caches, retained Git objects and scratch evidence |
+| Native provider auth storage / environment                           | Credentials                                                                                                                 |
 
 `ABRACODE_HOME` selects the installation root; `ABRACODE_CONFIG` selects another personal YAML path. Protect alternate personal files yourself. `pnpm config:validate` and `pnpm config:show` (also `--json`) work offline without creating state, starting services or calling a provider. `pnpm doctor` inspects the environment separately; an unverified capability is not proof of readiness.
 
@@ -112,14 +113,14 @@ Then ask for a goal. Abra can record several related tasks together, preserve th
 
 Full OpenSpec work follows Explore, plan approval, Apply, verification, independent Review, OpenSpec archive and controller-owned delivery. Required CI/review and a bound human merge form precede merge and safe retirement. Worker completion messages do not replace those gates.
 
-| Role                 | Responsibility                                                        | Boundary                                                |
-| -------------------- | --------------------------------------------------------------------- | ------------------------------------------------------- |
-| **Supervisor: Abra** | Discuss goals, manage work, present questions and checkpoint forms    | No direct implementation or development shell           |
-| **Explore**          | Investigate and prepare the assigned OpenSpec change                  | Edits only that planning change                         |
-| **Apply**            | Implement accepted work and use project tooling                       | Writes only in the owned worktree under its role policy |
-| **Review**           | Independently assess implementation and report findings               | Read-only repository scope                              |
-| **Research**         | Investigate a question and submit a retained report                   | Read-only repository scope; no code-delivery PR         |
-| **Controller**       | Enforce ownership, capacity, approvals, checks, delivery and recovery | Deterministic code; no model selection                  |
+| Role                 | Responsibility                                                        | Boundary                                             |
+| -------------------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Supervisor: Abra** | Discuss goals, manage work, present questions and checkpoint forms    | No direct implementation or development shell        |
+| **Explore**          | Investigate and prepare the assigned OpenSpec change                  | Edits only that planning change                      |
+| **Apply**            | Implement accepted work and use project tooling                       | Edits the issue actor checkout under its role policy |
+| **Review**           | Independently assess implementation and report findings               | Read-only repository scope                           |
+| **Research**         | Investigate a question and submit a retained report                   | Read-only repository scope; no code-delivery PR      |
+| **Controller**       | Enforce ownership, capacity, approvals, checks, delivery and recovery | Deterministic code; no model selection               |
 
 Workers operate behind Abra. Inspect their activity, model, recent evidence and reports in **Workers**; they have no conversational entry point in AbraCode. Managed worker prompts require a matching retained controller intent. Ask questions and give instructions through Abra; required approvals still use native human forms.
 
@@ -172,7 +173,7 @@ request before retrying. Use the runbooks for
 [model availability](docs/configuration.md#model-selection-and-authentication),
 [pending approvals](docs/operations.md#reading-approval-and-finish-outcomes),
 [report builds](docs/operations.md#portable-visual-reports) and
-[blocked worktree retirement](docs/recovery.md#interrupted-retirement).
+[actor lifecycle and recovery](docs/verification/sandbox-lightweight.md).
 
 ## Updates and fresh-install boundary
 

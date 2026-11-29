@@ -22,7 +22,6 @@ export const assertFreshPaths = (config: Config) =>
     for (const selected of [
       config.work_database,
       config.repository_root,
-      config.worktree_root,
       ...Object.values(runtimePaths(config.home)),
     ]) {
       let ancestor = selected;

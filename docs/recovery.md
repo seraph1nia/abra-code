@@ -72,24 +72,22 @@ Do not resolve either conflict by restoring a stale record or dropping history.
 
 ## Crash windows
 
-| Checkpoint                      | Reconciliation                                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Issue creation response lost    | Reuse creation input/request_id; transactionally return the original issue, or create it if the earlier transaction rolled back |
-| Claim response lost             | Re-read issue assignee/status using the unique execution actor; claim only genuinely ready, unassigned work                     |
-| Remote clone interrupted        | Adopt only a completed clone matching its saved intent; retain ambiguous partial directories for repair                         |
-| Fetched base recorded           | Reuse the saved SHA and target; its Git base ref retains it across force-pushes and garbage collection                          |
-| Worktree response lost          | Match exactly one native inventory entry with the execution name; unexpected orphan/collision requires repair                   |
-| Branch provisioning interrupted | Require native detached HEAD at the recorded base before creating the issue branch                                              |
-| Session response lost           | Retry the stored native session ID; native creation returns the existing session                                                |
-| Prompt admission interrupted    | Re-submit the stored message ID; native durable inbox de-duplicates admission                                                   |
-| Worker stopped                  | Inspect native busy/outcome and location; succeeded still needs actual OpenSpec/test/review gates                               |
-| Pending form lost               | Recreate the recorded native form; a lost, unpersisted answer requires fresh human authorization                                |
-| Archive response lost           | Identify one archive and no active change, then validate canonical specs                                                        |
-| Commit/push response lost       | Inspect the archived tree/current commit and exact remote branch; push only if it differs                                       |
-| PR response lost                | Query all matching head/base PRs before considering creation; more than one is ambiguous                                        |
-| Merge response lost             | Inspect PR and fetch the target; require intended head and merge evidence/ancestry                                              |
-| Worktree removal response lost  | Confirm exact owned path is absent; the issue may then be closed                                                                |
-| Issue closure response lost     | Re-read closed status, then persist completed                                                                                   |
+| Checkpoint                     | Reconciliation                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Issue creation response lost   | Reuse creation input/request_id; transactionally return the original issue, or create it if the earlier transaction rolled back |
+| Claim response lost            | Re-read issue assignee/status using the unique execution actor; claim only genuinely ready, unassigned work                     |
+| Remote clone interrupted       | Adopt only a completed clone matching its saved intent; retain ambiguous partial directories for repair                         |
+| Fetched base recorded          | Reuse the saved SHA and target; its Git base ref retains it across force-pushes and garbage collection                          |
+| Actor provisioning interrupted | Reconcile the execution-scoped Substrate actor name and template, verifying the retained UID before reuse.                      |
+| Session response lost          | Retry the stored native session ID; native creation returns the existing session                                                |
+| Prompt admission interrupted   | Read the retained session inbox and context to reconcile its recorded prompt ID.                                                |
+| Worker stopped                 | Inspect native busy/outcome and location; succeeded still needs actual OpenSpec/test/review gates                               |
+| Pending form lost              | Recreate the recorded native form; a lost, unpersisted answer requires fresh human authorization                                |
+| Archive response lost          | Identify one archive and no active change, then validate canonical specs                                                        |
+| Commit/push response lost      | Inspect the archived tree/current commit and exact remote branch; push only if it differs                                       |
+| PR response lost               | Query all matching head/base PRs before considering creation; more than one is ambiguous                                        |
+| Merge response lost            | Inspect PR and fetch the target; require intended head and merge evidence/ancestry                                              |
+| Issue closure response lost    | Re-read closed status, then persist completed                                                                                   |
 
 The plugin stores orchestration metadata in native storage; there is no standalone JSON execution database to edit. `recovery_required` retains the prior checkpoint and evidence. Safe resume is attempted only after reconciliation explains that checkpoint. Never use force flags, guess a session ID, steal another actor's claim, or blindly repeat PR/merge/deletion operations.
 
@@ -97,15 +95,7 @@ Worker admission recovery belongs to `WorkerSessions`. An uncertain session crea
 
 ## Ambiguous or drifted resources
 
-`GIT_IDENTITY`, `WORKTREE_IDENTITY`, `WORKTREE_BRANCH`, `SESSION_LOCATION`, `WORK_DRIFT`, or `POLICY_DRIFT` means the recorded relationship no longer matches an authority. Restore the intended repository/branch/session/association, or inspect preserved work manually and resolve it explicitly. An externally closed issue with incomplete delivery is not treated as completed. A reopened completed issue needs a new work item in this MVP.
-
-If native worktree creation partially registered a directory, use the native worktree `refresh` operation with the registered project ID, inspect inventory and Git identity, then reconcile. A directory whose ownership remains unclear must not be adopted/deleted automatically.
-
-If archive moved files but strict canonical validation failed, correct canonical specs in the retained worktree, review the repair, then retry from archiving. If the approved plan changed, use `replan` before archival. A changed archived/delivered tree is blocked rather than committed without review.
-
-After verified preservation, ordinary untracked/ignored files keep the execution in `cleaning`. Inspect `abra_work_status.result.outcome.cleanup` for the owned worktree, captured generated paths and blocker evidence: path samples are worktree-relative data with category, file/directory kind, observation time and explicit truncation. Directory samples represent their contents collectively; a truncated sample is not an exhaustive inventory. Inventory diagnostics do not read file contents; eligible file inclusion choices additionally hash exact regular files to bind the native answer. The controller presents a mandatory exact-action form in the retained Abra session. Select an inspected generated directory for execution-specific disposal, include exact hash-bound regular files through revalidation before merge, preserve selected items outside the worktree and wait for fresh absence inspection, or defer. After merge, inclusion requires a separately authorized follow-on. A matching answer triggers ordinary reconciliation without another finish call. Filenames and ignore rules never grant deletion permission. Tracked drift, invalid ownership, failed inspection and uncertain native removal remain failures.
-
-Unchanged cleanup blockers recheck after 30 seconds with exponential backoff capped at five minutes. Explicit finish inspects immediately; pause suppresses automatic work. A stable blocker creates one deduplicated native finishing question independently of diagnostic budget, and fresh resolved cleanup supersedes only matching residue obligations. A fresh answer bypasses obsolete cleanup backoff. Retry revalidates preservation, quiescence and owned resource identity without another merge or fresh approval for unchanged content. Native retirement uses `force:false`; closure follows confirmed retirement. Changing project `generated_paths` does not broaden this execution's captured authority. If removal succeeded but the work database is temporarily unavailable, leave the execution in cleaning and retry closure. Legacy `recovery_required` records are not automatically resumed from their error text; inspect and use the existing explicit recovery route.
+Inspect the execution ID, assigned actor UID and OpenCode session in work status. For an unavailable actor, restore the authenticated Substrate route and its pinned template, then reconcile the recorded assignment. For a candidate mismatch, compare the retained candidate, check and Review heads before authorizing repair. OpenSpec archive validation occurs in the actor before candidate submission.
 
 ## Worker diagnostics
 
@@ -178,13 +168,13 @@ Capacity waits preserve the intended worker role and any matching check receipt.
 
 Inspect `execution.forge_observation` for the observed head, effective CI policy, confirmed required contexts/app IDs, check buckets, advisory diagnostics and bounded summaries. Waiting reports the check/review/policy owner and recheck time. A changed PR URL/head/target is a recovery conflict, not new merge authorization. Unsupported required-workflow identity or queue policy stays waiting; obtain an explicit supported policy rather than forcing a merge.
 
-After an uncertain merge response, reconcile the same recorded PR before retrying. Preservation receipts retain the original source commit, expected target, PR identity, configured method and forge-reported result commit. Cleanup revalidates preservation while the owned worktree still exists and requires that result on a freshly fetched target. Merge commits additionally retain original source ancestry; squash/rebase use the exact authoritative PR/source/result relationship. Similar patches and premerge test commits are insufficient. Deleted source refs do not invalidate proven target preservation; rewritten-away target results prevent retirement.
+After an uncertain merge response, reconcile the same recorded PR before retrying. Preservation receipts retain the original source commit, expected target, PR identity, configured method and forge-reported result commit. Cleanup revalidates preservation against the retained Git objects and requires that result on a freshly fetched target. Merge commits additionally retain original source ancestry; squash/rebase use the exact authoritative PR/source/result relationship. Similar patches and premerge test commits are insufficient. Deleted source refs do not invalidate proven target preservation; rewritten-away target results prevent retirement.
 
 PR summaries use `abracode:summary` markers. Updates retain user text outside the owned section. Missing, duplicated or partial markers require inspection; the controller refuses to replace an unknown body. Retries rediscover the same exact PR and remote head before creating or pushing anything else.
 
 ## Interrupted retirement
 
-Retirement retains the owned directory's canonical path, device, inode and birth time, each authorized generated-directory removal, and native removal submission/confirmation. A replacement directory at an old path is a conflict, even when the pathname matches. Restore ownership evidence and inspect it; do not clear identity or progress to force cleanup. Missing paths are accepted only for ENOENT/ENOTDIR, and native inventory must also confirm absence before closing the original claim. A lost removal response reconciles absence without another destructive submission. Session and delivery history remain retained.
+Substrate identifies each retiring actor and its assignment template by UID. The controller checks preservation, retires those resources and records confirmation before closing the graph issue. Restore the authenticated connection and reconcile after a lost response. A reused resource name with a different UID requires inspection.
 
 Questions and declared waits are versioned records within the execution. Use matching `key` and `generation`; unrelated progress cannot replace them. Inspect the retained owner and clearing condition. A user form is in-memory upstream, so a lost unpersisted reply must be entered again on its reconstituted form. `abra_work_decision` and `abra_work_wait_disposition` retain answers/dispositions; they never authorize plan/merge, release claims or delete resources.
 
@@ -194,17 +184,13 @@ Correction rounds are append-only and consume the original execution's finite re
 
 Scope revision refuses paused work until an explicit resume. Revising an unfinished research contract retains its previous published report receipt/files in report_history, requires the new scope approval, and uses a new report ID. A completed research outcome remains immutable.
 
-## Retained PR actions and external custody
+## Retained PR actions
 
 For a delivered GitHub PR, inspect `abra_work_feedback_status` before retrying work. Known failed-check/review delivery blocks continue due observation; when authoritative blocking sources clear, reconciliation resumes eligibility without a manual retry. Same-head ordinary readiness waits retain existing authorization. Changed heads, incomplete source reads, unresolved scope decisions and unfinished outward actions block guarded merge.
 
 A prepared outward action has not yet been sent. A running or uncertain receipt may already have changed GitHub. Reissue `abra_work_pr_action` with the retained `action_id`, current generation/head and original kind to reconcile its original identity, including when its failure finding has disappeared; do not create another request or manually replay an API call. Ready state, pending/submitted reviews, exact authenticated reply content/marker, thread state and run-attempt progression provide separate confirmation. Removed or edited reply markers leave the result uncertain and require inspection. Rerun reconciliation never repeats the POST merely because its response was lost. Reserved retry slots persist across new heads and restarts.
 
 Early drafts retain provisional publication evidence separately from final delivery. Retry the owned verification/delivery checkpoint to inspect and reuse the existing PR. A draft, its pending-gates body, or an uncertain ready transition cannot authorize closure, preservation or retirement. Managed-summary marker ambiguity remains a recovery error; preserve user text.
-
-For no-mistakes, retain the original launch nonce, generation, submitted head, intent digest and run ID. A lost launch response reuses proof-mode admission. A lost gate response is inspected against the exact current run and gate; the next gate must never receive the previous answer. Unknown protocols/outcomes, truncated substantive gates, extra skips/overrides and unavailable daemon evidence remain explicit blockers.
-
-While external custody is reserved, active or uncertain, do not launch Apply/correction, publish, revise scope or delete the worktree. Pause suppresses new controller answers but retains external ownership. Resume reconnects to the same run. Use the exact bound abort/adopt control to confirm termination and obtain the engine's offered guarded custody return. AbraCode accepts only its supported exact sync/recover/adopt commands and refuses substituted `--keep-local` recovery. Preserve missing/divergent pipeline commits for manual reconciliation; never reset, stash, rewrite gate records or restart a shared daemon as a shortcut. Returned content still needs fresh native verification and independent Review.
 
 ## PR action preparation and submission
 
@@ -302,15 +288,7 @@ after worktree retirement and are evidence only when forwarded.
 
 ## Finishing existing work
 
-Before requesting merge approval and immediately before submitting merge, the controller checks the exact local/remote publication, native quiescence and read-only cleanup safety. Existing late edits need attributable worker evidence or a native exact-content adoption receipt. They consume one of two automatic synchronization attempts and pass current checks and independent Review; archived full-spec work gets a revision plan with the configured fresh planning approval. This is revalidation of present edits, not permission to code. Head changes, restart and repeated polling do not replenish the allowance. An additional-attempt form authorizes one specified input once. Fresh commits require fresh merge approval and forge readiness.
-
-For example, `abra_work_decision({issue_id, key, generation, action:"collect"})` observes/recreates the current native form. Select **generated** and exact `generated_paths` in that form to authorize only those inspected directories for this execution. Their identities and worktree must still match; regeneration within the same directory is allowed, replacement and new siblings are not. **include** binds selected file hashes and stages only those files; **preserve** requires moving items outside the worktree and fresh absence evidence. **defer** is quiet. `action:"reconsider"` reopens only the current resolved finishing decision with a new form and retained history. Generic `answer` text grants no finishing authority. Workers, including historical workers, cannot authorize these forms.
-
-Mandatory form routing retains its session/form/target before native submission, retries with bounded backoff and exposes undelivered failures. Restore a missing retained Abra session; do not create a replacement worker conversation. Native forms are in-memory: after service restart a missing pending form uses the same ID; an answer lost before receipt persistence needs fresh authorization. Optional diagnostic exhaustion does not suppress form delivery. A superseded stall is historical evidence, not a reason to block an otherwise resolved cleanup question.
-
-Typed synchronization recovery adopts a lost push response only when retained intended commit/tree, verification/Review and exact remote PR/head/target agree. It does not infer success from an error string or push to a merged PR. A verified already-merged source proceeds to cleanup; unpublished late edits get a retained follow-on decision. Legacy unsafe records remain subject to explicit recovery. Pauses and external custody suppress automatic finishing throughout.
-
-Removal journals are committed before disposal and native retirement. Confirmed absence reconciles a lost response. A `removing` directory or `requested` native worktree still present is uncertain and is never automatically removed again; inspect/reconcile the original request. Replacements remain unsafe. Native retirement uses `force:false`; graph closure follows confirmed filesystem and native-inventory absence and the original claim check. A lost closure response is reconciled from actual graph status. Completion notification has a retained message ID and bounded retries; notification failure cannot undo closure or duplicate disposal.
+A delivered issue retains its reviewed candidate, the verified Git revision, the remote branch and the PR identity. Inspect the exact PR head after an uncertain publication. Merge has its own authorization. An authorized correction produces a new candidate and requires new check and Review receipts. Actor retirement follows confirmed preservation. Read the retained Diff, Review and check evidence after retirement.
 
 Recovery implementation is owned by `ExecutionRecovery`, assembled with admission,
 worker, approval, finishing and publication services in the application entry

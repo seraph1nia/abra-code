@@ -1,3 +1,6 @@
+import { WorkerHistoryPageSchema } from "@abracode/contracts/web/worker-history";
+import { transcriptKey, workerHistoryPage } from "./worker-history.ts";
+import type { SandboxWorkers } from "../sandbox/workers.ts";
 import { assertSupervisor } from "../opencode/session-authority.ts";
 import { searchPublications } from "../presentation/associations.ts";
 import { selectedFollowups, selectionReceiptKey } from "../workflow/messaging/selected-requests.ts";
@@ -186,7 +189,8 @@ export function registerWebGateway(
   services: {
     store: NativeStore;
     locks: Locks;
-    runtime: Pick<NativeRuntime, "prompt" | "promptAdmission">;
+    runtime: Pick<NativeRuntime, "prompt" | "promptAdmission" | "client">;
+    sandbox: Pick<SandboxWorkers, "route" | "withClient">;
   },
   controller: Controller,
   reviews: Reviews,
@@ -194,6 +198,7 @@ export function registerWebGateway(
   provide: <A, E>(effect: Effect.Effect<A, E>) => Effect.Effect<A, E>,
 ) {
   const { store, locks, runtime } = services;
+  const workerCursors = new Set<string>();
   const surfacePublications = reviews.surfaces;
   let surfaceDiagnostics: { surface_id: string; unavailable: string }[] = [];
   const admissions = new WebAdmissions(
@@ -297,6 +302,53 @@ export function registerWebGateway(
         controller.memory.publish(input),
       ),
       memoryEnabled: sessionHandler(() => Effect.succeed(controller.memory.enabled)),
+      workerHistory: sessionHandler(({ query }) =>
+        Effect.gen(function* () {
+          const { issue_id, session_id, cursor } = query;
+          yield* resolveOwnedResource(controller.queries, {
+            action: "open_session",
+            issue_id,
+            session_id,
+          });
+          const key = (value: string) => JSON.stringify([issue_id, session_id, value]);
+          if (cursor && !workerCursors.has(key(cursor)))
+            return yield* new CrewError(
+              "WEB_CURSOR",
+              "Transcript cursor was not issued for this owned worker session; refresh first",
+            );
+          const route = yield* services.sandbox.route(session_id);
+          if (
+            route &&
+            (route.assignment.issue_id !== issue_id || route.assignment.session_id !== session_id)
+          )
+            return yield* new CrewError(
+              "INVALID_SELECTION",
+              "The task does not own this worker session",
+            );
+          if (route?.stopped) {
+            const retained = yield* store.get(transcriptKey(session_id));
+            if (!retained)
+              return {
+                session_id,
+                observed_at: yield* timestamp,
+                messages: [],
+                source: "unavailable" as const,
+              };
+            return yield* decode(WorkerHistoryPageSchema, retained, "Retained worker transcript");
+          }
+          const page = route
+            ? yield* services.sandbox.withClient(route, (client) =>
+                workerHistoryPage(client, query),
+              )
+            : yield* workerHistoryPage(yield* runtime.client(), query);
+          if (page.older) {
+            workerCursors.add(key(page.older));
+            if (workerCursors.size > 500)
+              workerCursors.delete(workerCursors.values().next().value!);
+          }
+          return page;
+        }),
+      ),
       workerInventory: sessionHandler(() => controller.queries.workerInventory()),
       agents: sessionHandler(() => agents),
       reviewReceipt: sessionHandler(({ session_id, ...selection }) =>

@@ -231,7 +231,7 @@ export function discoverEvidence(
                 });
               }
           }
-          if (wanted("plan") && (e.worktree_directory || e.archive_path)) {
+          if (wanted("plan") && (e.approved_plan_tree || e.archive_path)) {
             const docs = yield* reads.planDocuments(e).pipe(Effect.result);
             if (docs._tag === "Failure" || docs.success.observation.limited)
               coverage.add("Planning document coverage is limited for " + issue_id);

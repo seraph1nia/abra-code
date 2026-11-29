@@ -1,9 +1,11 @@
+import { ReportInputSchema } from "./report-metadata.ts";
+import { DiagramVerifyInputSchema } from "../presentation/diagrams.ts";
 import { ReviewReportSchema } from "./review-contracts.ts";
 import { ChangeName, RelativePath } from "../identities.ts";
 import { Agent } from "@opencode/schema/agent";
 import { Schema } from "effect";
 import { ContentHash, ExecutionId, IssueId, MessageId, SessionId } from "../identities.ts";
-import { Count, NonEmpty } from "../primitives.ts";
+import { ActorUid, Count, NonEmpty } from "../primitives.ts";
 import {
   CaptureInputSchema,
   EvidenceQuerySchema,
@@ -25,6 +27,14 @@ const progress = Schema.Union([
 ]);
 
 export const workerReports = {
+  research_report: {
+    input: ReportInputSchema,
+    description: "Submit the assigned research report with its scope and cited evidence.",
+  },
+  mermaid_verify: {
+    input: DiagramVerifyInputSchema,
+    description: "Validate bounded literal Mermaid diagrams.",
+  },
   review_report: {
     input: ReviewReportSchema,
     description: "Submit your independent assessment of the verified candidate.",
@@ -54,10 +64,10 @@ export const workerReports = {
       "Acknowledge or answer a controller request, or submit keyed findings for Abra to route. Findings grant no authority.",
   },
 } as const;
-export const ActorUid = Schema.String.check(Schema.isUUID());
+export { ActorUid } from "../primitives.ts";
 export const WorkerAssignment = Schema.Struct({
   actor_uid: ActorUid,
-  role: Schema.optionalKey(Schema.Literals(["apply", "explore", "review"])),
+  role: Schema.optionalKey(Schema.Literals(["apply", "explore", "review", "research"])),
   change: Schema.optionalKey(ChangeName),
   execution_id: ExecutionId,
   issue_id: IssueId,
@@ -73,6 +83,12 @@ const call = {
   agent: Agent.ID,
 };
 export const WorkerReport = Schema.Union([
+  Schema.Struct({ ...call, tool: Schema.Literal("research_report"), input: ReportInputSchema }),
+  Schema.Struct({
+    ...call,
+    tool: Schema.Literal("mermaid_verify"),
+    input: DiagramVerifyInputSchema,
+  }),
   Schema.Struct({
     ...call,
     tool: Schema.Literal("review_report"),

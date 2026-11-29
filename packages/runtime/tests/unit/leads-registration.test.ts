@@ -248,21 +248,3 @@ test("disable confirms native stop before revision/model/scope changes, retired 
     /principal/,
   );
 });
-
-test("a newly registered lead skips completed work predating its routing scope", async (t) => {
-  const { f, lead } = await prepare();
-  t.onTestFinished(() => run(f.close()));
-  const e = await run(f.controller.start(issue, parent));
-  await run(
-    f.records.store.set(Id.StorageKey.make(`execution/${issue}`), {
-      ...e,
-      active_role: undefined,
-      current_phase: "completed",
-      updated_at: "2020-01-01T00:00:00.000Z",
-    }),
-  );
-  const prompts = f.runtime.prompts;
-  await run(f.controller.lead().scan());
-  assert.equal(f.runtime.prompts, prompts);
-  assert.equal((await run(readLeads(f.records))).find((r) => r.id === lead.id)?.requests.length, 0);
-});

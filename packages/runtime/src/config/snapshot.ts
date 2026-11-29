@@ -6,7 +6,6 @@ import { type Config, type ManagedExecution, type Role } from "../domain.ts";
 import { CapturedProfile } from "@abracode/agents/contracts";
 
 export const ConfigurationSnapshotSchema = Schema.Struct({
-  sandbox_session_scope: Schema.optional(Schema.Literal("issue")),
   sandbox: Schema.optional(SubstrateEnvironment),
   sandbox_checks: Schema.optional(VerificationSchema),
   memory_reads: Schema.optional(Schema.Literal(true)),

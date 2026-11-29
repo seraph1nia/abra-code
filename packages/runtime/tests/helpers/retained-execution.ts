@@ -34,7 +34,6 @@ export async function retainedExecution(fields: Partial<Execution> = {}) {
       merge_method: "merge",
       ci_policy: "all-reported",
       allow_no_checks: false,
-      generated_paths: [],
       diagnostic_turns: 0,
       repair_rounds: 0,
     },

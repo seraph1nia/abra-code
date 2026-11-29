@@ -17,7 +17,10 @@ export function DiffPanel({ issue }: { issue: string }) {
   const search = useSearch({ from: "__root__" });
   const { resolved } = useTheme();
   return (
-    <RequestState query={queries.diff(issue, "", search.scope ?? "all")} showRefresh={false}>
+    <RequestState
+      query={queries.diff(issue, "", search.scope ?? "all", search.diff_session)}
+      showRefresh={false}
+    >
       {(diff) =>
         search.resource?.action === "open_changes" &&
         search.resource.head &&

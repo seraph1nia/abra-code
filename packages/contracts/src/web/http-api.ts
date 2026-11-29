@@ -324,6 +324,7 @@ export const workspaceApi = HttpApi.make("abra-workspace")
             ...WorkQuery.fields,
             file: Schema.optional(RelativePath),
             scope: Schema.optional(DiffScopeSchema),
+            session_id: Schema.optional(SessionId),
           }).annotate(exact),
           success: WorkDiffSchema,
         }),

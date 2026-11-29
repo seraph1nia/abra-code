@@ -32,17 +32,9 @@ export function deliveryOutcome(
       !!e.delivered_commit &&
       (e.delivery_receipt.source_commit ?? e.delivery_receipt.commit) === e.delivered_commit;
   const unsafe = !!e.error_or_recovery_reason || e.current_phase === "recovery_required";
-  const blocked =
-    verified &&
-    !unsafe &&
-    e.cleanup_blocker?.generation === e.control_generation &&
-    e.cleanup_blocker.preservation === (report ? e.report_receipt?.hash : e.delivered_commit)
-      ? e.cleanup_blocker
-      : undefined;
-  const retired = e.retirement?.native === "confirmed";
+  const blocked = unsafe && (e.current_phase === "cleaning" || e.resume_phase === "cleaning");
+  const retired = e.retirement?.actors === "confirmed";
   const last = e.finishing?.synchronization?.at(-1);
-  const preflight =
-    e.finishing?.preflight?.generation === e.control_generation ? e.finishing.preflight : undefined;
   const questions = (e.decisions ?? [])
     .filter(
       (d) =>
@@ -55,7 +47,6 @@ export function deliveryOutcome(
       const route = e.finishing?.routing?.find(
         (r) => r.key === d.key && r.generation === d.generation,
       );
-      const target = d.finishing_target!;
       return {
         key: d.key,
         owner: "user" as const,
@@ -63,15 +54,7 @@ export function deliveryOutcome(
         routing: route?.status ?? ("undelivered" as const),
         form_id: d.form_id,
         age_ms: Math.max(0, at - (route?.observed_at ?? d.opened_at)),
-        choices:
-          target.kind === "residue"
-            ? [
-                ...(target.directories.length ? ["generated"] : []),
-                ...(target.files.length ? ["include"] : []),
-                "preserve",
-                "defer",
-              ]
-            : ["authorize", "defer"],
+        choices: ["authorize", "reject", "defer"],
       };
     });
   return {
@@ -91,8 +74,6 @@ export function deliveryOutcome(
                 intended_commit: last.intended_commit,
               }
             : undefined,
-          preflight,
-          preflight_age_ms: preflight ? Math.max(0, at - preflight.observed_at) : undefined,
           questions,
         }
       : undefined,
@@ -121,16 +102,13 @@ export function deliveryOutcome(
     cleanup: {
       state: retired
         ? "retired"
-        : unsafe
-          ? "unavailable"
-          : blocked
-            ? "blocked"
+        : blocked
+          ? "blocked"
+          : unsafe
+            ? "unavailable"
             : e.current_phase === "cleaning"
               ? "in_progress"
               : "not_started",
-      blocker: blocked,
-      worktree: e.worktree_directory,
-      generated_paths: e.effective_policy.generated_paths,
     },
     closure: status === undefined ? "unavailable" : status === "closed" ? "closed" : "open",
     next_action: unsafe
@@ -146,7 +124,7 @@ export function deliveryOutcome(
                 ? "Finishing is deferred. Reconsider the current decision in Abra when ready; retained files remain preserved."
                 : "The finishing answer is recorded. Preserve selected items outside the worktree when requested; automatic inspection resumes eligible work. Follow-on work requires separate authorization."
           : blocked
-            ? "Finishing waits on retained files. Use the current exact-action form or preserve the files elsewhere; automatic inspection continues without another finish request."
+            ? "Restore the authenticated Substrate connection and retry actor retirement."
             : retired && status === "closed"
               ? "No action required."
               : "Observe abra_work_status again; automatic reconciliation continues eligible authorized work. Pending human forms must still be answered.",
@@ -230,24 +208,10 @@ export function deliveryOutcomeLines(outcome: DeliveryOutcome): string[] {
                 `Synchronization: ${outcome.finishing.synchronization.stage} · last publication ${outcome.finishing.synchronization.published}`,
               ]
             : []),
-          outcome.finishing.preflight
-            ? `Cleanup preflight: ${outcome.finishing.preflight.status} · evidence age ${outcome.finishing.preflight_age_ms} ms (observation only)`
-            : "Cleanup preflight: unobserved",
           ...outcome.finishing.questions.map(
             (q) =>
               `Finishing question (${q.owner}, ${q.routing}, age ${q.age_ms} ms): ${q.question} · Choices: ${q.choices.join(", ")}`,
           ),
-        ]
-      : []),
-    ...(c.blocker
-      ? [
-          `Owned worktree: ${JSON.stringify(c.worktree)}`,
-          ...c.blocker.paths.map((p) => `${p.category} ${p.kind}: ${JSON.stringify(p.path)}`),
-          c.blocker.truncated
-            ? "Path sample truncated; inspect the owned worktree for the full inventory."
-            : "Path inventory complete as of its observation.",
-          `Files observed: ${timestampAt(c.blocker.observed_at)}`,
-          `Captured generated directories: ${JSON.stringify(c.generated_paths)}`,
         ]
       : []),
     outcome.next_action,

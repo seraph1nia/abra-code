@@ -8,7 +8,6 @@ import type { BatchInput, BatchResultSchema } from "../work/batch.ts";
 import type { Issue } from "../work/model.ts";
 import type { Queries } from "./queries.ts";
 import type { PRFeedback } from "./pr/supervision.ts";
-import type { ExternalValidation } from "./external-validation.ts";
 import type { Reports } from "../reporting/reports.ts";
 import type { AttentionService } from "./attention.ts";
 import type { Obligations } from "./obligations.ts";
@@ -81,7 +80,6 @@ export interface VerificationCommands extends Pick<
   PRFeedback,
   "correct" | "prAction" | "feedbackDisposition" | "reviewerSuggestions" | "findings"
 > {}
-export interface ValidationCommands extends Pick<ExternalValidation, "command"> {}
 export interface ReportCommands extends Pick<
   Reports,
   | "exportDocument"
@@ -121,7 +119,6 @@ export interface ControllerServices {
   readonly execution: ExecutionCommands;
   readonly publication: PublicationCommands;
   readonly verification: VerificationCommands;
-  readonly validation: ValidationCommands;
   readonly reports: ReportCommands;
   readonly attention: AttentionCommands;
   readonly obligations: ObligationCommands;

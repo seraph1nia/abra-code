@@ -9,15 +9,15 @@ export const nativeWorkerConfig = Effect.fn("Sandbox.nativeWorkerConfig")(functi
   e: Execution,
   role: Role,
   prepared: PreparedAgent,
-  shared: boolean,
 ) {
   const selected = e.configuration_snapshot!;
-  const agents = shared
-    ? (["explore", "apply", "review"] as const).map((r) => {
-        const profile = selected.definitions![r];
-        return { role: r, profile, name: selected.workers[r]?.agent ?? profile.id };
-      })
-    : [{ role, profile: prepared.profile, name: prepared.native_agent }];
+  const agents =
+    role === "explore" || role === "apply"
+      ? (["explore", "apply"] as const).map((r) => {
+          const profile = selected.definitions![r];
+          return { role: r, profile, name: selected.workers[r]?.agent ?? profile.id };
+        })
+      : [{ role, profile: prepared.profile, name: prepared.native_agent }];
   if (new Set(agents.map((a) => a.name)).size !== agents.length)
     return yield* new CrewError("SANDBOX_ASSIGNMENT", "Coding roles need distinct native agents");
   return {
@@ -28,7 +28,7 @@ export const nativeWorkerConfig = Effect.fn("Sandbox.nativeWorkerConfig")(functi
           description: a.profile.description,
           mode: a.profile.mode,
           prompt: a.profile.system,
-          permissions: workerPermissions(a.role, a.profile, shared ? "*" : e.openspec_change, [
+          permissions: workerPermissions(a.role, a.profile, e.openspec_change, [
             actorLocation.directory,
           ]),
         },

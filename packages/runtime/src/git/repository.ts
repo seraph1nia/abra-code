@@ -19,7 +19,6 @@ import { Effect } from "effect";
 import { createHash } from "node:crypto";
 import {
   realpath,
-  access,
   readDirectoryEntries,
   readFile,
   readlink,
@@ -72,26 +71,13 @@ export class Git {
   );
   validate = Effect.fn("Git.validate")(
     { self: this },
-    function* (p: Project, e?: ManagedExecution) {
+    function* (p: Project, _e?: ManagedExecution) {
       const current = yield* this.identity(p.path);
       if (current.git_common_dir !== p.git_common_dir || current.remote !== p.remote)
         return yield* new GitError(
           "GIT_IDENTITY",
           "Registered repository identity or origin changed",
         );
-      if (e?.worktree_directory) {
-        yield* access(e.worktree_directory);
-        const common = yield* realpath(
-          resolve(
-            e.worktree_directory,
-            yield* this.run(e.worktree_directory, ["rev-parse", "--git-common-dir"]),
-          ),
-        );
-        if (common !== p.git_common_dir)
-          return yield* new GitError("WORKTREE_IDENTITY", "Worktree belongs to another repository");
-        if ((yield* this.run(e.worktree_directory, ["branch", "--show-current"])) !== e.branch)
-          return yield* new GitError("WORKTREE_BRANCH", "Owned worktree branch changed");
-      }
     },
   );
   head(path: AbsolutePath) {

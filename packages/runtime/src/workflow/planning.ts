@@ -6,11 +6,11 @@ import { Effect } from "effect";
 import { CrewError, type Execution, type Project, type Role } from "../domain.ts";
 import {
   Fingerprint,
+  GitTree,
   type RequestId,
   type SessionId,
   timestamp,
 } from "@abracode/contracts/identities";
-import { directoryIdentity, sameDirectory } from "../git/retirement.ts";
 import type { Git } from "../git/repository.ts";
 import type { Records } from "../storage/store.ts";
 import type { WorkGraph } from "../work/graph.ts";
@@ -21,10 +21,7 @@ import type { Obligations } from "./obligations.ts";
 import { type ApprovalActorCheck } from "./authorization.ts";
 import { readWorkerContext, compatibleContext } from "./worker-context.ts";
 import { activeSynchronization } from "./finishing/synchronization.ts";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { messageRequests } from "@abracode/contracts/workflow/message-contracts";
-import { realpath } from "../filesystem.ts";
-import { resolve } from "node:path";
 import {
   currentPlanning,
   type PlanningAttempt,
@@ -80,11 +77,6 @@ export class PlanningBaselines {
       return yield* new WorkflowError("WORK_DRIFT", "Planning issue repository/policy changed");
     if (e.stop_status || e.current_phase === "interrupted")
       return yield* new WorkflowError("CONTROL_PAUSED", "Resume paused work explicitly");
-    if (externalOwns(e))
-      return yield* new WorkflowError(
-        "EXTERNAL_CUSTODY",
-        "Return external custody before planning",
-      );
     if (
       e.workflow_policy !== "full-openspec" ||
       e.setup ||
@@ -102,16 +94,10 @@ export class PlanningBaselines {
         "Controlled planning must precede archival/publication",
       );
     yield* this.c.git.validate(p, e);
-    if (
-      !(
-        e.worktree_directory &&
-        e.worktree_identity &&
-        sameDirectory(e.worktree_identity, yield* directoryIdentity(e.worktree_directory))
-      )
-    )
+    if (!e.object_directory || !e.sandbox_actor?.current.assignment.actor_uid)
       return yield* new WorkflowError(
-        "WORKTREE_IDENTITY",
-        "Planning requires the original worktree directory identity",
+        "SANDBOX_IDENTITY",
+        "Planning requires the assigned actor and its retained Git objects",
       );
     yield* this.c.spec.assertSchema(e);
     if (e.openspec_schema_binding?.state !== "bound")
@@ -161,10 +147,6 @@ export class PlanningBaselines {
   private binding = Effect.fn("Planning.binding")(
     { self: this },
     function* (e: Execution, a: PlanningAttempt) {
-      const root = e.worktree_directory!;
-      const common = yield* realpath(
-        resolve(root, yield* this.c.git.run(root, ["rev-parse", "--git-common-dir"])),
-      );
       if (
         a.execution_id !== e.execution_id ||
         a.issue_id !== e.issue_id ||
@@ -173,8 +155,8 @@ export class PlanningBaselines {
         a.change !== e.openspec_change ||
         e.openspec_schema_binding?.state !== "bound" ||
         a.schema_hash !== e.openspec_schema_binding.hash ||
-        !sameDirectory(a.worktree, yield* directoryIdentity(root)) ||
-        common !== a.common_dir
+        a.actor_uid !== e.sandbox_actor?.current.assignment.actor_uid ||
+        a.object_directory !== e.object_directory
       )
         return yield* new WorkflowError("PLANNING_IDENTITY", "Retained planning binding changed");
       if (
@@ -190,13 +172,19 @@ export class PlanningBaselines {
   private observe = Effect.fn("Planning.observe")(
     { self: this },
     function* (e: Execution): Effect.fn.Return<PlanningSource, CrewError> {
-      const root = e.worktree_directory!;
-      const before = yield* this.c.git.fingerprintState(root);
-      const trees = yield* this.c.git.sourceTrees(root);
-      const after = yield* this.c.git.fingerprintState(root);
-      if (before.head !== after.head || before.fingerprint !== after.fingerprint)
-        return yield* new WorkflowError("PLANNING_RACE", "Source changed during private capture");
-      return { ...before, ...trees };
+      const head = e.sandbox_actor?.candidate?.head ?? e.base_commit;
+      if (!head || !e.object_directory)
+        return yield* new WorkflowError(
+          "PLANNING_BASELINE_REQUIRED",
+          "The retained issue base is unavailable",
+        );
+      const tree = e.sandbox_actor?.candidate ? undefined : e.approved_plan_tree;
+      const candidate =
+        tree ??
+        GitTree.make(
+          yield* this.c.git.run(e.object_directory, ["rev-parse", "--verify", head + "^{tree}"]),
+        );
+      return { head, index: candidate, candidate, fingerprint: digest([head, candidate]) };
     },
   );
   private pins = Effect.fn("Planning.pins")(
@@ -212,8 +200,8 @@ export class PlanningBaselines {
         ["index", "candidate"] as const,
         (view) =>
           check
-            ? this.c.git.assertPinnedTree(e.worktree_directory!, `${refs(a)}/${view}`, source[view])
-            : this.c.git.pinTree(e.worktree_directory!, `${refs(a)}/${view}`, source[view]),
+            ? this.c.git.assertPinnedTree(e.object_directory!, `${refs(a)}/${view}`, source[view])
+            : this.c.git.pinTree(e.object_directory!, `${refs(a)}/${view}`, source[view]),
         { concurrency: 2 },
       );
     },
@@ -234,7 +222,7 @@ export class PlanningBaselines {
         ["index", "candidate"] as const,
         (view) =>
           this.c.git.planningDelta(
-            e.worktree_directory!,
+            e.object_directory!,
             source[view],
             observed[view],
             e.openspec_change,
@@ -255,7 +243,7 @@ export class PlanningBaselines {
       yield* Effect.forEach(
         ["index", "candidate"] as const,
         (view) =>
-          this.c.git.planningDelta(e.worktree_directory!, base, source[view], e.openspec_change),
+          this.c.git.planningDelta(e.object_directory!, base, source[view], e.openspec_change),
         { concurrency: 2 },
       );
       return commit;
@@ -284,7 +272,7 @@ export class PlanningBaselines {
         if (
           context.issue_id !== e.issue_id ||
           context.repository_id !== e.repository_id ||
-          context.directory !== e.worktree_directory ||
+          context.directory !== "/workspace" ||
           context.scope_fingerprint !== e.plan_fingerprint ||
           (e.plan_approval_required !== false &&
             !context.approvals.some(
@@ -381,7 +369,7 @@ export class PlanningBaselines {
         source = prior.source;
       } else provenance = { kind: "prospective_adoption" };
       yield* this.fence(e, p);
-      if (observed.fingerprint !== (yield* this.c.git.fingerprint(e.worktree_directory!)))
+      if (observed.fingerprint !== (yield* this.observe(e)).fingerprint)
         return yield* new WorkflowError(
           "PLANNING_RACE",
           "Source changed before intent persistence",
@@ -400,9 +388,9 @@ export class PlanningBaselines {
         issue_id: e.issue_id,
         repository_id: e.repository_id,
         execution_id: e.execution_id,
-        worktree: yield* directoryIdentity(e.worktree_directory!),
+        actor_uid: e.sandbox_actor!.current.assignment.actor_uid,
         branch: e.branch,
-        common_dir: p.git_common_dir,
+        object_directory: e.object_directory!,
         change: e.openspec_change,
         schema_hash: e.openspec_schema_binding.hash,
         at: yield* timestamp,
@@ -477,9 +465,7 @@ export class PlanningBaselines {
         // Within one preparation the private tree objects already exist. Recheck their
         // content after journaling. A restarted request must reconstruct its own capture.
         const source = observation ?? (yield* this.observe(e));
-        const current = observation
-          ? yield* this.c.git.fingerprintState(e.worktree_directory!)
-          : source;
+        const current = observation ? yield* this.observe(e) : source;
         if (current.head !== a.expected_head || current.fingerprint !== a.expected_fingerprint)
           return yield* new WorkflowError(
             "PLANNING_RACE",
@@ -686,8 +672,7 @@ export class PlanningBaselines {
     if (
       issue.assignee !== e.execution_id ||
       issue.repository_id !== e.repository_id ||
-      issue.workflow_policy !== e.workflow_policy ||
-      externalOwns(e)
+      issue.workflow_policy !== e.workflow_policy
     )
       return yield* new WorkflowError("CLAIM_LOST", "Planning continuation ownership changed");
     return yield* this.save(e, continued);

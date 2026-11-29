@@ -175,7 +175,7 @@ export class WorkerContexts {
           task: { id: issue.id, title: issue.title, description: issue.description },
           repository: {
             id: e.repository_id,
-            directory: e.worktree_directory!,
+            directory: AbsolutePath.make("/workspace"),
             base: e.base_commit!,
           },
           configuredModel: selected?.model,
@@ -197,7 +197,8 @@ export class WorkerContexts {
       prompt: MessageId,
       artifacts: readonly string[],
     ) {
-      if (!e.worktree_directory || !e.base_commit)
+      const directory = AbsolutePath.make("/workspace");
+      if (!directory || !e.base_commit)
         return yield* new WorkflowError(
           "CONTEXT_LOCATION",
           "Worker context requires its owned worktree and retained base",
@@ -210,7 +211,7 @@ export class WorkerContexts {
         : source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
       if (!content)
         return yield* new WorkflowError("CONTEXT_GUIDANCE", `Role guidance is empty: ${path}`);
-      const instructions = join(e.worktree_directory, "AGENTS.md");
+      const instructions = join(directory, "AGENTS.md");
       const browser = workerBrowser(this.config.home, session);
       const decisions = yield* tryDomainValue(assignmentDecisions, e);
       const material = {
@@ -224,7 +225,7 @@ export class WorkerContexts {
         session_id: session,
         prompt_id: prompt,
         workflow: e.workflow_policy,
-        directory: e.worktree_directory,
+        directory: "/workspace",
         base: e.base_commit,
         policy: policyIdentity(role),
         environment,
@@ -250,12 +251,16 @@ export class WorkerContexts {
         approvals: e.approval_receipts,
         scope_reference:
           e.workflow_policy === "full-openspec"
-            ? `openspec/changes/${e.openspec_change}`
+            ? (e.archive_path ?? `openspec/changes/${e.openspec_change}`)
             : `execution:${e.execution_id}/scope:${e.scope?.revision ?? "retained"}`,
         references: [
           {
             path: instructions,
-            status: (yield* pathExists(instructions)) ? "discovered" : "unavailable",
+            status: sandboxRole(e, role)
+              ? "declared"
+              : (yield* pathExists(instructions))
+                ? "discovered"
+                : "unavailable",
           },
           ...artifacts.map((artifact) => ({ path: artifact, status: "declared" })),
         ],
@@ -296,7 +301,7 @@ export class WorkerContexts {
             execution_id: e.execution_id,
             role,
             generation: e.control_generation,
-            directory: e.worktree_directory,
+            directory: "/workspace",
             context_id: prompt,
             stage: "captured",
             at: context.at,
@@ -321,7 +326,7 @@ export class WorkerContexts {
           execution_id: e.execution_id,
           role,
           generation: e.control_generation,
-          directory: e.worktree_directory,
+          directory: "/workspace",
           stage: "preflight",
           context_id: prior?.context_id,
           observation: prior?.observation,
@@ -579,13 +584,26 @@ export function workerPrompt(
     e.workflow_policy === "full-openspec"
       ? `OpenSpec change: ${e.openspec_change}. Retained schema: ${e.openspec_schema_binding?.state === "bound" ? e.openspec_schema_binding.name : "original metadata"}. Load abra-openspec-execution.`
       : `Short contract revision: ${e.scope?.revision ?? "unavailable"}.`;
+  const planReceipt = e.approval_receipts.findLast(
+    (receipt) => receipt.kind === "plan" && receipt.fingerprint === e.plan_fingerprint,
+  );
+  const authorization =
+    planReceipt?.authorized_at && !planReceipt.rejected_at
+      ? "Recorded native plan approval: " +
+        JSON.stringify({
+          fingerprint: planReceipt.fingerprint,
+          form_id: planReceipt.form_id,
+          authorized_at: planReceipt.authorized_at,
+        }) +
+        "."
+      : "";
   const common = `You are the AbraCode ${role} for issue ${issue.id}: ${issue.title}.
 ${issue.description ?? ""}
 ${e.retry_instructions ? "Recovery feedback: " + e.retry_instructions : ""}
 Control generation: ${e.control_generation}. Contract fingerprint: ${e.scope?.fingerprint ?? e.plan_fingerprint ?? "pending"}.
 Applicable answers: ${JSON.stringify(decisions)}.
-Base commit: ${e.base_commit}. Worktree: ${sandboxRole(e, role) ? "/workspace" : e.worktree_directory}
-${plan} Human plan approval required: ${e.plan_approval_required}.
+Base commit: ${e.base_commit}. Workspace: /workspace
+${plan} ${e.archive_path ? "The submitted plan and completed tasks are in " + e.archive_path + "." : ""} Human plan approval required: ${e.plan_approval_required}. ${authorization}
 Read repository AGENTS.md and the registered role instructions. Remain in the assigned role/worktree.
 ${engineeringGuidance(role, e.workflow_policy)}`;
 

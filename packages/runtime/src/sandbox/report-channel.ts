@@ -1,3 +1,4 @@
+import { prepareDiagrams } from "../reporting/diagrams.ts";
 import { Effect, Schema } from "effect";
 import { WorkerReport, type WorkerAssignment } from "@abracode/contracts/workflow/worker-report";
 import type { MessageId } from "@abracode/contracts/identities";
@@ -35,7 +36,8 @@ export const collectWorkerReport = Effect.fn("Sandbox.collectWorkerReport")(func
   if (
     canonicalJSON(report.assignment) !== canonicalJSON(assignment) ||
     ("generation" in report.input && report.input.generation !== assignment.generation) ||
-    (report.tool.startsWith("review_") && assignment.role !== "review")
+    (report.tool.startsWith("review_") && assignment.role !== "review") ||
+    (report.tool === "research_report" && assignment.role !== "research")
   )
     return yield* new CrewError("WORKER_ASSIGNMENT", "Sandbox supplied a different assignment");
   const delivery = reportDelivery(report);
@@ -73,6 +75,14 @@ export const collectWorkerReport = Effect.fn("Sandbox.collectWorkerReport")(func
           return prior.result;
         }
         switch (report.tool) {
+          case "research_report": {
+            const receipt = yield* c.researchReport(session, report.input);
+            return { report_id: receipt.report_id, hash: receipt.hash };
+          }
+          case "mermaid_verify": {
+            const { assets: _assets, ...result } = yield* prepareDiagrams(report.input.diagrams);
+            return result;
+          }
           case "review_changes":
             return yield* c.reviewChanges(session, report.input.offset, report.input.file);
           case "review_report": {
@@ -112,12 +122,21 @@ export const collectWorkerReport = Effect.fn("Sandbox.collectWorkerReport")(func
         "WORKER_EVIDENCE",
         "REPORT_LIMIT",
         "DECISION_CONFLICT",
-        "WORKER_WAIT",
+        "WAIT_REFERENCE",
+        "WAIT_LIMIT",
+        "WAIT_REBIND",
+        "DECISION_KEY",
+        "DECISION_OWNER",
+        "DECISION_REBIND",
         "MESSAGE_REPLY",
       ].includes(code)
     )
       return yield* response.failure;
-    yield* actor.answer(delivery.id, assignment, { ok: false, code });
+    yield* actor.answer(delivery.id, assignment, {
+      ok: false,
+      code,
+      ...(code === "WAIT_REFERENCE" && { message: response.failure.message }),
+    });
   } else
     yield* actor.answer(
       delivery.id,

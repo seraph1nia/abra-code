@@ -4,7 +4,7 @@ import { ExecutionStateSchema } from "../storage/contracts.ts";
 import { CrewError, type ManagedExecution } from "../domain.ts";
 
 const provisioned = {
-  worktree_directory: AbsolutePath,
+  object_directory: AbsolutePath,
   base_commit: Commit,
   target_branch: BranchName,
 };
@@ -32,9 +32,7 @@ export type DeliveredExecution<E extends ManagedExecution = ManagedExecution> = 
 
 function provisionedExecution<E extends ManagedExecution>(e: E): e is ProvisionedExecution<E> {
   return (
-    e.worktree_directory !== undefined &&
-    e.base_commit !== undefined &&
-    e.target_branch !== undefined
+    e.object_directory !== undefined && e.base_commit !== undefined && e.target_branch !== undefined
   );
 }
 function approvedExecution<E extends ManagedExecution>(e: E): e is ApprovedExecution<E> {

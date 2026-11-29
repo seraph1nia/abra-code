@@ -1,3 +1,4 @@
+import { submittedContent } from "../sandbox/objects.ts";
 import { tryDomainValue } from "../effect.ts";
 import { GitError } from "../errors.ts";
 import { join } from "node:path";
@@ -83,11 +84,13 @@ export function deliverPublication(
   return completedProgress("deliver")(
     Effect.gen(function* () {
       yield* progress({ stage: "deliver", status: "started" });
-      const worktree = e.worktree_directory;
-      if (!worktree) return yield* new GitError("WORKTREE", "Missing worktree");
+      const objects = e.object_directory;
+      if (!objects)
+        return yield* new GitError("OBJECT_STORE", "The retained object repository is unavailable");
       const predecessor = destination.kind === "initial" ? undefined : destination.predecessor;
       const ref = `refs/heads/${e.branch}`;
-      const readRemote = () => git.run(worktree, ["ls-remote", "origin", ref]);
+      const remoteURL = p.remote;
+      const readRemote = () => git.run(objects, ["ls-remote", remoteURL, ref]);
       const remote = yield* readRemote();
       const intended = `${commit}\t${ref}`;
 
@@ -100,9 +103,7 @@ export function deliverPublication(
             base: e.target_branch,
             head: commit,
           }) &&
-          remote === intended &&
-          (yield* git.head(worktree)) === commit &&
-          !(yield* git.dirty(worktree))
+          remote === intended
         ) {
           return { commit, pr: prior.url };
         }
@@ -128,7 +129,7 @@ export function deliverPublication(
           );
         }
         if (predecessor) {
-          yield* git.run(worktree, ["merge-base", "--is-ancestor", predecessor, commit]);
+          yield* git.run(objects, ["merge-base", "--is-ancestor", predecessor, commit]);
         }
         if (destination.kind === "correction" && p.delivery === "github-pr") {
           const prior = yield* inspect(p, e);
@@ -139,10 +140,10 @@ export function deliverPublication(
             head: predecessor,
           });
         }
-        yield* git.run(worktree, [
+        yield* git.run(objects, [
           "push",
           `--force-with-lease=${ref}:${predecessor ?? ""}`,
-          "origin",
+          remoteURL,
           `${commit}:${ref}`,
         ]);
         if ((yield* readRemote()) !== intended) {
@@ -231,12 +232,21 @@ export function provisionalPublication(
   e: ManagedExecution,
 ): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl }, CrewError> {
   return Effect.gen(function* () {
-    if (!e.worktree_directory) return yield* new GitError("WORKTREE", "Missing worktree");
-    const commit = yield* git.commit(
-      e.worktree_directory,
-      e.issue_id,
-      `Publish draft implementation ${e.issue_id}`,
-    );
+    if (e.setup)
+      return yield* new GitError(
+        "SETUP_CONTENT",
+        "Publish repository setup through its setup operation",
+      );
+    const { head: commit, fingerprint } = yield* submittedContent(git, e);
+    if (
+      !e.review_receipt?.passed ||
+      e.review_receipt.fingerprint !== fingerprint ||
+      e.verification_receipt?.fingerprint !== fingerprint
+    )
+      return yield* new GitError(
+        "VERIFICATION_REQUIRED",
+        "Publication requires independent verification and Review of this candidate",
+      );
     return yield* deliverPublication(
       git,
       client,

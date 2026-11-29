@@ -31,6 +31,8 @@ export function workerSessionIDs(e: Execution) {
     e.review_session_id,
     e.research_session_id,
     e.session_intent?.id,
+    e.sandbox_actor?.current.assignment.session_id,
+    ...(e.sandbox_actor?.earlier.map((r) => r.assignment.session_id) ?? []),
     ...historicalWorkers(e).map((worker) => worker.id),
   ];
 }
@@ -58,12 +60,7 @@ export function isActiveWorker(
 }
 
 export function sandboxRole(e: ManagedExecution, role: Role | undefined) {
-  return (
-    !!e.configuration_snapshot?.sandbox &&
-    !!role &&
-    role !== "research" &&
-    (role === "apply" || e.configuration_snapshot.sandbox_session_scope === "issue")
-  );
+  return !!e.configuration_snapshot?.sandbox && !!role;
 }
 
 export const workerDirectory = (e: Execution, session: SessionId) =>
@@ -74,7 +71,7 @@ export const workerDirectory = (e: Execution, session: SessionId) =>
         (e.session_intent?.role === role && e.session_intent.id === session)),
   )
     ? "/workspace"
-    : e.worktree_directory;
+    : undefined;
 
 /** Policy selects initial admission; phase identifies the same worker during recovery. */
 export const initialRole = (policy: Policy): Role =>

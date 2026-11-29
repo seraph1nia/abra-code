@@ -205,7 +205,7 @@ for (const width of [1440, 390]) {
           observed_at: Date.parse(f.source.value.at),
           approval: { kind: "plan", state: "recorded" },
           delivery: { kind: "branch", state: "verified" },
-          cleanup: { state: "retired", generated_paths: [] },
+          cleanup: { state: "retired" },
           closure: "closed",
           next_action: "No action required.",
         },

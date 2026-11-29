@@ -173,7 +173,11 @@ export const createPlugin = (
           ),
           report: read(({ issue_id }) => observer.report(issue_id), "report"),
           snapshot: read(({ closed_page }) => observer.snapshot(closed_page), "snapshot"),
-          diff: read(({ issue_id, scope, file }) => observer.diff(issue_id, scope, file), "diff"),
+          diff: read(
+            ({ issue_id, scope, file, session_id }) =>
+              observer.diff(issue_id, scope, file, session_id),
+            "diff",
+          ),
           document: read(({ issue_id, path }) => observer.document(issue_id, path), "document"),
           evidence: read((query) => c.queries.evidence(query)),
           verification: read(({ issue_id }) => c.queries.verification(issue_id)),

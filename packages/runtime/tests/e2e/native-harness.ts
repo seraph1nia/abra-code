@@ -1,3 +1,4 @@
+import { retireFixtureActors } from "./sandbox-cleanup.ts";
 import { portableRpc } from "../helpers/portable-rpc.ts";
 import { configureMemosFixture } from "./memos-thoughts.ts";
 import { nativeObservation } from "../helpers/native-observation.ts";
@@ -100,12 +101,10 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
   const mock = await startMockProvider(journey, git, projects[0]!, engineeringEvidence);
   const {
     releaseStreamProof,
-    acceptance,
     leads,
     agentRequests,
     providerRequests,
     controls,
-    parallel,
     provider,
     address,
     memory,
@@ -113,7 +112,6 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
   cleanup = async () => {
     releaseStreamProof.tool?.();
     releaseStreamProof.text?.();
-    acceptance.close();
     leads.close();
     const recordEvidence = async (cleanupComplete: boolean) => {
       if (!evidenceDirectory) return;
@@ -184,7 +182,6 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
       controls.releaseExplore?.();
       controls.releaseApply?.();
       controls.releaseModelWorker?.();
-      parallel.close();
       if (t.task.result?.state === "fail")
         console.error(
           logs
@@ -209,6 +206,8 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
         join(root, "state"),
         join(root, "central/.abracode"),
       ]);
+      if (journey?.startsWith("sandbox") && t.task.result?.state === "fail")
+        await retireFixtureActors(root);
       await removeFixture(root);
       resources.cleanup = "removed";
       recordResources();
@@ -347,7 +346,7 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
   });
   await writeFile(
     join(home, "abracode.yaml"),
-    `version: 1\nmodels: { default: { providerID: fixture, id: gpt-fixture${journey === "research" ? ", variant: default" : ""} } ${inboxFixture ? ", overrides: { review: { providerID: fixture, id: gpt-specialist } }" : ""} }\nprofiles:\n  native-investigator: { role: research, model: { providerID: fixture, id: gpt-specialist } }\nworktree_root: ${root}/trees\nserver_url: http://127.0.0.1:${port}\nreconcile_interval_ms: 1000\n${journey === "finishing" ? "progress_timeout_ms: { explore: 500, apply: 1800000, review: 900000, research: 900000, operation: 300000 }\n" : ""}${journey === "simplify-loop" ? "supervision_mode: attended-automatic\n" : ""}max_executions: 8\ncommands:\n  forge: ${fakeForge}\n`,
+    `version: 1\nmodels: { default: { providerID: fixture, id: gpt-fixture${journey === "research" ? ", variant: default" : ""} } ${inboxFixture ? ", overrides: { review: { providerID: fixture, id: gpt-specialist } }" : ""} }\nprofiles:\n  native-investigator: { role: research, model: { providerID: fixture, id: gpt-specialist } }\nserver_url: http://127.0.0.1:${port}\nreconcile_interval_ms: 1000\n${journey === "finishing" ? "progress_timeout_ms: { explore: 500, apply: 1800000, review: 900000, research: 900000, operation: 300000 }\n" : ""}${journey === "simplify-loop" ? "supervision_mode: attended-automatic\n" : ""}max_executions: 8\ncommands:\n  forge: ${fakeForge}\n`,
   );
   if (memory) await memory.configure(root, home);
   if (journey === "memos-thoughts" || journey === "agent-memory") {

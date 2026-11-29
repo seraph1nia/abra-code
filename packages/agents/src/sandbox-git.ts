@@ -1,3 +1,4 @@
+import { Commit } from "@abracode/contracts/identities";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, readFile, writeFile, rm, stat } from "node:fs/promises";
@@ -92,6 +93,6 @@ export async function candidateBundle(cwd: string, base: string) {
   return temporaryGit(async (root) => {
     const file = join(root, "candidate.bundle");
     await git(cwd, "bundle", "create", file, "HEAD", "^" + base);
-    return { base, head, data: await readBundle(file) };
+    return { base: Commit.make(base), head: Commit.make(head), data: await readBundle(file) };
   });
 }

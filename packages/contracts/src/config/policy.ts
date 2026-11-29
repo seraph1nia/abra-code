@@ -1,5 +1,4 @@
 import { Schema } from "effect";
-import { Executable, AbsolutePath } from "../identities.ts";
 import { CIPolicySchema, Count } from "../primitives.ts";
 
 export const QualityProfile = Schema.Literals(["strict", "standard", "quick"]);
@@ -28,14 +27,6 @@ export const AutomationFields = {
     Schema.Struct({
       max_reruns: Count.check(Schema.isLessThanOrEqualTo(5)),
       workflows: Schema.Array(workflow),
-    }),
-  ),
-  validation: Schema.optional(
-    Schema.Struct({
-      engine: Schema.Literals(["native", "no-mistakes"]),
-      bin: Schema.optional(Executable),
-      home: Schema.optional(AbsolutePath),
-      max_runs: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(6)),
     }),
   ),
 };

@@ -4,7 +4,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { createWorkflow } from "../../src/opencode/application.ts";
-import type { NativeRuntime, Runtime } from "../../src/opencode/runtime.ts";
+import type { NativeRuntime } from "../../src/opencode/runtime.ts";
 import type { Context } from "@opencode/plugin/effect/plugin";
 import type { Records } from "../../src/storage/store.ts";
 import type { Locks } from "../../src/storage/lock.ts";
@@ -58,7 +58,7 @@ const clients = new WeakSet<object>();
 export function measureApplication(
   application: Pick<Effect.Success<ReturnType<typeof createWorkflow>>, "controller" | "scheduler">,
   owners: {
-    runtime: Runtime;
+    runtime: NativeRuntime;
     records: Records;
     messages: Messages;
     locks: Locks;
@@ -144,7 +144,7 @@ export function measureApplication(
       };
     }),
   );
-  const native = runtime as NativeRuntime;
+  const native = runtime;
   const client = native.client.bind(native);
   native.client = () =>
     client().pipe(

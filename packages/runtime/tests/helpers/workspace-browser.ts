@@ -220,8 +220,7 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
             generation: 0,
             page: Number(input.page ?? 0),
             page_size: 20,
-            external_history: [],
-            external_history_total: 0,
+
             findings: [],
             history: [],
             actions: [],

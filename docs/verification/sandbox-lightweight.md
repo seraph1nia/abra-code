@@ -17,10 +17,10 @@ Bootstrap pins the single k3s server to 1.36.6 and Substrate to v1.0.1 at commit
 
 ```sh
 kubectl --kubeconfig "$state/client/kubeconfig" -n abra-client port-forward \
-  --address=127.0.0.1 pod/controller-route 18443:8443 18444:8444
+  --address=127.0.0.1 pod/controller-tunnel 18443:8443 18444:8444 18445:8445
 ```
 
-In another shell, use the controller identity for the API and its client certificate for actor HTTP requests. The relay forwards encrypted bytes on both ports. The API verifies the bearer token, and the router verifies the controller's SPIFFE identity. The controller can manage actors in the `abra-lightweight` atespace. Bootstrap retains the cluster administrator's credentials under `admin/`.
+In another shell, use the controller identity for the API and its client certificate for actor HTTP requests. Abra uses port 18443 for the Substrate API and port 18444 for UID-checked actor tunnels. Port 18445 serves the standalone HTTP lost-reply probe. On an existing cluster, rerun bootstrap and point the port forward at the new controller-tunnel pod. The API verifies the bearer token, and the router verifies the controller's SPIFFE identity. The controller can manage actors in the `abra-lightweight` atespace. Bootstrap retains the cluster administrator's credentials under `admin/`.
 
 ```sh
 "$state/bin/kubectl-ate" --kubeconfig "$state/client/kubeconfig" \
@@ -69,7 +69,7 @@ With the controller port forward running and the worker slot free, pass the temp
 scripts/sandbox/proof/reconnect.sh "$state" worker-75c1d567df9a89113d12e0a5cbef1dee9a9892ad71771d38
 ```
 
-A personal `abracode.yaml` repository declaration can capture the selected template for new lightweight claims. Use the private bootstrap path and the deployed template name. The default is local. New lightweight issues capture the environment and ordered verification commands when claimed. Configure the Apply model and at least one verification command for the repository.
+A personal `abracode.yaml` repository declaration can capture the selected template for new lightweight claims. Use the private bootstrap path and the deployed template name. Task execution requires Substrate. New issues capture the pinned environment and ordered checks when claimed. Declare any repository installation commands under `coding_execution.setup` so each clean actor can reproduce the environment. Configure a worker model and at least one verification command for the repository.
 
 ```yaml
 repositories:
@@ -77,7 +77,7 @@ repositories:
     path: /work/parser
     verification:
       - ["node", "--test"]
-    lightweight_execution:
+    coding_execution:
       mode: substrate
       state_directory: /private/abra-fix
       template: worker-75c1d567df9a89113d12e0a5cbef1dee9a9892ad71771d38
@@ -169,10 +169,18 @@ The local AbraCode plugin calls the upstream `kubectl-ate` client for actor life
 
 The worker image includes Git, Node, npm, pnpm, OpenSpec and OpenCode. The controller transfers a Git bundle containing history reachable from the selected commit. The actor checks out a detached HEAD in `/workspace` with a local commit identity. Apply can inspect history, diff, branch and commit without an origin or a GitHub token. The controller retains remote access and publishes through the configured delivery policy. Each transfer is capped at 64 MiB. The bundle contains committed Git objects. Private submodule repositories, LFS payloads, untracked host files and dependency stores require separate provisioning. Bake required offline dependencies and system tools into the pinned image for reproducible checks. Dependencies installed in the issue workspace can survive a role change; the independent verifier starts from its own image and the adopted commit.
 
-Explore and planning use one native role. Apply and Review each get fresh native sessions, with Review receiving controller-generated patches and read-only role permissions. These sessions share the sandbox's operating system and filesystem. The controller suspends the actor at checkpoints and retires it during cleanup. The original `lightweight_execution` option keeps its Apply-only behavior when `coding_execution` is omitted.
+The image also includes `agent-browser` 0.43.0, Debian Chromium and its system libraries, Liberation fonts and Noto color emoji. `AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium` selects the baked browser without a runtime download. Use the assigned named browser session and close it after verification. Repository Playwright tests retain their own Playwright dependency; to reuse this Chromium, configure `use.launchOptions.executablePath` (or `chromium.launch({ executablePath })`) from `process.env.AGENT_BROWSER_EXECUTABLE_PATH`. Playwright does not read that variable automatically. Tests requiring Playwright's matched browser build must provision it separately. Chromium's Debian version is resolved at image build time and retained by the immutable worker image digest; rebuild and select the new template to update existing deployments.
+
+Explore and Apply use separate sessions on the issue actor. The controller retains the issue base, the plan tree and the submitted candidate in its bare Git repository. Verification and Review receive independent actors initialized from the submitted commit. Review receives read-only role permissions. The controller records the review session and fingerprint and publishes the reviewed commit. A separate approval governs merging.
+
+A repository can declare ordered setup commands under `coding_execution.setup`, using the same argv, environment and deadline format as verification. Abra runs them when preparing a new issue, verifier or Review actor. The verifier records the setup command outcomes in its assigned mailbox before checking the candidate. The writer retains ignored dependencies across Explore and Apply. A setup command that changes tracked content, leaves unignored files, or exits unsuccessfully blocks admission.
+
+The Diff tab labels its source. While an assignment runs, Abra requests the native workspace diff against the issue base with untracked files included. If the actor's OpenCode instance returns an empty workspace comparison, the worker verifies it against a private Git index. The session comparison uses the native session diff. During suspension or disconnection the tab can show the last retained observation and its time. Candidate and delivered views read retained Git objects.
 
 Run the opt-in full OpenSpec fixture with the same environment as the parser journey, setting `ABRACODE_TEST_JOURNEY=sandbox-issue`.
 
 For direct private HTTPS reads, upstream Substrate can replace a placeholder authorization header at its egress gateway. This requires a credential provider, an actor-authorized policy and gateway CA trust. The bundle workflow operates without this configuration. [Substrate egress credential injection](https://ate.dev/docs/guides/egress-credential-injection/)
 
 The full OpenSpec parser journey on 2026-11-28 used three distinct native session IDs on actor `17ccb3c0-27fc-46de-96b2-3861243a4c5d`. Verifier `41af4bc4-0786-4f65-afb9-a374787cf254` ran `node parser.test.mjs` on candidate `39a9e2ee6becc0c3a11eb5e762e33b9ded65c5b0` with exit 0. Review passed against the verified fingerprint, the delivered branch contained that commit, and the fixture confirmed retirement of both actors. The evidence file is `native-engineering.json` in the requested evidence directory.
+
+[One-time reset of disposable Abra work](actor-work-reset.md)

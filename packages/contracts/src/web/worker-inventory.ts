@@ -11,7 +11,7 @@ const Actor = Schema.Struct({
   status: Schema.String,
   worker: Schema.optional(Schema.String),
   issue: Schema.optional(Schema.String),
-  purpose: Schema.optional(Schema.Literals(["Issue workspace", "Apply", "Verification"])),
+  purpose: Schema.optional(Schema.Literals(["Issue workspace", "Review", "Verification"])),
 });
 export const WorkerInventorySchema = Schema.Struct({
   observed_at: Schema.String,

@@ -5,7 +5,7 @@ import type { Execution } from "../domain.ts";
 import type { ApplyStatus } from "./contracts.ts";
 
 export function planSteps(e: Execution, apply: ApplyStatus) {
-  const root = join(e.worktree_directory!, "openspec/changes", e.openspec_change);
+  const root = join("/workspace", "openspec/changes", e.openspec_change);
   return {
     total: apply.progress.total,
     complete: apply.progress.complete,

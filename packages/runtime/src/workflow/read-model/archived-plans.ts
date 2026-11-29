@@ -1,6 +1,6 @@
 import { WorkflowError } from "../../errors.ts";
 import { Effect } from "effect";
-import { type Execution, type Project } from "../../domain.ts";
+import { type Execution } from "../../domain.ts";
 import { type AbsolutePath, Commit, RelativePath } from "@abracode/contracts/identities";
 import { decode } from "../../decode.ts";
 import type { Git } from "../../git/repository.ts";
@@ -19,40 +19,48 @@ export const resolveCommit = (
 
 /** Read retained blobs, never a replacement working-tree file or a symbolic-link target. */
 export const archivedPlans = Effect.fn("Visibility.archivedPlans")(function* (
-  git: Pick<Git, "run" | "validate">,
-  project: Project | undefined,
+  git: Pick<Git, "run">,
   execution: Execution,
 ) {
-  const archive = execution.archive_path;
-  if (!archive || !execution.delivered_commit)
+  const archive =
+    execution.archive_path ??
+    (execution.approved_plan_tree ? "openspec/changes/" + execution.openspec_change : undefined);
+  const revision = execution.delivered_commit ?? execution.sandbox_actor?.candidate?.head;
+  if (!archive || !(revision || execution.approved_plan_tree))
     return yield* new WorkflowError(
       "DOCUMENT_UNAVAILABLE",
-      "Archived planning documents have no retained archive and delivered-commit reference.",
+      "Planning documents are available after Explore submits its plan.",
     );
   const prefix = "openspec/changes/archive/";
   const name = archive.slice(prefix.length);
   if (
-    !archive.startsWith(prefix) ||
-    name.includes("/") ||
-    !/^\d{4}-\d{2}-\d{2}-/.test(name) ||
-    !name.endsWith(`-${execution.openspec_change}`)
+    execution.archive_path &&
+    (!archive.startsWith(prefix) ||
+      name.includes("/") ||
+      !/^\d{4}-\d{2}-\d{2}-/.test(name) ||
+      !name.endsWith(`-${execution.openspec_change}`))
   )
     return yield* new WorkflowError("SPEC_PATH", "Archive does not belong to the retained change.");
-  if (!project)
+  const directory = execution.object_directory;
+  if (!directory)
     return yield* new WorkflowError(
       "DOCUMENT_UNAVAILABLE",
-      "The planning repository is unavailable.",
+      "The issue has no retained object repository.",
     );
-  yield* git.validate(project);
-  const commit = yield* resolveCommit(
-    git,
-    project.path,
-    execution.delivered_commit,
-    "Archived planning commit",
-  );
+  const commit = revision
+    ? yield* resolveCommit(git, directory, revision, "Archived planning commit")
+    : undefined;
   const tree = yield* git.run(
-    project.path,
-    ["--literal-pathspecs", "ls-tree", "-r", "-z", commit, "--", archive],
+    directory,
+    [
+      "--literal-pathspecs",
+      "ls-tree",
+      "-r",
+      "-z",
+      commit ?? execution.approved_plan_tree!,
+      "--",
+      archive,
+    ],
     { trim: false, max_output_bytes: 128 * 1024 },
   );
   const entries = tree
@@ -89,13 +97,13 @@ export const archivedPlans = Effect.fn("Visibility.archivedPlans")(function* (
             "SPEC_PATH",
             "Select a document from the retained archive.",
           );
-        const bytes = Number(yield* git.run(project.path, ["cat-file", "-s", entry.object]));
+        const bytes = Number(yield* git.run(directory, ["cat-file", "-s", entry.object]));
         if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > documentLimit)
           return yield* new WorkflowError(
             "DOCUMENT_UNAVAILABLE",
             "Archived planning document exceeds the 64 KiB preview limit.",
           );
-        return yield* git.run(project.path, ["cat-file", "blob", entry.object], {
+        return yield* git.run(directory, ["cat-file", "blob", entry.object], {
           trim: false,
           max_output_bytes: documentLimit,
         });

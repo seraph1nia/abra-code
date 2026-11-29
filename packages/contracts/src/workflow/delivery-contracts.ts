@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 import { Count, NonEmpty } from "../primitives.ts";
 import {
-  AbsolutePath,
   Commit,
   ExecutionId,
   Timestamp,
@@ -9,9 +8,6 @@ import {
   FormId,
   Fingerprint,
 } from "../identities.ts";
-import { CleanupBlockerSchema } from "../git/retirement-contracts.ts";
-import { GeneratedPathsSchema } from "../config/paths.ts";
-import { CleanupPreflightSchema } from "./finishing-observation.ts";
 export const FinishingOutcomeSchema = Schema.Struct({
   consumed: Count,
   automatic_remaining: Count.check(Schema.isLessThanOrEqualTo(2)),
@@ -23,8 +19,6 @@ export const FinishingOutcomeSchema = Schema.Struct({
       intended_commit: Schema.optional(Commit),
     }),
   ),
-  preflight: Schema.optional(CleanupPreflightSchema),
-  preflight_age_ms: Schema.optional(Count),
   questions: Schema.Array(
     Schema.Struct({
       key: ObligationKey,
@@ -57,9 +51,6 @@ export const DeliveryOutcomeSchema = Schema.Struct({
   }),
   cleanup: Schema.Struct({
     state: Schema.Literals(["retired", "blocked", "in_progress", "not_started", "unavailable"]),
-    blocker: Schema.optional(CleanupBlockerSchema),
-    worktree: Schema.optional(AbsolutePath),
-    generated_paths: GeneratedPathsSchema,
   }),
   closure: Schema.Literals(["open", "closed", "unavailable"]),
   next_action: NonEmpty,

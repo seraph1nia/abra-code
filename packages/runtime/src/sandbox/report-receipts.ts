@@ -19,8 +19,8 @@ export function reportDelivery(report: WorkerReport): Delivery {
 }
 export function assertAssignment(e: Execution, a: WorkerAssignment) {
   ensure(
-    e.sandbox_actor?.uid === a.actor_uid &&
-      e.sandbox_actor.generation === a.generation &&
+    e.sandbox_actor?.current.assignment.actor_uid === a.actor_uid &&
+      e.sandbox_actor.current.assignment.generation === a.generation &&
       e.execution_id === a.execution_id &&
       e.issue_id === a.issue_id &&
       e.prompt_id === a.prompt_id &&

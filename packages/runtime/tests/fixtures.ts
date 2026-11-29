@@ -77,24 +77,13 @@ export const fixture = domainEffect(
         "version: 1\nmodels: { default: { providerID: fixture, id: fixture } }\nrepositories: []\n",
       );
       runtime.profiles = config.workers;
-      const onboarding = new Onboarding(
-        records,
-        git,
-        runner,
-        Id.Executable.make("openspec"),
-        config.repository_root,
-        locks,
-        config,
-      );
+      const onboarding = new Onboarding(records, git, config.repository_root, locks, config);
       for (const id of ["frontend", "api", "worker"].map((value) => Id.RepositoryId.make(value)))
-        yield* onboarding.register(
-          {
-            id,
-            path: Id.AbsolutePath.make(yield* repo(root, id)),
-            verification: [[process.execPath, "-e", "process.exit(0)"]],
-          },
-          false,
-        );
+        yield* onboarding.register({
+          id,
+          path: Id.AbsolutePath.make(yield* repo(root, id)),
+          verification: [[process.execPath, "-e", "process.exit(0)"]],
+        });
       const catalog = yield* Agents;
       const { controller, setup, scheduler } = yield* createWorkflow(
         catalog,

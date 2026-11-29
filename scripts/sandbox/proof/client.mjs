@@ -17,7 +17,7 @@ function native(method, path, body, dropReply = false) {
     const req = request(
       {
         hostname: "127.0.0.1",
-        port: Number(process.env.ABRA_ROUTER_PORT || 18444),
+        port: Number(process.env.ABRA_PROOF_HTTP_PORT || 18445),
         servername: "atenet-router.ate-system.svc",
         ca: readFileSync(join(client, "ca.pem")),
         cert: identity,

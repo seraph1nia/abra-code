@@ -1,5 +1,3 @@
-import { createWorkflow } from "../../src/opencode/application.ts";
-
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Schema, Effect } from "effect";
@@ -25,7 +23,6 @@ test("profiles resolve independently of authority, retain overrides, and reject 
     const resolved = codingPolicy(p, profile === "quick" ? "lightweight-fix" : "full-openspec");
     assert.equal(resolved.ci_policy, profile === "strict" ? "all-reported" : "required");
     assert.equal(resolved.plan_approval, profile !== "quick");
-    assert.equal(automation({}).validation.engine, "native");
     assert.equal(automation({}).ci_retry.max_reruns, 0);
     assert.equal(automation({}).discussion.replies, "manual");
   }
@@ -52,7 +49,6 @@ test("automation contracts reject unsafe target identities, invalid policy and u
     { publication: "now" },
     { ci_retry: { max_reruns: 6, workflows: [] } },
     { ci_retry: { max_reruns: 1, workflows: ["../remote.yml"] } },
-    { validation: { engine: "no-mistakes", max_runs: 0 } },
     {
       reviewers: {
         users: ["../person"],
@@ -163,67 +159,7 @@ test("task human-plan requirements strengthen resolved quality policy and expose
   assert.throws(() => planPolicy(project, "research-only", undefined, true), /full-openspec/);
 });
 
-test("a captured task requirement survives registry changes, restart and replan without weakening the form gate", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const project = (await run(f.records.project(Id.RepositoryId.make("api"))))!;
-  Object.assign(project, registrationPolicy({ quality_profile: "standard", plan_approval: false }));
-  await run(f.records.saveProject(project));
-  const parent = Id.SessionId.make("ses_supervisor"),
-    input = {
-      repository_id: project.id,
-      request_id: Id.RequestId.make("stronger-plan"),
-      title: "Consequential change",
-      description: "Keep explicit review",
-      quality_profile: "strict" as const,
-      openspec_schema: Id.SpecSchemaName.make("spec-driven"),
-      require_plan_approval: true as const,
-    };
-  const issue = (await run(f.controller.createWork(input, parent))).issue;
-  const started = await run(f.controller.start(issue.id, parent));
-  assert.equal(started.plan_approval_required, true);
-  assert.equal(started.effective_policy.plan_approval_source, "task_requirement");
-  assert.equal(started.openspec_schema, "spec-driven");
-  const restarted = (
-    await run(
-      createWorkflow(
-        f.catalog,
-        f.config,
-        f.records,
-        f.work,
-        f.spec,
-        f.git,
-        f.runtime,
-        f.delivery,
-        f.locks,
-      ),
-    )
-  ).controller;
-  f.seed.db.prepare("UPDATE issues SET require_plan_approval = ? WHERE id = ?").run(null, issue.id);
-  project.plan_approval = false;
-  await run(f.records.saveProject(project));
-  f.spec.planned = true;
-  f.runtime.success(started.explore_session_id!);
-  const waiting = await run(restarted.advance(issue.id));
-  assert.equal(waiting.current_phase, "awaiting_plan_approval");
-  assert.equal(waiting.apply_session_id, undefined);
-  const revised = await run(
-    restarted.control(issue.id, "replan", "Clarify the same accepted scope", {
-      id: Id.RequestId.make("stronger-replan"),
-      sender: parent,
-    }),
-  );
-  assert.equal(revised.plan_approval_required, true);
-  assert.equal(revised.effective_policy.plan_approval_source, "task_requirement");
-  f.runtime.success(revised.explore_session_id!);
-  const again = await run(restarted.advance(issue.id));
-  assert.equal(again.current_phase, "awaiting_plan_approval");
-  assert.equal(again.apply_session_id, undefined);
-  const saved = await run(f.records.execution(issue.id));
-  assert.equal(saved?.effective_policy.plan_approval_source, "task_requirement");
-});
-
-test("only newly claimed lightweight fixes retain the repository's sandbox selection", async (t) => {
+test("new coding issues capture the repository actor environment", async (t) => {
   const f = await run(fixture);
   t.onTestFinished(() => run(f.close()));
   const p = (await run(f.records.project(Id.RepositoryId.make("api"))))!;
@@ -250,15 +186,15 @@ test("only newly claimed lightweight fixes retain the repository's sandbox selec
     template: "worker-" + "a".repeat(48),
   } as const;
   const input = Schema.decodeUnknownSync(ProjectInputSchema);
-  p.lightweight_execution = input({
+  p.coding_execution = input({
     id: p.id,
-    lightweight_execution: selection,
-  }).lightweight_execution;
+    coding_execution: selection,
+  }).coding_execution;
   const sandbox = await claim("lightweight-fix");
   assert.equal(before.configuration_snapshot?.sandbox, undefined);
-  for (const policy of ["full-openspec", "research-only"] as const)
-    assert.equal((await claim(policy)).configuration_snapshot?.sandbox, undefined);
-  p.lightweight_execution = "local";
+  assert.deepEqual((await claim("full-openspec")).configuration_snapshot?.sandbox, selection);
+  assert.deepEqual((await claim("research-only")).configuration_snapshot?.sandbox, selection);
+  delete p.coding_execution;
   assert.deepEqual(sandbox.configuration_snapshot?.sandbox, selection);
   assert.equal((await claim("lightweight-fix")).configuration_snapshot?.sandbox, undefined);
   for (const invalid of [
@@ -266,5 +202,5 @@ test("only newly claimed lightweight fixes retain the repository's sandbox selec
     { ...selection, api_port: 65536 },
     { ...selection, template: "latest" },
   ])
-    assert.throws(() => input({ id: p.id, lightweight_execution: invalid }));
+    assert.throws(() => input({ id: p.id, coding_execution: invalid }));
 });

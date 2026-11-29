@@ -79,12 +79,13 @@ export const queries = {
       query: { issue_id: IssueId.make(issue), path: RelativePath.make(path) },
       ...queryOptions(issue),
     }),
-  diff: (issue: string, file: string, scope: "all" | "uncommitted") =>
+  diff: (issue: string, file: string, scope: "all" | "uncommitted" | "session", session?: string) =>
     WorkspaceApi.query("work", "diff", {
       query: {
         issue_id: IssueId.make(issue),
         ...(file ? { file: RelativePath.make(file) } : {}),
         scope,
+        ...(scope === "session" && session && { session_id: SessionId.make(session) }),
       },
       ...queryOptions(issue),
     }),

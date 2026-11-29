@@ -78,7 +78,6 @@ export function createConfiguredExecution(
       merge_method: project.merge_method,
       ci_policy: coding?.ci_policy ?? project.ci_policy,
       allow_no_checks: project.allow_no_checks,
-      generated_paths: project.generated_paths,
       diagnostic_turns: project.diagnostic_turns,
       repair_rounds: project.repair_rounds,
     } as const;
@@ -107,23 +106,13 @@ export function createConfiguredExecution(
           ),
         ),
       );
-      const shared =
-        !input.setup &&
-        input.workflow_policy !== "research-only" &&
-        typeof project.coding_execution === "object";
-      const environment = shared
-        ? project.coding_execution
-        : !project.coding_execution && !input.setup && input.workflow_policy === "lightweight-fix"
-          ? project.lightweight_execution
-          : undefined;
+      const environment = project.coding_execution;
       return {
         ...snapshot,
-        ...(shared && { sandbox_session_scope: "issue" as const }),
-        ...(environment &&
-          environment !== "local" && {
-            sandbox: structuredClone(environment),
-            sandbox_checks: structuredClone(project.verification),
-          }),
+        ...(environment && {
+          sandbox: structuredClone(environment),
+          sandbox_checks: structuredClone(project.verification),
+        }),
         agent_selection_version: 1 as const,
         definitions: Object.fromEntries(definitions),
       };

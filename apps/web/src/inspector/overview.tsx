@@ -107,21 +107,6 @@ export function Overview({
             {work.outcome.delivery.evidence_at && (
               <p>Delivery recorded {work.outcome.delivery.evidence_at}</p>
             )}
-            {work.outcome.cleanup.blocker && (
-              <>
-                <p>Cleanup is blocked by retained local resources.</p>
-                <ul>
-                  {work.outcome.cleanup.blocker.paths.map((path) => (
-                    <li key={path.path}>
-                      {path.path} · {path.category}
-                    </li>
-                  ))}
-                </ul>
-                {work.outcome.cleanup.blocker.truncated && (
-                  <p>More resources exist outside this preview.</p>
-                )}
-              </>
-            )}
           </Evidence>
         </SectionCard>
       )}

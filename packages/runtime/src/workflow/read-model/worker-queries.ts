@@ -1,3 +1,4 @@
+import { contentFingerprint } from "../../sandbox/objects.ts";
 import { workerDirectory } from "../worker-assignment.ts";
 import { canonicalJSON } from "../../presentation/identity.ts";
 import { sha256 } from "../../digest.ts";
@@ -299,7 +300,6 @@ export function queryDiagnostics(
       execution_contract: deps.executionContract(e),
       current_phase: e.current_phase,
       resume_phase: e.resume_phase,
-      worktree_directory: e.worktree_directory,
       inherited_model: e.worker_model,
       last_error: e.error_or_recovery_reason
         ? diagnosticText(e.error_or_recovery_reason)
@@ -315,7 +315,7 @@ export function queryVerification(
   deps: {
     issue: (id: IssueId) => Effect.Effect<Issue, CrewError>;
     execution: (id: IssueId) => Effect.Effect<Execution | undefined, CrewError>;
-    git: Pick<Git, "fingerprint">;
+    git: Git;
   },
   id: IssueId,
 ) {
@@ -335,10 +335,8 @@ export function queryVerification(
       });
     }
     const observed =
-      e.worktree_directory && (checks.length || e.review_receipt)
-        ? yield* deps.git
-            .fingerprint(e.worktree_directory)
-            .pipe(Effect.orElseSucceed(() => undefined))
+      e.sandbox_actor?.candidate && (checks.length || e.review_receipt)
+        ? yield* contentFingerprint(deps.git, e).pipe(Effect.orElseSucceed(() => undefined))
         : undefined;
     return {
       checks,

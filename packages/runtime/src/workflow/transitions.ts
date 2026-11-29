@@ -33,21 +33,7 @@ export const ALLOWED_TRANSITIONS: Record<Phase, readonly Phase[]> = {
     ...INTERRUPTED_PHASES,
   ],
   researching: ["planning", "awaiting_plan_approval", "cleaning", ...INTERRUPTED_PHASES],
-  applying: [
-    "applying",
-    "planning",
-    "awaiting_plan_approval",
-    "validating_external",
-    "verifying",
-    ...INTERRUPTED_PHASES,
-  ],
-  validating_external: [
-    "validating_external",
-    "planning",
-    "awaiting_plan_approval",
-    "verifying",
-    ...INTERRUPTED_PHASES,
-  ],
+  applying: ["applying", "planning", "awaiting_plan_approval", "verifying", ...INTERRUPTED_PHASES],
   verifying: ["planning", "awaiting_plan_approval", "applying", "archiving", ...INTERRUPTED_PHASES],
   archiving: ["delivering", "planning", "applying", ...INTERRUPTED_PHASES],
   delivering: ["awaiting_merge", "planning", "applying", ...INTERRUPTED_PHASES],
@@ -61,7 +47,7 @@ export const ALLOWED_TRANSITIONS: Record<Phase, readonly Phase[]> = {
 };
 
 type TransitionRecord = Pick<Execution, "current_phase" | "resume_phase" | "stop_status">;
-type RecoveryCommand = "replan" | "scope" | "review_retry" | "correction" | "adopt_external";
+type RecoveryCommand = "replan" | "scope" | "review_retry" | "correction";
 
 export function canTransition(
   record: TransitionRecord,
@@ -85,8 +71,6 @@ export function canTransition(
       return to === "awaiting_plan_approval";
     case "correction":
       return to === "applying" || to === "planning";
-    case "adopt_external":
-      return to === "verifying" && record.resume_phase === "validating_external";
     default:
       return false;
   }
@@ -132,6 +116,8 @@ export function resetDeliveryArtifactsPatch(
     ...(options.clearForgeObservation && { forge_observation: removeOwnedField }),
     ...(options.clearReviewSession && { review_session_id: removeOwnedField }),
     ...(options.clearPlanningArtifacts && {
+      approved_plan_tree: removeOwnedField,
+      actor_spec: removeOwnedField,
       plan_fingerprint: removeOwnedField,
       explore_session_id: removeOwnedField,
       apply_session_id: removeOwnedField,
@@ -167,45 +153,68 @@ export class ExecutionTransitions {
       });
     },
   );
-  pause = Effect.fn("ExecutionTransitions.pause")({ self: this }, function* (id: IssueId) {
-    const paused = yield* this.coordination.with(() =>
-      Effect.gen({ self: this }, function* () {
-        let e = yield* this.queries.get(id);
-        if (e.pending_issue_status) e = yield* this.operations.reflectIssue(e);
-        if (terminal(e))
-          return yield* new WorkflowError("CONTROL_PHASE", "Completed work cannot be paused");
-        yield* tryDomainValue(assertTransition, e, "interrupted");
-        if (
-          e.current_phase !== "interrupted" &&
-          !(e.resume_phase && ["failed", "blocked", "recovery_required"].includes(e.current_phase))
-        )
-          e = { ...e, resume_phase: e.current_phase };
-        e = { ...e, current_phase: "interrupted" };
-        e = { ...e, stop_status: "requested" };
-        return yield* this.records.commitControl(e);
-      }),
-    );
-    yield* this.operations.notifyControl(id);
-    yield* this.operations.stop(id);
-    return yield* this.operations
-      .quiescent(id, () =>
+  pause = Effect.fn("ExecutionTransitions.pause")(
+    { self: this },
+    function* (id: IssueId, suspend = true) {
+      const paused = yield* this.coordination.with(() =>
         Effect.gen({ self: this }, function* () {
-          const current = yield* this.queries.get(id);
+          let e = yield* this.queries.get(id);
+          if (suspend && e.paused_session_id && e.stop_status) return e;
+          if (e.pending_issue_status) e = yield* this.operations.reflectIssue(e);
+          if (terminal(e))
+            return yield* new WorkflowError("CONTROL_PHASE", "Completed work cannot be paused");
+          yield* tryDomainValue(assertTransition, e, "interrupted");
           if (
-            current.stop_status !== "requested" ||
-            current.control_generation !== paused.control_generation
+            e.current_phase !== "interrupted" &&
+            !(
+              e.resume_phase && ["failed", "blocked", "recovery_required"].includes(e.current_phase)
+            )
           )
-            return current;
-          return yield* this.confirmStop(current);
+            e = { ...e, resume_phase: e.current_phase };
+          e = { ...e, current_phase: "interrupted" };
+          e = { ...e, stop_status: "requested" };
+          const session = e.sandbox_actor?.current.assignment?.session_id;
+          if (
+            suspend &&
+            session &&
+            e.active_role &&
+            session === e[`${e.active_role}_session_id`] &&
+            e.sandbox_actor?.current.assignment?.prompt_id === e.prompt_id &&
+            !e.session_intent
+          ) {
+            return yield* this.records.commitOwned(e, {
+              paused_session_id: session,
+              stop_status: "requested",
+              current_phase: "interrupted",
+              resume_phase: e.resume_phase,
+              operation: removeOwnedField,
+            });
+          }
+          return yield* this.records.commitControl({ ...e, paused_session_id: undefined });
         }),
-      )
-      .pipe(
-        Effect.catchIf(
-          (error) => error.code === "LOCKED",
-          () => this.queries.get(id),
-        ),
       );
-  });
+      yield* this.operations.notifyControl(id);
+      yield* this.operations.stop(id);
+      return yield* this.operations
+        .quiescent(id, () =>
+          Effect.gen({ self: this }, function* () {
+            const current = yield* this.queries.get(id);
+            if (
+              current.stop_status !== "requested" ||
+              current.control_generation !== paused.control_generation
+            )
+              return current;
+            return yield* this.confirmStop(current);
+          }),
+        )
+        .pipe(
+          Effect.catchIf(
+            (error) => error.code === "LOCKED",
+            () => this.queries.get(id),
+          ),
+        );
+    },
+  );
   move = Effect.fn("ExecutionTransitions.move")(
     { self: this },
     function* (

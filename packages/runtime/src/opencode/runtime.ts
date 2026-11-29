@@ -21,7 +21,6 @@ import {
   CrewError,
   type Config,
   type ManagedExecution,
-  type Project,
   type Role,
   type WorkerModel,
 } from "../domain.ts";
@@ -29,9 +28,7 @@ import { provideFileSystem } from "../platform.ts";
 import { runtimePaths } from "../config/identity.ts";
 import { workerProfile } from "../config/snapshot.ts";
 import type { Records } from "../storage/store.ts";
-import { provisionedEvidence } from "../workflow/evidence.ts";
 import type { FinishingTarget } from "../workflow/finishing/contracts.ts";
-import { workerBrowser } from "./browser.ts";
 import { makeClient, memoSuccessful, OPENCODE_VERSION } from "./client.ts";
 import {
   readApproval,
@@ -43,9 +40,9 @@ import {
   type DispositionAnswer,
   type QuestionAnswer,
 } from "./forms.ts";
-import { nativeDomain, nativeSession, nativeWorktree } from "./native-call.ts";
-import { checkWorkerInventory, preflightWorker, validateModelSelection } from "./preflight.ts";
-import { leadPermissions, workerPermissions } from "./role-policy.ts";
+import { nativeDomain, nativeSession } from "./native-call.ts";
+import { checkWorkerInventory, validateModelSelection } from "./preflight.ts";
+import { leadPermissions } from "./role-policy.ts";
 import {
   observePromptAdmissions,
   observePromptOrigin,
@@ -100,13 +97,6 @@ export interface Runtime {
     message: MessageId,
   ): Effect.Effect<MessageId | undefined, CrewError>;
   project(path: AbsolutePath): Effect.Effect<NativeProjectId, CrewError>;
-  inventory(project: NativeProjectId): Effect.Effect<AbsolutePath[], CrewError>;
-  createWorktree(
-    p: Project,
-    e: ManagedExecution,
-    root: AbsolutePath,
-  ): Effect.Effect<AbsolutePath, CrewError>;
-  removeWorktree(p: Project, e: ManagedExecution): Effect.Effect<void, CrewError>;
   createSession(
     e: ManagedExecution,
     role: Role,
@@ -164,7 +154,7 @@ export interface Runtime {
   ): Effect.Effect<"pending" | "approved" | "rejected", CrewError>;
 }
 
-export class NativeRuntime implements Runtime {
+export class NativeRuntime {
   constructor(
     private ctx: Context,
     private config: Config,
@@ -245,68 +235,6 @@ export class NativeRuntime implements Runtime {
     })).project.id;
   });
 
-  inventory = Effect.fn("NativeRuntime.inventory")(
-    { self: this },
-    function* (projectID: NativeProjectId) {
-      return (yield* nativeWorktree(this.ctx).list({ projectID })).map((x) => x.directory);
-    },
-  );
-
-  createWorktree = Effect.fn("NativeRuntime.createWorktree")(
-    { self: this },
-    function* (p: Project, e: ManagedExecution, root: AbsolutePath) {
-      if (!p.project_id)
-        return yield* new CrewError("PROJECT_ID", "Repository not discovered by OpenCode");
-      if (!e.base_commit)
-        return yield* new CrewError(
-          "BASE_COMMIT",
-          "Record the fetched base before native provisioning",
-        );
-      return (yield* nativeWorktree(this.ctx).create({
-        projectID: p.project_id,
-        from: p.path,
-        directory: root,
-        name: e.execution_id,
-        branch: e.base_commit,
-      })).directory;
-    },
-  );
-
-  removeWorktree = Effect.fn("NativeRuntime.removeWorktree")(
-    { self: this },
-    function* (p: Project, e: ManagedExecution) {
-      const evidence = yield* provisionedEvidence(e);
-      if (!(p.project_id && e.worktree_directory))
-        return yield* new CrewError("OWNERSHIP", "Missing native ownership");
-      yield* nativeWorktree(this.ctx).remove({
-        projectID: p.project_id,
-        directory: evidence.worktree_directory,
-        force: false,
-      });
-    },
-  );
-
-  private permissions = Effect.fn("NativeRuntime.permissions")(
-    { self: this },
-    function* (e: ManagedExecution, role: Role, id: SessionId) {
-      const projects = yield* this.records.projects;
-      return workerPermissions(
-        role,
-        e.configuration_snapshot?.definitions?.[role],
-        e.openspec_change,
-        [...projects.map((p) => p.path), workerBrowser(this.config.home, id).directory],
-      );
-    },
-  );
-
-  refreshPermissions = Effect.fn("NativeRuntime.refreshPermissions")(
-    { self: this },
-    function* (e: ManagedExecution, role: Role, id: SessionId) {
-      const permissions = yield* this.permissions(e, role, id);
-      yield* nativeSession(this.ctx).update({ sessionID: id, permissions });
-    },
-  );
-
   ensureProposalReader = (e: import("../domain.ts").Execution, revision: ReviewRevision) =>
     ensureProposalReader(
       this.ctx,
@@ -370,32 +298,6 @@ export class NativeRuntime implements Runtime {
           "LEAD_SESSION",
           "Retained management session identity conflicts",
         );
-    },
-  );
-
-  createSession = Effect.fn("NativeRuntime.createSession")(
-    { self: this },
-    function* (e: ManagedExecution, role: Role, id: SessionId) {
-      if (!e.worktree_directory) return yield* new CrewError("WORKTREE", "Missing worktree");
-      const profile = workerProfile(e, role, this.config);
-      const permissions = yield* this.permissions(e, role, id);
-      const session = yield* nativeSession(this.ctx).create({
-        id,
-        title: `${e.issue_id} · ${role}`,
-        location: { directory: e.worktree_directory },
-        agent: profile?.agent ?? Agent.ID.make("build"),
-        ...((profile?.model ?? e.worker_model)
-          ? { model: (profile?.model ?? e.worker_model)! }
-          : {}),
-        metadata: { abracode: { issue_id: e.issue_id, execution_id: e.execution_id, role } },
-        permissions,
-      });
-      if (session.location.directory !== e.worktree_directory)
-        return yield* new CrewError(
-          "SESSION_LOCATION",
-          "OpenCode created a session at the wrong location",
-        );
-      return session.id;
     },
   );
 
@@ -465,21 +367,6 @@ export class NativeRuntime implements Runtime {
       const current = yield* nativeSession(this.ctx).get({ sessionID: id });
       if ((current.agent ?? Agent.ID.make("build")) === agent) return;
       yield* nativeSession(this.ctx).switchAgent({ sessionID: id, agent });
-    },
-  );
-
-  preflight = Effect.fn("NativeRuntime.preflight")(
-    { self: this },
-    function* (e: ManagedExecution, role: Role, promptID?: MessageId) {
-      return yield* preflightWorker(
-        this.ctx,
-        this.records.store,
-        this.client,
-        this.config,
-        e,
-        role,
-        promptID,
-      );
     },
   );
 

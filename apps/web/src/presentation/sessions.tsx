@@ -125,9 +125,18 @@ function WorkerTranscript({
         {(page) => (
           <>
             <p className="muted">
-              Observed {new Date(page.observed_at).toLocaleString()} · Bounded native message page
+              {page.source === "unavailable" ? (
+                "The sandbox stopped before a transcript was retained."
+              ) : (
+                <>
+                  Observed {new Date(page.observed_at).toLocaleString()} ·{" "}
+                  {page.source === "retained"
+                    ? "Final page retained before sandbox suspension"
+                    : "Bounded native message page"}
+                </>
+              )}
             </p>
-            {!page.messages.length && (
+            {!page.source && !page.messages.length && (
               <p className="muted">
                 No visible messages in this native page. Earlier messages may still be available.
               </p>

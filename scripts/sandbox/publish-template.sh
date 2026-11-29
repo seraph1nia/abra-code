@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${ABRA_SANDBOX_STATE:?point to the bootstrap state directory}"
-image=$(kubectl -n abra-client get configmap abra-worker-build -o jsonpath='{.data.image}')
+image=${1:-}
+if [[ -z $image ]]; then
+  image=$(kubectl -n abra-client get configmap abra-worker-build -o jsonpath='{.data.image}')
+fi
 if [[ ! $image =~ ^(127\.0\.0\.1|localhost):[0-9]+/abra-worker(:[[:alnum:]_.-]+)?@sha256:([0-9a-f]{64})$ ]]; then
   echo "Skaffold must publish an immutable image in the local registry: $image" >&2
   exit 1

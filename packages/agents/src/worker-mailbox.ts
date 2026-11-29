@@ -1,3 +1,4 @@
+import { ContentHash } from "@abracode/contracts/identities";
 import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import type { Plugin } from "@opencode/plugin";
@@ -18,7 +19,10 @@ const hash = (value: unknown) => createHash("sha256").update(canonicalJson(value
 
 export class WorkerMailbox {
   private readonly changed = new EventEmitter();
-  constructor(private readonly storage: StorageDomain) {}
+  constructor(
+    private readonly storage: StorageDomain,
+    private readonly pendingChanged?: (id: WorkerAssignment["session_id"]) => Promise<void>,
+  ) {}
   private writes = Promise.resolve();
   private serialize<A>(write: () => Promise<A>) {
     const operation = this.writes.then(write);
@@ -80,6 +84,12 @@ export class WorkerMailbox {
       return assignment;
     });
   }
+  checkpoint(key: string) {
+    return this.storage.get(key);
+  }
+  saveCheckpoint(key: string, value: Schema.Json) {
+    return this.storage.set(key, value);
+  }
   async assignment() {
     return decodeAssignment(await this.storage.get("assignment"));
   }
@@ -108,7 +118,7 @@ export class WorkerMailbox {
       const answer = await result();
       if (answer === undefined) {
         await this.storage.set(this.pending(report.assignment) + id, report);
-        this.changed.emit("pending");
+        void this.pendingChanged?.(report.assignment.session_id).catch(() => {});
       }
       return answer;
     });
@@ -125,14 +135,12 @@ export class WorkerMailbox {
   }
   async poll(assignment: unknown) {
     await this.assertBound(assignment);
-    const read = async () => {
-      const page = await this.storage.scan({
-        prefix: this.pending(decodeAssignment(assignment)),
-        limit: 1,
-      });
-      return page.entries[0]?.value;
-    };
-    return { report: (await this.wait("pending", AbortSignal.timeout(10000), read)) ?? null };
+    const page = await this.storage.scan({
+      prefix: this.pending(decodeAssignment(assignment)),
+      limit: 1,
+    });
+    const value = page.entries[0]?.value;
+    return { report: value === undefined ? null : decodeReport(value) };
   }
   async answer(raw: unknown) {
     return this.serialize(async () => {
@@ -144,7 +152,7 @@ export class WorkerMailbox {
       if (prior === undefined) await this.storage.set("answers/" + answer.id, answer.response);
       await this.storage.remove(this.pending(answer.assignment) + answer.id);
       this.changed.emit(answer.id);
-      return { id: answer.id };
+      return { id: ContentHash.make(answer.id) };
     });
   }
 }

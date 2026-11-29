@@ -17,7 +17,6 @@ import { decode } from "../decode.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import {
   FinishingAnswerSchema,
-  validFinishingAnswer,
   type FinishingAnswer,
   type FinishingTarget,
 } from "../workflow/finishing/contracts.ts";
@@ -64,8 +63,6 @@ export const requestDisposition = (
   identity: QuestionIdentity,
   target: FinishingTarget,
 ) => {
-  const residue = target.kind === "residue" ? target : undefined;
-  const planning = target.kind === "planning_baseline_adoption";
   return ensureForm(
     client,
     {
@@ -85,63 +82,15 @@ export const requestDisposition = (
           custom: false,
           default: "defer",
           title: "Choose how to handle this work",
-          description: planning
-            ? "Adopt this exact current Git-defined source as a NEW baseline, not historical reconstruction. This grants no implementation, publication, merge or cleanup authority. Fresh plan approval, checks and independent Review remain required. Exact offer: " +
-              JSON.stringify(target)
-            : residue
-              ? "Generated directories: authorize disposal of generated contents in the selected exact directories after delivery is preserved. Include: send selected files through scope assessment, checks and Review. Preserve: move selected items elsewhere, then automatic inspection must confirm absence. Defer: keep everything and wait."
-              : "Authorize assessment of this exact retained content only; this grants no repair, merge or arbitrary deletion permission.",
+          description:
+            "Adopt this exact Git baseline for fresh planning and approval. The offer identifies the recorded candidate and generation. " +
+            JSON.stringify(target),
           options: [
-            ...(residue
-              ? [
-                  ...(residue.directories.length
-                    ? [{ value: "generated", label: "Authorize generated-directory cleanup" }]
-                    : []),
-                  ...(residue.files.length
-                    ? [{ value: "include", label: "Include files in delivery" }]
-                    : []),
-                  { value: "preserve", label: "I will preserve selected items elsewhere" },
-                ]
-              : [
-                  {
-                    value: "authorize",
-                    label: planning
-                      ? "Adopt this exact new planning baseline"
-                      : "Authorize this exact assessment",
-                  },
-                  ...(planning ? [{ value: "reject", label: "Reject this baseline" }] : []),
-                ]),
+            { value: "authorize", label: "Adopt this planning baseline" },
+            { value: "reject", label: "Reject this baseline" },
             { value: "defer", label: "Defer and preserve everything" },
           ],
         },
-        ...(residue
-          ? (["generated", "include", "preserve"] as const).flatMap((action) => {
-              const paths =
-                action === "generated"
-                  ? residue.directories.map((d) => d.path)
-                  : action === "include"
-                    ? residue.files.map((f) => f.path)
-                    : residue.paths.map((p) => p.path);
-              return paths.length
-                ? [
-                    {
-                      key: `${action}_paths`,
-                      type: "multiselect" as const,
-                      required: true,
-                      custom: false,
-                      title: "Exact paths",
-                      minItems: 1,
-                      maxItems: 64,
-                      when: [{ key: "action", op: "eq" as const, value: action }],
-                      options: paths.map((path) => ({
-                        value: path,
-                        label: JSON.stringify(path),
-                      })),
-                    },
-                  ]
-                : [];
-            })
-          : []),
       ],
     },
     new CrewError("DECISION_FORM", "Finishing form belongs to another exact target"),
@@ -169,19 +118,7 @@ export const readDisposition = (
       form.state.answer.action,
       "Native finishing action",
     );
-    const answer = yield* decode(
-      FinishingAnswerSchema,
-      {
-        action,
-        paths: form.state.answer[`${action}_paths`] ?? [],
-      },
-      "Native finishing answer",
-    );
-    if (!validFinishingAnswer(target, answer))
-      return yield* new CrewError(
-        "DECISION_ANSWER",
-        "Disposition is outside the exact retained target",
-      );
+    const answer = { action };
     return { status: "answered" as const, answer };
   });
 

@@ -42,10 +42,11 @@ export class Reports {
   constructor(
     private home: AbsolutePath,
     private records: Records,
-    private git: Git,
+    git: Git,
     private locks: Locks,
     work: WorkGraph,
     notify: Runtime["notify"],
+    private sandbox?: Runtime["sandbox"],
   ) {
     this.exports = new ReportExports(home, locks, new ReactDocumentRenderer(home, git.runner));
     this.surfaces = new SurfacePublications(records.store, locks);
@@ -63,14 +64,12 @@ export class Reports {
     return AbsolutePath.make(join(this.home, ".abracode/reports", e.issue_id, `${id}.md`));
   }
   private unchanged = Effect.fn("Reports.unchanged")({ self: this }, function* (e: Execution) {
-    if (
-      (yield* this.git.head(e.worktree_directory!)) !== e.base_commit ||
-      (yield* this.git.dirty(e.worktree_directory!))
-    )
+    if (!this.sandbox)
       return yield* new CrewError(
-        "RESEARCH_CHANGED",
-        "Research worktree must remain unchanged at its retained base",
+        "SANDBOX_UNAVAILABLE",
+        "Reconnect the assigned research actor before submitting its report",
       );
+    yield* this.sandbox.assertClean(e);
   });
   submit = Effect.fn("Reports.submit")(
     { self: this },

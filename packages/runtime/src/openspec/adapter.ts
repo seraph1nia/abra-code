@@ -36,25 +36,40 @@ export {
   type SpecStatus,
   type ApplyStatus,
 } from "./contracts.ts";
+export type SpecWorkspace = Pick<
+  Execution,
+  | "openspec_change"
+  | "openspec_schema"
+  | "openspec_schema_binding"
+  | "rounds"
+  | "finishing"
+  | "openspec_base_change"
+  | "actor_spec"
+> & { directory?: AbsolutePath };
 export class OpenSpec {
   constructor(
     private runner: Runner,
     private bin: Executable,
   ) {}
-  private cwd(e: Execution): Effect.Effect<AbsolutePath, CrewError> {
-    return e.worktree_directory
-      ? Effect.succeed(e.worktree_directory)
-      : Effect.fail(new CrewError("WORKTREE_MISSING", "No owned worktree"));
+  private cwd(e: SpecWorkspace): Effect.Effect<AbsolutePath, CrewError> {
+    return e.directory
+      ? Effect.succeed(e.directory)
+      : Effect.fail(
+          new CrewError(
+            "SANDBOX_UNAVAILABLE",
+            "An actor workspace is required for this OpenSpec operation",
+          ),
+        );
   }
-  call<S extends Schema.ConstraintDecoder<unknown>>(e: Execution, schema: S, args: string[]) {
+  call<S extends Schema.ConstraintDecoder<unknown>>(e: SpecWorkspace, schema: S, args: string[]) {
     return this.cwd(e).pipe(
       Effect.flatMap((cwd) => json(this.runner, schema, this.bin, [...args, "--json"], cwd)),
     );
   }
-  update = Effect.fn("OpenSpec.update")({ self: this }, function* (e: Execution) {
+  update = Effect.fn("OpenSpec.update")({ self: this }, function* (e: SpecWorkspace) {
     yield* this.runner.run(this.bin, ["update"], yield* this.cwd(e));
   });
-  bind = Effect.fn("OpenSpec.bind")({ self: this }, function* (e: Execution) {
+  bind = Effect.fn("OpenSpec.bind")({ self: this }, function* (e: SpecWorkspace) {
     const name = yield* schemaName(e);
     const resolution = yield* this.call(e, SchemaResolution, ["schema", "which", name]).pipe(
       Effect.mapError(
@@ -85,8 +100,10 @@ export class OpenSpec {
   });
   assertSchema = Effect.fn("OpenSpec.assertSchema")(
     { self: this },
-    function* (e: Execution): Effect.fn.Return<void, CrewError> {
+    function* (e: SpecWorkspace): Effect.fn.Return<void, CrewError> {
       const binding = e.openspec_schema_binding;
+      if (e.actor_spec && binding?.state === "bound" && binding.hash === e.actor_spec.binding.hash)
+        return;
       if (!binding) return;
       if (binding.state !== "bound")
         return yield* new CrewError(
@@ -123,7 +140,7 @@ export class OpenSpec {
   );
   private legacyRevisionSchema = Effect.fn("OpenSpec.legacyRevisionSchema")(
     { self: this },
-    function* (e: Execution) {
+    function* (e: SpecWorkspace) {
       const correction = e.rounds?.find(
         (round) =>
           e.openspec_change ===
@@ -176,41 +193,42 @@ export class OpenSpec {
       )).schema;
     },
   );
-  create = Effect.fn("OpenSpec.create")({ self: this }, function* (e: Execution): Effect.fn.Return<
-    void,
-    CrewError
-  > {
-    yield* this.assertSchema(e);
-    const binding = e.openspec_schema_binding;
-    let name = binding?.state === "bound" ? binding.name : e.openspec_schema;
-    const dir = join(yield* this.cwd(e), "openspec/changes", e.openspec_change);
-    if (yield* retainedEntry(dir, "directory")) {
-      const status = yield* this.status(e);
-      if (status.changeName !== e.openspec_change || (name && status.schemaName !== name))
-        return yield* new CrewError(
-          "SCHEMA_IDENTITY",
-          "Existing change metadata names another schema; preserve it and inspect the original execution",
-        );
-      return;
-    }
-    name ??= yield* this.legacyRevisionSchema(e);
-    const created = yield* this.call(e, CreatedSchema, [
-      "new",
-      "change",
-      e.openspec_change,
-      ...(name ? ["--schema", name] : []),
-    ]);
-    if (name)
-      if (created.change.schema !== name)
-        return yield* new CrewError(
-          "SCHEMA_IDENTITY",
-          "Created change does not match the retained schema",
-        );
-  });
-  status(e: Execution) {
+  create = Effect.fn("OpenSpec.create")(
+    { self: this },
+    function* (e: SpecWorkspace): Effect.fn.Return<void, CrewError> {
+      yield* this.assertSchema(e);
+      const binding = e.openspec_schema_binding;
+      let name = binding?.state === "bound" ? binding.name : e.openspec_schema;
+      const dir = join(yield* this.cwd(e), "openspec/changes", e.openspec_change);
+      if (yield* retainedEntry(dir, "directory")) {
+        const status = yield* this.status(e);
+        if (status.changeName !== e.openspec_change || (name && status.schemaName !== name))
+          return yield* new CrewError(
+            "SCHEMA_IDENTITY",
+            "Existing change metadata names another schema; preserve it and inspect the original execution",
+          );
+        return;
+      }
+      name ??= yield* this.legacyRevisionSchema(e);
+      const created = yield* this.call(e, CreatedSchema, [
+        "new",
+        "change",
+        e.openspec_change,
+        ...(name ? ["--schema", name] : []),
+      ]);
+      if (name)
+        if (created.change.schema !== name)
+          return yield* new CrewError(
+            "SCHEMA_IDENTITY",
+            "Created change does not match the retained schema",
+          );
+    },
+  );
+  status(e: SpecWorkspace) {
+    if (e.actor_spec) return Effect.succeed(e.actor_spec.status);
     return this.call(e, SpecStatusSchema, ["status", "--change", e.openspec_change]);
   }
-  instructions(e: Execution, artifact: ArtifactId) {
+  instructions(e: SpecWorkspace, artifact: ArtifactId) {
     return this.call(e, InstructionsSchema, [
       "instructions",
       artifact,
@@ -218,7 +236,8 @@ export class OpenSpec {
       e.openspec_change,
     ]);
   }
-  apply(e: Execution) {
+  apply(e: SpecWorkspace) {
+    if (e.actor_spec) return Effect.succeed(e.actor_spec.apply);
     return this.call(e, ApplyStatusSchema, [
       "instructions",
       "apply",
@@ -226,12 +245,10 @@ export class OpenSpec {
       e.openspec_change,
     ]);
   }
-  validate = Effect.fn("OpenSpec.validate")({ self: this }, function* (e: Execution) {
-    const result = yield* this.call(e, ValidationSchema, [
-      "validate",
-      e.openspec_change,
-      "--strict",
-    ]);
+  validate = Effect.fn("OpenSpec.validate")({ self: this }, function* (e: SpecWorkspace) {
+    const result =
+      e.actor_spec?.validation ??
+      (yield* this.call(e, ValidationSchema, ["validate", e.openspec_change, "--strict"]));
     if (
       !(result.items?.length > 0) ||
       !result.items.every((i) => i.valid === true) ||
@@ -240,7 +257,7 @@ export class OpenSpec {
       return yield* new CrewError("INVALID_SPEC", "OpenSpec strict validation failed");
     return result;
   });
-  plan = Effect.fn("OpenSpec.plan")({ self: this }, function* (e: Execution) {
+  plan = Effect.fn("OpenSpec.plan")({ self: this }, function* (e: SpecWorkspace) {
     yield* this.assertSchema(e);
     const s = yield* this.status(e);
     if (s.actionContext?.mode !== "repo-local")
@@ -254,7 +271,7 @@ export class OpenSpec {
     yield* tryDomainValue(trackedImplementation, a);
     return { status: s, apply: a };
   });
-  implemented = Effect.fn("OpenSpec.implemented")({ self: this }, function* (e: Execution) {
+  implemented = Effect.fn("OpenSpec.implemented")({ self: this }, function* (e: SpecWorkspace) {
     const { apply: a } = yield* this.plan(e);
     if (
       a.state !== "all_done" ||
@@ -269,7 +286,7 @@ export class OpenSpec {
   });
   validateCanonical = Effect.fn("OpenSpec.validateCanonical")(
     { self: this },
-    function* (e: Execution) {
+    function* (e: SpecWorkspace) {
       const result = yield* this.call(e, ValidationSchema, ["validate", "--specs", "--strict"]);
       if (result.summary.totals.failed !== 0 || !result.items.every((i) => i.valid))
         return yield* new CrewError(
@@ -278,7 +295,7 @@ export class OpenSpec {
         );
     },
   );
-  archive = Effect.fn("OpenSpec.archive")({ self: this }, function* (e: Execution) {
+  archive = Effect.fn("OpenSpec.archive")({ self: this }, function* (e: SpecWorkspace) {
     yield* this.assertSchema(e);
     const root = join(yield* this.cwd(e), "openspec/changes");
     const matches = (yield* readdirIfPresent(join(root, "archive"))).filter((n) =>

@@ -274,30 +274,6 @@ export class WorkAdmission {
       });
       return { action: "checkpoint", execution: e } as const;
     }
-    if (!e.openspec_update_commit) {
-      // Refresh before admitting any writer. Retain its commit separately from the fetched base
-      // so Explore's change-only guard excludes controller-generated instruction updates.
-      if (yield* this.c.git.dirty(e.worktree_directory!))
-        return yield* new WorkflowError(
-          "OPENSPEC_UPDATE_DIRTY",
-          "OpenSpec update requires a clean owned worktree; inspect and preserve unfinished provisioning changes before retrying",
-        );
-      yield* this.c.spec.update(e);
-      e = {
-        ...e,
-        openspec_update_commit: yield* this.c.git.commit(
-          e.worktree_directory!,
-          e.issue_id,
-          `Refresh OpenSpec instructions for ${e.issue_id}`,
-        ),
-      };
-      e = yield* this.c.records.saveOwned(e, ["openspec_update_commit"]);
-    }
-    if (e.openspec_schema_binding?.state === "pending") {
-      e = { ...e, openspec_schema_binding: yield* this.c.spec.bind(e) };
-      e = yield* this.c.records.saveOwned(e, ["openspec_schema_binding"]);
-    }
-    yield* this.c.spec.create(e);
     e = yield* this.c.transitions.move(e, "exploring");
     e = yield* this.launch(e, "explore");
     return e;

@@ -20,10 +20,11 @@ export const TaskSectionSchema = Schema.Literals([
 ]);
 export const ResourcePathSchema = SafeRelativePath;
 export const DiffSelectionSchema = Schema.Struct({
+  session_id: Schema.optional(SessionId),
   kind: Schema.Literal("diff"),
   issue_id: IssueId,
   file: ResourcePathSchema,
-  scope: Schema.Literals(["all", "uncommitted"]),
+  scope: Schema.Literals(["all", "uncommitted", "session"]),
   patch_id: ContentHash,
   side: Schema.Literals(["additions", "deletions"]),
   start: Positive,
@@ -115,7 +116,7 @@ export const ResourceSelectionSchema = Schema.Union([
     issue_id: IssueId,
     file: Schema.optionalKey(ResourcePathSchema),
     head: Schema.optionalKey(Commit),
-    scope: Schema.optionalKey(Schema.Literals(["all", "uncommitted"])),
+    scope: Schema.optionalKey(Schema.Literals(["all", "uncommitted", "session"])),
   }).annotate(exact),
   Schema.Struct({
     action: Schema.Literal("open_finding"),

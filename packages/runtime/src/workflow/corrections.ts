@@ -1,7 +1,7 @@
+import { submittedContent } from "../sandbox/objects.ts";
 import { sha256 } from "../digest.ts";
 import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { ObligationKey, RoundId, FindingId, ChangeName } from "@abracode/contracts/identities";
 import { Clock, Effect } from "effect";
 import { type Execution, type Config } from "../domain.ts";
@@ -39,11 +39,6 @@ export class Corrections {
       scope: typeof ScopeDispositionSchema.Type,
       resumeIssue = false,
     ) {
-      if (externalOwns(e))
-        return yield* new WorkflowError(
-          "EXTERNAL_CUSTODY",
-          "Return external branch custody before admitting a native writer or changing its scope",
-        );
       if (e.workflow_policy === "research-only" || e.stop_status)
         return yield* new WorkflowError(
           "CORRECTION_POLICY",
@@ -56,7 +51,7 @@ export class Corrections {
         );
       const budget =
         this.config.supervision_mode === "manual" ? 0 : e.effective_policy.repair_rounds;
-      const head = yield* this.git.head(e.worktree_directory!);
+      const head = (yield* submittedContent(this.git, e)).head;
       const ids = [...new Set(findings)].sort();
       const duplicate = e.rounds?.some((r) => r.findings.some((id) => ids.includes(id)));
       if (scope !== "in_scope" || (e.rounds?.length ?? 0) >= budget || duplicate) {
@@ -127,43 +122,27 @@ export class Corrections {
           starting_head: a.head,
         })) ?? []),
       ].filter((round) => Boolean(round.archive_path));
-      yield* Effect.forEach(
-        archived,
-        (round) =>
-          Effect.all(
-            [
-              this.git.run(e.worktree_directory!, [
-                "--literal-pathspecs",
-                "diff",
-                "--name-only",
-                round.starting_head,
-                "--",
-                round.archive_path!,
-              ]),
-              this.git.run(e.worktree_directory!, [
-                "--literal-pathspecs",
-                "ls-files",
-                "--others",
-                "--exclude-standard",
-                "--",
-                round.archive_path!,
-              ]),
-            ],
-            { concurrency: 2 },
-          ).pipe(
-            Effect.flatMap(([changed, untracked]) =>
-              changed || untracked
-                ? Effect.fail(
-                    new WorkflowError(
-                      "ARCHIVE_CHANGED",
-                      "Previous correction archives must remain immutable",
-                    ),
-                  )
-                : Effect.void,
-            ),
-          ),
-        { concurrency: 4 },
-      );
+      if (!archived.length || !e.sandbox_actor?.candidate) return;
+      const head = e.sandbox_actor.candidate.head;
+      if (!e.object_directory)
+        return yield* new WorkflowError("SANDBOX_CANDIDATE", "Missing retained Git objects");
+      for (const round of archived) {
+        if (
+          yield* this.git.run(e.object_directory, [
+            "--literal-pathspecs",
+            "diff",
+            "--name-only",
+            round.starting_head,
+            head,
+            "--",
+            round.archive_path!,
+          ])
+        )
+          return yield* new WorkflowError(
+            "ARCHIVE_CHANGED",
+            "The submitted candidate changed an earlier archive",
+          );
+      }
     },
   );
 }

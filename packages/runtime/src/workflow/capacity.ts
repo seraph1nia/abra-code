@@ -1,5 +1,4 @@
 import { WorkflowError } from "../errors.ts";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { admissionWait } from "../observability.ts";
 import {
   ExecutionId,
@@ -20,7 +19,7 @@ import { removeOwnedField, type ExecutionPatch, type Records } from "../storage/
 
 export const consumesWorker = (e: ManagedExecution) =>
   e.current_phase !== "completed" &&
-  (externalOwns(e) || !!e.capacity_reservation || (!!e.active_role && !e.capacity_observed_idle));
+  (!!e.capacity_reservation || (!!e.active_role && !e.capacity_observed_idle));
 // Admission covers claiming/provisioning and reserved native work. A durable
 // claim, worktree or approval can outlive every turn without owning a slot.
 export const consumesRetained = (e: ManagedExecution) =>

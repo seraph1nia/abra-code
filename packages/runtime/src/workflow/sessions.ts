@@ -13,7 +13,6 @@ import {
   requestPromptIDs,
 } from "@abracode/contracts/workflow/message-contracts";
 import { join } from "node:path";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { removeOwnedField, type Records } from "../storage/store.ts";
 import {
   SessionId,
@@ -69,7 +68,7 @@ export class WorkerSessions {
     private capacity: Capacity,
     private coordination: Coordination,
     private queries: Queries,
-    private git: Git,
+    _git: Git,
     private spec: OpenSpec,
     attention: AttentionService,
     private inspection: SessionInspection,
@@ -274,25 +273,6 @@ export class WorkerSessions {
         const outcome = turn.kind === "stopped" ? turn.phase : (turn.outcome ?? "unknown");
         return yield* new WorkflowError("SESSION_OUTCOME", `Worker outcome is ${outcome}`);
       }
-      if (turn.role === "apply" && e.worktree_directory && e.apply_session_id && e.prompt_id) {
-        e = {
-          ...e,
-          finishing: {
-            ...e.finishing,
-            schema_version: 1,
-            attribution: {
-              schema_version: 1,
-              generation: e.control_generation,
-              fingerprint: yield* this.git.fingerprint(e.worktree_directory),
-              head: yield* this.git.head(e.worktree_directory),
-              session_id: e.apply_session_id,
-              prompt_id: e.prompt_id,
-              at: yield* timestamp,
-            },
-          },
-        };
-        e = yield* this.records.saveFinishing(e, ["attribution"]);
-      }
       e = yield* this.records.commitOwned(e, { active_role: removeOwnedField });
       return { execution: e, role: turn.role };
     },
@@ -369,19 +349,18 @@ export class WorkerSessions {
   private prepareAdmission = Effect.fn("WorkerSessions.admit")(
     { self: this },
     function* (e: Execution, role: Role) {
-      if (sandboxRole(e, role) && !this.runtime.sandbox)
+      if (!sandboxRole(e, role) || !this.runtime.sandbox)
         return yield* new WorkflowError(
           "SANDBOX_UNAVAILABLE",
           "The assigned Substrate Apply transport is unavailable on this controller",
         );
-      if (externalOwns(e))
-        return yield* new WorkflowError(
-          "EXTERNAL_CUSTODY",
-          "Return external branch custody before admitting a native writer or changing its scope",
-        );
       yield* this.idle(e);
       yield* this.planning.beforeAdmission(e, role);
-      if (e.workflow_policy === "full-openspec") yield* this.spec.assertSchema(e);
+      if (
+        e.workflow_policy === "full-openspec" &&
+        !(role === "explore" && e.object_directory && !e.actor_spec)
+      )
+        yield* this.spec.assertSchema(e);
       const project = yield* this.project(e);
       const reservation = yield* this.capacity.reserve(e, role, project);
       e = reservation.execution;
@@ -401,7 +380,7 @@ export class WorkerSessions {
       if (e.configuration_snapshot?.agent_selection_version === 1) {
         const intent = e.session_intent ?? {
           role,
-          id: (!remoteSession && this.sessionID(e, role)) || Session.ID.create(),
+          id: Session.ID.create(),
           prompt: SessionMessage.ID.create(),
         };
         if (intent.role !== role || !intent.prompt)
@@ -449,9 +428,8 @@ export class WorkerSessions {
         e.workflow_policy === "full-openspec"
           ? (yield* this.queries.specStatus(e)).artifacts.map((artifact) =>
               join(
-                e.worktree_directory!,
-                "openspec/changes",
-                e.openspec_change,
+                "/workspace",
+                e.archive_path ?? `openspec/changes/${e.openspec_change}`,
                 artifact.outputPath,
               ),
             )
@@ -522,10 +500,35 @@ export class WorkerSessions {
   get sandbox() {
     return this.runtime.sandbox;
   }
+  resumeSuspended = Effect.fn("WorkerSessions.resumeSuspended")(
+    { self: this },
+    function* (e: Execution) {
+      if (!this.runtime.sandbox || !e.active_role || !e.paused_session_id || !e.prompt_id)
+        return yield* new WorkflowError("SANDBOX_IDENTITY", "Missing paused assignment");
+      const reservation = yield* this.capacity.reserve(e, e.active_role, yield* this.project(e));
+      if (reservation.admitted) yield* this.runtime.sandbox.resume(e, e.paused_session_id);
+      return reservation;
+    },
+  );
   /** Called under exclusive execution ownership, outside shared coordination. */
   confirmStopped = Effect.fn("WorkerSessions.confirmStopped")(
     { self: this },
     function* (e: Execution) {
+      if (e.paused_session_id && this.runtime.sandbox) {
+        const route = yield* this.runtime.sandbox.route(e.paused_session_id);
+        if (
+          !route ||
+          route.assignment.actor_uid !== e.sandbox_actor?.current.assignment.actor_uid ||
+          route.assignment.prompt_id !== e.prompt_id ||
+          route.assignment.execution_id !== e.execution_id
+        )
+          return yield* new WorkflowError(
+            "SANDBOX_IDENTITY",
+            "The paused actor assignment changed",
+          );
+        yield* this.runtime.sandbox.stop(route, "paused");
+        return idleCapacity;
+      }
       const reader = currentReview(e);
       if (reader && e.capacity_reservation?.session_id === reader.session)
         yield* this.runtime.interrupt(reader.session, reader.prompt).pipe(

@@ -5,7 +5,6 @@ import type {
   ExecutionCommands,
   AdmissionCommands,
   VerificationCommands,
-  ValidationCommands,
   ReportCommands,
   AttentionCommands,
   ObligationCommands,
@@ -22,8 +21,7 @@ export class Controller {
   }
   answerSelection = (...args: Parameters<ControllerServices["answerSelection"]>) =>
     this.services.answerSelection(...args);
-  validation = (...args: Parameters<ValidationCommands["command"]>) =>
-    this.services.validation.command(...args);
+
   get memory() {
     return this.services.memory;
   }

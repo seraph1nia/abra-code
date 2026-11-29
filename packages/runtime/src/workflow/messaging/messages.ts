@@ -1,7 +1,6 @@
 import { recordReport, type Delivery } from "../../sandbox/report-receipts.ts";
 import { sha256 } from "../../digest.ts";
 import { admittedSelection, captureCheck } from "./selected-requests.ts";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { tryDomainValue } from "../../effect.ts";
 import { Effect } from "effect";
 import { CrewError, ensure, type Execution } from "../../domain.ts";
@@ -138,8 +137,7 @@ export class Messages {
             generation: prior.generation,
             role: prior.role,
           }) ||
-          prior.assignment_id !== e.prompt_id ||
-          externalOwns(e)
+          prior.assignment_id !== e.prompt_id
         )
           return e;
       } else {

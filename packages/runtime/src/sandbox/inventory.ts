@@ -10,7 +10,7 @@ type Environment = typeof SubstrateEnvironment.Type;
 type Pool = {
   environment: Environment;
   repositories: Set<string>;
-  owners: Map<string, { issue: string; purpose: "Issue workspace" | "Apply" | "Verification" }>;
+  owners: Map<string, { issue: string; purpose: "Issue workspace" | "Review" | "Verification" }>;
 };
 type Reader = Pick<Substrate, "listActorStates" | "listWorkerPods">;
 
@@ -40,7 +40,7 @@ function workerAssignment(e: ManagedExecution): WorkerInventory["assignments"][n
 }
 
 export const readWorkerInventory = Effect.fn("Sandbox.readWorkerInventory")(function* (
-  projects: readonly Pick<Project, "id" | "coding_execution" | "lightweight_execution">[],
+  projects: readonly Pick<Project, "id" | "coding_execution">[],
   executions: readonly ManagedExecution[],
   reader: (environment: Environment) => Reader = (env) => new Substrate(env),
 ) {
@@ -57,8 +57,8 @@ export const readWorkerInventory = Effect.fn("Sandbox.readWorkerInventory")(func
     return pool;
   }
   for (const project of projects) {
-    const environment = project.coding_execution ?? project.lightweight_execution;
-    if (environment && environment !== "local") register(environment, project.id);
+    const environment = project.coding_execution;
+    if (environment) register(environment, project.id);
   }
   const assignments: Array<WorkerInventory["assignments"][number]> = [];
   for (const e of executions) {
@@ -66,14 +66,15 @@ export const readWorkerInventory = Effect.fn("Sandbox.readWorkerInventory")(func
     const env = e.configuration_snapshot?.sandbox;
     if (env) {
       const pool = register(env, e.repository_id);
-      if (e.sandbox_actor)
-        pool.owners.set(e.sandbox_actor.uid, {
-          issue: e.issue_id,
-          purpose:
-            e.configuration_snapshot?.sandbox_session_scope === "issue"
-              ? "Issue workspace"
-              : "Apply",
-        });
+      if (e.sandbox_actor) {
+        for (const route of [...e.sandbox_actor.earlier, e.sandbox_actor.current]) {
+          if (!route.retired)
+            pool.owners.set(route.assignment.actor_uid, {
+              issue: e.issue_id,
+              purpose: route.assignment.role === "review" ? "Review" : "Issue workspace",
+            });
+        }
+      }
       if (e.sandbox_checks)
         pool.owners.set(e.sandbox_checks.actor_uid, { issue: e.issue_id, purpose: "Verification" });
     }

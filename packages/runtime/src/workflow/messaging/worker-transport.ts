@@ -1,7 +1,6 @@
 import { workerDirectory } from "../worker-assignment.ts";
 import { Effect } from "effect";
 import { type MessageId, type SessionId } from "@abracode/contracts/identities";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import {
   messageRequests,
   requiresResponse,
@@ -26,11 +25,7 @@ import {
 
 export function workerRecipient(e: Execution, m?: MessageIntent) {
   const session = workerSessionID(e);
-  ensure(
-    session && !externalOwns(e) && isActiveWorker(e, session),
-    "MESSAGE_RECIPIENT",
-    "No active eligible worker",
-  );
+  ensure(session && isActiveWorker(e, session), "MESSAGE_RECIPIENT", "No active eligible worker");
   if (m)
     ensure(
       m.generation === e.control_generation &&

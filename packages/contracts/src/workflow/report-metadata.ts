@@ -44,6 +44,30 @@ export const VisualRenderRequestSchema = Schema.Struct({
     }),
   ),
 });
+const strings = Schema.Array(text).check(Schema.isMaxLength(64));
+export const ReportEvidenceSchema = Schema.Struct({
+  diagrams: ReportSnapshotSchema.fields.diagrams,
+  conclusions: text,
+  findings: Schema.Array(
+    Schema.Struct({
+      finding: text,
+      evidence: Schema.Array(EvidenceReferenceSchema).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(64),
+      ),
+    }),
+  ).check(Schema.isMaxLength(64)),
+  acceptance: Schema.Array(
+    Schema.Struct({ criterion: text, met: Schema.Boolean, evidence: text }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  limitations: strings,
+});
+export const ReportInputSchema = Schema.Struct({
+  ...ReportEvidenceSchema.fields,
+  render: Schema.optional(VisualRenderRequestSchema),
+  report_id: ReportId,
+  generation: Count,
+});
 export const ReportDocumentReceiptSchema = Schema.Struct({
   request_id: RequestId,
   issue_id: IssueId,

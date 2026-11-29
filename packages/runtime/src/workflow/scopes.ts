@@ -1,7 +1,6 @@
 import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
 import { applyExecutionPatch } from "../storage/store.ts";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { ObligationKey } from "@abracode/contracts/identities";
 import { Clock, Effect } from "effect";
 import { type Execution, type Issue, CrewError } from "../domain.ts";
@@ -68,11 +67,6 @@ export class Scopes {
     },
   );
   validateRevision = Effect.fn("Scopes.validateRevision")(function* (e: Execution, input: Scope) {
-    if (externalOwns(e))
-      return yield* new WorkflowError(
-        "EXTERNAL_CUSTODY",
-        "Return external branch custody before admitting a native writer or changing its scope",
-      );
     if (e.stop_status || e.current_phase === "interrupted")
       return yield* new WorkflowError(
         "SCOPE_PAUSED",

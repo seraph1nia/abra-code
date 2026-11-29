@@ -13,10 +13,32 @@ import { CrewError } from "../domain.ts";
 export function nativeError(cause: unknown): CrewError {
   if (cause instanceof CrewError || !cause || typeof cause !== "object")
     return CrewError.from(cause);
+  // Preserve the actionable identity failure through the SDK and HTTP transport envelopes.
+  if ("cause" in cause && cause.cause && typeof cause.cause === "object") {
+    const http = cause.cause;
+    if (
+      "reason" in http &&
+      http.reason &&
+      typeof http.reason === "object" &&
+      "cause" in http.reason &&
+      http.reason.cause instanceof CrewError
+    )
+      return http.reason.cause;
+  }
   const tag = "_tag" in cause ? cause._tag : undefined;
   const type = "type" in cause ? cause.type : undefined;
   const data = "data" in cause ? cause.data : undefined;
   const fallback = CrewError.from(cause);
+  const message =
+    fallback.message ||
+    (data && typeof data === "object" && "message" in data && typeof data.message === "string"
+      ? data.message
+      : undefined) ||
+    (typeof tag === "string"
+      ? tag
+      : typeof type === "string"
+        ? type
+        : "The OpenCode service did not return a diagnostic");
   if (
     typeof type === "string" &&
     data &&
@@ -24,11 +46,11 @@ export function nativeError(cause: unknown): CrewError {
     "code" in data &&
     typeof data.code === "string"
   )
-    return new CrewError(data.code, fallback.message, cause);
+    return new CrewError(data.code, message, cause);
   if (tag === "SessionNotFoundError" || tag === "Session.NotFoundError")
     return new CrewError("SESSION_NOT_FOUND", "Native session is unavailable", cause);
   if (typeof tag === "string" || typeof type === "string")
-    return new CrewError("NATIVE_UNAVAILABLE", fallback.message, cause);
+    return new CrewError("NATIVE_UNAVAILABLE", message, cause);
   return fallback;
 }
 
@@ -72,9 +94,6 @@ export function nativeDomain<T extends object>(domain: T): NormalizedDomain<T> {
 
 /** Typed adapter for @opencode/plugin session methods with CrewError error channel. */
 export const nativeSession = (ctx: Context) => nativeDomain(ctx.session);
-
-/** Typed adapter for @opencode/plugin worktree methods with CrewError error channel. */
-export const nativeWorktree = (ctx: Context) => nativeDomain(ctx.worktree);
 
 /** Typed adapter for @opencode/plugin event.subscribe preserving event-type narrowing. */
 export const nativeEventSubscribe = <Type extends EventType = EventType>(

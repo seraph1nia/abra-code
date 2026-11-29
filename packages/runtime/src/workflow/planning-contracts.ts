@@ -20,7 +20,6 @@ import {
   Timestamp,
   ContentHash,
 } from "@abracode/contracts/identities";
-import { DirectoryIdentitySchema } from "@abracode/contracts/git/retirement-contracts";
 
 export const PlanningSourceSchema = Schema.Struct({
   head: Commit,
@@ -52,8 +51,8 @@ export const PlanningAttemptSchema = Schema.Struct({
   issue_id: IssueId,
   repository_id: RepositoryId,
   execution_id: ExecutionId,
-  worktree: DirectoryIdentitySchema,
-  common_dir: AbsolutePath,
+  actor_uid: Schema.String,
+  object_directory: AbsolutePath,
   branch: BranchName,
   change: ChangeName,
   schema_hash: ContentHash,

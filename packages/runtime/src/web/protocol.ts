@@ -1,3 +1,7 @@
+import {
+  WorkerHistoryQuery,
+  WorkerHistoryPageSchema,
+} from "@abracode/contracts/web/worker-history";
 import { WorkerInventorySchema } from "@abracode/contracts/web/worker-inventory";
 import { CheckpointResponseSchema, exactParseOptions } from "@abracode/contracts/primitives";
 import {
@@ -88,6 +92,10 @@ export const webGateway = Rpc.define({
       MemoryReference,
     ),
     memoryEnabled: method(Schema.Struct({ session_id: SessionId }), Schema.Boolean),
+    workerHistory: method(
+      Schema.Struct({ session_id: SessionId, query: WorkerHistoryQuery }),
+      WorkerHistoryPageSchema,
+    ),
     workerInventory: method(Schema.Struct({ session_id: SessionId }), WorkerInventorySchema),
     agents: method(Schema.Struct({ session_id: SessionId }), AgentCatalogSchema),
     reviewReceipt: method(

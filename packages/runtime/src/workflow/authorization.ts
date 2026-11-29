@@ -26,7 +26,6 @@ import type { Git } from "../git/repository.ts";
 import type { Records } from "../storage/store.ts";
 import { scopeIdentity } from "../work/scope.ts";
 import { approvedEvidence } from "./evidence.ts";
-import { currentPlanning } from "./planning-contracts.ts";
 
 type Kind = "plan" | "merge";
 type ApprovalTarget =
@@ -50,31 +49,31 @@ export class CheckpointEvidence {
   ): Effect.Effect<Fingerprint | undefined, CrewError> {
     if (e.workflow_policy !== "full-openspec")
       return Effect.succeed(e.scope && scopeIdentity(e.scope.revision, e.scope.contract));
-    return this.git.planFingerprint(e.worktree_directory!, e.openspec_change, observeDocument).pipe(
-      Effect.map((content) =>
-        currentPlanning(e)
-          ? Fingerprint.make(
-              createHash("sha256")
-                .update("abracode-controlled-plan-v1")
-                .update(currentPlanning(e)!.id)
-                .update(content)
-                .digest("hex"),
-            )
-          : // Identical artifact bytes in a new revision still require fresh authorization.
-            e.planning_base_commit
-            ? Fingerprint.make(
-                createHash("sha256")
-                  .update(e.openspec_change)
-                  .update(
-                    e.rounds?.findLast((r) => r.openspec_change !== e.openspec_change)?.id ??
-                      "revision",
-                  )
-                  .update(content)
-                  .digest("hex"),
-              )
-            : content,
-      ),
-    );
+    if (e.object_directory)
+      return Effect.gen({ self: this }, function* () {
+        if (!e.approved_plan_tree) return undefined;
+        const dir = "openspec/changes/" + e.openspec_change;
+        const tree = yield* this.git.run(e.object_directory!, [
+          "rev-parse",
+          "--verify",
+          e.approved_plan_tree + ":" + dir,
+        ]);
+        const proposal = e.actor_spec?.status.artifacts.find(
+          (a) => a.id === "proposal" && a.status === "done",
+        );
+        if (observeDocument && proposal) {
+          const blob = yield* this.git.run(
+            e.object_directory!,
+            ["cat-file", "blob", tree + ":" + proposal.outputPath],
+            { max_output_bytes: 65536, trim: false },
+          );
+          observeDocument(proposal.outputPath, blob);
+        }
+        return Fingerprint.make(
+          createHash("sha256").update(e.openspec_change).update(tree).digest("hex"),
+        );
+      });
+    return Effect.undefined;
   }
 
   /** Retained status alone never proves that current worktree content still matches. */

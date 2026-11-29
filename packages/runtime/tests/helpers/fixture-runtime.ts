@@ -11,15 +11,12 @@ import {
 import * as Id from "@abracode/contracts/identities";
 import { domainEffect } from "../effects.ts";
 import { Effect } from "effect";
-import { mkdir } from "../../src/filesystem.ts";
-import { join } from "node:path";
 import { Git } from "../../src/git/repository.ts";
 import {
   CrewError,
   ensure,
   type Config,
   type ManagedExecution,
-  type Project,
   type Role,
   type WorkerModel,
 } from "../../src/domain.ts";
@@ -84,7 +81,6 @@ export class FakeRuntime implements Runtime {
     id: Id.ModelId.make("fixture"),
   };
   sessions = new Map<Id.SessionId, SessionState>();
-  trees: Id.AbsolutePath[] = [];
   forms = new Map<Id.FormId, "pending" | "approved" | "rejected">();
   prompts: number = 0;
   admissions = new Set<Id.MessageId>();
@@ -108,7 +104,7 @@ export class FakeRuntime implements Runtime {
     ).pipe(Effect.map((entries) => new Map(entries)));
   }
   creates: number = 0;
-  constructor(private git: Git) {}
+  constructor(_git: Git) {}
   project(path: Id.AbsolutePath) {
     return domainEffect(
       Effect.sync(() => {
@@ -116,30 +112,6 @@ export class FakeRuntime implements Runtime {
       }),
     );
   }
-  inventory() {
-    return domainEffect(
-      Effect.sync(() => {
-        return this.trees;
-      }),
-    );
-  }
-  createWorktree = Effect.fn("FakeRuntime.createWorktree")(
-    function* (this: FakeRuntime, p: Project, e: ManagedExecution, root: Id.AbsolutePath) {
-      const dir = Id.AbsolutePath.make(join(root, e.execution_id));
-      yield* mkdir(root, { recursive: true });
-      yield* this.git.run(p.path, ["worktree", "add", "--detach", dir, e.base_commit!]);
-      this.trees.push(dir);
-      return dir;
-    }.bind(this),
-    domainEffect,
-  );
-  removeWorktree = Effect.fn("FakeRuntime.removeWorktree")(
-    function* (this: FakeRuntime, p: Project, e: ManagedExecution) {
-      yield* this.git.run(p.path, ["worktree", "remove", e.worktree_directory!]);
-      this.trees = this.trees.filter((d) => d !== e.worktree_directory);
-    }.bind(this),
-    domainEffect,
-  );
   createSession(e: ManagedExecution, role: Role, id: Id.SessionId) {
     return domainEffect(
       Effect.sync(() => {
@@ -147,7 +119,7 @@ export class FakeRuntime implements Runtime {
           this.creates++;
           this.sessions.set(id, {
             id,
-            directory: e.worktree_directory!,
+            directory: Id.AbsolutePath.make("/workspace"),
             agent: this.profiles[role]?.agent ?? Agent.ID.make("build"),
             busy: false,
             metadata: { role },
