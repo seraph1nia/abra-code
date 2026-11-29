@@ -1,4 +1,5 @@
 import { AssignmentConnection } from "./assignment-connection.ts";
+import { SandboxPreviews } from "./previews.ts";
 import { repositorySetup } from "./commands.ts";
 import { observeDiff, ObservedDiff, projectDiff } from "./diff.ts";
 import type { DiffScope } from "@abracode/contracts/visibility/document-contracts";
@@ -9,7 +10,7 @@ import { Effect, Queue, Schema, Schedule, Stream } from "effect";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { type WorkerReport } from "@abracode/contracts/workflow/worker-report";
-import { StorageKey, type SessionId } from "@abracode/contracts/identities";
+import { StorageKey, type SessionId, type IssueId } from "@abracode/contracts/identities";
 import { ActorRoute } from "../storage/contracts.ts";
 import type { PreparedAgent } from "@abracode/agents";
 import { hasReviewDelegate } from "../opencode/role-policy.ts";
@@ -44,11 +45,29 @@ const diffKey = (assignment: Route["assignment"], scope: DiffScope) =>
   );
 const rpc = (c: OpenCodeClient) => nativeDomain(c.rpc(workerChannel));
 export class SandboxWorkers {
+  private readonly previews: SandboxPreviews;
   private readonly connections = new Map<SessionId, AssignmentConnection>();
   private queue?: Queue.Queue<SessionId>;
   private readonly refreshes = new Map<SessionId, "queued" | "reading" | "dirty">();
   private readonly nativeRefresh = new Set<SessionId>();
-  constructor(readonly records: Records) {}
+  constructor(readonly records: Records) {
+    this.previews = new SandboxPreviews(
+      records,
+      (session) => !!this.connections.get(session)?.stopping,
+    );
+  }
+  get close() {
+    return Effect.gen({ self: this }, function* () {
+      yield* Effect.promise(() => this.previews.close());
+      for (const connection of this.connections.values()) {
+        connection.stopping = true;
+        yield* connection.close;
+      }
+      this.connections.clear();
+    });
+  }
+
+  preview = (issue: IssueId) => this.previews.status(issue);
 
   private connection(route: Route) {
     const id = route.assignment.session_id;
@@ -103,11 +122,7 @@ export class SandboxWorkers {
     yield* Effect.addFinalizer(() =>
       Effect.gen({ self: this }, function* () {
         this.queue = undefined;
-        for (const connection of this.connections.values()) {
-          connection.stopping = true;
-          yield* connection.close;
-        }
-        this.connections.clear();
+        yield* this.close;
         this.refreshes.clear();
         this.nativeRefresh.clear();
         yield* Queue.shutdown(queue);
@@ -298,6 +313,7 @@ export class SandboxWorkers {
       if (route.stopped || (yield* this.route(route.assignment.session_id))?.stopped) return;
       const connection = this.connection(route);
       connection.stopping = true;
+      this.previews.revoke(route.assignment.session_id);
       yield* connection.close;
       yield* connection.requests.withPermits(32)(
         Effect.gen({ self: this }, function* () {
@@ -410,6 +426,7 @@ export class SandboxWorkers {
       );
     const retired = new Set<string>();
     for (const route of routes) {
+      this.previews.revoke(route.assignment.session_id);
       if (!retired.has(route.assignment.actor_uid)) {
         yield* sandboxIO(() =>
           new Substrate(route.environment).retire({

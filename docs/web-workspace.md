@@ -23,6 +23,11 @@ Chat opens at `/`. Work (`/work`), GitHub (`/github`), Thoughts (`/thoughts`) an
 
 See [the frontend architecture](frontend.md) for state ownership, shared components, CSS, native forms and Pierre diff rendering.
 
+Issues with a captured sandbox port also offer a lazy **Preview** tab. See
+[sandbox previews](sandbox-previews.md) for configuration, hot reload and iframe
+compatibility, and [native verification](verification/sandbox-previews.md) for
+the four-actor acceptance journey.
+
 ## Settings
 
 The Settings sidebar opens **Agents** by default. Choose **Repositories** or visit `/settings/repositories` to see every onboarded repository, including those with no tasks. The read-only list shows the registered ID and checkout path when available. Refresh reads the current list through the authenticated `abracode-web.projects` RPC.

@@ -6,23 +6,28 @@ import { Effect } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { OpenCode } from "@opencode/client/effect";
 import { CrewError } from "../errors.ts";
+import type { RouterIdentity } from "./credentials.ts";
 
 export function actorClient(
   routerUrl: string,
   route: string,
-  tls: { cert: Buffer; ca: Buffer; key: Buffer; servername: string },
+  identity: RouterIdentity | (() => Promise<RouterIdentity>),
   password: string,
   assertRunningIdentity: () => Promise<void>,
 ) {
   return Effect.gen(function* () {
-    const connectRouter = buildConnector({ ...tls, allowH2: false });
     const router = yield* Effect.acquireRelease(
       Effect.sync(
         () =>
           new Client(routerUrl, {
             allowH2: false,
-            connect: (options, ready) =>
-              connectRouter({ ...options, servername: tls.servername }, ready),
+            connect: (options, ready) => {
+              void (async () => {
+                const tls = typeof identity === "function" ? await identity() : identity;
+                const connector = buildConnector({ ...tls, allowH2: false });
+                connector({ ...options, servername: tls.servername }, ready);
+              })().catch((error: Error) => ready(error, null));
+            },
           }),
       ),
       (client) => Effect.promise(() => client.destroy()),
@@ -52,8 +57,8 @@ export function actorClient(
               statusCode +
               "). Check the controller CONNECT listener and retry.",
           );
-        // CONNECT pins a TCP stream to the running actor. Recheck its UID before
-        // releasing the stream to HTTP, which may now send credentials or prompts.
+        // Native ingress routes inner requests by actor name and may resume it.
+        // This recheck detects drift; CONNECT does not atomically pin an actor UID.
         await assertRunningIdentity();
         return socket;
       } catch (error) {

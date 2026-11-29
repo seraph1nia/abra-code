@@ -22,6 +22,7 @@ export const inspectorTabs = [
   "Overview",
   "Plan",
   "Diff",
+  "Preview",
   "Verification",
   "Activity",
   "Reports",
@@ -181,6 +182,7 @@ export function resourceFromSearch(search: WorkspaceSearch): ResourceSelection |
     Verification: "verification",
     Activity: "activity",
     Reports: "reports",
+    Preview: "preview",
   } as const;
   const candidate =
     search.tab === "Diff"
@@ -214,6 +216,7 @@ export function searchForResource(resource: ResourceSelection): WorkspaceSearch 
     verification: "Verification",
     activity: "Activity",
     reports: "Reports",
+    preview: "Preview",
   } as const;
   switch (resource.action) {
     case "open_changes":

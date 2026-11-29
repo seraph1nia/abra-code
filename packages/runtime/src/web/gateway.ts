@@ -190,7 +190,8 @@ export function registerWebGateway(
     store: NativeStore;
     locks: Locks;
     runtime: Pick<NativeRuntime, "prompt" | "promptAdmission" | "client">;
-    sandbox: Pick<SandboxWorkers, "route" | "withClient">;
+    sandbox: Pick<SandboxWorkers, "route" | "withClient"> &
+      Partial<Pick<SandboxWorkers, "preview">>;
   },
   controller: Controller,
   reviews: Reviews,
@@ -350,6 +351,14 @@ export function registerWebGateway(
         }),
       ),
       workerInventory: sessionHandler(() => controller.queries.workerInventory()),
+      preview: sessionHandler(
+        ({ issue_id }) =>
+          services.sandbox.preview?.(issue_id) ??
+          Effect.succeed({
+            state: "unavailable" as const,
+            message: "Preview is unavailable in this controller.",
+          }),
+      ),
       agents: sessionHandler(() => agents),
       reviewReceipt: sessionHandler(({ session_id, ...selection }) =>
         reviews.receipt(session_id, selection, admissions),

@@ -38,7 +38,8 @@ def connect_cluster(state):
             != "node/" + node
         ):
             sys.exit("The authenticated node differs from the retained sandbox.")
-        for owner in ("admin", "client", "publisher"):
+        managed = (state / "client/credential-enrollment.json").exists()
+        for owner in (("admin",) if managed else ("admin", "client", "publisher")):
             config = state / owner / "kubeconfig"
             current = output(
                 "kubectl",
@@ -60,6 +61,10 @@ def connect_cluster(state):
                     context,
                     "--server=" + server,
                 )
+        if managed:
+            health = json.loads(output(str(state / "bin/abra-credentials"), "refresh", str(state)))
+            if health["state"] != "healthy":
+                sys.exit("Scoped credentials are waiting for the updated cluster connection.")
 
     refresh_api_port()
     cid = output(

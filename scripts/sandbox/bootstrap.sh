@@ -72,33 +72,12 @@ policy=$("$ate" get access-policy -a abra-lightweight -o json)
 if ! jq -e '.bindings == [{"members":["user:system:serviceaccount:abra-client:controller"],"role":"editor"}]' <<<"$policy" >/dev/null 2>&1; then
   "$ate" create access-policy -a abra-lightweight -f "$dir/access-policy.yaml"
 fi
-# Retain only the public cluster connection data in the runtime kubeconfig.
-write_kubeconfig() {
-  local directory=$1 account=$2
-  kubectl config view --raw --minify -o json |
-    jq --arg path "$state/$directory/kube.token" --arg account "$account" \
-      '.users=[{"name":$account,"user":{"tokenFile":$path}}] | .contexts[0].context.user=$account' \
-      > "$state/$directory/kubeconfig.tmp"
-  mv "$state/$directory/kubeconfig.tmp" "$state/$directory/kubeconfig"
-}
 if [[ ! -s "$state/client/actor.key" ]]; then
   openssl rand 32 > "$state/client/actor.key.tmp"
   mv "$state/client/actor.key.tmp" "$state/client/actor.key"
 fi
-write_kubeconfig client controller
-write_kubeconfig publisher worker-publisher
-kubectl -n abra-client create token worker-publisher --duration=8h > "$state/publisher/kube.token.tmp"
-mv "$state/publisher/kube.token.tmp" "$state/publisher/kube.token"
-for audience in kube api; do
-  args=()
-  if [[ $audience == api ]]; then args+=(--audience=api.ate-system.svc); fi
-  kubectl -n abra-client create token controller --duration=8h "${args[@]}" > "$state/client/$audience.token.tmp"
-  mv "$state/client/$audience.token.tmp" "$state/client/$audience.token"
-done
-for file in client.pem ca.pem; do
-  kubectl -n abra-client exec controller-tunnel -- cat "/identity/$file" > "$state/client/$file.tmp"
-  mv "$state/client/$file.tmp" "$state/client/$file"
-done
+install -m 700 "$dir/credentials.py" "$state/bin/abra-credentials"
+"$state/bin/abra-credentials" enroll "$state" "$name"
 kubectl -n ate-system rollout status statefulset/abra-registry --timeout=2m
 for ((attempt=0; attempt<60; attempt++)); do
   if "$ate" get workers -n abra-workers -l workload=abra-lightweight -o json |

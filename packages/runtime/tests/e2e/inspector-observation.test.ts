@@ -830,6 +830,7 @@ test("Work task keeps evidence and draft through optional chat and scopes live t
   assert.deepEqual(await tabs.getByRole("tab").allTextContents(), [
     "Plan",
     "Diff",
+    "Preview",
     "Reports",
     "Live session",
   ]);

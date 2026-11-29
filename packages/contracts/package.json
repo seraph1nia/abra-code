@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./web/preview": "./src/web/preview.ts",
     "./canonical-json": "./src/canonical-json.ts",
     "./web/worker-inventory": "./src/web/worker-inventory.ts",
     "./web/agent-settings": "./src/web/agent-settings.ts",

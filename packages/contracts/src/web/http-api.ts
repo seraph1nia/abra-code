@@ -1,4 +1,5 @@
 import { WorkerInventorySchema } from "./worker-inventory.ts";
+import { PreviewStatus, PreviewQuery } from "./preview.ts";
 import { DiffScopeSchema } from "../visibility/document-contracts.ts";
 import { FeedbackQuery } from "../workflow/feedback-contracts.ts";
 import {
@@ -199,6 +200,7 @@ export const reviewGroup = HttpApiGroup.make("reviews").add(
 export const workspaceApi = HttpApi.make("abra-workspace")
   .add(
     HttpApiGroup.make("workspace").add(
+      apiGet("preview", "/api/preview", { query: PreviewQuery, success: PreviewStatus }),
       apiGet("agents", "/api/settings/agents", {
         success: AgentCatalogSchema,
       }),

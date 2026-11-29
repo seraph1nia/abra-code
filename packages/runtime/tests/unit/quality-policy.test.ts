@@ -184,8 +184,9 @@ test("new coding issues capture the repository actor environment", async (t) => 
     mode: "substrate",
     state_directory: "/private/sandbox",
     template: "worker-" + "a".repeat(48),
+    preview_port: 3000,
   } as const;
-  const input = Schema.decodeUnknownSync(ProjectInputSchema);
+  const input = Schema.decodeUnknownSync(ProjectInputSchema, { onExcessProperty: "error" });
   p.coding_execution = input({
     id: p.id,
     coding_execution: selection,
@@ -194,6 +195,12 @@ test("new coding issues capture the repository actor environment", async (t) => 
   assert.equal(before.configuration_snapshot?.sandbox, undefined);
   assert.deepEqual((await claim("full-openspec")).configuration_snapshot?.sandbox, selection);
   assert.deepEqual((await claim("research-only")).configuration_snapshot?.sandbox, selection);
+  p.coding_execution = { ...p.coding_execution!, preview_port: 4000 };
+  assert.equal(
+    (await claim("lightweight-fix")).configuration_snapshot?.sandbox?.preview_port,
+    4000,
+  );
+  assert.equal(sandbox.configuration_snapshot?.sandbox?.preview_port, 3000);
   delete p.coding_execution;
   assert.deepEqual(sandbox.configuration_snapshot?.sandbox, selection);
   assert.equal((await claim("lightweight-fix")).configuration_snapshot?.sandbox, undefined);
@@ -201,6 +208,11 @@ test("new coding issues capture the repository actor environment", async (t) => 
     { ...selection, mode: "unknown" },
     { ...selection, api_port: 65536 },
     { ...selection, template: "latest" },
+    ...[0, -1, 80, 65536, 3000.5, "3000", [3000, 4000]].map((preview_port) => ({
+      ...selection,
+      preview_port,
+    })),
+    { ...selection, preview_ports: [3000, 4000] },
   ])
-    assert.throws(() => input({ id: p.id, coding_execution: invalid }));
+    assert.throws(() => input({ id: p.id, coding_execution: invalid }), JSON.stringify(invalid));
 });

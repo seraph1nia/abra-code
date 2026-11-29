@@ -263,6 +263,7 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
       return result.pipe(Effect.flatMap((value) => decode(schema, value, "Fixture work read")));
     };
   const backend: WebBackend = {
+    preview: (issue) => source.preview(issue),
     memoryEnabled: Effect.suspend(() => source.memoryEnabled),
     memorySearch: (input) => source.memorySearch(input),
     memoryRead: (input) => source.memoryRead(input),

@@ -14,6 +14,7 @@ export const TaskSectionSchema = Schema.Literals([
   "summary",
   "plan",
   "changes",
+  "preview",
   "verification",
   "activity",
   "reports",

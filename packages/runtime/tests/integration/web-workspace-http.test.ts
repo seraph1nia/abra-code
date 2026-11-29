@@ -9,6 +9,42 @@ import { request } from "node:http";
 import { Effect } from "effect";
 import { RequestId, ContentHash } from "@abracode/contracts/identities";
 import { fixture } from "../helpers/workspace-http.ts";
+test("live preview frames permit exactly the validated origin and preserve local API guards", async (t) => {
+  const web = await fixture();
+  t.onTestFinished(web.close);
+  const url = "http://01234567-1234-1234-1234-123456789abc.localhost:12345";
+  web.backend.preview = () =>
+    Effect.succeed({ state: "configured", message: "Route responded", url });
+  const frame = await fetch(web.origin + "/api/preview/frame?issue_id=abra-web");
+  assert.equal(frame.status, 200);
+  assert.equal(
+    frame.headers.get("content-security-policy"),
+    `default-src 'none'; style-src 'unsafe-inline'; frame-src ${url}; base-uri 'none'; frame-ancestors 'self'`,
+  );
+  assert.match(await frame.text(), /sandbox="allow-scripts allow-forms allow-same-origin"/);
+  assert.match(
+    (await fetch(web.origin)).headers.get("content-security-policy")!,
+    /frame-src 'self';/,
+  );
+  assert.equal(
+    (await fetch(web.origin + "/api/preview/frame?issue_id=abra-web&url=http://elsewhere")).status,
+    400,
+  );
+  assert.equal(
+    (await fetch(web.origin + "/api/preview/frame?issue_id=abra-web", { headers: { origin: url } }))
+      .status,
+    403,
+  );
+  web.backend.preview = () =>
+    Effect.succeed({
+      state: "configured",
+      message: "Untrusted response",
+      url: "http://evil.example",
+    });
+  assert.equal((await fetch(web.origin + "/api/preview/frame?issue_id=abra-web")).status, 503);
+  assert.equal(web.backend.submissions, 0);
+  assert.equal(web.backend.stops, 0);
+});
 test("snapshot saves reject invalid or executable inputs before entering the artifact owner", async (t) => {
   const web = await fixture();
   t.onTestFinished(web.close);

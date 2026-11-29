@@ -20,6 +20,7 @@ import {
   PolicySchema,
   Positive,
   WorkerModelSchema,
+  exactParseOptions,
 } from "@abracode/contracts/primitives";
 
 import { WatchdogPolicySchema } from "@abracode/contracts/workflow/attention-contracts";
@@ -54,7 +55,13 @@ export const SubstrateEnvironment = Schema.Struct({
   template: Schema.String.check(Schema.isPattern(/^worker-[0-9a-f]{48}$/)),
   api_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
   router_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
-});
+  preview_port: Schema.optional(
+    Positive.check(
+      Schema.isLessThanOrEqualTo(65535),
+      Schema.makeFilter((port) => port !== 80 || "Port 80 is reserved for native control"),
+    ),
+  ),
+}).annotate(exactParseOptions);
 
 export const ProjectInputFields = {
   coding_execution: Schema.optional(SubstrateEnvironment),

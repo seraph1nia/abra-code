@@ -767,3 +767,51 @@ On 2026-11-22 the local provider probe used `basic-memory==1.0.0` installed with
 **Indexing and offline operation.** With `BASIC_MEMORY_WATCH_PROJECT_RELOAD_INTERVAL=2`, replacing a distinctive word on disk made that word searchable and changed the read checksum. After restart a second note remained searchable by exact text with an empty model cache. Under the same conditions hybrid search returned a tool error with plain-text model-load failure. For an offline hybrid probe, stage the default FastEmbed `BAAI/bge-small-en-v1.5` model online into the installation's `fastembed_cache` (tested Hugging Face snapshot `aa8f8b060edb00e03bfdd08813a2949946c8ba55`). With networking isolated again, `bm reindex --embeddings --project repo-a` embedded two entities at 384 dimensions with zero errors. A fresh stdio process returned the expected note and a matched chunk for `search_type="hybrid"`. Reranking was disabled. Exact-text retrieval required no staged model.
 
 **Host prerequisites.** The package requires Python 3.12 or later. The tested Linux environment loaded sqlite-vec 0.1.10a4 in SQLite 3.53.1 and ran FastEmbed 0.9.1 with ONNX Runtime 1.32.0. On macOS, hybrid search requires a Python SQLite build that can load extensions, architecture-compatible sqlite-vec and ONNX Runtime, and the staged model. For this exact CPython 3.12 dependency set, the ONNX Runtime macOS wheel targets macOS 14+ on Apple Silicon. The upstream runtime probes SQLite extension loading and falls back to keyword-only on unsupported builds. macOS prerequisites were checked against source and wheel metadata; execution was verified on Linux. [Package metadata](https://pypi.org/project/basic-memory/1.0.0/) · [Runtime capability probe](https://github.com/basicmachines-co/basic-memory/blob/v1.0.0/src/basic_memory/repository/semantic_runtime.py) · [ONNX Runtime wheels](https://pypi.org/project/onnxruntime/1.32.0/#files)
+
+### Substrate application previews (v1.0.1)
+
+Abra's pinned Substrate ingress accepts authenticated CONNECT to `<actor>:<port>`
+with the controller-owned `ate-target-actor: <atespace>/<actor>` header. The inner
+request retains the public application Host and Origin. Infrastructure certificates
+and OpenCode authorization belong only to the controller connection, never the app.
+See the [pinned ingress](https://github.com/agent-substrate/substrate/blob/v1.0.1/cmd/atenet/internal/router/ingress/ingress.go)
+and [non-default ports](https://github.com/agent-substrate/substrate/blob/v1.0.1/demos/counter/README.md#reaching-a-non-default-port).
+
+On 2026-11-29, `tests/extended/preview-ingress.test.ts` ran a disposable pinned
+worker app on `0.0.0.0:3000`. HTTP preserved `preview-probe.localhost:3000`
+and its Origin; a delayed response arrived in two chunks; a WebSocket upgrade
+returned 101 and an application frame. Two HTTP requests reused one CONNECT.
+After explicit suspension, another request on that same CONNECT resumed the actor.
+The probe retired its actor and template and destroyed its owned connections.
+Retained evidence: `/tmp/abra-preview-evidence/preview-ingress.json`. The focused
+assignment-connection and workspace HTTP baseline passed (9 tests).
+
+CONNECT does **not** pin an actor UID: native ingress routes inner requests by name
+and may call ResumeActor for each request. Preview traffic must therefore be
+revoked and drained before Abra-managed suspension, replacement or retirement;
+checking only at connection establishment is insufficient. UID/state preflight
+detects drift but cannot atomically exclude an administrator concurrently
+suspending or recreating the actor outside Abra. Detected drift must fail closed;
+recover the assignment before acquiring a fresh preview. This external concurrency
+limitation applies even to retained connections.
+
+Reproduce with `ABRA_SANDBOX_STATE`, `ABRA_WORKER_TEMPLATE`,
+`ABRA_ROUTER_PORT` and `ABRACODE_TEST_EVIDENCE_DIR` set, using
+`pnpm test:one packages/runtime/tests/extended/preview-ingress.test.ts`.
+The router forward must target service port **8444**, not regular HTTPS port 443.
+An older local `controller-route` forward targeted 443 and returned CONNECT 404;
+a task-owned admin port forward to `service/atenet-router 28444:8444` was used for
+this probe without changing the existing controller route.
+
+### Substrate controller credential refresh (v1.0.1)
+
+The bootstrap-installed helper uses Kubernetes TokenRequest through `kubectl
+create token`, validates its service-account UID/principal/audience with native
+TokenReview, and copies the controller pod's projected identity/trust files.
+Generated runtime kubeconfigs retain only scoped token-file authentication.
+The combined client certificate/private-key file is replaced atomically and
+loaded for each newly established router TLS connection. Kubernetes forwarding
+uses the same current scoped credentials. No actor prompt, lifecycle mutation,
+CA operation or gateway credential protocol is added. See the
+[pinned authentication guide](https://github.com/agent-substrate/substrate/blob/v1.0.1/docs/guides/authentication.md)
+and [verification](verification/sandbox-credential-baseline.md).

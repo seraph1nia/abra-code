@@ -3,6 +3,7 @@ import {
   WorkerHistoryPageSchema,
 } from "@abracode/contracts/web/worker-history";
 import { WorkerInventorySchema } from "@abracode/contracts/web/worker-inventory";
+import { PreviewStatus, PreviewQuery } from "@abracode/contracts/web/preview";
 import { CheckpointResponseSchema, exactParseOptions } from "@abracode/contracts/primitives";
 import {
   ScopedMemorySearch,
@@ -64,6 +65,10 @@ export const webGateway = Rpc.define({
   id: "abracode-web",
   events: {},
   methods: {
+    preview: method(
+      Schema.Struct({ session_id: SessionId, ...PreviewQuery.fields }),
+      PreviewStatus,
+    ),
     observeSections: method(
       Schema.Struct({
         session_id: SessionId,

@@ -51,6 +51,8 @@ import { isTransportFailure, nativeChanges } from "./native-changes.ts";
 export const fingerprint = (value: unknown) => sha256(canonicalJSON(value));
 
 export class NativeWebBackend implements WebBackend {
+  preview = (issue: string) =>
+    this.gatewayCall("read", (rpc) => rpc.preview, { issue_id: IssueId.make(issue) });
   private lastObservation?: WorkspaceSnapshot;
   private lastValidWork?: WorkspaceSnapshot["work"];
   private cachedClient?: OpenCodeClient;

@@ -4,6 +4,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHmac, X509Certificate } from "node:crypto";
 import { actorClient } from "./actor-connection.ts";
+import { Client, buildConnector } from "undici/index.js";
+import { Socket } from "node:net";
+import type { PreviewTunnel } from "./preview-gateway.ts";
 import { Effect, Schema } from "effect";
 import { type OpenCodeClient } from "@opencode/client/effect";
 import { ActorUid } from "@abracode/contracts/workflow/worker-report";
@@ -11,6 +14,7 @@ import { SubstrateEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../domain.ts";
 import { sha256Json } from "../digest.ts";
 import { nativeError } from "../opencode/native-call.ts";
+import { sandboxCredentials } from "./credentials.ts";
 
 type Environment = typeof SubstrateEnvironment.Type;
 const space = "abra-lightweight";
@@ -52,6 +56,7 @@ export class Substrate {
     ];
   }
   private async api(args: string[], input?: unknown, timeout = 90000) {
+    await sandboxCredentials(this.environment).ready(this.environment);
     const file = join(this.environment.state_directory, "bin/kubectl-ate");
     if (input === undefined) {
       try {
@@ -101,6 +106,7 @@ export class Substrate {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
   async listWorkerPods() {
+    await sandboxCredentials(this.environment).ensure();
     const result = await run(
       "kubectl",
       [
@@ -153,9 +159,11 @@ export class Substrate {
       .update(name)
       .digest("hex");
   }
-  async get(name: string) {
+  async get(name: string, timeout = 90000) {
     const actor = Schema.decodeUnknownSync(Actor)(
-      JSON.parse(await this.api(["get", "actor", name, "-a", space, "-o", "json"])),
+      JSON.parse(
+        await this.api(["get", "actor", name, "-a", space, "-o", "json"], undefined, timeout),
+      ),
     );
     if (
       actor.metadata.name !== name ||
@@ -167,6 +175,56 @@ export class Substrate {
         "Substrate returned a different actor or template. Reconcile the recorded assignment before retrying.",
       );
     return actor;
+  }
+  async assertRunning(actor: { name: string; uid: string }) {
+    const current = await this.get(actor.name, 4000);
+    if (current.metadata.uid !== actor.uid || current.status.state !== "ACTOR_STATE_RUNNING")
+      throw new CrewError(
+        "SANDBOX_IDENTITY",
+        "The writer actor changed or stopped. Reconcile the assignment before previewing.",
+      );
+  }
+  async previewTunnel(
+    actor: { name: string; uid: string },
+    port: number,
+    signal: AbortSignal,
+  ): Promise<PreviewTunnel> {
+    const { cert, ca } = await sandboxCredentials(this.environment).identity();
+    await this.assertRunning(actor);
+    signal.throwIfAborted();
+    const connector = buildConnector({ cert, key: cert, ca, allowH2: false });
+    const router = new Client("https://127.0.0.1:" + (this.environment.router_port ?? 18444), {
+      connect: (options, ready) =>
+        connector({ ...options, servername: "atenet-router.ate-system.svc" }, ready),
+    });
+    let socket: Socket | undefined;
+    const close = () => {
+      socket?.destroy();
+      void router.destroy();
+      signal.removeEventListener("abort", close);
+    };
+    signal.addEventListener("abort", close, { once: true });
+    try {
+      signal.throwIfAborted();
+      const target = actor.name + ":" + port;
+      const result = await router.connect({
+        path: target,
+        headers: { host: target, "ate-target-actor": space + "/" + actor.name },
+        signal,
+      });
+      if (!(result.socket instanceof Socket)) {
+        result.socket.destroy();
+        throw fail();
+      }
+      socket = result.socket;
+      if (result.statusCode !== 200) throw fail();
+      await this.assertRunning(actor);
+      signal.throwIfAborted();
+      return { socket, close };
+    } catch (error) {
+      close();
+      throw error;
+    }
   }
   async provision(
     identity: object,
@@ -402,17 +460,11 @@ export class Substrate {
   client(actor: { name: string; uid: string }) {
     return Effect.gen({ self: this }, function* () {
       const { name, uid } = actor;
-      const [cert, ca, password] = yield* sandboxIO(() =>
-        Promise.all([
-          readFile(join(this.clientDir, "client.pem")),
-          readFile(join(this.clientDir, "ca.pem")),
-          this.password(name),
-        ]),
-      );
+      const password = yield* sandboxIO(() => this.password(name));
       return yield* actorClient(
         "https://127.0.0.1:" + (this.environment.router_port ?? 18444),
         space + "/" + name,
-        { cert, ca, key: cert, servername: "atenet-router.ate-system.svc" },
+        () => sandboxCredentials(this.environment).identity(),
         password,
         async () => {
           const current = await this.get(name);

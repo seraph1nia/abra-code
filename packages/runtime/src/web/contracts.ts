@@ -63,6 +63,9 @@ export type WorkQueries = {
 
 /** The only browser-facing capability surface. No arbitrary native path or location. */
 export interface WebBackend {
+  preview?(
+    issue: string,
+  ): Effect.Effect<typeof import("@abracode/contracts/web/preview").PreviewStatus.Type, CrewError>;
   readonly sessionID: string;
   readonly reviews?: {
     receipt(

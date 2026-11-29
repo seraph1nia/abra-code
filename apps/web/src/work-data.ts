@@ -49,6 +49,7 @@ const ticketQuery = <A, E>(
     );
   });
 export const queries = {
+  preview: ticketQuery((options) => WorkspaceApi.query("workspace", "preview", options)),
   leads: (query: typeof LeadEvidenceQuery.Type) =>
     WorkspaceApi.query("work", "leads", {
       query,
