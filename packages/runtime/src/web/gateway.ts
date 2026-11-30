@@ -1,6 +1,6 @@
-import { WorkerHistoryPageSchema } from "@abracode/contracts/web/worker-history";
-import { transcriptKey, workerHistoryPage } from "./worker-history.ts";
-import type { SandboxWorkers } from "../sandbox/workers.ts";
+import { stripUndefined } from "../json-wire.ts";
+import { workerHistoryPage } from "../opencode/worker-history.ts";
+import type { SandboxObservation } from "../workflow/sandbox-observation.ts";
 import { assertSupervisor } from "../opencode/session-authority.ts";
 import { searchPublications } from "../presentation/associations.ts";
 import { selectedFollowups, selectionReceiptKey } from "../workflow/messaging/selected-requests.ts";
@@ -190,8 +190,10 @@ export function registerWebGateway(
     store: NativeStore;
     locks: Locks;
     runtime: Pick<NativeRuntime, "prompt" | "promptAdmission" | "client">;
-    sandbox: Pick<SandboxWorkers, "route" | "withClient"> &
-      Partial<Pick<SandboxWorkers, "preview">>;
+    sandbox: {
+      observation: Pick<SandboxObservation, "history"> &
+        Partial<Pick<SandboxObservation, "preview">>;
+    };
   },
   controller: Controller,
   reviews: Reviews,
@@ -317,43 +319,21 @@ export function registerWebGateway(
               "WEB_CURSOR",
               "Transcript cursor was not issued for this owned worker session; refresh first",
             );
-          const route = yield* services.sandbox.route(session_id);
-          if (
-            route &&
-            (route.assignment.issue_id !== issue_id || route.assignment.session_id !== session_id)
-          )
-            return yield* new CrewError(
-              "INVALID_SELECTION",
-              "The task does not own this worker session",
-            );
-          if (route?.stopped) {
-            const retained = yield* store.get(transcriptKey(session_id));
-            if (!retained)
-              return {
-                session_id,
-                observed_at: yield* timestamp,
-                messages: [],
-                source: "unavailable" as const,
-              };
-            return yield* decode(WorkerHistoryPageSchema, retained, "Retained worker transcript");
-          }
-          const page = route
-            ? yield* services.sandbox.withClient(route, (client) =>
-                workerHistoryPage(client, query),
-              )
-            : yield* workerHistoryPage(yield* runtime.client(), query);
+          const page =
+            (yield* services.sandbox.observation.history(query)) ??
+            (yield* workerHistoryPage(yield* runtime.client(), query));
           if (page.older) {
             workerCursors.add(key(page.older));
             if (workerCursors.size > 500)
               workerCursors.delete(workerCursors.values().next().value!);
           }
-          return page;
+          return stripUndefined(page);
         }),
       ),
       workerInventory: sessionHandler(() => controller.queries.workerInventory()),
       preview: sessionHandler(
         ({ issue_id }) =>
-          services.sandbox.preview?.(issue_id) ??
+          services.sandbox.observation.preview?.(issue_id) ??
           Effect.succeed({
             state: "unavailable" as const,
             message: "Preview is unavailable in this controller.",

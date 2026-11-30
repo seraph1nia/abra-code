@@ -20,7 +20,7 @@ import { resolveCommit } from "./archived-plans.ts";
 export class TicketDiff {
   constructor(
     private c: Pick<Queries, "issue" | "execution"> & {
-      sandbox?: Pick<import("../../sandbox/workers.ts").SandboxWorkers, "diff">;
+      sandbox?: Pick<import("../sandbox-observation.ts").SandboxObservation, "diff">;
       git: Pick<Git, "run">;
     },
   ) {}

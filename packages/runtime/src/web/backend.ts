@@ -44,7 +44,7 @@ import { visibility } from "../visibility/protocol.ts";
 import { webGateway } from "./protocol.ts";
 import type { AttentionForm, WebBackend, WorkQueries, WorkspaceSnapshot } from "./contracts.ts";
 import type { ResourceSelection } from "@abracode/contracts/web/resources";
-import { toolPresentation } from "./tool-presentation.ts";
+import { toolPresentation } from "../presentation/tool-presentation.ts";
 import { nativeRpcError, readWorkReport } from "./native-errors.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import { isTransportFailure, nativeChanges } from "./native-changes.ts";

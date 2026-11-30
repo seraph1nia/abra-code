@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { Substrate } from "../../src/sandbox/substrate.ts";
-import type { Route } from "../../src/sandbox/workers.ts";
+import type { Route } from "../../src/sandbox/assignments.ts";
 import type { Execution, SetupExecution } from "../../src/domain.ts";
 
 /** Called after the disposable controller exits, including after a failed browser assertion. */
@@ -45,8 +45,14 @@ export async function retireFixtureActors(root: string) {
         environment = e.configuration_snapshot?.sandbox;
       if (actor && environment) owned.set(actor.uid, { actor, environment });
     }
-    for (const { environment, actor } of owned.values())
-      await new Substrate(environment).retire(actor);
+    for (const { environment, actor } of owned.values()) {
+      const substrate = new Substrate(environment);
+      try {
+        await substrate.retire(actor);
+      } finally {
+        substrate.close();
+      }
+    }
   } finally {
     db.close();
   }

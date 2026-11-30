@@ -7,7 +7,8 @@ import { Effect, Schedule, Schema } from "effect";
 import { ConfigurationSnapshotSchema } from "../../src/config/snapshot.ts";
 import * as Id from "@abracode/contracts/identities";
 import { Substrate } from "../../src/sandbox/substrate.ts";
-import { SandboxWorkers, type Route } from "../../src/sandbox/workers.ts";
+import { sandboxServices } from "../../src/sandbox/services.ts";
+import type { Route } from "../../src/sandbox/assignments.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 import { actorLocation } from "../../src/sandbox/workspace.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
@@ -30,12 +31,34 @@ test.skipIf(!state || !template)(
       mode: "substrate" as const,
       state_directory: Id.AbsolutePath.make(state!),
       template: template!,
+      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
       router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
       preview_port: 3000,
     };
     const substrate = new Substrate(environment);
+    // oxlint-disable-next-line typescript/unbound-method -- Called below with the original Substrate receiver.
+    const preflight = Substrate.prototype.assertRunning;
+    const preflightFailures: { code: string; milliseconds: number }[] = [];
+    const preflightProbe = vi
+      .spyOn(Substrate.prototype, "assertRunning")
+      .mockImplementation(async function (this: Substrate, actor) {
+        const started = Date.now();
+        try {
+          return await preflight.call(this, actor);
+        } catch (error) {
+          preflightFailures.push({
+            code: error instanceof Error && "code" in error ? String(error.code) : "unknown",
+            milliseconds: Date.now() - started,
+          });
+          throw error;
+        }
+      });
+    t.onTestFinished(() => {
+      preflightProbe.mockRestore();
+    });
+    t.onTestFinished(async () => substrate.close());
     const f = await retainedExecution();
-    let workers = new SandboxWorkers(f.records);
+    let workers = sandboxServices(f.records);
     const actors: Awaited<ReturnType<Substrate["provision"]>>[] = [];
     const identities: { preview_acceptance: string }[] = [];
     const web = await workspaceBrowserFixture();
@@ -145,9 +168,11 @@ test.skipIf(!state || !template)(
           ),
         );
       }
-      web.source.preview = (issue) => workers.preview(Id.IssueId.make(issue));
+      web.source.preview = (issue) => workers.observation.preview(Id.IssueId.make(issue));
       const previews = await Promise.all(
-        routes.map((route) => Effect.runPromise(workers.preview(route.assignment.issue_id))),
+        routes.map((route) =>
+          Effect.runPromise(workers.observation.preview(route.assignment.issue_id)),
+        ),
       );
       assert.ok(
         previews.every((p) => p.state === "configured"),
@@ -173,6 +198,7 @@ test.skipIf(!state || !template)(
             JSON.stringify(
               {
                 previews,
+                preflightFailures,
                 messages,
                 frames: await Promise.all(
                   page.frames().map(async (frame) => ({
@@ -258,7 +284,7 @@ test.skipIf(!state || !template)(
       t.onTestFinished(() => race.mockRestore());
       const pending = call(old);
       await connected;
-      await Effect.runPromise(workers.stop(routes[0]!, "paused"));
+      await Effect.runPromise(workers.lifecycle.stop(routes[0]!, "paused"));
       await app.locator('body[data-ws="closed"]').waitFor();
       release();
       assert.equal(await pending, 503);
@@ -269,13 +295,17 @@ test.skipIf(!state || !template)(
       const paused = (await Effect.runPromise(
         f.records.execution(routes[0]!.assignment.issue_id),
       ))!;
-      await Effect.runPromise(workers.resume(paused, routes[0]!.assignment.session_id));
-      const resumed = await Effect.runPromise(workers.preview(routes[0]!.assignment.issue_id));
+      await Effect.runPromise(workers.lifecycle.resume(paused, routes[0]!.assignment.session_id));
+      const resumed = await Effect.runPromise(
+        workers.observation.preview(routes[0]!.assignment.issue_id),
+      );
       assert.equal(resumed.state, "configured");
       assert.notEqual(resumed.url, old);
       await Effect.runPromise(workers.close);
-      workers = new SandboxWorkers(f.records);
-      const restarted = await Effect.runPromise(workers.preview(routes[0]!.assignment.issue_id));
+      workers = sandboxServices(f.records);
+      const restarted = await Effect.runPromise(
+        workers.observation.preview(routes[0]!.assignment.issue_id),
+      );
       assert.equal(restarted.state, "configured");
       assert.notEqual(restarted.url, resumed.url);
       await assert.rejects(call(resumed.url!));
@@ -297,7 +327,8 @@ test.skipIf(!state || !template)(
       assert.equal(actors[0]!.name, retired.name);
       assert.notEqual(actors[0]!.uid, retired.uid);
       assert.equal(
-        (await Effect.runPromise(workers.preview(routes[0]!.assignment.issue_id))).state,
+        (await Effect.runPromise(workers.observation.preview(routes[0]!.assignment.issue_id)))
+          .state,
         "unavailable",
       );
       assert.equal(await call(restarted.url!), 404);

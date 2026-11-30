@@ -1,25 +1,18 @@
+import { SpecCheckpointRequest } from "@abracode/contracts/workflow/worker-channel";
 import { Effect, Schema } from "effect";
 import { type SpecOperation } from "@abracode/agents/sandbox-worker";
-import { WorkerAssignment } from "@abracode/contracts/workflow/worker-report";
-import { BoundSchema, SchemaName } from "@abracode/contracts/openspec/schema-contracts";
 import { AbsolutePath, Commit, Executable } from "@abracode/contracts/identities";
 import { candidateBundle, git } from "@abracode/agents/sandbox-git";
 import { ProcessRunner } from "../process.ts";
 import { OpenSpec, type SpecWorkspace } from "../openspec/adapter.ts";
 import { ActorSpec } from "../openspec/contracts.ts";
 
-const Request = Schema.Struct({
-  assignment: WorkerAssignment,
-  base: Commit,
-  action: Schema.Literals(["initialize", "plan", "submit"]),
-  schema: Schema.optional(SchemaName),
-  binding: Schema.optional(BoundSchema),
-});
 const spec = new OpenSpec(new ProcessRunner(), Executable.make("openspec"));
 
 /** Inside the actor, use the same pinned CLI and schema checks as the controller. */
 export const specCheckpoint: SpecOperation = async (raw, directory, mailbox) => {
-  const { assignment, base, action, schema, binding } = Schema.decodeUnknownSync(Request)(raw);
+  const { assignment, base, action, schema, binding } =
+    Schema.decodeSync(SpecCheckpointRequest)(raw);
   await mailbox.assertBound(assignment);
   if (!assignment.change || assignment.role !== (action === "submit" ? "apply" : "explore"))
     throw Error("OpenSpec checkpoint belongs to another role");

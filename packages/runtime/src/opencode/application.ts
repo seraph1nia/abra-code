@@ -1,5 +1,5 @@
 import { sandboxRuntime } from "../sandbox/runtime.ts";
-import { SandboxWorkers } from "../sandbox/workers.ts";
+import { sandboxServices, type SandboxServices } from "../sandbox/services.ts";
 import { type InboxDetailCache } from "../work/inbox-cache.ts";
 import { answerSelection } from "../workflow/messaging/selected-requests.ts";
 import { AgentMemory } from "../memory/service.ts";
@@ -148,7 +148,7 @@ function createReporting(
     locks,
     work,
     runtime.notify.bind(runtime),
-    runtime.sandbox,
+    runtime.coding,
   );
 }
 
@@ -218,6 +218,7 @@ function createWorkflowCore(
     infra.coordination,
     queries,
     infra.checkpoints,
+    runtime.coding,
   );
   const transitions = new ExecutionTransitions(
     records,
@@ -537,7 +538,7 @@ export class Crew extends Context.Service<
   Crew,
   Effect.Success<ReturnType<typeof createWorkflow>> & {
     readonly store: NativeStore;
-    readonly sandbox: SandboxWorkers;
+    readonly sandbox: SandboxServices;
     readonly runtime: NativeRuntime;
     readonly central: boolean;
     readonly locks: FileLocks;
@@ -558,7 +559,8 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
       const coordination = new Coordination(locks);
       const records = new Records(store, coordination);
       const nativeRuntime = new NativeRuntime(ctx, config, records);
-      const sandbox = new SandboxWorkers(records);
+      const sandbox = sandboxServices(records);
+      yield* Effect.addFinalizer(() => sandbox.close);
       const routedRuntime = sandboxRuntime(nativeRuntime, sandbox, config);
       const thoughts = new PersonalThoughts(config, work);
       const operations = yield* Effect.acquireRelease(

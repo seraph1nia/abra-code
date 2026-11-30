@@ -52,8 +52,6 @@ export type RecoveryOutcome =
 export class ExecutionRecovery {
   constructor(private c: Dependencies) {}
   private project = (e: Execution) => this.c.queries.effectiveProject(e);
-  private assertPlan = (...args: Parameters<Dependencies["checks"]["assertPlan"]>) =>
-    this.c.checks.assertPlan(...args);
   private launch = (...args: Parameters<Dependencies["sessions"]["launch"]>) =>
     this.c.sessions.launch(...args);
   private recoverApproval = Effect.fn("ExecutionRecovery.recoverApproval")(
@@ -116,8 +114,7 @@ export class ExecutionRecovery {
         if (e.current_phase === "planning" && e.workflow_policy === "full-openspec")
           yield* this.c.spec.create(e);
         if (e.current_phase === "applying") {
-          if (e.workflow_policy === "full-openspec") yield* this.c.spec.plan(e);
-          yield* this.assertPlan(e);
+          yield* this.c.checks.prepareApply(e);
         }
         e = yield* this.launch(e, pendingRole);
         return e;
@@ -238,8 +235,7 @@ export class ExecutionRecovery {
       if ((yield* Clock.currentTimeMillis) < e.capacity_wait.next_check_at) return e;
       const role = e.capacity_wait.role;
       if (role === "apply") {
-        if (e.workflow_policy === "full-openspec") yield* this.c.spec.plan(e);
-        yield* this.assertPlan(e);
+        yield* this.c.checks.prepareApply(e);
       }
       if (role === "review") {
         if (e.verification_receipt?.fingerprint !== (yield* contentFingerprint(this.c.git, e)))

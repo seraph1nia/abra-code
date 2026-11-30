@@ -8,16 +8,16 @@ import { CrewError } from "../errors.ts";
 export class ControllerRoute {
   private child?: ChildProcess;
   private flight?: Promise<void>;
+  private closed = false;
 
   constructor(
     readonly state: string,
     readonly api: number,
     readonly router: number,
-  ) {
-    process.once("exit", () => this.child?.kill());
-  }
+  ) {}
 
   close() {
+    this.closed = true;
     this.child?.kill();
     this.child = undefined;
   }
@@ -42,6 +42,7 @@ export class ControllerRoute {
   }
 
   async ensure(identity: RouterIdentity) {
+    if (this.closed) throw new CrewError("SANDBOX_STOPPED", "The controller route is closed");
     if (!this.flight)
       this.flight = this.open(identity).finally(() => {
         this.flight = undefined;
@@ -51,6 +52,7 @@ export class ControllerRoute {
 
   private async open(identity: RouterIdentity) {
     if (await this.reachable(identity)) return;
+    if (this.closed) throw new CrewError("SANDBOX_STOPPED", "The controller route is closed");
     if (!this.child || this.child.exitCode !== null || this.child.signalCode !== null) {
       this.child = spawn(
         "kubectl",
@@ -72,7 +74,7 @@ export class ControllerRoute {
       this.child.unref();
     }
     const deadline = Date.now() + 10000;
-    while (Date.now() < deadline) {
+    while (!this.closed && Date.now() < deadline) {
       if (await this.reachable(identity)) return;
       await new Promise((done) => setTimeout(done, 150));
     }

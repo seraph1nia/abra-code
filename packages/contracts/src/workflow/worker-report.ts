@@ -76,6 +76,8 @@ export const WorkerAssignment = Schema.Struct({
   prompt_id: MessageId,
 });
 export type WorkerAssignment = typeof WorkerAssignment.Type;
+/** Retained pre-role assignments are Apply. Interpret this default without rewriting their wire identity. */
+export const workerAssignmentRole = (assignment: WorkerAssignment) => assignment.role ?? "apply";
 const call = {
   assignment: WorkerAssignment,
   message_id: MessageId,

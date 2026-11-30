@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vite-plus/test";
 import { ChangeName, GitTree } from "@abracode/contracts/identities";
 import { git, checkoutSource, sourceBundle, temporaryGit } from "../../src/sandbox-git.ts";
-import { workingTree, capturePlan, installPlan } from "../../src/sandbox-plan.ts";
+import { workingTree, capturePlan, installPlan } from "../../src/plan-transfer.ts";
 
 test("Explore returns only its plan to the original checkout and keeps the actor's Git checkout and ignored dependencies", async () => {
   await temporaryGit((host) =>

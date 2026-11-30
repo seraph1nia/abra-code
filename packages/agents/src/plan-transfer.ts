@@ -4,13 +4,13 @@ import { promisify } from "node:util";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ChangeName, GitTree } from "@abracode/contracts/identities";
-import { checkedCommit, git, temporaryGit } from "./sandbox-git.ts";
+import { checkedCommit, git, temporaryGit } from "./git-transfer.ts";
 
 const run = promisify(execFile);
 export { PlanPatch } from "@abracode/contracts/workflow/worker-channel";
 type Patch = typeof PlanPatch.Type;
 
-async function privateIndex(root: string, index: string, ...args: string[]) {
+export async function privateIndex(root: string, index: string, ...args: string[]) {
   return (
     await run("git", ["-c", "core.hooksPath=/dev/null", ...args], {
       cwd: root,
@@ -30,7 +30,7 @@ export async function workingTree(root: string) {
   });
 }
 
-async function assertPlanDelta(
+export async function assertPlanDelta(
   root: string,
   before: string,
   after: string,
@@ -111,24 +111,5 @@ export async function installPlan(
     await assertPlanDelta(root, actual, tree, change, includeMetadata);
     await git(root, "apply", "--binary", "--whitespace=nowarn", file);
     if ((await workingTree(root)) !== tree) throw Error("Planning checkout changed during import");
-  });
-}
-
-/** Retain the exact reviewed Explore delta using a private index in the controller's bare repository. */
-export async function retainPlan(root: string, delta: Patch, change: ChangeName, session: string) {
-  await temporaryGit(async (temp) => {
-    const index = join(temp, "index");
-    await privateIndex(root, index, "read-tree", delta.before);
-    if (delta.patch) {
-      const file = join(temp, "plan.patch");
-      await writeFile(file, delta.patch, { mode: 0o600 });
-      await privateIndex(root, index, "apply", "--cached", "--binary", file);
-    }
-    const tree = (await privateIndex(root, index, "write-tree")).trim();
-    if (tree !== delta.after) throw Error("Planning patch differs from the reported tree");
-    await assertPlanDelta(root, delta.before, tree, change, true);
-    const ref = "refs/abra/plans/" + session;
-    if ((await git(root, "for-each-ref", "--format=%(objectname)", ref)) !== tree)
-      await git(root, "update-ref", ref, tree, "");
   });
 }

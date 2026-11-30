@@ -10,11 +10,10 @@ import { CrewError } from "../domain.ts";
 import { decode } from "../decode.ts";
 import { priorReport, reportDelivery } from "./report-receipts.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
-import type { Coordination } from "../workflow/coordination.ts";
 import { stripUndefined } from "../json-wire.ts";
 
 export interface ReportActor {
-  poll(assignment: WorkerAssignment): Effect.Effect<unknown, CrewError>;
+  poll(assignment: WorkerAssignment): Effect.Effect<WorkerReport | null, CrewError>;
   origin(report: WorkerReport): Effect.Effect<MessageId | undefined, CrewError>;
   capture(report: WorkerReport): Effect.Effect<Buffer, CrewError>;
   answer(
@@ -25,13 +24,11 @@ export interface ReportActor {
 }
 export const collectWorkerReport = Effect.fn("Sandbox.collectWorkerReport")(function* (
   c: Controller,
-  coordination: Coordination,
   assignment: WorkerAssignment,
   actor: ReportActor,
 ) {
-  const received = yield* actor.poll(assignment);
-  if (received === null) return false;
-  const report = yield* decode(WorkerReport, received, "Sandbox worker report");
+  const report = yield* actor.poll(assignment);
+  if (report === null) return false;
   const session = assignment.session_id;
   if (
     canonicalJSON(report.assignment) !== canonicalJSON(assignment) ||
@@ -58,56 +55,41 @@ export const collectWorkerReport = Effect.fn("Sandbox.collectWorkerReport")(func
       ? yield* actor.capture(report)
       : undefined;
   const response = yield* Effect.result(
-    coordination.with(() =>
-      Effect.gen(function* () {
-        const e = yield* current();
-        const prior = yield* tryDomainValue(priorReport, e, delivery);
-        if (prior) {
-          if (report.tool === "worker_question") {
-            const decision = e.decisions?.find(
-              (d) =>
-                d.generation === assignment.generation &&
-                d.session_id === session &&
-                d.key === report.input.key,
-            );
-            if (decision) return decision;
-          }
-          return prior.result;
+    Effect.gen(function* () {
+      switch (report.tool) {
+        case "research_report": {
+          const receipt = yield* c.researchReport(session, report.input);
+          return { report_id: receipt.report_id, hash: receipt.hash };
         }
-        switch (report.tool) {
-          case "research_report": {
-            const receipt = yield* c.researchReport(session, report.input);
-            return { report_id: receipt.report_id, hash: receipt.hash };
-          }
-          case "mermaid_verify": {
-            const { assets: _assets, ...result } = yield* prepareDiagrams(report.input.diagrams);
-            return result;
-          }
-          case "review_changes":
-            return yield* c.reviewChanges(session, report.input.offset, report.input.file);
-          case "review_report": {
-            const a = report.input;
-            const reviewed = yield* c.reviewReport(
-              session,
-              a.passed,
-              a.findings,
-              a.scope_status,
-              a.spec_verification,
-              a.patch_assessments,
-            );
-            return { accepted: true, fingerprint: reviewed.review_receipt!.fingerprint };
-          }
-          case "worker_question":
-            return yield* c.workerQuestion(session, report.input, delivery);
-          case "worker_wait":
-            return yield* c.workerWait(session, report.input, delivery);
-          case "worker_reply":
-            return yield* c.workerReply(session, report.input, delivery);
-          case "worker_progress":
-            return yield* workerProgress(c, session, report.input, delivery, bytes);
+        case "mermaid_verify": {
+          const { assets: _assets, ...result } = yield* prepareDiagrams(report.input.diagrams);
+          return result;
         }
-      }),
-    ),
+        case "review_changes":
+          return yield* c.reviewChanges(session, report.input.offset, report.input.file);
+        case "review_report": {
+          const a = report.input;
+          const reviewed = yield* c.reviewReport(
+            session,
+            a.passed,
+            a.findings,
+            a.scope_status,
+            a.spec_verification,
+            a.patch_assessments,
+            delivery,
+          );
+          return { accepted: true, fingerprint: reviewed.review_receipt!.fingerprint };
+        }
+        case "worker_question":
+          return yield* c.workerQuestion(session, report.input, delivery);
+        case "worker_wait":
+          return yield* c.workerWait(session, report.input, delivery);
+        case "worker_reply":
+          return yield* c.workerReply(session, report.input, delivery);
+        case "worker_progress":
+          return yield* workerProgress(c, session, report.input, delivery, bytes);
+      }
+    }),
   );
   // Repeat ownership validation before releasing retained evidence or answers to the actor.
   yield* tryDomainValue(priorReport, yield* current(), delivery);

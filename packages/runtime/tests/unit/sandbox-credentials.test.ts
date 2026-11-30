@@ -34,7 +34,6 @@ process.stdout.write(readFileSync(join(process.argv[3], 'client/credential-healt
       }),
     );
   const owner = new SandboxCredentials(root);
-  t.onTestFinished(async () => owner.close());
   return { root, health, owner };
 }
 

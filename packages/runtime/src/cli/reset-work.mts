@@ -126,7 +126,14 @@ try {
     ),
   );
   if (values.apply) {
-    for (const { env, actor } of actors.values()) await new Substrate(env).retire(actor);
+    for (const { env, actor } of actors.values()) {
+      const substrate = new Substrate(env);
+      try {
+        await substrate.retire(actor);
+      } finally {
+        substrate.close();
+      }
+    }
     for (const directory of objects) {
       const parent = join(home, ".abracode/retired-objects");
       await mkdir(parent, { recursive: true, mode: 0o700 });

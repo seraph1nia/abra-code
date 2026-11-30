@@ -5,14 +5,18 @@ import { test, vi } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
 import { SandboxPreviews } from "../../src/sandbox/previews.ts";
 import { Substrate } from "../../src/sandbox/substrate.ts";
-import type { Route } from "../../src/sandbox/workers.ts";
+import type { Route } from "../../src/sandbox/assignments.ts";
 import { ConfigurationSnapshotSchema } from "../../src/config/snapshot.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 
 test("preview observations require a current writer and never wake or retarget unavailable work", async (t) => {
   const f = await retainedExecution();
   let stopping = false;
-  const previews = new SandboxPreviews(f.records, () => stopping);
+  const previews = new SandboxPreviews(
+    f.records,
+    () => stopping,
+    (env) => new Substrate(env),
+  );
   t.onTestFinished(() => previews.close());
   const identity = vi.spyOn(Substrate.prototype, "assertRunning").mockResolvedValue();
   const connect = vi

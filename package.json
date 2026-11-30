@@ -60,6 +60,7 @@
     "test:prepared": "vp test run --project fast --project unit --project integration --project e2e",
     "test:native": "vp test run --project extended --project e2e native",
     "test:core": "vp test run --project fast --project unit",
+    "sandbox:acceptance": "python3 -B scripts/sandbox/acceptance.py",
     "test:extended": "vp test run --project extended"
   },
   "dependencies": {

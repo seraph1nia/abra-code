@@ -443,8 +443,7 @@ export class Advancement {
         e = yield* this.c.proposalReviews.reconcile(e, p);
         if (!reviewSatisfied(e)) return e;
       }
-      if (e.workflow_policy === "full-openspec") yield* this.c.spec.plan(e);
-      yield* this.assertPlan(e);
+      yield* this.c.checks.prepareApply(e);
       if (activeSynchronization(e)) {
         const committed = yield* this.c.transitions.move(e, "verifying");
         return yield* this.verify(committed, p);

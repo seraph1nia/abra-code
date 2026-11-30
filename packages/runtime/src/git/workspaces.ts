@@ -16,7 +16,7 @@ export class Workspaces {
   constructor(
     private git: Git,
     private sources: RepositorySources,
-    private runtime: Runtime,
+    private runtime: Pick<Runtime, "coding">,
     private objectsRoot: AbsolutePath,
   ) {}
   preflight = Effect.fn("Workspaces.preflight")(
@@ -38,7 +38,7 @@ export class Workspaces {
     return Effect.gen({ self: this }, function* () {
       let e = execution;
       yield* this.git.validate(p);
-      if (!e.configuration_snapshot?.sandbox || !this.runtime.sandbox)
+      if (!e.configuration_snapshot?.sandbox || !this.runtime.coding)
         return yield* new CrewError(
           "SANDBOX_UNAVAILABLE",
           "Configure the repository's Substrate worker template and authenticated gateway, then retry provisioning",
@@ -75,12 +75,12 @@ export class Workspaces {
       if (!(e.workflow_policy === "research-only" ? e.report_receipt : e.delivery_receipt))
         return yield* new CrewError("DELIVERY_REQUIRED", "No verified preservation receipt");
       if (!e.setup) {
-        if (!this.runtime.sandbox)
+        if (!this.runtime.coding)
           return yield* new CrewError(
             "SANDBOX_UNAVAILABLE",
             "Reconnect Substrate to retire the issue actors",
           );
-        yield* this.runtime.sandbox.retire(e);
+        yield* this.runtime.coding.retire(e);
       }
       return yield* save({ ...e, retirement: { actors: "confirmed" } }, ["retirement"]);
     });

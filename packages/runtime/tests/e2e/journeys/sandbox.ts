@@ -374,7 +374,27 @@ export async function sandboxJourney(h: NativeHarness) {
   );
   assert.equal(transcript.source, "retained");
   assert.ok(transcript.messages.length > 0 && transcript.messages.length <= 8);
-  assert.equal(transcript.older, undefined);
+  let older = transcript.older;
+  const retainedMessages = new Set(transcript.messages.map((message) => message.id));
+  while (older) {
+    const page = await h.client.rpc(portableRpc(webGateway)).workerHistory(
+      {
+        session_id: h.supervisor.id,
+        query: {
+          issue_id: e.issue_id,
+          session_id: e.sandbox_actor.candidate.assignment.session_id,
+          cursor: older,
+        },
+      },
+      h.loc,
+    );
+    assert.equal(page.source, "retained");
+    for (const message of page.messages) {
+      assert.ok(!retainedMessages.has(message.id));
+      retainedMessages.add(message.id);
+    }
+    older = page.older;
+  }
   const state = mode.state_directory!;
   const api = (...args: string[]) =>
     promisify(execFile)(join(state, "bin", "kubectl-ate"), [
@@ -416,7 +436,7 @@ export async function sandboxJourney(h: NativeHarness) {
     pr: e.pull_request_reference,
     delivered_commit: e.delivered_commit,
     actors_retired: true,
-    retained_transcript_messages: transcript.messages.length,
+    retained_transcript_messages: retainedMessages.size,
     cleanup: e.retirement,
   });
   if (gateway) return;
@@ -468,12 +488,17 @@ export async function sandboxJourney(h: NativeHarness) {
     },
   });
   // The pause proof ends with a deliberately suspended actor in the disposable installation.
-  await new Substrate({
+  const retirement = new Substrate({
     ...mode,
     mode: "substrate",
     state_directory: AbsolutePath.make(state),
     template: mode.template!,
-  }).retire({ name: actor.name, uid: actor.uid, template_uid: actor.template_uid });
+  });
+  try {
+    await retirement.retire({ name: actor.name, uid: actor.uid, template_uid: actor.template_uid });
+  } finally {
+    retirement.close();
+  }
 }
 
 async function withDiffBrowser(
@@ -628,7 +653,8 @@ async function observeLiveWorkspace(h: NativeHarness, issue: string) {
     );
     assert.equal(resumed.apply_session_id, initial.apply_session_id);
     assert.equal(resumed.prompt_id, initial.prompt_id);
-    const messages = await new Substrate(initial.configuration_snapshot.sandbox)
+    const source = new Substrate(initial.configuration_snapshot.sandbox);
+    const messages = await source
       .withClient(
         {
           name: initial.sandbox_actor.current.name,
@@ -639,7 +665,8 @@ async function observeLiveWorkspace(h: NativeHarness, issue: string) {
             .context({ sessionID: initial.apply_session_id })
             .pipe(Effect.mapError((error) => new CrewError("FIXTURE_SESSION", error._tag))),
       )
-      .pipe(Effect.runPromise);
+      .pipe(Effect.runPromise)
+      .finally(() => source.close());
     assert.equal(messages.filter((m) => m.type === "user" && m.id === initial.prompt_id).length, 1);
     h.engineeringEvidence.push({
       live: live.patch,

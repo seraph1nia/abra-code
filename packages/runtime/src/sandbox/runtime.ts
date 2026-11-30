@@ -7,44 +7,61 @@ import { nativeDomain } from "../opencode/native-call.ts";
 import { CrewError } from "../domain.ts";
 import { workerPermissions } from "../opencode/role-policy.ts";
 import { workerProfile } from "../config/snapshot.ts";
-import { actorLocation, SandboxWorkers, type Route } from "./workers.ts";
+import { actorLocation } from "./workspace.ts";
+import type { Route } from "./assignments.ts";
+import { assignmentRole } from "./assignments.ts";
+import type { SandboxServices } from "./services.ts";
 import type { Config } from "../domain.ts";
 
 /** Select a native session transport by its durable controller-issued session ID. */
 export function sandboxRuntime(
   local: NativeRuntime,
-  sandbox: SandboxWorkers,
+  sandbox: SandboxServices,
   config: Config,
 ): Runtime {
-  function central<A>(id: SessionId, operation: () => Effect.Effect<A, CrewError>) {
-    return sandbox.records
-      .workerAssignment(id)
-      .pipe(
-        Effect.flatMap((execution) =>
-          execution
-            ? Effect.fail(
-                new CrewError(
-                  "SANDBOX_IDENTITY",
-                  "Worker session has no actor route. Reconcile the assigned execution.",
-                ),
-              )
-            : operation(),
-        ),
-      );
+  const { connections, resolver, workspace, lifecycle } = sandbox;
+  function dispatch<A>(
+    id: SessionId,
+    worker: (route: Route) => Effect.Effect<A, CrewError>,
+    central: () => Effect.Effect<A, CrewError>,
+  ) {
+    return resolver.select(id).pipe(
+      Effect.flatMap((selection) => {
+        switch (selection.kind) {
+          case "central":
+            return central();
+          case "worker":
+            return worker(selection.route);
+          case "preparing":
+            return Effect.fail(
+              new CrewError(
+                "SANDBOX_IDENTITY",
+                "Worker session has no actor route yet. Complete retained preparation before native admission.",
+              ),
+            );
+          case "unavailable":
+            return Effect.fail(
+              new CrewError(
+                "SANDBOX_IDENTITY",
+                selection.reason + ". Reconcile the assigned execution.",
+              ),
+            );
+        }
+      }),
+    );
   }
   function routed<A>(
     id: SessionId,
     remote: (client: OpenCodeClient, route: Route) => Effect.Effect<A, CrewError>,
     fallback: () => Effect.Effect<A, CrewError>,
   ) {
-    return sandbox
-      .route(id)
-      .pipe(
-        Effect.flatMap((route) =>
-          route ? sandbox.withClient(route, (c) => remote(c, route)) : central(id, fallback),
-        ),
-      );
+    return dispatch(
+      id,
+      (route) => connections.withClient(route, (c) => remote(c, route)),
+      fallback,
+    );
   }
+
   const runtime: Runtime = {
     ensureProposalReader: local.ensureProposalReader,
     readProposalReport: local.readProposalReport,
@@ -58,11 +75,12 @@ export function sandboxRuntime(
     questionAnswer: local.questionAnswer,
     requestApproval: local.requestApproval,
     approval: local.approval,
-    sandbox,
+    coding: sandbox.execution,
+    observation: sandbox.observation,
     preflight: (e) =>
       e.setup
         ? Effect.fail(new CrewError("SANDBOX_ASSIGNMENT", "Setup has no model worker session"))
-        : sandbox.inventory(e),
+        : workspace.inventory(e),
     createSession: (e, role, id) =>
       routed(
         id,
@@ -71,7 +89,7 @@ export function sandboxRuntime(
             if (
               e.setup ||
               r.assignment.execution_id !== e.execution_id ||
-              role !== (r.assignment.role ?? "apply")
+              role !== assignmentRole(r.assignment)
             )
               return yield* new CrewError(
                 "SANDBOX_ASSIGNMENT",
@@ -138,9 +156,9 @@ export function sandboxRuntime(
         () => local.switchModel(id, model),
       ),
     session: (id, prompt) =>
-      sandbox.route(id).pipe(
-        Effect.flatMap((route) => {
-          if (!route) return central(id, () => local.session(id, prompt));
+      dispatch(
+        id,
+        (route) => {
           if (route.stopped)
             return Effect.succeed({
               id,
@@ -149,10 +167,11 @@ export function sandboxRuntime(
               outcome:
                 route.stopped === "completed" ? ("succeeded" as const) : ("interrupted" as const),
             });
-          return sandbox.withClient(route, (c) =>
-            observeSession(c.session, sandbox.records.store, c, id, prompt),
+          return connections.withClient(route, (c) =>
+            observeSession(c.session, resolver.records.store, c, id, prompt),
           );
-        }),
+        },
+        () => local.session(id, prompt),
       ),
     sessionOwner: (id) =>
       routed(
@@ -196,11 +215,11 @@ export function sandboxRuntime(
         () => local.prompt(id, text, message, steer),
       ),
     interrupt: (id, prompt, additional) =>
-      sandbox.route(id).pipe(
-        Effect.flatMap((route) => {
-          if (!route) return central(id, () => local.interrupt(id, prompt, additional));
+      dispatch(
+        id,
+        (route) => {
           if (route.stopped) return Effect.void;
-          return sandbox
+          return connections
             .withClient(route, (c) =>
               Effect.gen(function* () {
                 const owned = new Set([prompt, ...(additional ?? [])]);
@@ -216,8 +235,9 @@ export function sandboxRuntime(
                   return yield* new CrewError("WRITER_BUSY", "Remote stop is unconfirmed");
               }),
             )
-            .pipe(Effect.andThen(sandbox.stop(route, "interrupted")));
-        }),
+            .pipe(Effect.andThen(lifecycle.stop(route, "interrupted")));
+        },
+        () => local.interrupt(id, prompt, additional),
       ),
     promptOrigin: (id, message) =>
       routed(

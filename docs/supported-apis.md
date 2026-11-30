@@ -815,3 +815,23 @@ uses the same current scoped credentials. No actor prompt, lifecycle mutation,
 CA operation or gateway credential protocol is added. See the
 [pinned authentication guide](https://github.com/agent-substrate/substrate/blob/v1.0.1/docs/guides/authentication.md)
 and [verification](verification/sandbox-credential-baseline.md).
+
+### Durable sandbox history (OpenCode 2.3.0)
+
+Controller archives use the supported paginated `message.list` API, preserving
+canonical `SessionMessage.Info` through its owning schema encoder. Native dates
+are encoded as milliseconds before private storage and decoded before visible
+projection. Display excerpts are a separate bounded contract. A final scan checks
+`session.active`, cancels pending `session.inbox` entries, and uses the established
+`interrupt({resume:false})`/`experimental.session.wait` stop confirmation when needed.
+Pause captures remain provisional and do not interrupt native continuation. A
+newest-page comparison detects changes during terminal capture; this is not an atomic
+native snapshot or protection against concurrent external administration.
+
+The native history fixture seeds a disposable actor through the pinned
+`experimental.session.import` interface with completed assistant messages. The
+installed 2.3.0 server's `SessionTransfer.import` filters out assistants lacking
+`time.completed` (and running shell/compaction records). This fixture creates no
+provider turn. Production capture uses `message.list`, which also observes
+provisional messages; it does not use transcript import/export as an archive store.
+See [the history protocol and acceptance command](verification/worker-history.md).

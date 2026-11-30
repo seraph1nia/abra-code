@@ -1,4 +1,4 @@
-import { recordReport, type Delivery } from "../../sandbox/report-receipts.ts";
+import { priorReport, recordReport, type Delivery } from "../../sandbox/report-receipts.ts";
 import { sha256 } from "../../digest.ts";
 import { admittedSelection, captureCheck } from "./selected-requests.ts";
 import { tryDomainValue } from "../../effect.ts";
@@ -12,6 +12,7 @@ import { type Capacity } from "../capacity.ts";
 import { type Queries } from "../queries.ts";
 import { isActiveWorker, workerSessionID } from "../worker-assignment.ts";
 import {
+  CommunicationSchema,
   MessageIntentSchema,
   MessageSendSchema,
   WorkerReplySchema,
@@ -257,6 +258,7 @@ export class Messages {
           "MESSAGE_SENDER",
           "Reply assignment was superseded",
         );
+        if (delivery && priorReport(current, delivery)) return;
         const old = current.messages?.find((m) => m.request_id === input.request_id);
         let result: Communication;
         if (input.action === "finding") {
@@ -322,6 +324,11 @@ export class Messages {
             : [...(current.messages ?? []), result],
         };
       });
+      if (delivery) {
+        const receipt = yield* tryDomainValue(priorReport, saved, delivery);
+        if (receipt)
+          return yield* decode(CommunicationSchema, receipt.result, "Retained reply result");
+      }
       return saved.messages!.find((m) => m.request_id === input.request_id)!;
     },
   );

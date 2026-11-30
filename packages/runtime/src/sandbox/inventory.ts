@@ -1,3 +1,4 @@
+import { SandboxAccess } from "./access.ts";
 import { Clock, Effect } from "effect";
 import type { SubstrateEnvironment } from "../config/contracts.ts";
 import type { ManagedExecution, Project } from "../domain.ts";
@@ -39,10 +40,10 @@ function workerAssignment(e: ManagedExecution): WorkerInventory["assignments"][n
   };
 }
 
-export const readWorkerInventory = Effect.fn("Sandbox.readWorkerInventory")(function* (
+const readInventory = Effect.fn("Sandbox.readWorkerInventory")(function* (
   projects: readonly Pick<Project, "id" | "coding_execution">[],
   executions: readonly ManagedExecution[],
-  reader: (environment: Environment) => Reader = (env) => new Substrate(env),
+  reader: (environment: Environment) => Reader,
 ) {
   const pools = new Map<string, Pool>();
   function register(environment: Environment, repository: string) {
@@ -111,3 +112,21 @@ export const readWorkerInventory = Effect.fn("Sandbox.readWorkerInventory")(func
     ),
   } satisfies WorkerInventory;
 });
+
+export function readWorkerInventory(
+  projects: readonly Pick<Project, "id" | "coding_execution">[],
+  executions: readonly ManagedExecution[],
+  reader?: (environment: Environment) => Reader,
+) {
+  if (reader) return readInventory(projects, executions, reader);
+  return Effect.scoped(
+    Effect.acquireRelease(
+      Effect.sync(() => new SandboxAccess()),
+      (access) => Effect.sync(() => access.close()),
+    ).pipe(
+      Effect.flatMap((access) =>
+        readInventory(projects, executions, (env) => new Substrate(env, access)),
+      ),
+    ),
+  );
+}

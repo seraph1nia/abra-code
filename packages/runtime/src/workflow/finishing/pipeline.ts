@@ -17,7 +17,7 @@ import { type Obligations } from "../obligations.ts";
 import { type ExecutionTransitions } from "../transitions.ts";
 import { type OperationResult } from "../../git/operation-result.ts";
 import { specVerificationPassed } from "@abracode/contracts/workflow/review-contracts";
-import { type Finishing } from "./preparation.ts";
+import { verifiedCandidate, type Finishing } from "./preparation.ts";
 import { publicationDestination } from "./contracts.ts";
 import { activeSynchronization } from "./synchronization.ts";
 import { timestamp } from "@abracode/contracts/identities";
@@ -210,35 +210,19 @@ export class Finalization {
         "SPEC_VERIFICATION_REQUIRED",
         "Full-spec archival requires independent specification verification",
       );
-    const candidate = yield* submittedContent(this.c.git, e);
-    if (
-      !e.review_receipt?.passed ||
-      e.review_receipt.fingerprint !== candidate.fingerprint ||
-      e.verification_receipt?.fingerprint !== candidate.fingerprint ||
-      e.sandbox_checks?.head !== candidate.head
-    )
-      return yield* new WorkflowError(
-        "VERIFICATION_STALE",
-        "Checks and independent Review must identify this candidate",
-      );
+    const candidate = yield* verifiedCandidate(this.c.git, e);
     const committed = yield* this.c.transitions.move(e, "delivering", {
       archived_tree: candidate.tree,
     });
     return yield* this.deliver(committed, p);
   });
   deliver = Effect.fn("Finalization.deliver")({ self: this }, function* (e: Execution, p: Project) {
-    const submitted = yield* submittedContent(this.c.git, e);
+    const submitted = yield* verifiedCandidate(this.c.git, e);
     const directory = e.object_directory!;
-    if (
-      submitted.tree !== e.archived_tree ||
-      submitted.fingerprint !== e.review_receipt?.fingerprint ||
-      submitted.fingerprint !== e.verification_receipt?.fingerprint ||
-      e.sandbox_checks?.head !== submitted.head ||
-      e.review_receipt.head !== submitted.head
-    )
+    if (submitted.tree !== e.archived_tree)
       return yield* new WorkflowError(
         "VERIFICATION_STALE",
-        "Publication differs from the verified candidate",
+        "Publication differs from the archived candidate tree",
       );
     if (
       !(e.workflow_policy === "lightweight-fix" ? e.scope : e.archive_path) ||
@@ -441,6 +425,7 @@ export class Finalization {
             if (clearance.blocker) return yield* this.wait(e, clearance.blocker);
             const guard = () =>
               Effect.gen({ self: this }, function* () {
+                e = yield* this.c.records.ownedSnapshot(e);
                 yield* this.c.sessions.idle(e);
                 if (e.stop_status)
                   return yield* new WorkflowError(

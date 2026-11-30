@@ -1,8 +1,15 @@
 # AbraCode verification recipe
 
+For report concurrency/replay, immutable research publication, Apply preparation and finishing evidence, see [controller evidence verification](controller-evidence.md).
+
+For the interface ownership map and cleanup results, see [sandbox contract cleanup](sandbox-contract-cleanup.md).
+
 For the opt-in k3d deployment, worker image watch and lost-reply probe, see [local Substrate verification](sandbox-lightweight.md).
 
 For the responsive shell, search, shared reader width and notebook handoffs, see [workspace layout verification](workspace-layout.md).
+
+For complete worker archives, retirement gates and the one-command disposable
+runner, see [durable worker history and native acceptance](worker-history.md).
 
 ## Actor acceptance
 

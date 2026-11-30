@@ -1,27 +1,18 @@
+import { Candidate, SubmittedCandidate } from "@abracode/contracts/workflow/worker-channel";
 import { candidateRef } from "./objects.ts";
 import { checkCandidatePlan } from "../git/approved-artifacts.ts";
-import { Effect, Schema } from "effect";
-import { ActorSpec } from "../openspec/contracts.ts";
-import { RelativePath } from "@abracode/contracts/identities";
+import { Effect } from "effect";
 import { Commit, type GitTree } from "@abracode/contracts/identities";
 import { WorkerAssignment } from "@abracode/contracts/workflow/worker-report";
-import { git, storeBundle, temporaryGit } from "@abracode/agents/sandbox-git";
-import { decode } from "../decode.ts";
+import { git, storeBundle, temporaryGit } from "@abracode/agents/git-transfer";
 import { CrewError, type Execution } from "../domain.ts";
 import type { Records } from "../storage/store.ts";
 import { assertAssignment } from "./report-receipts.ts";
 import { tryDomainValue } from "../effect.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 
-const Candidate = Schema.Struct({
-  spec: Schema.optional(ActorSpec),
-  archive: Schema.optional(RelativePath),
-  implementation: Schema.optional(Commit),
-  base: Commit,
-  head: Commit,
-  assignment: WorkerAssignment,
-  data: Schema.String.check(Schema.isMaxLength(89478488)),
-});
+// Canonical protocol members; submitted metadata stays optional only on the plain candidate branch.
+type OfferedCandidate = typeof Candidate.Type | typeof SubmittedCandidate.Type;
 const adoptionIO = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({
     try: run,
@@ -58,7 +49,7 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
   records: Records,
   e: Execution,
   assignment: WorkerAssignment,
-  receive: () => Effect.Effect<unknown, CrewError>,
+  receive: () => Effect.Effect<OfferedCandidate, CrewError>,
   source?: { head: Commit; tree: GitTree },
 ) {
   if (
@@ -94,7 +85,7 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
   let current = yield* validate();
   let candidate = current.sandbox_actor?.candidate;
   if (!candidate) {
-    const offered = yield* decode(Candidate, yield* receive(), "Sandbox Git candidate");
+    const offered = yield* receive();
     if (
       canonicalJSON(offered.assignment) !== canonicalJSON(assignment) ||
       offered.base !== base ||
@@ -125,7 +116,9 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
     });
     current = yield* validate();
     if (e.workflow_policy === "full-openspec") {
-      const { spec, archive, implementation } = offered;
+      const spec = "spec" in offered ? offered.spec : undefined;
+      const archive = "archive" in offered ? offered.archive : undefined;
+      const implementation = "implementation" in offered ? offered.implementation : undefined;
       if (
         !source ||
         !spec ||
@@ -177,7 +170,7 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
     });
     candidate = { base, head: offered.head, scope, assignment };
     yield* records.commitOwned(current, (latest) => ({
-      ...(offered.spec && { actor_spec: offered.spec, archive_path: offered.archive }),
+      ...("spec" in offered && { actor_spec: offered.spec, archive_path: offered.archive }),
       sandbox_actor: { ...latest.sandbox_actor!, candidate },
     }));
   }

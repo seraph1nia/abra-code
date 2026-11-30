@@ -266,7 +266,7 @@ export class Records {
           schema_version: 1,
           revision: prior ? prior.revision + 1 : 1,
         });
-        const decoded = yield* decode(schema, record, key);
+        const decoded = yield* decodeRecord(key, record, schema);
         yield* this.commitRecord(key, record, decoded);
         const failureRole = newWorkerFailureRole(prior, decoded);
         if (failureRole) yield* providerFailure(failureRole);
@@ -420,7 +420,7 @@ export class Records {
           schema_version: 1,
           revision: prior ? prior.revision + 1 : 1,
         });
-        const decoded = yield* decode(projectSchema, record, key);
+        const decoded = yield* decodeRecord(key, record, projectSchema);
         return yield* this.commitRecord(key, record, decoded);
       }),
     );

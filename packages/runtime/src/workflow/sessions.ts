@@ -258,15 +258,15 @@ export class WorkerSessions {
         return yield* turn.error;
       }
       if (turn.kind === "completed" && turn.role === "apply" && e.configuration_snapshot?.sandbox) {
-        if (!this.runtime.sandbox)
+        if (!this.runtime.coding)
           return yield* new WorkflowError(
             "SANDBOX_UNAVAILABLE",
             "Missing sandbox candidate transport",
           );
-        e = yield* this.runtime.sandbox.adopt(e);
+        e = yield* this.runtime.coding.adopt(e);
       }
       if (turn.kind === "completed" && turn.role !== "apply" && sandboxRole(e, turn.role!)) {
-        yield* this.runtime.sandbox!.finishRole(e, this.sessionID(e, turn.role)!);
+        yield* this.runtime.coding!.finishRole(e, this.sessionID(e, turn.role)!);
       }
       e = yield* this.records.commitOwned(e, idleCapacity);
       if (turn.kind !== "completed") {
@@ -349,7 +349,7 @@ export class WorkerSessions {
   private prepareAdmission = Effect.fn("WorkerSessions.admit")(
     { self: this },
     function* (e: Execution, role: Role) {
-      if (!sandboxRole(e, role) || !this.runtime.sandbox)
+      if (!sandboxRole(e, role) || !this.runtime.coding)
         return yield* new WorkflowError(
           "SANDBOX_UNAVAILABLE",
           "The assigned Substrate Apply transport is unavailable on this controller",
@@ -392,8 +392,8 @@ export class WorkerSessions {
         const prepared = yield* this.contexts
           .prepareAgent(e, role, yield* loadIssue(), intent.prompt)
           .pipe(Effect.tapError((error) => this.contexts.failure(e, role, error)));
-        if (remoteSession && prepared && this.runtime.sandbox)
-          e = yield* this.runtime.sandbox.prepare(e, prepared);
+        if (remoteSession && prepared && this.runtime.coding)
+          e = yield* this.runtime.coding.prepare(e, prepared);
       }
       const environment = yield* this.runtime
         .preflight(e, role)
@@ -497,16 +497,13 @@ export class WorkerSessions {
       return saved;
     },
   );
-  get sandbox() {
-    return this.runtime.sandbox;
-  }
   resumeSuspended = Effect.fn("WorkerSessions.resumeSuspended")(
     { self: this },
     function* (e: Execution) {
-      if (!this.runtime.sandbox || !e.active_role || !e.paused_session_id || !e.prompt_id)
+      if (!this.runtime.coding || !e.active_role || !e.paused_session_id || !e.prompt_id)
         return yield* new WorkflowError("SANDBOX_IDENTITY", "Missing paused assignment");
       const reservation = yield* this.capacity.reserve(e, e.active_role, yield* this.project(e));
-      if (reservation.admitted) yield* this.runtime.sandbox.resume(e, e.paused_session_id);
+      if (reservation.admitted) yield* this.runtime.coding.resume(e, e.paused_session_id);
       return reservation;
     },
   );
@@ -514,19 +511,8 @@ export class WorkerSessions {
   confirmStopped = Effect.fn("WorkerSessions.confirmStopped")(
     { self: this },
     function* (e: Execution) {
-      if (e.paused_session_id && this.runtime.sandbox) {
-        const route = yield* this.runtime.sandbox.route(e.paused_session_id);
-        if (
-          !route ||
-          route.assignment.actor_uid !== e.sandbox_actor?.current.assignment.actor_uid ||
-          route.assignment.prompt_id !== e.prompt_id ||
-          route.assignment.execution_id !== e.execution_id
-        )
-          return yield* new WorkflowError(
-            "SANDBOX_IDENTITY",
-            "The paused actor assignment changed",
-          );
-        yield* this.runtime.sandbox.stop(route, "paused");
+      if (e.paused_session_id && this.runtime.coding) {
+        yield* this.runtime.coding.stop(e, e.paused_session_id, "paused");
         return idleCapacity;
       }
       const reader = currentReview(e);
@@ -542,10 +528,9 @@ export class WorkerSessions {
         sandboxRole(e, e.session_intent.role) &&
         !e.session_intent.native_started &&
         e.configuration_snapshot?.sandbox &&
-        this.runtime.sandbox
+        this.runtime.coding
       ) {
-        const route = yield* this.runtime.sandbox.route(e.session_intent.id);
-        if (route) yield* this.runtime.sandbox.stop(route, "interrupted");
+        yield* this.runtime.coding.stop(e, e.session_intent.id, "interrupted");
       }
       const intent = nativeSessionIntent(e);
       if (intent) {

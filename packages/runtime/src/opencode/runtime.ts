@@ -62,7 +62,8 @@ export type SessionIdentity = {
   metadata?: Record<string, unknown>;
 };
 export interface Runtime {
-  readonly sandbox?: import("../sandbox/workers.ts").SandboxWorkers;
+  readonly coding?: import("../workflow/coding-execution.ts").CodingExecution;
+  readonly observation?: import("../workflow/sandbox-observation.ts").SandboxObservation;
   ensureProposalReader?(
     e: import("../domain.ts").Execution,
     revision: ReviewRevision,

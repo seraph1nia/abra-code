@@ -131,7 +131,11 @@ function WorkerTranscript({
                 <>
                   Observed {new Date(page.observed_at).toLocaleString()} ·{" "}
                   {page.source === "retained"
-                    ? "Final page retained before sandbox suspension"
+                    ? page.archive_complete === true
+                      ? "Retained from complete session archive"
+                      : page.archive_complete === false
+                        ? "Retained history · archive incomplete"
+                        : "Retained excerpt · archive completeness unknown"
                     : "Bounded native message page"}
                 </>
               )}

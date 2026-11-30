@@ -1,11 +1,10 @@
-import { Socket } from "node:net";
 import { NodeHttpClient } from "@effect/platform-node";
 // Bun provides a partial builtin named "undici". Use the pinned package entry for CONNECT.
-import { Agent, Client, buildConnector } from "undici/index.js";
+import { Agent } from "undici/index.js";
+import { actorRouter, connectActorTunnel } from "./actor-tunnel.ts";
 import { Effect } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { OpenCode } from "@opencode/client/effect";
-import { CrewError } from "../errors.ts";
 import type { RouterIdentity } from "./credentials.ts";
 
 export function actorClient(
@@ -17,55 +16,11 @@ export function actorClient(
 ) {
   return Effect.gen(function* () {
     const router = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
-          new Client(routerUrl, {
-            allowH2: false,
-            connect: (options, ready) => {
-              void (async () => {
-                const tls = typeof identity === "function" ? await identity() : identity;
-                const connector = buildConnector({ ...tls, allowH2: false });
-                connector({ ...options, servername: tls.servername }, ready);
-              })().catch((error: Error) => ready(error, null));
-            },
-          }),
-      ),
+      Effect.sync(() => actorRouter(routerUrl, identity)),
       (client) => Effect.promise(() => client.destroy()),
     );
-    async function connect() {
-      await assertRunningIdentity();
-      const target = route.slice(route.indexOf("/") + 1) + ":80";
-      const { statusCode, socket } = await router
-        .connect({
-          path: target,
-          headers: { host: target, "ate-target-actor": route },
-          signal: AbortSignal.timeout(15000),
-        })
-        .catch((cause: unknown) => {
-          const code =
-            cause instanceof Error && "code" in cause ? String(cause.code) : "connection failed";
-          throw new CrewError(
-            "SANDBOX_UNAVAILABLE",
-            "Substrate CONNECT " + code + ". Restore the controller router port forward and retry.",
-          );
-        });
-      try {
-        if (statusCode !== 200 || !(socket instanceof Socket))
-          throw new CrewError(
-            "SANDBOX_IDENTITY",
-            "Substrate could not bind a TCP tunnel (HTTP " +
-              statusCode +
-              "). Check the controller CONNECT listener and retry.",
-          );
-        // Native ingress routes inner requests by actor name and may resume it.
-        // This recheck detects drift; CONNECT does not atomically pin an actor UID.
-        await assertRunningIdentity();
-        return socket;
-      } catch (error) {
-        socket.destroy();
-        throw error;
-      }
-    }
+    const connect = () =>
+      connectActorTunnel(router, route, 80, assertRunningIdentity, AbortSignal.timeout(15000));
     const dispatcher = yield* Effect.acquireRelease(
       Effect.sync(
         () =>

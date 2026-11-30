@@ -3,7 +3,7 @@ import { reviewGuidance } from "./sandbox-review.ts";
 import { policyAllows, protectedControlPath } from "./policy.ts";
 import { verifierChecks } from "./sandbox-check.ts";
 import { checkoutSource, candidateBundle } from "./sandbox-git.ts";
-import { capturePlan, workingTree } from "./sandbox-plan.ts";
+import { capturePlan, workingTree } from "./plan-transfer.ts";
 import { git } from "./sandbox-git.ts";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -18,12 +18,16 @@ import { join, relative, resolve } from "node:path";
 import { WorkerMailbox } from "./worker-mailbox.ts";
 import { strictInput } from "./tool-boundary.ts";
 import { readOwned } from "./worker-file.ts";
-import { workerReports } from "@abracode/contracts/workflow/worker-report";
-import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
+import { workerReports, workerAssignmentRole } from "@abracode/contracts/workflow/worker-report";
+import {
+  type SpecCheckpointInput,
+  type SpecCheckpointOutput,
+  workerChannel,
+} from "@abracode/contracts/workflow/worker-channel";
 
 /** This plugin runs only inside the actor. It has no controller client or credentials. */
 export interface SpecOperation {
-  (input: unknown, root: string, mailbox: WorkerMailbox): Promise<Record<string, unknown>>;
+  (input: SpecCheckpointInput, root: string, mailbox: WorkerMailbox): Promise<SpecCheckpointOutput>;
 }
 export const sandboxWorker = (specCheckpoint: SpecOperation) =>
   Plugin.define({
@@ -51,7 +55,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         if (event.action !== "edit" || event.effect === "deny") return;
         const assignment = await mailbox.assignment();
         const root = ctx.location.directory;
-        const role = assignment.role ?? "apply";
+        const role = workerAssignmentRole(assignment);
         const allowed =
           role === "explore" ? join(root, "openspec/changes", assignment.change!) : root;
         if (event.sessionID !== assignment.session_id || role === "review" || role === "research") {
@@ -83,7 +87,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         const assignment = await mailbox.assignment();
         if (
           event.sessionID !== assignment.session_id ||
-          !policyAllows(assignment.role ?? "apply", event.tool)
+          !policyAllows(workerAssignmentRole(assignment), event.tool)
         )
           throw Error("Tool is outside the current worker assignment");
       });

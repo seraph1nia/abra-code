@@ -1,7 +1,8 @@
+import type { SandboxAccess } from "./access.ts";
 import { actorCommand, assertCommandPassed, repositorySetup } from "./commands.ts";
 import { Effect, Schedule } from "effect";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
-import { sourceBundle } from "@abracode/agents/sandbox-git";
+import { sourceBundle } from "@abracode/agents/git-transfer";
 import { CrewError, type Execution } from "../domain.ts";
 import { actorLocation } from "./workspace.ts";
 import { Substrate, sandboxIO } from "./substrate.ts";
@@ -12,6 +13,7 @@ import type { Records } from "../storage/store.ts";
 export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
   records: Records,
   e: Execution,
+  access: SandboxAccess,
 ) {
   const env = e.configuration_snapshot?.sandbox,
     commands = e.configuration_snapshot?.sandbox_checks;
@@ -22,7 +24,7 @@ export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
       "SANDBOX_VERIFIER",
       "An adopted candidate and captured checks are required",
     );
-  const substrate = new Substrate(env);
+  const substrate = new Substrate(env, access);
   const operation = e.operation.id;
   const retained = e.sandbox_checks?.operation_id === operation ? e.sandbox_checks : undefined;
   if (retained && retained.head !== candidate.head)

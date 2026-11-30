@@ -4,8 +4,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHmac, X509Certificate } from "node:crypto";
 import { actorClient } from "./actor-connection.ts";
-import { Client, buildConnector } from "undici/index.js";
-import { Socket } from "node:net";
+import { actorRouter, connectActorTunnel } from "./actor-tunnel.ts";
+import type { Socket } from "node:net";
 import type { PreviewTunnel } from "./preview-gateway.ts";
 import { Effect, Schema } from "effect";
 import { type OpenCodeClient } from "@opencode/client/effect";
@@ -14,7 +14,7 @@ import { SubstrateEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../domain.ts";
 import { sha256Json } from "../digest.ts";
 import { nativeError } from "../opencode/native-call.ts";
-import { sandboxCredentials } from "./credentials.ts";
+import { SandboxAccess } from "./access.ts";
 
 type Environment = typeof SubstrateEnvironment.Type;
 const space = "abra-lightweight";
@@ -24,6 +24,52 @@ const Actor = Schema.Struct({
   actorTemplate: Schema.Struct({ name: Schema.String, atespace: Schema.String }),
   status: Schema.Struct({ state: Schema.String }),
 });
+const Template = Schema.Struct({
+  metadata: Metadata,
+  containers: Schema.Array(Schema.Json),
+  resources: Schema.optional(Schema.Json),
+  workerSelector: Schema.optional(Schema.Json),
+  snapshotConfig: Schema.optional(Schema.Json),
+});
+const BaseTemplate = Schema.Struct({
+  containers: Schema.Array(Schema.Struct({ image: Schema.String })),
+  resources: Schema.optional(Schema.Json),
+  workerSelector: Schema.optional(Schema.Json),
+  status: Schema.optional(
+    Schema.Struct({
+      goldenSnapshotStatus: Schema.optional(
+        Schema.Struct({
+          goldenTag: Schema.optional(Schema.Struct({ name: Schema.String })),
+        }),
+      ),
+    }),
+  ),
+});
+/** Canonically hashed provisioning input; optional identity attributes retain their original omission. */
+type IdentityValue =
+  | Schema.Json
+  | readonly IdentityValue[]
+  | { readonly [key: string]: IdentityValue | undefined };
+export type ProvisionIdentity = Readonly<Record<string, IdentityValue | undefined>>;
+export type WorkerConfiguration = {
+  readonly agent?: Readonly<
+    Record<
+      string,
+      {
+        readonly description: string;
+        readonly mode: string;
+        readonly prompt?: string;
+        readonly permissions?: readonly {
+          readonly action: string;
+          readonly resource: string;
+          readonly effect: "allow" | "deny" | "ask";
+        }[];
+      }
+    >
+  >;
+};
+export type ActorIdentity = { readonly name: string; readonly uid: string };
+export type RetainedActor = ActorIdentity & { readonly template_uid?: string };
 const Hostnames = Schema.Array(
   Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9.-]*$/)),
 ).check(Schema.isMaxLength(32));
@@ -40,7 +86,18 @@ export const sandboxIO = <A>(f: () => Promise<A>) =>
   Effect.tryPromise({ try: f, catch: (error) => (error instanceof CrewError ? error : fail()) });
 
 export class Substrate {
-  constructor(readonly environment: Environment) {}
+  readonly access: SandboxAccess;
+  private readonly ownsAccess: boolean;
+  constructor(
+    readonly environment: Environment,
+    access?: SandboxAccess,
+  ) {
+    this.access = access ?? new SandboxAccess();
+    this.ownsAccess = !access;
+  }
+  close() {
+    if (this.ownsAccess) this.access.close();
+  }
   private get clientDir() {
     return join(this.environment.state_directory, "client");
   }
@@ -56,7 +113,7 @@ export class Substrate {
     ];
   }
   private async api(args: string[], input?: unknown, timeout = 90000) {
-    await sandboxCredentials(this.environment).ready(this.environment);
+    await this.access.ready(this.environment);
     const file = join(this.environment.state_directory, "bin/kubectl-ate");
     if (input === undefined) {
       try {
@@ -106,7 +163,7 @@ export class Substrate {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
   async listWorkerPods() {
-    await sandboxCredentials(this.environment).ensure();
+    await this.access.credentials(this.environment).ensure();
     const result = await run(
       "kubectl",
       [
@@ -176,7 +233,7 @@ export class Substrate {
       );
     return actor;
   }
-  async assertRunning(actor: { name: string; uid: string }) {
+  async assertRunning(actor: ActorIdentity) {
     const current = await this.get(actor.name, 4000);
     if (current.metadata.uid !== actor.uid || current.status.state !== "ACTOR_STATE_RUNNING")
       throw new CrewError(
@@ -185,18 +242,13 @@ export class Substrate {
       );
   }
   async previewTunnel(
-    actor: { name: string; uid: string },
+    actor: ActorIdentity,
     port: number,
     signal: AbortSignal,
   ): Promise<PreviewTunnel> {
-    const { cert, ca } = await sandboxCredentials(this.environment).identity();
-    await this.assertRunning(actor);
-    signal.throwIfAborted();
-    const connector = buildConnector({ cert, key: cert, ca, allowH2: false });
-    const router = new Client("https://127.0.0.1:" + (this.environment.router_port ?? 18444), {
-      connect: (options, ready) =>
-        connector({ ...options, servername: "atenet-router.ate-system.svc" }, ready),
-    });
+    const router = actorRouter("https://127.0.0.1:" + (this.environment.router_port ?? 18444), () =>
+      this.access.credentials(this.environment).identity(),
+    );
     let socket: Socket | undefined;
     const close = () => {
       socket?.destroy();
@@ -206,20 +258,13 @@ export class Substrate {
     signal.addEventListener("abort", close, { once: true });
     try {
       signal.throwIfAborted();
-      const target = actor.name + ":" + port;
-      const result = await router.connect({
-        path: target,
-        headers: { host: target, "ate-target-actor": space + "/" + actor.name },
+      socket = await connectActorTunnel(
+        router,
+        space + "/" + actor.name,
+        port,
+        () => this.assertRunning(actor),
         signal,
-      });
-      if (!(result.socket instanceof Socket)) {
-        result.socket.destroy();
-        throw fail();
-      }
-      socket = result.socket;
-      if (result.statusCode !== 200) throw fail();
-      await this.assertRunning(actor);
-      signal.throwIfAborted();
+      );
       return { socket, close };
     } catch (error) {
       close();
@@ -227,26 +272,28 @@ export class Substrate {
     }
   }
   async provision(
-    identity: object,
-    config: object,
+    identity: ProvisionIdentity,
+    config: WorkerConfiguration,
     verifier = false,
-    retained?: { name: string; uid: string; template_uid?: string },
+    retained?: RetainedActor,
   ) {
     const name = "abra-" + sha256Json(identity).slice(0, 44);
     if (retained) {
       if (retained.name !== name || (await this.get(name)).metadata.uid !== retained.uid)
         throw new CrewError("SANDBOX_IDENTITY", "The retained actor has changed");
     }
-    const base = JSON.parse(
-      await this.api([
-        "get",
-        "actor-template",
-        this.environment.template,
-        "-a",
-        space,
-        "-o",
-        "json",
-      ]),
+    const base = Schema.decodeUnknownSync(BaseTemplate)(
+      JSON.parse(
+        await this.api([
+          "get",
+          "actor-template",
+          this.environment.template,
+          "-a",
+          space,
+          "-o",
+          "json",
+        ]),
+      ),
     );
     if (!base.status?.goldenSnapshotStatus?.goldenTag?.name)
       throw new CrewError(
@@ -322,22 +369,20 @@ export class Substrate {
         },
       ],
     };
-    const templates = JSON.parse(
-      await this.api(["get", "actor-templates", "-a", space, "-o", "json"]),
-    );
-    if (
-      !templates.actorTemplates?.some(
-        (t: { metadata: { name: string } }) => t.metadata.name === name,
-      )
-    )
+    const templates = Schema.decodeUnknownSync(
+      Schema.Struct({
+        actorTemplates: Schema.optional(Schema.Array(Schema.Struct({ metadata: Metadata }))),
+      }),
+    )(JSON.parse(await this.api(["get", "actor-templates", "-a", space, "-o", "json"])));
+    if (!templates.actorTemplates?.some((t) => t.metadata.name === name))
       await this.api(["create", "actor-template", "-f", "-"], spec);
-    const existing = JSON.parse(
-      await this.api(["get", "actor-template", name, "-a", space, "-o", "json"]),
+    const existing = Schema.decodeUnknownSync(Template)(
+      JSON.parse(await this.api(["get", "actor-template", name, "-a", space, "-o", "json"])),
     );
     if (retained?.template_uid && existing.metadata.uid !== retained.template_uid)
       throw new CrewError("SANDBOX_IDENTITY", "The retained template UID has changed");
     if (
-      ["containers", "resources", "workerSelector", "snapshotConfig"].some(
+      (["containers", "resources", "workerSelector", "snapshotConfig"] as const).some(
         (field) => sha256Json(existing[field]) !== sha256Json(Reflect.get(spec, field)),
       )
     )
@@ -380,11 +425,11 @@ export class Substrate {
     return {
       name,
       uid: actor.metadata.uid,
-      template_uid: Schema.decodeUnknownSync(Metadata)(existing.metadata).uid,
+      template_uid: existing.metadata.uid,
       template: this.environment.template,
     };
   }
-  async resume(actor: { name: string; uid: string }) {
+  async resume(actor: ActorIdentity) {
     const current = await this.get(actor.name);
     if (current.metadata.uid !== actor.uid)
       throw new CrewError("SANDBOX_IDENTITY", "The assigned actor has been replaced");
@@ -416,7 +461,7 @@ export class Substrate {
       "The assigned actor did not confirm resumption. Check Substrate capacity and retry.",
     );
   }
-  async suspend(actor: { name: string; uid: string }) {
+  async suspend(actor: ActorIdentity) {
     const current = await this.get(actor.name);
     if (current.metadata.uid !== actor.uid) throw fail();
     if (current.status.state !== "ACTOR_STATE_SUSPENDED") {
@@ -457,14 +502,14 @@ export class Substrate {
       await this.api(["delete", "actor-template", actor.name, "-a", space]);
     }
   }
-  client(actor: { name: string; uid: string }) {
+  client(actor: ActorIdentity) {
     return Effect.gen({ self: this }, function* () {
       const { name, uid } = actor;
       const password = yield* sandboxIO(() => this.password(name));
       return yield* actorClient(
         "https://127.0.0.1:" + (this.environment.router_port ?? 18444),
         space + "/" + name,
-        () => sandboxCredentials(this.environment).identity(),
+        () => this.access.credentials(this.environment).identity(),
         password,
         async () => {
           const current = await this.get(name);
@@ -483,7 +528,7 @@ export class Substrate {
     });
   }
   withClient<A>(
-    actor: { name: string; uid: string },
+    actor: ActorIdentity,
     use: (client: OpenCodeClient) => Effect.Effect<A, CrewError>,
   ) {
     return Effect.scoped(

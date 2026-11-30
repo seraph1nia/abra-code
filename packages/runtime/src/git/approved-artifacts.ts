@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { basename } from "node:path";
-import { git } from "@abracode/agents/sandbox-git";
+import { git } from "@abracode/agents/git-transfer";
 import type { ChangeName, Commit, GitTree } from "@abracode/contracts/identities";
 import { CrewError } from "../domain.ts";
 

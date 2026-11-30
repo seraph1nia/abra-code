@@ -1,6 +1,6 @@
 import { WorkBriefing } from "@abracode/contracts/visibility/briefing";
 import { communicationSummary } from "@abracode/contracts/web/presentation-contracts";
-import { artifactSummary } from "./artifacts.ts";
+import { artifactSummary } from "../web/artifacts.ts";
 import { Schema } from "effect";
 import { toolOutputs } from "../opencode/tool-contracts.ts";
 import { nativeActivity } from "../workflow/read-model/supervision.ts";

@@ -11,7 +11,7 @@ test("assignment hints recover preexisting records, stale candidates and peer co
   const { execution, records } = await retainedExecution({ apply_session_id: a });
   const restarted = new Records(records.store, records.coordination);
   for (const e of await run(restarted.executions)) restarted.rememberWorkers(e);
-  const scans = vi.spyOn(restarted, "executions", "get");
+  const scans = vi.spyOn(restarted, "executionScan", "get");
   assert.equal((await run(restarted.workerAssignment(a)))?.issue_id, execution.issue_id);
   assert.equal(scans.mock.calls.length, 0);
   assert.equal(await run(restarted.workerAssignment(b)), undefined);

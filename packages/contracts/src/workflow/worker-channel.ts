@@ -41,6 +41,16 @@ const commandReceipt = Schema.Union([
   Schema.Struct({ state: Schema.Literal("complete"), result: CommandResult }),
   Schema.Struct({ state: Schema.Literals(["running", "uncertain"]), result: Schema.Null }),
 ]);
+export const SpecCheckpointRequest = Schema.Struct({
+  ...scoped,
+  action: Schema.Literals(["initialize", "plan", "submit"]),
+  schema: Schema.optional(SchemaName),
+  binding: Schema.optional(BoundSchema),
+});
+/** Retained workers use this untagged union. Request action determines the internal result. */
+export const SpecCheckpointResult = Schema.Union([ActorSpec, SubmittedCandidate]);
+export type SpecCheckpointInput = typeof SpecCheckpointRequest.Type;
+export type SpecCheckpointOutput = typeof SpecCheckpointResult.Type;
 export const ReviewInventory = Schema.Struct({
   schema_version: Schema.Literal("1"),
   reviewable_files: Schema.Array(Schema.Struct({ path: RelativePath })),
@@ -70,15 +80,7 @@ export const workerChannel = Rpc.define({
       Schema.Struct({ assignment, id: ContentHash, response: Schema.Json }),
       Schema.Struct({ id: ContentHash }),
     ),
-    specCheckpoint: method(
-      Schema.Struct({
-        ...scoped,
-        action: Schema.Literals(["initialize", "plan", "submit"]),
-        schema: Schema.optional(SchemaName),
-        binding: Schema.optional(BoundSchema),
-      }),
-      Schema.Union([ActorSpec, SubmittedCandidate]),
-    ),
+    specCheckpoint: method(SpecCheckpointRequest, SpecCheckpointResult),
     reviewGuidance: method(
       Schema.Struct({
         ...scoped,

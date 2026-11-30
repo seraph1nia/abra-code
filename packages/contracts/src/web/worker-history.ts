@@ -17,6 +17,7 @@ export const WorkerHistoryPageSchema = Schema.Struct({
   session_id: SessionId,
   observed_at: Timestamp,
   source: Schema.optionalKey(Schema.Literals(["retained", "unavailable"])),
+  archive_complete: Schema.optionalKey(Schema.Boolean),
   messages: Schema.Array(WorkerHistoryMessageSchema).check(Schema.isMaxLength(8)),
   older: Schema.optional(Schema.String.check(Schema.isMaxLength(4096))),
 }).check(

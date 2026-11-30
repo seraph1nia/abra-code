@@ -1,6 +1,10 @@
+import type { SandboxObservation } from "../../src/workflow/sandbox-observation.ts";
+import { WorkerHistoryPageSchema } from "@abracode/contracts/web/worker-history";
+import { SessionId, timestampAt } from "@abracode/contracts/identities";
+import { retainedExecution } from "../helpers/retained-execution.ts";
 import { NativeStore } from "../../src/storage/store.ts";
 import assert from "node:assert/strict";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { test, vi } from "vite-plus/test";
 import type { Context } from "@opencode/plugin/effect/plugin";
 import { NativeSessionReader } from "../../src/opencode/agui/source.ts";
@@ -16,7 +20,11 @@ import { fixture } from "../fixtures.ts";
 import { WorkspaceFixture } from "../helpers/web.ts";
 import { run } from "../effects.ts";
 
-async function registeredGateway(f: Effect.Success<typeof fixture>, workspace: WorkspaceFixture) {
+async function registeredGateway(
+  f: Effect.Success<typeof fixture>,
+  workspace: WorkspaceFixture,
+  history: SandboxObservation["history"] = () => Effect.undefined,
+) {
   const id = workspace.sessionID;
   const handlers: Record<
     string,
@@ -67,8 +75,7 @@ async function registeredGateway(f: Effect.Success<typeof fixture>, workspace: W
           client: () => Effect.die("Unexpected native read"),
         },
         sandbox: {
-          route: () => Effect.undefined,
-          withClient: () => Effect.die("Unexpected actor read"),
+          observation: { history },
         },
       },
       f.controller,
@@ -280,4 +287,59 @@ test("parallel native reads rediscover one connection after restart, while an un
     /Response lost/,
   );
   assert.equal(writes, 1);
+});
+
+test("retained worker history is normalized for native JSON RPC after schema projection", async (t) => {
+  const f = await run(fixture);
+  t.onTestFinished(() => run(f.close()));
+  const { execution } = await retainedExecution();
+  const session = SessionId.make("ses_retained");
+  f.seed.named(execution.issue_id);
+  await run(f.records.create({ ...execution, apply_session_id: session }));
+  const availability = vi
+    .spyOn(f.controller.queries, "sessionAvailability")
+    .mockReturnValue(Effect.succeed("available"));
+  t.onTestFinished(() => {
+    availability.mockRestore();
+  });
+  const page = Schema.decodeSync(WorkerHistoryPageSchema)({
+    session_id: session,
+    observed_at: timestampAt(0),
+    source: "retained",
+    archive_complete: true,
+    older: undefined,
+    messages: [
+      {
+        id: "msg_retained",
+        role: "assistant",
+        text: "Retained history",
+        at: timestampAt(0),
+        limited: true,
+        files: undefined,
+        parts: undefined,
+        tools: [
+          {
+            id: "call_retained",
+            name: "shell",
+            status: "completed",
+            input: undefined,
+            result: "retained output",
+            presentation: undefined,
+          },
+        ],
+      },
+    ],
+  });
+  assert.throws(() => Schema.decodeSync(Schema.Json)(page));
+  const { id, dispatch } = await registeredGateway(f, new WorkspaceFixture(), () =>
+    Effect.succeed(page),
+  );
+  const result = await run(
+    dispatch.workerHistory!({
+      session_id: id,
+      query: { issue_id: execution.issue_id, session_id: session },
+    }),
+  );
+  const wire = Schema.decodeUnknownSync(Schema.Json)(result);
+  assert.ok(JSON.stringify(wire).includes("retained output"));
 });

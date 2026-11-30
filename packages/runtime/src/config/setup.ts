@@ -1,5 +1,4 @@
 import { GitTree } from "@abracode/contracts/identities";
-import { initializeProject } from "../sandbox/project.ts";
 import { Context } from "effect";
 import { Agents } from "@abracode/agents";
 import { randomUUID } from "node:crypto";
@@ -239,7 +238,9 @@ export class ProjectSetup {
         return yield* this.save(e, ["current_phase"]);
       }
       e = yield* this.c.workspaces.provision(p, e, this.save);
-      e = yield* initializeProject(this.c.records, e);
+      if (!this.c.runtime.coding)
+        return yield* new CrewError("SANDBOX_UNAVAILABLE", "Missing sandbox setup transport");
+      e = yield* this.c.runtime.coding.initializeProject(e);
       const archived_tree = GitTree.make(
         yield* this.c.git.run(e.object_directory!, ["rev-parse", "refs/abra/setup^{tree}"]),
       );

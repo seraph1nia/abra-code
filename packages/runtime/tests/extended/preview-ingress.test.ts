@@ -15,13 +15,15 @@ const template = process.env.ABRA_WORKER_TEMPLATE;
 test.skipIf(!state || !template)(
   "pinned ingress forwards an app port, streams, upgrades and wakes on reused CONNECT",
   { timeout: 120000 },
-  async () => {
+  async (t) => {
     const substrate = new Substrate({
       mode: "substrate",
       state_directory: AbsolutePath.make(state!),
       template: template!,
+      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
       router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
     });
+    t.onTestFinished(async () => substrate.close());
     const actor = await substrate.provision({ preview_probe: randomUUID() }, {}, true);
     const sockets = new Set<Socket>();
     let connections = 0;

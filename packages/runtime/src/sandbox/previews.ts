@@ -1,3 +1,4 @@
+import { selectAssignment, assignmentRole, type Route } from "./assignments.ts";
 import { Effect } from "effect";
 import type { IssueId, SessionId } from "@abracode/contracts/identities";
 import type { PreviewStatus } from "@abracode/contracts/web/preview";
@@ -13,6 +14,7 @@ export class SandboxPreviews {
   constructor(
     private readonly records: Records,
     private readonly stopping: (session: SessionId) => boolean,
+    private readonly substrate: (environment: Route["environment"]) => Substrate,
   ) {}
   close() {
     return this.gateway.close();
@@ -31,7 +33,10 @@ export class SandboxPreviews {
           message:
             "Declare coding_execution.preview_port for new work, then start the dev server in its sandbox.",
         };
-      const route = e?.sandbox_actor?.current;
+      const selected =
+        e?.sandbox_actor?.current &&
+        selectAssignment(e, e.sandbox_actor.current.assignment.session_id);
+      const route = selected?.kind === "worker" ? selected.route : undefined;
       const eligible = (current: Execution | undefined) => {
         const writer = current?.sandbox_actor?.current;
         return !!(
@@ -42,7 +47,7 @@ export class SandboxPreviews {
           current.current_phase !== "completed" &&
           !writer.stopped &&
           !writer.retired &&
-          ["explore", "apply"].includes(writer.assignment.role ?? "") &&
+          ["explore", "apply"].includes(assignmentRole(writer.assignment)) &&
           current.control_generation === route.assignment.generation &&
           current.execution_id === route.assignment.execution_id &&
           canonicalJSON(writer.assignment) === canonicalJSON(route.assignment) &&
@@ -56,7 +61,7 @@ export class SandboxPreviews {
           message:
             "Preview requires the current running writer. Resume work explicitly before previewing; Review and verification actors are not exposed.",
         };
-      const substrate = new Substrate(route.environment);
+      const substrate = this.substrate(route.environment);
       const actor = { name: route.name, uid: route.assignment.actor_uid };
       const validate = async () => {
         const current = await Effect.runPromiseWith(context)(this.records.execution(issue));

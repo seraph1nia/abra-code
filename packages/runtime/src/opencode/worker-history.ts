@@ -9,7 +9,7 @@ import {
 import { projectNativeMessage } from "../opencode/agui/messages.ts";
 import { stripUndefined } from "../json-wire.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
-import { toolPresentation } from "./tool-presentation.ts";
+import { toolPresentation } from "../presentation/tool-presentation.ts";
 
 export const projectMessage = (message: SessionMessage.Info) =>
   projectNativeMessage(message, toolPresentation);
@@ -28,6 +28,8 @@ export const workerHistoryPage = Effect.fn("Web.workerHistoryPage")(function* (
   });
   return stripUndefined({
     session_id,
+    source: undefined,
+    archive_complete: undefined,
     observed_at: yield* timestamp,
     older: page.cursor.next,
     messages: [...page.data].reverse().flatMap((message) => {

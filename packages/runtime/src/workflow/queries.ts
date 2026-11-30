@@ -104,7 +104,15 @@ export class Queries {
   workerInventory = () =>
     Effect.all([this.records.projects, this.records.capacityRecords()], { concurrency: 2 }).pipe(
       Effect.flatMap(([projects, { executions, setups }]) =>
-        readWorkerInventory([...this.config.repositories, ...projects], [...executions, ...setups]),
+        this.runtime.observation
+          ? this.runtime.observation.inventory(
+              [...this.config.repositories, ...projects],
+              [...executions, ...setups],
+            )
+          : readWorkerInventory(
+              [...this.config.repositories, ...projects],
+              [...executions, ...setups],
+            ),
       ),
     );
   projects = () => this.records.projects;
@@ -215,15 +223,10 @@ export class Queries {
             owner.issue_id === e.issue_id ? ("available" as const) : ("unavailable" as const),
           ),
           Effect.catch(() =>
-            this.runtime.sandbox
-              ? this.runtime.sandbox.route(id).pipe(
-                  Effect.map((route) =>
-                    route?.stopped &&
-                    route.assignment.issue_id === e.issue_id &&
-                    route.assignment.execution_id === e.execution_id &&
-                    route.assignment.session_id === id
-                      ? ("available" as const)
-                      : ("unavailable" as const),
+            this.runtime.observation
+              ? this.runtime.observation.retainedSession(e, id).pipe(
+                  Effect.map((retained) =>
+                    retained ? ("available" as const) : ("unavailable" as const),
                   ),
                   Effect.orElseSucceed(() => "unavailable" as const),
                 )
@@ -285,7 +288,7 @@ export class Queries {
     session?: SessionId,
   ) =>
     new TicketDiff({
-      sandbox: this.runtime.sandbox,
+      sandbox: this.runtime.observation,
       issue: this.issue,
       execution: this.execution,
       git: { run: this.git.run.bind(this.git) },

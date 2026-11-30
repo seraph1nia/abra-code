@@ -1,12 +1,10 @@
-import { Effect, Schedule, Schema } from "effect";
+import type { SandboxAccess } from "./access.ts";
+import { Effect, Schedule } from "effect";
 import { Session } from "@opencode/schema/session";
 import { SessionMessage } from "@opencode/schema/session-message";
-import { Commit } from "@abracode/contracts/identities";
-import { WorkerAssignment } from "@abracode/contracts/workflow/worker-report";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
-import { git, sourceBundle } from "@abracode/agents/sandbox-git";
+import { git, sourceBundle } from "@abracode/agents/git-transfer";
 import { CrewError, type SetupExecution } from "../domain.ts";
-import { decode } from "../decode.ts";
 import type { Records } from "../storage/store.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
@@ -22,6 +20,7 @@ const allowed = new Set([
 export const initializeProject = Effect.fn("Sandbox.initializeProject")(function* (
   records: Records,
   e: SetupExecution,
+  access: SandboxAccess,
 ) {
   const env = e.configuration_snapshot?.sandbox,
     base = e.base_commit,
@@ -31,7 +30,7 @@ export const initializeProject = Effect.fn("Sandbox.initializeProject")(function
       "SANDBOX_UNAVAILABLE",
       "Configure the pinned Substrate template before initializing this repository",
     );
-  const s = new Substrate(env);
+  const s = new Substrate(env, access);
   let intent = e.setup_runtime ?? {
     session: Session.ID.create(),
     prompt: SessionMessage.ID.create(),
@@ -91,16 +90,7 @@ export const initializeProject = Effect.fn("Sandbox.initializeProject")(function
         { location: actorLocation },
       ),
     );
-    const offered = yield* decode(
-      Schema.Struct({
-        assignment: WorkerAssignment,
-        head: Commit,
-        base: Commit,
-        data: Schema.String.check(Schema.isMaxLength(89478488)),
-      }),
-      raw,
-      "Project initialization candidate",
-    );
+    const offered = raw;
     if (offered.base !== base || canonicalJSON(assignment) !== canonicalJSON(offered.assignment))
       return yield* new CrewError(
         "SETUP_CONTENT",

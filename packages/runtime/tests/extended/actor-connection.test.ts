@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { test } from "vite-plus/test";
@@ -18,18 +18,27 @@ import { Substrate } from "../../src/sandbox/substrate.ts";
 import { actorLocation } from "../../src/sandbox/workspace.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 
+async function retainProbe(name: string, proof: object) {
+  const directory = process.env.ABRACODE_TEST_EVIDENCE_DIR;
+  if (!directory) return;
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, name), JSON.stringify(proof, null, 2) + "\n");
+}
+
 const state = process.env.ABRA_SANDBOX_STATE;
 const template = process.env.ABRA_WORKER_TEMPLATE;
 test.skipIf(!state || !template)(
   "pinned actor imports Git before location reload and keeps its role binding",
   { timeout: 120000 },
-  async () => {
+  async (t) => {
     const substrate = new Substrate({
       mode: "substrate",
       state_directory: AbsolutePath.make(state!),
       template: template!,
+      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
       router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
     });
+    t.onTestFinished(async () => substrate.close());
     const identity = { fixture: randomUUID() };
     const actor = await substrate.provision(
       identity,
@@ -138,6 +147,9 @@ test.skipIf(!state || !template)(
                 (yield* session.create({ id: next.session_id, ...options })).id,
                 next.session_id,
               );
+              yield* Effect.promise(() =>
+                retainProbe("actor-git-binding.json", { actor, base, assignment, next }),
+              );
             }),
           ),
         );
@@ -151,14 +163,16 @@ test.skipIf(!state || !template)(
 test.skipIf(!state || !template)(
   "a replacement actor cannot accept a write through an old assignment",
   { timeout: 120000 },
-  async () => {
+  async (t) => {
     const environment = {
       mode: "substrate" as const,
       state_directory: AbsolutePath.make(state!),
       template: template!,
+      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
       router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
     };
     const substrate = new Substrate(environment);
+    t.onTestFinished(async () => substrate.close());
     const identity = { fixture: randomUUID() };
     const old = await substrate.provision(identity, {}, true);
     let current = old;
@@ -183,7 +197,7 @@ test.skipIf(!state || !template)(
       const create = { id: SessionId.make("ses_replacementproof"), location: actorLocation };
       await assert.rejects(
         Effect.runPromise(
-          new ReplacingRoute(environment).withClient(old, (c) =>
+          new ReplacingRoute(environment, substrate.access).withClient(old, (c) =>
             nativeDomain(c.session).create(create),
           ),
         ),
@@ -200,6 +214,12 @@ test.skipIf(!state || !template)(
           }),
         ),
       );
+      await retainProbe("actor-replacement.json", {
+        old,
+        replacement: current,
+        stale_route_write_rejected: true,
+        fresh_route_session: create.id,
+      });
     } finally {
       await substrate.retire(current);
     }

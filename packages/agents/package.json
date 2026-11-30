@@ -9,7 +9,6 @@
     "./bundled": "./src/bundled.ts",
     "./proposal-reader": "./src/proposal-reader.ts",
     "./worker-file": "./src/worker-file.ts",
-    "./sandbox-plan": "./src/sandbox-plan.ts",
     "./sandbox-git": "./src/sandbox-git.ts",
     "./sandbox-worker": "./src/sandbox-worker.ts",
     "./policy": "./src/policy.ts",
@@ -18,7 +17,9 @@
     "./native": "./src/native.ts",
     "./contracts": "./src/contracts.ts",
     "./engineering-skills": "./src/engineering-skills.ts",
-    "./capabilities": "./src/capabilities.ts"
+    "./capabilities": "./src/capabilities.ts",
+    "./git-transfer": "./src/git-transfer.ts",
+    "./plan-transfer": "./src/plan-transfer.ts"
   },
   "scripts": {
     "check": "tsc --noEmit"

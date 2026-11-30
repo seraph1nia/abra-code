@@ -1,4 +1,4 @@
-import { recordReport, type Delivery } from "../sandbox/report-receipts.ts";
+import { priorReport, recordReport, type Delivery } from "../sandbox/report-receipts.ts";
 import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
 import type { ApprovalActorCheck, CheckpointEvidence } from "./authorization.ts";
@@ -6,6 +6,7 @@ import type { Git } from "../git/repository.ts";
 import { captureEvidence, captureReference } from "./worker-evidence.ts";
 import {
   CaptureInputSchema,
+  EvidenceReceiptSchema,
   type CaptureInput,
   type RetainedReference,
   type WorkerReference,
@@ -17,7 +18,7 @@ import {
   ObligationKey,
   SessionId,
 } from "@abracode/contracts/identities";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { Form } from "@opencode/schema/form";
 import { CrewError, type Execution } from "../domain.ts";
 import { type Records } from "../storage/store.ts";
@@ -33,6 +34,8 @@ import {
   FinishingAnswerSchema,
 } from "./finishing/contracts.ts";
 import {
+  ProgressSchema,
+  DeclaredWaitSchema,
   QuestionInputSchema,
   WaitInputSchema,
   type Decision,
@@ -44,6 +47,11 @@ import {
   openFinishingDecision,
   reconsiderFinishingDecision,
 } from "./finishing/decisions.ts";
+
+const progressResult = Schema.Struct({
+  ...ProgressSchema.fields,
+  capture: Schema.optional(EvidenceReceiptSchema),
+});
 
 export class Obligations {
   constructor(
@@ -80,6 +88,7 @@ export class Obligations {
             "This decision key is reserved for the proposal reviewer",
           );
         let e = yield* this.assigned(session, a.generation);
+        if (delivery) yield* tryDomainValue(priorReport, e, delivery);
         if (a.choices && (a.owner !== "user" || e.active_role !== "explore"))
           return yield* new WorkflowError(
             "DECISION_OWNER",
@@ -98,7 +107,11 @@ export class Obligations {
               "DECISION_REBIND",
               "Decision key already identifies a different question",
             );
-          if (delivery) yield* this.records.commitOwned(e, recordReport(e, delivery, existing));
+          if (delivery)
+            yield* this.records.commitOwned(
+              e,
+              yield* tryDomainValue(recordReport, e, delivery, existing),
+            );
           return existing;
         }
         const decision: Decision = {
@@ -119,7 +132,7 @@ export class Obligations {
         };
         yield* this.records.commitOwned(e, {
           decisions: e.decisions,
-          ...recordReport(e, delivery, decision),
+          ...(yield* tryDomainValue(recordReport, e, delivery, decision)),
         });
         return decision;
       }),
@@ -135,6 +148,8 @@ export class Obligations {
   ) =>
     Effect.gen({ self: this }, function* () {
       const initial = yield* this.assigned(session, generation);
+      const prior = delivery ? yield* tryDomainValue(priorReport, initial, delivery) : undefined;
+      if (prior) return yield* decode(progressResult, prior.result, "Retained progress result");
       if (!(summary.length > 0 && summary.length <= 8192))
         return yield* new WorkflowError("PROGRESS", "Progress must contain 1–8192 characters");
       const prepared = capture
@@ -163,6 +178,8 @@ export class Obligations {
       return yield* this.coordination.with(() =>
         Effect.gen({ self: this }, function* () {
           let e = yield* this.assigned(session, generation);
+          const prior = delivery ? yield* tryDomainValue(priorReport, e, delivery) : undefined;
+          if (prior) return yield* decode(progressResult, prior.result, "Retained progress result");
           const receipt = prepared?.receipt;
           let persist: Effect.Effect<void, CrewError> = Effect.void;
           if (prepared && receipt) {
@@ -222,7 +239,7 @@ export class Obligations {
             progress,
             ...(capture && { worker_evidence: e.worker_evidence }),
             ...(references?.length && { worker_references: e.worker_references }),
-            ...recordReport(e, delivery, result),
+            ...(yield* tryDomainValue(recordReport, e, delivery, result)),
           });
           return result;
         }),
@@ -233,6 +250,8 @@ export class Obligations {
       Effect.gen({ self: this }, function* () {
         const a = yield* decode(WaitInputSchema, input, "worker wait");
         let e = yield* this.assigned(session, a.generation);
+        const prior = delivery ? yield* tryDomainValue(priorReport, e, delivery) : undefined;
+        if (prior) return yield* decode(DeclaredWaitSchema, prior.result, "Retained wait result");
         const previous = e.waits?.find((w) => w.key === a.key && w.generation === a.generation);
         if (previous) {
           if (
@@ -246,7 +265,11 @@ export class Obligations {
               "WAIT_REBIND",
               "Wait key already identifies another condition",
             );
-          if (delivery) yield* this.records.commitOwned(e, recordReport(e, delivery, previous));
+          if (delivery)
+            yield* this.records.commitOwned(
+              e,
+              yield* tryDomainValue(recordReport, e, delivery, previous),
+            );
           return previous;
         }
         if (!((e.waits?.length ?? 0) < 256))
@@ -296,7 +319,10 @@ export class Obligations {
           status: "waiting",
         };
         e = { ...e, waits: [...(e.waits ?? []), wait] };
-        yield* this.records.commitOwned(e, { waits: e.waits, ...recordReport(e, delivery, wait) });
+        yield* this.records.commitOwned(e, {
+          waits: e.waits,
+          ...(yield* tryDomainValue(recordReport, e, delivery, wait)),
+        });
         return wait;
       }),
     );

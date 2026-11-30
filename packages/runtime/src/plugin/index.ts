@@ -207,7 +207,7 @@ export const createPlugin = (
           Effect.forkScoped,
         );
         if (central) {
-          yield* application.sandbox.monitor(c).pipe(provide);
+          yield* application.sandbox.reports.monitor(c).pipe(provide);
           yield* monitor(ctx, c, application.scheduler).pipe(provide);
         }
       }).pipe(Effect.orDie);

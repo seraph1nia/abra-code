@@ -3,11 +3,8 @@ import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { Schema } from "effect";
-import type { SubstrateEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../errors.ts";
-import { ControllerRoute } from "./controller-route.ts";
 
-type Environment = typeof SubstrateEnvironment.Type;
 const Health = Schema.Struct({
   schema_version: Schema.Literal(1),
   state: Schema.Literals([
@@ -35,26 +32,8 @@ export class SandboxCredentials {
   private flight?: Promise<CredentialHealth | undefined>;
   private cached?: CredentialHealth;
   private checked = 0;
-  private readonly routes = new Map<string, ControllerRoute>();
 
   constructor(readonly state: string) {}
-
-  close() {
-    for (const route of this.routes.values()) route.close();
-  }
-
-  async ready(environment: Environment) {
-    if (!(await this.ensure())) return;
-    const api = environment.api_port ?? 18443;
-    const router = environment.router_port ?? 18444;
-    const key = api + ":" + router;
-    let route = this.routes.get(key);
-    if (!route) {
-      route = new ControllerRoute(this.state, api, router);
-      this.routes.set(key, route);
-    }
-    await route.ensure(await this.identity());
-  }
 
   private wait(health: CredentialHealth): never {
     throw new CrewError(
@@ -162,15 +141,4 @@ export class SandboxCredentials {
       return { schema_version: 1 as const, state: "enrollment_required" as const };
     }
   }
-}
-
-const owners = new Map<string, SandboxCredentials>();
-export function sandboxCredentials(environment: Environment) {
-  const state = environment.state_directory;
-  let owner = owners.get(state);
-  if (!owner) {
-    owner = new SandboxCredentials(state);
-    owners.set(state, owner);
-  }
-  return owner;
 }

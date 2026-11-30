@@ -1,5 +1,5 @@
+import type { CodingExecution } from "./coding-execution.ts";
 import { contentFingerprint, submittedContent } from "../sandbox/objects.ts";
-import { verifyRemote } from "../sandbox/verifier.ts";
 import { WorkflowError } from "../errors.ts";
 import { readReviewChanges } from "../git/review-changes.ts";
 import { progress } from "../opencode/progress.ts";
@@ -16,6 +16,8 @@ import { type Coordination } from "./coordination.ts";
 import { type WorkerSessions } from "./sessions.ts";
 import { type Queries } from "./queries.ts";
 import { decode } from "../decode.ts";
+import { priorReport, recordReport, type Delivery } from "../sandbox/report-receipts.ts";
+import { tryDomainValue } from "../effect.ts";
 import { isActiveWorker } from "./worker-assignment.ts";
 import { activeSynchronization } from "./finishing/synchronization.ts";
 import {
@@ -35,12 +37,18 @@ export class CodingChecks {
     private coordination: Coordination,
     private queries: Queries,
     private checkpoints: CheckpointEvidence,
+    private coding?: Pick<CodingExecution, "verify" | "reviewGuidance">,
   ) {}
   private launch = (e: Execution, role: "review") => this.sessions.launch(e, role);
   private get = (id: IssueId) => this.queries.get(id);
   assertPlan = Effect.fn("CodingChecks.assertPlan")({ self: this }, function* (e: Execution) {
     if (e.workflow_policy === "full-openspec") yield* this.spec.assertSchema(e);
     return yield* this.checkpoints.assertPlan(e);
+  });
+  /** Prepare approved content for a fresh Apply turn; callers retain phase and turn authority. */
+  prepareApply = Effect.fn("CodingChecks.prepareApply")({ self: this }, function* (e: Execution) {
+    if (e.workflow_policy === "full-openspec") yield* this.spec.plan(e);
+    return yield* this.assertPlan(e);
   });
   verify = Effect.fn("CodingChecks.verify")(
     { self: this },
@@ -60,7 +68,12 @@ export class CodingChecks {
       yield* this.assertPlan(e);
       const before = (yield* submittedContent(this.git, e)).fingerprint;
       yield* progress({ stage: "verify", status: "started", completed: 0, total: commands.length });
-      e = yield* verifyRemote(this.records, e);
+      if (!this.coding)
+        return yield* new WorkflowError(
+          "SANDBOX_UNAVAILABLE",
+          "Missing sandbox verification transport",
+        );
+      e = yield* this.coding.verify(e);
       if (
         before !== (yield* submittedContent(this.git, e)).fingerprint ||
         e.sandbox_checks?.head !== e.sandbox_actor?.candidate?.head ||
@@ -120,7 +133,7 @@ export class CodingChecks {
         !e ||
         !e.object_directory ||
         !e.sandbox_actor?.candidate ||
-        !this.sessions.sandbox ||
+        !this.coding ||
         !e.base_commit ||
         !e.worker_context_id ||
         !e.verification_receipt ||
@@ -142,7 +155,7 @@ export class CodingChecks {
         selected,
         {
           head: e.sandbox_actor.candidate.head,
-          guidance: (paths) => this.sessions.sandbox!.reviewGuidance(e, paths),
+          guidance: (paths) => this.coding!.reviewGuidance(e, paths),
         },
       );
       if (fingerprint !== (yield* contentFingerprint(this.git, e)))
@@ -209,6 +222,7 @@ export class CodingChecks {
       scope_status?: typeof import("@abracode/contracts/workflow/correction-contracts").ScopeDispositionSchema.Type,
       spec_verification?: SpecVerification,
       patch_assessments?: typeof PatchAssessment.Type,
+      delivery?: Delivery,
     ) {
       const assigned = yield* this.records.workerAssignment(session);
       if (
@@ -218,16 +232,22 @@ export class CodingChecks {
         assigned.review_session_id !== session
       )
         return yield* new WorkflowError("REVIEW_ROLE", "Assigned Review session required");
+      if (delivery && (yield* tryDomainValue(priorReport, assigned, delivery))) return assigned;
+      const candidate = assigned.sandbox_actor.candidate;
       const fingerprint = yield* contentFingerprint(this.git, assigned);
       return yield* this.coordination.with(() =>
         Effect.gen({ self: this }, function* () {
           let e = yield* this.get(assigned.issue_id);
+          if (delivery && (yield* tryDomainValue(priorReport, e, delivery))) return e;
           if (
             !isActiveWorker(e, session, {
               role: "review",
               generation: assigned.control_generation,
             }) ||
-            e.verification_receipt?.fingerprint !== fingerprint
+            e.verification_receipt?.fingerprint !== fingerprint ||
+            e.prompt_id !== assigned.prompt_id ||
+            e.worker_context_id !== assigned.worker_context_id ||
+            e.sandbox_actor?.candidate?.head !== candidate.head
           )
             return yield* new WorkflowError(
               "REVIEW_ROLE",
@@ -291,7 +311,10 @@ export class CodingChecks {
               fingerprint,
             },
           };
-          return yield* this.records.saveOwned(e, ["review_receipt"]);
+          return yield* this.records.commitOwned(e, {
+            review_receipt: e.review_receipt,
+            ...(yield* tryDomainValue(recordReport, e, delivery, { accepted: true, fingerprint })),
+          });
         }),
       );
     },

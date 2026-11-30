@@ -142,3 +142,14 @@ test("retained destination identity is checked before committing a publication r
   assert.equal(commits, 0);
   await assert.rejects(lstat(f.path), /ENOENT/);
 });
+
+test("conflicting concurrent immutable publications install only the winning bytes", async (t) => {
+  const f = await fixture(t);
+  const results = await Promise.allSettled(
+    ["First", "Second"].map((text) => run(f.file.publish({ text, identity: identity(text) }))),
+  );
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(results.filter((r) => r.status === "rejected").length, 1);
+  const winner = results.find((r) => r.status === "fulfilled");
+  assert.equal(await readFile(f.path, "utf8"), winner!.value.file.text);
+});
