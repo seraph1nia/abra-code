@@ -18,6 +18,8 @@ MARKER = "ABRACODE_ACCEPTANCE_RUN"
 CASES = [
     ("actor-connection", "actor-connection.test.ts", None),
     ("sandbox-history", "sandbox-history.test.ts", None),
+    ("verifier-custody", "verifier-custody.test.ts", None),
+    ("sandbox-research", "native.test.ts", "sandbox-research"),
     ("preview-ingress", "preview-ingress.test.ts", None),
     ("sandbox-previews", "sandbox-previews.test.ts", None),
     ("sandbox-setup", "native.test.ts", "sandbox-setup"),

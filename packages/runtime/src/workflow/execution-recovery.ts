@@ -149,6 +149,7 @@ export class ExecutionRecovery {
   recover: (e: Execution) => Effect.Effect<RecoveryOutcome, CrewError> = Effect.fn(
     "ExecutionRecovery.reconcileOne",
   )({ self: this }, function* (e: Execution) {
+    e = yield* this.c.checks.reconcileVerification(e);
     if (terminal(e))
       return e.finishing?.completion_notice?.status === "pending"
         ? yield* this.c.finalization.notifyCompletion(e)

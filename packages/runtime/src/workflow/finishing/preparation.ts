@@ -20,6 +20,7 @@ export const verifiedCandidate = Effect.fn("Finishing.verifiedCandidate")(functi
     review = e.review_receipt;
   const commands = e.configuration_snapshot?.sandbox_checks ?? verification?.commands;
   if (
+    (e.verifier_custody && e.verifier_custody.state !== "retired") ||
     !commands?.length ||
     !verification ||
     !check ||

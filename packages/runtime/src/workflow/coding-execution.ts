@@ -6,6 +6,7 @@ import type { CrewError, Execution, SetupExecution } from "../domain.ts";
 
 /** Coding workflow capabilities. No native clients, infrastructure or retained-route mutation leaks here. */
 export interface CodingExecution {
+  reconcileVerification(e: Execution): Effect.Effect<Execution, CrewError>;
   verify(e: Execution): Effect.Effect<Execution, CrewError>;
   initializeProject(e: SetupExecution): Effect.Effect<SetupExecution, CrewError>;
   prepare(e: Execution, agent: PreparedAgent): Effect.Effect<Execution, CrewError>;

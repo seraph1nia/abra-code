@@ -1,3 +1,4 @@
+import { WorkerReportRefusal } from "../errors.ts";
 import { priorReport, recordReport, type Delivery } from "../sandbox/report-receipts.ts";
 import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
@@ -42,6 +43,7 @@ import {
   type DeclaredWait,
 } from "./obligation-contracts.ts";
 import { appendDecision } from "./decision-ledger.ts";
+import { activeWaits } from "@abracode/contracts/workflow/obligation-summary";
 import {
   collectPendingDecisions,
   openFinishingDecision,
@@ -83,14 +85,14 @@ export class Obligations {
       Effect.gen({ self: this }, function* () {
         const a = yield* decode(QuestionInputSchema, input, "worker question");
         if (a.key.startsWith("reader-"))
-          return yield* new WorkflowError(
+          return yield* new WorkerReportRefusal(
             "DECISION_KEY",
             "This decision key is reserved for the proposal reviewer",
           );
         let e = yield* this.assigned(session, a.generation);
         if (delivery) yield* tryDomainValue(priorReport, e, delivery);
         if (a.choices && (a.owner !== "user" || e.active_role !== "explore"))
-          return yield* new WorkflowError(
+          return yield* new WorkerReportRefusal(
             "DECISION_OWNER",
             "Design choices require Explore and a user answer",
           );
@@ -103,7 +105,7 @@ export class Obligations {
             existing.owner !== a.owner ||
             existing.session_id !== session
           )
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "DECISION_REBIND",
               "Decision key already identifies a different question",
             );
@@ -169,7 +171,7 @@ export class Obligations {
           )
             continue;
           if (items.length >= 64)
-            return yield* new WorkflowError("WORKER_EVIDENCE", "Reference history is full");
+            return yield* new WorkerReportRefusal("WORKER_EVIDENCE", "Reference history is full");
           const ref = yield* captureReference(this.git, initial, session, source);
           items.push(ref);
           capturedRefs.push(ref);
@@ -192,13 +194,13 @@ export class Obligations {
                 previous.generation !== e.control_generation ||
                 canonicalJSON(prior) !== canonicalJSON(incoming)
               )
-                return yield* new WorkflowError(
+                return yield* new WorkerReportRefusal(
                   "WORKER_EVIDENCE",
                   "Evidence request has different inputs or ownership",
                 );
             } else {
               if ((e.worker_evidence?.length ?? 0) >= 64)
-                return yield* new WorkflowError(
+                return yield* new WorkerReportRefusal(
                   "WORKER_EVIDENCE",
                   "The task already has 64 retained evidence items",
                 );
@@ -219,7 +221,10 @@ export class Obligations {
               )
                 continue;
               if (items.length >= 64)
-                return yield* new WorkflowError("WORKER_EVIDENCE", "Reference history is full");
+                return yield* new WorkerReportRefusal(
+                  "WORKER_EVIDENCE",
+                  "Reference history is full",
+                );
               items.push(ref);
             }
             e = { ...e, worker_references: items };
@@ -261,7 +266,7 @@ export class Obligations {
             previous.owner !== a.owner ||
             previous.expires_in_ms !== a.expires_in_ms
           )
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "WAIT_REBIND",
               "Wait key already identifies another condition",
             );
@@ -273,16 +278,16 @@ export class Obligations {
           return previous;
         }
         if (!((e.waits?.length ?? 0) < 256))
-          return yield* new WorkflowError("WAIT_LIMIT", "Wait history is full");
+          return yield* new WorkerReportRefusal("WAIT_LIMIT", "Wait history is full");
         if (a.kind === "dependency") {
           if (a.reference === e.issue_id)
-            return yield* new WorkflowError("WAIT_REFERENCE", "Cannot wait on self");
+            return yield* new WorkerReportRefusal("WAIT_REFERENCE", "Cannot wait on self");
           yield* this.work
             .show(a.reference)
             .pipe(
               Effect.mapError((error) =>
                 error.code === "ISSUE_MISSING"
-                  ? new WorkflowError(
+                  ? new WorkerReportRefusal(
                       "WAIT_REFERENCE",
                       "A dependency wait requires an existing issue ID. Use a user wait with an open decision key for a question.",
                     )
@@ -296,14 +301,17 @@ export class Obligations {
               (d) => d.key === a.reference && d.generation === a.generation && d.status === "open",
             )
           )
-            return yield* new WorkflowError("WAIT_REFERENCE", "Open matching decision required");
+            return yield* new WorkerReportRefusal(
+              "WAIT_REFERENCE",
+              "Open matching decision required",
+            );
         }
         if (a.kind === "command") {
           if (
             e.command_wait?.operation_id !== a.reference ||
             !(e.command_wait.deadline_at > (yield* Clock.currentTimeMillis))
           )
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "WAIT_REFERENCE",
               "Live controller-owned command required",
             );
@@ -600,14 +608,13 @@ export class Obligations {
       if (changed) e = { ...e, decisions: decisions };
       const waits = [];
       for (const wait of e.waits ?? []) {
-        if (wait.status !== "waiting") {
+        if (wait.generation !== e.control_generation || wait.status !== "waiting") {
           waits.push(wait);
           continue;
         }
         let status: DeclaredWait["status"] = wait.status;
         let evidence: string | undefined;
-        if (wait.generation !== e.control_generation) status = "superseded";
-        else if (now >= wait.next_check_at) {
+        if (now >= wait.next_check_at) {
           if (wait.kind === "dependency") {
             if (!closed.has(wait.reference)) {
               waits.push(wait);
@@ -652,7 +659,7 @@ export class Obligations {
       return {
         execution: e,
         blocked:
-          waits.some((w) => ["waiting", "expired", "invalid"].includes(w.status)) ||
+          activeWaits(waits, e.control_generation).length > 0 ||
           e.decisions?.some((d) => d.generation === e.control_generation && d.status === "open") ===
             true,
       };

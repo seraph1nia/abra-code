@@ -11,14 +11,17 @@ import { ArtifactId } from "@abracode/contracts/identities";
 import { Plugin } from "@opencode/plugin";
 import { readFile, lstat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { engineeringSkills } from "./engineering-skills.ts";
-import { skillFromSource } from "./skills.ts";
+import { skillFromSource, skillNames } from "./skills.ts";
 import { Effect, Schema } from "effect";
 import { join, relative, resolve } from "node:path";
 import { WorkerMailbox } from "./worker-mailbox.ts";
-import { strictInput } from "./tool-boundary.ts";
+import { strictInput, toToolError } from "./tool-boundary.ts";
 import { readOwned } from "./worker-file.ts";
-import { workerReports, workerAssignmentRole } from "@abracode/contracts/workflow/worker-report";
+import {
+  workerReports,
+  workerAssignmentRole,
+  workerBrowserDirectory,
+} from "@abracode/contracts/workflow/worker-report";
 import {
   type SpecCheckpointInput,
   type SpecCheckpointOutput,
@@ -34,11 +37,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
     id: "abra-sandbox-worker",
     async setup(ctx) {
       const skills = await Promise.all(
-        [
-          ...engineeringSkills,
-          { name: "openspec-execution" },
-          { name: "open-code-review-delegate" },
-        ].map(async ({ name }) => {
+        skillNames(false).map(async (name) => {
           const file = fileURLToPath(
             new URL("../assets/skills/" + name + "/SKILL.md", import.meta.url),
           );
@@ -152,6 +151,26 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
                 },
                 call.signal,
               );
+              if (
+                response &&
+                typeof response === "object" &&
+                "ok" in response &&
+                response.ok === false
+              ) {
+                const refusal = Schema.decodeUnknownSync(
+                  Schema.Struct({
+                    code: Schema.String,
+                    message: Schema.optional(Schema.String),
+                    action: Schema.optional(Schema.String),
+                  }),
+                )(response);
+                throw toToolError(
+                  refusal.code,
+                  refusal.message ?? "The controller refused this report.",
+                  undefined,
+                  refusal.action,
+                );
+              }
               const output =
                 name.startsWith("review_") &&
                 response &&
@@ -165,11 +184,33 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         }
       });
       const runCheck = verifierChecks(ctx, mailbox);
+      const assertLegacyScratch = async (
+        assignment: import("@abracode/contracts/workflow/worker-report").WorkerAssignment,
+      ) => {
+        if (assignment.browser_layout) return;
+        if (
+          await git(
+            ctx.location.directory,
+            "--literal-pathspecs",
+            "status",
+            "--porcelain=v1",
+            "--untracked-files=all",
+            "--",
+            workerBrowserDirectory(assignment, ctx.location.directory),
+          )
+        )
+          throw Error(
+            "Legacy browser evidence dirties the checkout. Preserve the assigned screenshots outside repository source and explicitly retry; existing files were retained.",
+          );
+      };
       const registration = await ctx.rpc.register(workerChannel, {
-        specCheckpoint: (raw) =>
-          specCheckpoint(raw, ctx.location.directory, mailbox).then(
-            Schema.decodeUnknownSync(workerChannel.methods.specCheckpoint.output),
-          ),
+        specCheckpoint: async (raw) => {
+          await mailbox.assertBound(raw.assignment);
+          await assertLegacyScratch(raw.assignment);
+          return Schema.decodeSync(workerChannel.methods.specCheckpoint.output)(
+            await specCheckpoint(raw, ctx.location.directory, mailbox),
+          );
+        },
         reviewGuidance: (raw) => reviewGuidance(ctx.location.directory, mailbox, raw),
         check: async (raw) =>
           Schema.decodeUnknownSync(workerChannel.methods.check.output)(await runCheck(raw)),
@@ -184,6 +225,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         initializeProject: (raw) => initializeProject(ctx.location.directory, mailbox, raw),
         workspace: async ({ assignment, base, expected }) => {
           await mailbox.assertBound(assignment);
+          await assertLegacyScratch(assignment);
           const root = ctx.location.directory;
           if ((await git(root, "rev-parse", "HEAD")) !== base)
             throw Error("Issue checkout differs from assigned revision");
@@ -194,6 +236,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         },
         plan: async ({ assignment, before, head }) => {
           await mailbox.assertBound(assignment);
+          await assertLegacyScratch(assignment);
           if (
             assignment.role !== "explore" ||
             !assignment.change ||
@@ -204,6 +247,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         },
         candidate: async (input) => {
           await mailbox.assertBound(input.assignment);
+          await assertLegacyScratch(input.assignment);
           return {
             ...(await candidateBundle(ctx.location.directory, input.base)),
             assignment: input.assignment,
@@ -223,7 +267,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
           const root =
             source.kind === "trace"
               ? ctx.location.directory
-              : join("/workspace/.abracode/browser", assignment.session_id);
+              : workerBrowserDirectory(assignment, ctx.location.directory);
           return { data: (await readOwned(root, source.path, 2 * 1024 * 1024)).toString("base64") };
         },
       });

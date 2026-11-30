@@ -1,3 +1,5 @@
+import { browserProtocol, retainBrowserProof } from "./browser-proof.ts";
+import { IssueId } from "@abracode/contracts/identities";
 import { CrewError } from "../../../src/domain.ts";
 import { Scope, Effect, Exit } from "effect";
 import { reportBrowserExecutable } from "@abracode/report-export/browser";
@@ -160,7 +162,8 @@ export async function sandboxJourney(h: NativeHarness) {
     repository_id: "sandbox-parser",
     title: "Sandbox parser journey",
     description: shared
-      ? "Preserve the fractional part when parsing decimal input in parser.mjs, including surrounding whitespace. The existing parser.test.mjs is the acceptance suite. Its five cases cover padded and unpadded decimals, signed inputs with whitespace, zero and padded integers. The fixture ran node parser.test.mjs on the base commit and observed exit 1 because the parser returned 4 for the first expected 4.5. Use the assigned full OpenSpec workflow. Planning, implementation and review each have their own turn."
+      ? "Preserve the fractional part when parsing decimal input in parser.mjs, including surrounding whitespace. The existing parser.test.mjs is the acceptance suite. Its five cases cover padded and unpadded decimals, signed inputs with whitespace, zero and padded integers. The fixture ran node parser.test.mjs on the base commit and observed exit 1 because the parser returned 4 for the first expected 4.5. Use the assigned full OpenSpec workflow. Planning, implementation and review each have their own turn. " +
+        browserProtocol
       : gateway
         ? "Fix decimal parsing in parser.mjs. For the live acceptance check, your first shell command must create a new file parser-result.txt containing parser acceptance and finish that command. In a second shell call, sleep for 75 seconds so the observer can pause and resume. Keep this file in the submitted commit. Then edit the parser, verify it, and report the result with abra_worker_progress."
         : "Fix decimal parsing with one isolated writer",
@@ -340,6 +343,30 @@ export async function sandboxJourney(h: NativeHarness) {
     );
     assert.equal(new Set([e.explore_session_id, e.apply_session_id, e.review_session_id]).size, 3);
     assert.ok(e.review_receipt.spec_verification);
+    const browserEvidence = [];
+    for (const role of ["explore", "apply"] as const)
+      browserEvidence.push(
+        await retainBrowserProof(
+          h,
+          IssueId.make(issue.id),
+          e[role + "_session_id"],
+          role,
+          e.worker_evidence ?? [],
+        ),
+      );
+    assert.ok(
+      !(
+        await fixtureGit(
+          "--git-dir",
+          path + ".git",
+          "ls-tree",
+          "-r",
+          "--name-only",
+          e.delivered_commit,
+        )
+      ).stdout.includes(".abracode/browser/"),
+    );
+    h.engineeringEvidence.push({ browser_evidence: browserEvidence });
     assert.equal(e.sandbox_actor.candidate.head, e.delivered_commit);
     await fixtureGit(
       "--git-dir",

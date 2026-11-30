@@ -2,6 +2,7 @@ import { type Timestamp } from "@abracode/contracts/identities";
 import { actionable } from "@abracode/contracts/workflow/feedback-contracts";
 import { messageRequests, requiresResponse } from "@abracode/contracts/workflow/message-contracts";
 import { workerRoles } from "../config/dispatch.ts";
+import { activeWaits } from "@abracode/contracts/workflow/obligation-summary";
 import { type Config, type Execution, type Issue } from "../domain.ts";
 import { diagnosticText } from "../opencode/diagnostics.ts";
 import { deliveryOutcome } from "./delivery-outcome.ts";
@@ -85,7 +86,7 @@ export function supervision(mode: Config["supervision_mode"], e?: Execution) {
     attention_turns: e?.attention_turns,
     decisions: e?.decisions?.filter((d) => d.status === "open").slice(0, 20),
     decision_count: e?.decisions?.length,
-    waits: e?.waits?.filter((w) => !["cleared", "superseded"].includes(w.status)).slice(0, 20),
+    waits: e ? activeWaits(e.waits, e.control_generation).slice(0, 20) : undefined,
     wait_count: e?.waits?.length,
     progress: e?.progress
       ? { ...e.progress, summary: diagnosticText(e.progress.summary, 1500) }

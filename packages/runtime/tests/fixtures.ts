@@ -109,7 +109,7 @@ export const fixture = domainEffect(
                 return;
               let offset: number | undefined = 0;
               while (offset !== undefined)
-                offset = (yield* controller.reviewChanges(id, offset)).next_offset;
+                offset = (yield* controller.reviews.reviewChanges(id, offset)).next_offset;
             }),
           ),
         );
@@ -188,7 +188,13 @@ export function delivered(
       f.spec.done = true;
       f.runtime.success(e.apply_session_id!);
       e = yield* f.controller.advance(Id.IssueId.make(id));
-      yield* f.controller.reviewReport(e.review_session_id!, true, "Pass", undefined, verifiedSpec);
+      yield* f.controller.reviews.reviewReport(
+        e.review_session_id!,
+        true,
+        "Pass",
+        undefined,
+        verifiedSpec,
+      );
       f.runtime.success(e.review_session_id!);
       e = yield* f.controller.advance(Id.IssueId.make(id));
       return e;

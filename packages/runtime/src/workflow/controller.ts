@@ -7,7 +7,6 @@ import type {
   VerificationCommands,
   ReportCommands,
   AttentionCommands,
-  ObligationCommands,
   CommunicationCommands,
   ContextCommands,
   PublicationCommands,
@@ -22,6 +21,18 @@ export class Controller {
   answerSelection = (...args: Parameters<ControllerServices["answerSelection"]>) =>
     this.services.answerSelection(...args);
 
+  get reports() {
+    return this.services.reports;
+  }
+  get reviews() {
+    return this.services.reviews;
+  }
+  get obligations() {
+    return this.services.obligations;
+  }
+  get communication() {
+    return this.services.communication;
+  }
   get memory() {
     return this.services.memory;
   }
@@ -69,13 +80,11 @@ export class Controller {
             ),
           ),
     );
-  reconcileReports = () => this.services.reports.recover();
+  reconcileReports = () => this.services.reports.reconcile;
   visualReport = (...args: Parameters<ReportCommands["generate"]>) =>
     args[2].surface
       ? this.saveVisualSurface(args[0], args[1], args[2])
       : this.services.reports.generate(...args);
-  researchReport = (...args: Parameters<ReportCommands["submit"]>) =>
-    this.services.reports.submit(...args);
   reviseScope = (...args: Parameters<ExecutionCommands["reviseScope"]>) =>
     this.services.execution.reviseScope(...args);
   guardAttention = (...args: Parameters<AttentionCommands["guard"]>) =>
@@ -86,22 +95,10 @@ export class Controller {
     this.services.attention.observe(...args);
   attentionDisposition = (...args: Parameters<AttentionCommands["disposition"]>) =>
     this.services.attention.disposition(...args);
-  waitDisposition = (...args: Parameters<ObligationCommands["supersedeWait"]>) =>
-    this.services.obligations.supersedeWait(...args);
-  workerQuestion = (...args: Parameters<ObligationCommands["question"]>) =>
-    this.services.obligations.question(...args);
-  workerProgress = (...args: Parameters<ObligationCommands["progress"]>) =>
-    this.services.obligations.progress(...args);
-  workerWait = (...args: Parameters<ObligationCommands["wait"]>) =>
-    this.services.obligations.wait(...args);
   workMessage = (...args: Parameters<ExecutionCommands["workMessage"]>) =>
     this.services.execution.workMessage(...args);
-  workerReply = (...args: Parameters<CommunicationCommands["reply"]>) =>
-    this.services.communication.reply(...args);
   refuseResolvedReminder = (...args: Parameters<CommunicationCommands["refuseResolvedReminder"]>) =>
     this.services.communication.refuseResolvedReminder(...args);
-  decision = (...args: Parameters<ObligationCommands["resolve"]>) =>
-    this.services.obligations.resolve(...args);
   get = (...args: Parameters<Queries["get"]>) => this.queries.get(...args);
   ready = () => this.queries.ready();
   diagnostics = (...args: Parameters<Queries["diagnostics"]>) => this.queries.diagnostics(...args);
@@ -121,10 +118,6 @@ export class Controller {
     this.services.execution.start(...args);
   advance = (...args: Parameters<ExecutionCommands["advance"]>) =>
     this.services.execution.advance(...args);
-  reviewChanges = (...args: Parameters<ExecutionCommands["reviewChanges"]>) =>
-    this.services.execution.reviewChanges(...args);
-  reviewReport = (...args: Parameters<ExecutionCommands["reviewReport"]>) =>
-    this.services.execution.reviewReport(...args);
   reserveCheckpointResponse = (
     ...args: Parameters<ExecutionCommands["reserveCheckpointResponse"]>
   ) => this.services.execution.reserveCheckpointResponse(...args);

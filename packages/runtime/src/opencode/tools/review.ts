@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { IssueId, RelativePath } from "@abracode/contracts/identities";
 import { Count } from "@abracode/contracts/primitives";
 import { ActionInput, FeedbackInput } from "@abracode/contracts/workflow/feedback-contracts";
+import type { ReviewCommands } from "../../workflow/review-commands.ts";
 import type { Controller } from "../../workflow/controller.ts";
 import { CorrectionInputSchema } from "@abracode/contracts/workflow/correction-contracts";
 import { ReviewReportSchema } from "@abracode/contracts/workflow/review-contracts";
@@ -64,6 +65,12 @@ export function reviewTools(c: Controller): DefinedTool[] {
       input: CorrectionInputSchema,
       run: (a) => c.correct(a),
     }),
+    ...workerReviewTools(c.reviews),
+  ];
+}
+
+function workerReviewTools(review: ReviewCommands): DefinedTool[] {
+  return [
     define({
       name: "review_changes",
       access: "worker",
@@ -74,7 +81,7 @@ export function reviewTools(c: Controller): DefinedTool[] {
         file: Schema.optional(RelativePath),
       }),
       output: toolOutputs.review_changes,
-      run: (a, s) => c.reviewChanges(s, a.offset, a.file),
+      run: (a, s) => review.reviewChanges(s, a.offset, a.file),
     }),
     define({
       name: "review_report",
@@ -84,7 +91,7 @@ export function reviewTools(c: Controller): DefinedTool[] {
       input: ReviewReportSchema,
       access: "worker",
       run: (a, s) =>
-        c.reviewReport(
+        review.reviewReport(
           s,
           a.passed,
           a.findings,

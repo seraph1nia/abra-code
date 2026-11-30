@@ -1,3 +1,4 @@
+import { WorkerReportRefusal } from "../errors.ts";
 import { join } from "node:path";
 import { Effect } from "effect";
 import {
@@ -101,14 +102,14 @@ export class Reports {
               a.acceptance.length !== e.scope.contract.acceptance.length ||
               !a.acceptance.every((r, i) => r.criterion === e.scope!.contract.acceptance[i])
             )
-              return yield* new CrewError(
+              return yield* new WorkerReportRefusal(
                 "REPORT_ACCEPTANCE",
                 "Report must address every scoped acceptance criterion in order",
               );
             for (const finding of a.findings)
               for (const reference of finding.evidence) {
                 if (reference.path && reference.base !== e.base_commit)
-                  return yield* new CrewError(
+                  return yield* new WorkerReportRefusal(
                     "REPORT_BASE",
                     "File evidence must use the retained research base",
                   );
@@ -124,7 +125,7 @@ export class Reports {
             const content = researchMarkdown(e, a.report_id, evidence);
             const bytes = Buffer.byteLength(content);
             if (!(bytes <= 65536))
-              return yield* new CrewError("REPORT_LIMIT", "Report exceeds 64 KiB");
+              return yield* new WorkerReportRefusal("REPORT_LIMIT", "Report exceeds 64 KiB");
             const receipt: typeof ReportReceiptSchema.Type = {
               schema_version: 1,
               issue_id: e.issue_id,
@@ -233,7 +234,6 @@ export class Reports {
       .readDocument(issue, request, hash)
       .pipe(Effect.andThen(this.exports.read(hash, exporter)));
   readonly reconcile = Effect.suspend(() => this.visual.recover());
-  recover = () => this.visual.recover();
   readDocument = (...args: Parameters<VisualReports["readDocument"]>) =>
     this.visual.readDocument(...args);
   private readReceipt = Effect.fn("Reports.readReceipt")(

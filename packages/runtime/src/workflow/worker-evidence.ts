@@ -1,3 +1,4 @@
+import { WorkerReportRefusal } from "../errors.ts";
 import { sha256 } from "../digest.ts";
 import type { Git } from "../git/repository.ts";
 import { Effect, Schema } from "effect";
@@ -17,7 +18,7 @@ import type { Store } from "../storage/store.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 
 const maxBytes = 2 * 1024 * 1024;
-const fail = (message: string) => new CrewError("WORKER_EVIDENCE", message);
+const fail = (message: string) => new WorkerReportRefusal("WORKER_EVIDENCE", message);
 const digest = (bytes: Buffer) => ContentHash.make(sha256(bytes));
 const key = (hash: ContentHash) => StorageKey.make("work/evidence/bytes/" + hash);
 
@@ -43,7 +44,11 @@ export function captureEvidence(
     }
     if ((e.worker_evidence?.length ?? 0) >= 64)
       return yield* fail("The task already has 64 retained evidence items");
-    if (!actorBytes) return yield* fail("The assigned actor did not supply evidence bytes");
+    if (!actorBytes)
+      return yield* new CrewError(
+        "WORKER_EVIDENCE",
+        "The assigned actor did not supply evidence bytes",
+      );
     const bytes = actorBytes;
     if (!bytes.length || bytes.length > maxBytes)
       return yield* fail("Evidence exceeds the capture size limit");
@@ -88,7 +93,7 @@ export function retainedEvidence(store: Store, e: Execution | undefined, q: Evid
     const data = yield* decode(Schema.String, yield* store.get(key(q.hash)), "Evidence bytes");
     const bytes = Buffer.from(data, "base64");
     if (bytes.length !== receipt.bytes || digest(bytes) !== q.hash)
-      return yield* fail("Retained evidence integrity failed");
+      return yield* new CrewError("WORKER_EVIDENCE", "Retained evidence integrity failed");
     return { receipt, data };
   });
 }

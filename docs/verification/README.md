@@ -1,5 +1,7 @@
 # AbraCode verification recipe
 
+For current wait interpretation, verifier custody, worker refusal ports and session-owned browser evidence, see [runtime contract coherence](runtime-contract-coherence.md).
+
 For report concurrency/replay, immutable research publication, Apply preparation and finishing evidence, see [controller evidence verification](controller-evidence.md).
 
 For the interface ownership map and cleanup results, see [sandbox contract cleanup](sandbox-contract-cleanup.md).

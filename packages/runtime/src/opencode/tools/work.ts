@@ -132,7 +132,7 @@ export function workTools(c: Controller): DefinedTool[] {
         generation: Count,
         evidence: NonEmpty.check(Schema.isMaxLength(8192)),
       }),
-      run: (a) => c.waitDisposition(a.issue_id, a.key, a.generation, a.evidence),
+      run: (a) => c.obligations.supersedeWait(a.issue_id, a.key, a.generation, a.evidence),
     }),
     define({
       name: "work_decision",
@@ -147,7 +147,7 @@ export function workTools(c: Controller): DefinedTool[] {
         action: Schema.Literals(["answer", "collect", "cancel", "supersede", "reconsider"]),
         answer: Schema.optional(NonEmpty.check(Schema.isMaxLength(8192))),
       }),
-      run: (a, s) => c.decision(a.issue_id, a.key, a.generation, s, a.action, a.answer),
+      run: (a, s) => c.obligations.resolve(a.issue_id, a.key, a.generation, s, a.action, a.answer),
     }),
     define({
       name: "work_create",

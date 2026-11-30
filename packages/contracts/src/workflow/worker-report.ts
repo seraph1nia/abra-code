@@ -74,8 +74,24 @@ export const WorkerAssignment = Schema.Struct({
   generation: Count,
   session_id: SessionId,
   prompt_id: MessageId,
+  browser_layout: Schema.optionalKey(Schema.Literal("external-v1")),
 });
 export type WorkerAssignment = typeof WorkerAssignment.Type;
+/** The omitted layout is retained legacy evidence, never a search fallback. */
+export const workerBrowserDirectory = (
+  assignment: Pick<WorkerAssignment, "session_id" | "browser_layout">,
+  checkout = "/workspace",
+) => {
+  const segment = encodeURIComponent(assignment.session_id).replace(
+    /[!'()*]/g,
+    (character) => "%" + character.charCodeAt(0).toString(16).toUpperCase(),
+  );
+  if (!assignment.browser_layout && segment !== assignment.session_id)
+    throw Error(
+      "Legacy browser session identity needs explicit recovery; preserve original evidence and inspect the assignment before granting file access",
+    );
+  return `${assignment.browser_layout === "external-v1" ? "/tmp/abracode-browser" : checkout + "/.abracode/browser"}/${segment}`;
+};
 /** Retained pre-role assignments are Apply. Interpret this default without rewriting their wire identity. */
 export const workerAssignmentRole = (assignment: WorkerAssignment) => assignment.role ?? "apply";
 const call = {

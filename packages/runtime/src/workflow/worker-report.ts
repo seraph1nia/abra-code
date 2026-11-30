@@ -1,20 +1,20 @@
+import { WorkerReportRefusal } from "../errors.ts";
 import { Effect } from "effect";
 import type { SessionId } from "@abracode/contracts/identities";
 import { workerReports } from "@abracode/contracts/workflow/worker-report";
-import type { Controller } from "./controller.ts";
+import type { WorkerProgressPort } from "./worker-report-ports.ts";
 import { assertActiveWorker } from "../opencode/session-authority.ts";
 import type { Delivery } from "../sandbox/report-receipts.ts";
-import { WorkflowError } from "../errors.ts";
 
 export function workerProgress(
-  c: Controller,
+  c: WorkerProgressPort,
   session: SessionId,
   input: typeof workerReports.worker_progress.input.Type,
   delivery?: Delivery,
   bytes?: Buffer,
 ) {
   if ("summary" in input)
-    return c.workerProgress(
+    return c.obligations.progress(
       session,
       input.generation,
       input.summary,
@@ -42,7 +42,7 @@ export function workerProgress(
           r.hash === input.read_evidence.hash,
       )
     )
-      return yield* new WorkflowError(
+      return yield* new WorkerReportRefusal(
         "WORKER_EVIDENCE",
         "This item is outside the sandbox assignment",
       );

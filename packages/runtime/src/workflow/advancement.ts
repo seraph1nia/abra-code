@@ -455,10 +455,7 @@ export class Advancement {
     },
   );
   private verify = (...args: Parameters<CodingChecks["verify"]>) => this.c.checks.verify(...args);
-  reviewChanges = (...args: Parameters<CodingChecks["reviewChanges"]>) =>
-    this.c.checks.reviewChanges(...args);
-  reviewReport = (...args: Parameters<CodingChecks["reviewReport"]>) =>
-    this.c.checks.reviewReport(...args);
+
   reserveCheckpointResponse = (...args: Parameters<Authorizations["reserveResponse"]>) =>
     this.c.authorizations.reserveResponse(...args);
   approve = Effect.fn("Advancement.approve")(

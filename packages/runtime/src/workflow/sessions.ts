@@ -354,6 +354,7 @@ export class WorkerSessions {
           "SANDBOX_UNAVAILABLE",
           "The assigned Substrate Apply transport is unavailable on this controller",
         );
+      e = yield* this.runtime.coding.reconcileVerification(e);
       yield* this.idle(e);
       yield* this.planning.beforeAdmission(e, role);
       if (

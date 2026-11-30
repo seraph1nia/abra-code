@@ -81,6 +81,20 @@ export const DeclaredWaitSchema = Schema.Union([
   Schema.Struct({ ...user, ...retained }),
   Schema.Struct({ ...command, ...retained }),
 ]);
+/** Historical waits remain evidence; only unresolved current waits request action.
+ * Older observation formats may omit generation, which remains explicitly unknown. */
+export function activeWaits<W extends { readonly generation?: number; readonly status: string }>(
+  waits: readonly W[] | undefined,
+  generation: number | undefined,
+): W[] {
+  return (waits ?? []).filter(
+    (wait) =>
+      (generation === undefined ||
+        wait.generation === undefined ||
+        wait.generation === generation) &&
+      ["waiting", "expired", "invalid"].includes(wait.status),
+  );
+}
 export const ProgressSchema = Schema.Struct({
   schema_version: Schema.Literal(1),
   generation: Count,

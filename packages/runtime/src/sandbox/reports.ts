@@ -14,7 +14,8 @@ import type { Records } from "../storage/store.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
 
 import { collectWorkerReport, type ReportActor } from "./report-channel.ts";
-import type { Controller } from "../workflow/controller.ts";
+import type { WorkerReportPort } from "../workflow/worker-report-ports.ts";
+import type { CrewError } from "../domain.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 
 import type { SandboxHistory } from "./history.ts";
@@ -37,73 +38,80 @@ export class SandboxReports {
       Queue.offerUnsafe(this.queue, id);
     }
   }
-  monitor = Effect.fn("Sandbox.monitor")({ self: this }, function* (c: Controller) {
-    const queue = yield* Queue.unbounded<SessionId>();
-    this.queue = queue;
-    this.connections.onEvent = (id, native) => {
-      if (native) this.nativeRefresh.add(id);
-      this.refresh(id);
-    };
-    yield* Effect.addFinalizer(() =>
-      Effect.gen({ self: this }, function* () {
-        this.queue = undefined;
-        yield* this.connections.close;
-        this.refreshes.clear();
-        this.nativeRefresh.clear();
-        yield* Queue.shutdown(queue);
-      }),
-    );
-    for (const e of yield* this.records.executions) {
-      const route = e.sandbox_actor?.current;
-      if (route && !route.stopped && !e.stop_status && e.current_phase !== "completed") {
-        yield* this.connections.observe(route);
+  monitor = Effect.fn("Sandbox.monitor")(
+    { self: this },
+    function* (
+      c: WorkerReportPort & {
+        observeWorker(session: SessionId): Effect.Effect<unknown, CrewError>;
+      },
+    ) {
+      const queue = yield* Queue.unbounded<SessionId>();
+      this.queue = queue;
+      this.connections.onEvent = (id, native) => {
+        if (native) this.nativeRefresh.add(id);
+        this.refresh(id);
+      };
+      yield* Effect.addFinalizer(() =>
+        Effect.gen({ self: this }, function* () {
+          this.queue = undefined;
+          yield* this.connections.close;
+          this.refreshes.clear();
+          this.nativeRefresh.clear();
+          yield* Queue.shutdown(queue);
+        }),
+      );
+      for (const e of yield* this.records.executions) {
+        const route = e.sandbox_actor?.current;
+        if (route && !route.stopped && !e.stop_status && e.current_phase !== "completed") {
+          yield* this.connections.observe(route);
+        }
       }
-    }
-    yield* Stream.fromQueue(queue).pipe(
-      Stream.mapEffect(
-        (id) =>
-          Effect.gen({ self: this }, function* () {
-            this.refreshes.set(id, "reading");
-            const e = yield* this.records.workerAssignment(id);
-            const native = this.nativeRefresh.delete(id);
-            if (
-              e?.sandbox_actor?.current.assignment.session_id === id &&
-              !e.sandbox_actor.current.stopped &&
-              e.active_role &&
-              !e.stop_status
-            ) {
-              const route = e.sandbox_actor.current;
-              yield* this.connections
-                .withClient(route, (client) => this.history.capture(route, client))
-                .pipe(
-                  Effect.timeout("5 seconds"),
-                  Effect.catch((error) => Effect.logDebug("Worker archive pending", error._tag)),
-                );
-              yield* this.collect(c, e);
-              if (native) yield* c.observeWorker(id);
-            }
-          }).pipe(
-            Effect.catch((error) => Effect.logDebug("Sandbox report pending", error.code)),
-            Effect.ensuring(
-              Effect.sync(() => {
-                const dirty = this.refreshes.get(id) === "dirty";
-                this.refreshes.delete(id);
-                if (dirty && !this.connections.stopping(id)) this.refresh(id);
-              }),
+      yield* Stream.fromQueue(queue).pipe(
+        Stream.mapEffect(
+          (id) =>
+            Effect.gen({ self: this }, function* () {
+              this.refreshes.set(id, "reading");
+              const e = yield* this.records.workerAssignment(id);
+              const native = this.nativeRefresh.delete(id);
+              if (
+                e?.sandbox_actor?.current.assignment.session_id === id &&
+                !e.sandbox_actor.current.stopped &&
+                e.active_role &&
+                !e.stop_status
+              ) {
+                const route = e.sandbox_actor.current;
+                yield* this.connections
+                  .withClient(route, (client) => this.history.capture(route, client))
+                  .pipe(
+                    Effect.timeout("5 seconds"),
+                    Effect.catch((error) => Effect.logDebug("Worker archive pending", error._tag)),
+                  );
+                yield* this.collect(c, e);
+                if (native) yield* c.observeWorker(id);
+              }
+            }).pipe(
+              Effect.catch((error) => Effect.logDebug("Sandbox report pending", error.code)),
+              Effect.ensuring(
+                Effect.sync(() => {
+                  const dirty = this.refreshes.get(id) === "dirty";
+                  this.refreshes.delete(id);
+                  if (dirty && !this.connections.stopping(id)) this.refresh(id);
+                }),
+              ),
             ),
-          ),
-        { concurrency: 4 },
-      ),
-      Stream.runDrain,
-      Effect.forkScoped,
-    );
-    yield* Effect.sync(() => {
-      for (const id of this.connections.observing) this.refresh(id);
-    }).pipe(Effect.delay("15 seconds"), Effect.forever, Effect.forkScoped);
-  });
+          { concurrency: 4 },
+        ),
+        Stream.runDrain,
+        Effect.forkScoped,
+      );
+      yield* Effect.sync(() => {
+        for (const id of this.connections.observing) this.refresh(id);
+      }).pipe(Effect.delay("15 seconds"), Effect.forever, Effect.forkScoped);
+    },
+  );
   collect = Effect.fn("Sandbox.collect")(
     { self: this },
-    function* (controller: Controller, e: Execution) {
+    function* (controller: WorkerReportPort, e: Execution) {
       const session = workerSessionID(e);
       if (
         !session ||

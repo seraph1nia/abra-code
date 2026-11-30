@@ -23,6 +23,7 @@ export const consumesWorker = (e: ManagedExecution) =>
 // Admission covers claiming/provisioning and reserved native work. A durable
 // claim, worktree or approval can outlive every turn without owning a slot.
 export const consumesRetained = (e: ManagedExecution) =>
+  (!!e.verifier_custody && e.verifier_custody.state !== "retired") ||
   consumesWorker(e) ||
   (!e.capacity_observed_idle &&
     !e.capacity_wait &&

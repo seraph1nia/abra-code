@@ -387,6 +387,7 @@ function createWorkflowControl(
     execution: advancement,
     publication: advancement,
     verification: core.prFeedback,
+    reviews: core.checks,
     reports,
     attention,
     obligations: infra.obligations,

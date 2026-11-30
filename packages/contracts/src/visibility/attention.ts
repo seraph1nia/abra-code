@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { activeWaits } from "../workflow/obligation-summary.ts";
 import { IssueId, FormId } from "../identities.ts";
 import { RequestLocationSchema, type WorkSummary } from "./work-summary.ts";
 
@@ -86,8 +87,8 @@ export function taskAttention(work: WorkSummary): TaskAttention[] {
       decision.form_observed ? decision.form_id : undefined,
     );
   }
-  for (const wait of work.waits ?? []) {
-    if (!["expired", "invalid"].includes(wait.status) || !current(wait.generation)) continue;
+  for (const wait of activeWaits(work.waits, work.generation)) {
+    if (!["expired", "invalid"].includes(wait.status)) continue;
     add(
       `wait:${wait.key}:${wait.generation}`,
       `${wait.status === "expired" ? "Expired" : "Invalid"} wait: ${wait.condition}`,

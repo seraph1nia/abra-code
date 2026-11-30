@@ -1,5 +1,5 @@
 import { SandboxAccess } from "./access.ts";
-import { verifyRemote } from "./verifier.ts";
+import { verifyRemote, reconcileVerifier } from "./verifier.ts";
 import { initializeProject } from "./project.ts";
 import { readWorkerInventory } from "./inventory.ts";
 import { Effect } from "effect";
@@ -24,6 +24,7 @@ export function sandboxServices(records: Records, access = new SandboxAccess()) 
   const workspace = new CodingWorkspace(records, connections, lifecycle);
   const reports = new SandboxReports(records, connections, evidence.archive);
   const execution: CodingExecution = {
+    reconcileVerification: (e) => reconcileVerifier(records, e, access),
     verify: (e) => verifyRemote(records, e, access),
     initializeProject: (e) => initializeProject(records, e, access),
     prepare: workspace.prepare,

@@ -87,6 +87,28 @@ test("typed candidate adoption retains exact objects once and refuses foreign bi
       ),
       /another base or assignment/,
     );
+    // An old image can stage its screenshots before returning a candidate. The
+    // controller must preserve/refuse that content even without an actor guard.
+    const scratch = join(writer, ".abracode/browser", assignment.session_id);
+    await mkdir(scratch, { recursive: true });
+    await writeFile(join(scratch, "screen.png"), "Legacy screenshot");
+    const contaminated = await candidateBundle(writer, base);
+    await assert.rejects(
+      Effect.runPromise(
+        adoptCandidate(f.records, e, assignment, () =>
+          Effect.succeed({ ...contaminated, assignment }),
+        ),
+      ),
+      /Legacy browser evidence dirties/,
+    );
+    assert.equal(
+      (await f.records.execution(e.issue_id).pipe(Effect.runPromise))!.sandbox_actor?.candidate,
+      undefined,
+    );
+    const { readFile, rm } = await import("node:fs/promises");
+    assert.equal(await readFile(join(scratch, "screen.png"), "utf8"), "Legacy screenshot");
+    // Explicit operator recovery, rather than product-side deletion.
+    await rm(scratch, { recursive: true });
     let offers = 0;
     const receive = () => {
       offers++;

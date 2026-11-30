@@ -12,6 +12,7 @@ import type { Route } from "./assignments.ts";
 import { assignmentRole } from "./assignments.ts";
 import type { SandboxServices } from "./services.ts";
 import type { Config } from "../domain.ts";
+import { workerBrowserDirectory } from "@abracode/contracts/workflow/worker-report";
 
 /** Select a native session transport by its durable controller-issued session ID. */
 export function sandboxRuntime(
@@ -106,7 +107,7 @@ export function sandboxRuntime(
                 role,
                 e.configuration_snapshot?.definitions?.[role],
                 e.openspec_change,
-                [actorLocation.directory],
+                [actorLocation.directory, workerBrowserDirectory(r.assignment)],
               ),
               metadata: { abracode: { issue_id: e.issue_id, execution_id: e.execution_id, role } },
             };
@@ -126,7 +127,7 @@ export function sandboxRuntime(
     refreshPermissions: (e, role, id) =>
       routed(
         id,
-        (c) =>
+        (c, r) =>
           nativeDomain(c.session)
             .update({
               sessionID: id,
@@ -134,7 +135,7 @@ export function sandboxRuntime(
                 role,
                 e.configuration_snapshot?.definitions?.[role],
                 e.openspec_change,
-                [actorLocation.directory],
+                [actorLocation.directory, workerBrowserDirectory(r.assignment)],
               ),
             })
             .pipe(Effect.asVoid),

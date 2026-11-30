@@ -20,6 +20,7 @@ import { Messages } from "../../src/workflow/messaging/messages.ts";
 import { Records } from "../../src/storage/store.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { reportDelivery } from "../../src/sandbox/report-receipts.ts";
+import { WorkerReportRefusal } from "../../src/errors.ts";
 
 function signal() {
   let resolve!: () => void;
@@ -112,12 +113,17 @@ async function mailbox(role: "review" | "research" = "review") {
           prepared: { profile: {} },
         }),
     },
-    reviewChanges: () =>
-      Effect.promise(async () => {
-        entered.resolve();
-        await release.promise;
-        return { files: [] };
-      }),
+    reports: {},
+    obligations: {},
+    communication: {},
+    reviews: {
+      reviewChanges: () =>
+        Effect.promise(async () => {
+          entered.resolve();
+          await release.promise;
+          return { files: [] };
+        }),
+    },
   } as unknown as Controller;
   return { ...f, e, assignment, report, actor, answers, entered, release, c };
 }
@@ -293,7 +299,7 @@ test("native and mailbox research submissions wait outside global coordination a
   const native = run(reports.submit(f.assignment.session_id, input));
   await f.entered.promise;
   const report: WorkerReport = { ...f.report, tool: "research_report", input };
-  f.c.researchReport = reports.submit;
+  f.c.reports.submit = reports.submit;
   const waiting = signal();
   const withLock = f.locks.with.bind(f.locks);
   f.locks.with = (key, action, options) => {
@@ -329,9 +335,18 @@ test("native and mailbox research submissions wait outside global coordination a
 
 test("mailbox preserves recoverable classifications and rejects foreign native provenance", async () => {
   const f = await mailbox();
-  f.c.reviewChanges = () => Effect.fail(new CrewError("REVIEW_COVERAGE", "Read all pages"));
+  f.c.reviews.reviewChanges = () =>
+    Effect.fail(new WorkerReportRefusal("REVIEW_COVERAGE", "Read all pages"));
   await run(collectWorkerReport(f.c, f.assignment, f.actor));
-  assert.deepEqual(f.answers, [{ ok: false, code: "REVIEW_COVERAGE" }]);
+  assert.deepEqual(f.answers, [
+    {
+      ok: false,
+      code: "REVIEW_COVERAGE",
+      message: "Read all pages",
+      action:
+        "Inspect the report input and scoped evidence before submitting a corrected tool call.",
+    },
+  ]);
   await assert.rejects(
     run(
       collectWorkerReport(f.c, f.assignment, {
@@ -342,6 +357,69 @@ test("mailbox preserves recoverable classifications and rejects foreign native p
     /stale assignment/,
   );
   assert.equal(f.answers.length, 1);
+});
+
+test("research semantic refusals answer the mailbox and allow a corrected next call", async (t) => {
+  const f = await mailbox("research");
+  const home = Id.AbsolutePath.make(await mkdtemp(join(tmpdir(), "abra-report-refusal-")));
+  t.onTestFinished(() => rm(home, { recursive: true, force: true }));
+  const reports = new Reports(
+    home,
+    f.records,
+    {} as never,
+    f.locks,
+    {} as never,
+    () => Effect.void,
+    { assertClean: () => Effect.void },
+  );
+  f.c.reports.submit = reports.submit;
+  const input = {
+    generation: 0,
+    report_id: Id.ReportId.make("research-one"),
+    conclusions: "Explained",
+    findings: [],
+    limitations: [],
+    acceptance: [{ criterion: "Wrong criterion", met: true, evidence: "Observed" }],
+  };
+  const report: WorkerReport = { ...f.report, tool: "research_report", input };
+  await run(
+    collectWorkerReport(f.c, f.assignment, { ...f.actor, poll: () => Effect.succeed(report) }),
+  );
+  assert.equal((f.answers[0] as { code: string }).code, "REPORT_ACCEPTANCE");
+  assert.equal((await run(f.records.execution(f.e.issue_id)))!.report_receipt, undefined);
+  const wrongBase: WorkerReport = {
+    ...report,
+    call_id: "wrong-base",
+    input: {
+      ...input,
+      acceptance: [{ criterion: "Explain", met: true, evidence: "Observed" }],
+      findings: [
+        {
+          finding: "Source evidence",
+          evidence: [
+            { base: Id.Commit.make("b".repeat(40)), path: Id.SafeRelativePath.make("README.md") },
+          ],
+        },
+      ],
+    },
+  };
+  await run(
+    collectWorkerReport(f.c, f.assignment, { ...f.actor, poll: () => Effect.succeed(wrongBase) }),
+  );
+  assert.equal((f.answers[1] as { code: string }).code, "REPORT_BASE");
+  const corrected: WorkerReport = {
+    ...report,
+    call_id: "corrected",
+    input: {
+      ...input,
+      acceptance: [{ criterion: "Explain", met: true, evidence: "Observed" }],
+    },
+  };
+  await run(
+    collectWorkerReport(f.c, f.assignment, { ...f.actor, poll: () => Effect.succeed(corrected) }),
+  );
+  assert.ok((await run(f.records.execution(f.e.issue_id)))!.report_receipt);
+  assert.equal((f.answers[2] as { ok: boolean }).ok, true);
 });
 
 test("lost mailbox acknowledgement replays one captured evidence item after restart", async () => {
@@ -362,7 +440,7 @@ test("lost mailbox acknowledgement replays one captured evidence item after rest
     "base64",
   );
   let captures = 0;
-  f.c.workerProgress = obligations(f.records).progress;
+  f.c.obligations.progress = obligations(f.records).progress;
   const actor = {
     ...f.actor,
     poll: () => Effect.succeed(report),
@@ -376,7 +454,7 @@ test("lost mailbox acknowledgement replays one captured evidence item after rest
   await assert.rejects(run(collectWorkerReport(f.c, f.assignment, actor)), /Acknowledgement lost/);
   const retained = (await run(f.records.execution(f.e.issue_id)))!;
   assert.equal(retained.worker_evidence!.length, 1);
-  f.c.workerProgress = obligations(
+  f.c.obligations.progress = obligations(
     new Records(f.records.store, new Coordination(f.locks)),
   ).progress;
   await run(
@@ -408,7 +486,7 @@ test("a pause during actor capture prevents late progress and preserves independ
       },
     },
   };
-  f.c.workerProgress = obligations(f.records).progress;
+  f.c.obligations.progress = obligations(f.records).progress;
   const pending = run(
     collectWorkerReport(f.c, f.assignment, {
       ...f.actor,
@@ -509,4 +587,62 @@ test("wait and finding retries reuse their atomic command results", async () => 
     ),
     /another request/,
   );
+});
+
+test("unmarked semantic-looking errors, transport and defects never become report guidance", async () => {
+  for (const failure of [
+    Effect.fail(new CrewError("REPORT_ACCEPTANCE", "Unmarked failure")),
+    Effect.fail(new CrewError("SANDBOX_UNAVAILABLE", "Transport failed")),
+    Effect.die(new Error("Implementation defect")),
+  ]) {
+    const f = await mailbox();
+    f.c.reviews.reviewChanges = () => failure;
+    await assert.rejects(run(collectWorkerReport(f.c, f.assignment, f.actor)));
+    assert.equal(f.answers.length, 0);
+  }
+});
+
+test("evidence transport absence and retained integrity failure remain unmarked owner failures", async () => {
+  const f = await mailbox();
+  const { captureEvidence, retainedEvidence } =
+    await import("../../src/workflow/worker-evidence.ts");
+  const input = {
+    kind: "screenshot" as const,
+    request_id: Id.RequestId.make("capture-owner"),
+    path: Id.RelativePath.make("screen.png"),
+    description: "Observed",
+  };
+  const absent = await run(
+    Effect.result(captureEvidence(f.records.store, f.e, f.assignment.session_id, input)),
+  );
+  assert.equal(absent._tag, "Failure");
+  if (absent._tag === "Failure") assert.ok(!(absent.failure instanceof WorkerReportRefusal));
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1cAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const prepared = await run(
+    captureEvidence(f.records.store, f.e, f.assignment.session_id, input, png),
+  );
+  await run(prepared.persist);
+  await run(
+    f.records.store.set(
+      Id.StorageKey.make("work/evidence/bytes/" + prepared.receipt.hash),
+      "corrupted",
+    ),
+  );
+  const result = await run(
+    Effect.result(
+      retainedEvidence(
+        f.records.store,
+        { ...f.e, worker_evidence: [prepared.receipt] },
+        { issue_id: f.e.issue_id, request_id: input.request_id, hash: prepared.receipt.hash },
+      ),
+    ),
+  );
+  assert.equal(result._tag, "Failure");
+  if (result._tag === "Failure") {
+    assert.ok(!(result.failure instanceof WorkerReportRefusal));
+    assert.match(result.failure.message, /integrity failed/);
+  }
 });

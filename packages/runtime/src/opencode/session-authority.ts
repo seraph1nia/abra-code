@@ -112,7 +112,9 @@ export function assertSupervisor(
 
 /** Assert the caller is an active assigned worker session matching optional role/generation/issue constraints. */
 export const assertActiveWorker = (
-  controller: Controller,
+  controller: {
+    readonly queries: import("../workflow/worker-report-ports.ts").WorkerAssignmentReader;
+  },
   sessionID: SessionId,
   options: {
     readonly execution?: Execution;

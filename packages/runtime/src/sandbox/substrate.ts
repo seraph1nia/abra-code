@@ -51,6 +51,8 @@ type IdentityValue =
   | readonly IdentityValue[]
   | { readonly [key: string]: IdentityValue | undefined };
 export type ProvisionIdentity = Readonly<Record<string, IdentityValue | undefined>>;
+export const actorName = (identity: ProvisionIdentity) =>
+  "abra-" + sha256Json(identity).slice(0, 44);
 export type WorkerConfiguration = {
   readonly agent?: Readonly<
     Record<
@@ -277,7 +279,7 @@ export class Substrate {
     verifier = false,
     retained?: RetainedActor,
   ) {
-    const name = "abra-" + sha256Json(identity).slice(0, 44);
+    const name = actorName(identity);
     if (retained) {
       if (retained.name !== name || (await this.get(name)).metadata.uid !== retained.uid)
         throw new CrewError("SANDBOX_IDENTITY", "The retained actor has changed");

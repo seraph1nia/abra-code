@@ -76,6 +76,9 @@ const readInventory = Effect.fn("Sandbox.readWorkerInventory")(function* (
             });
         }
       }
+      const custody = e.verifier_custody;
+      if (custody?.actor && custody.state !== "retired")
+        pool.owners.set(custody.actor.uid, { issue: e.issue_id, purpose: "Verification" });
       if (e.sandbox_checks)
         pool.owners.set(e.sandbox_checks.actor_uid, { issue: e.issue_id, purpose: "Verification" });
     }

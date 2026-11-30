@@ -83,7 +83,9 @@ publishes its digest-bound template. It then runs serially:
 - Preview ingress, streaming and WebSocket behavior.
 - Four concurrent previews and lifecycle behavior.
 - Native full-message capture, failed-page recovery, durable reopen and retirement.
-- Setup, lightweight pause/resume/restart/delivery and full OpenSpec journeys.
+- Active verifier interruption, injected lost retirement acknowledgement and durable cleanup recovery.
+- Research semantic refusal followed by a corrected native tool call, browser guidance, native PNG read and retained screenshot.
+- Setup, lightweight pause/resume/restart/delivery and full OpenSpec journeys. The full OpenSpec fixture also requires Explore and Apply to retain their own browser screenshots without adding them to delivered source.
 
 Foreground steps retain `command.json`, `run.log` and `result.json` under `steps/`.
 Forward steps retain their command and log; `cleanup.json` confirms their shutdown.

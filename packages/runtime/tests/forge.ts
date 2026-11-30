@@ -76,7 +76,21 @@ export function forgeFixture(project: Project, pr: () => PR | undefined) {
         if (args[1].includes("/comments?")) return JSON.stringify([config.comments]);
         if (args[1] === "graphql")
           return JSON.stringify({
-            data: { repository: { ref: { branchProtectionRule: config.protection } } },
+            data: {
+              repository: {
+                ref: {
+                  branchProtectionRule:
+                    config.protection &&
+                    Object.fromEntries(
+                      Object.entries(config.protection).filter(([key]) =>
+                        args.some(
+                          (arg) => arg.startsWith("query=") && new RegExp(`\\b${key}\\b`).test(arg),
+                        ),
+                      ),
+                    ),
+                },
+              },
+            },
           });
         if (args[1].includes("/reviews?")) return JSON.stringify([config.reviews]);
         if (args[1].includes("/rules/branches/")) return JSON.stringify([config.rules]);

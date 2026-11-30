@@ -29,6 +29,7 @@ import { decode } from "../decode.ts";
 import { pathExists, readFile } from "../filesystem.ts";
 import { policyIdentity, compatiblePolicy, hasReviewDelegate } from "../opencode/role-policy.ts";
 import { workerBrowser } from "../opencode/browser.ts";
+import { workerBrowserDirectory } from "@abracode/contracts/workflow/worker-report";
 import {
   digestText,
   missingTools,
@@ -213,6 +214,10 @@ export class WorkerContexts {
         return yield* new WorkflowError("CONTEXT_GUIDANCE", `Role guidance is empty: ${path}`);
       const instructions = join(directory, "AGENTS.md");
       const browser = workerBrowser(this.config.home, session);
+      const screenshotDirectory =
+        sandboxRole(e, role) && e.sandbox_actor
+          ? workerBrowserDirectory(e.sandbox_actor.current.assignment)
+          : browser.directory;
       const decisions = yield* tryDomainValue(assignmentDecisions, e);
       const material = {
         schema_version: prepared ? 2 : 1,
@@ -245,7 +250,7 @@ export class WorkerContexts {
               "\n"
             : "") +
           `\nRequired skills (load through the native skill tool when relevant): ${environment.skills.map((skill) => skill.id).join(", ") || "none"}. Skill availability does not grant tools.\n` +
-          `When website interaction or application behavior checks are needed, load abra-browser and use agent-browser through the native shell tool. If browser guidance, shell or browser prerequisites are unavailable, report the blocker for browser-dependent work; ordinary work does not require them. Browser session: ${browser.name}. Screenshot directory: ${sandboxRole(e, role) ? "/workspace/.abracode/browser/" + session : browser.directory}/. Use --session ${browser.name} on every invocation; close only that named browser when finished. Browser checks supplement required repository verification.\n`,
+          `When website interaction or application behavior checks are needed, load abra-browser and use agent-browser through the native shell tool. If browser guidance, shell or browser prerequisites are unavailable, report the blocker for browser-dependent work; ordinary work does not require them. Browser session: ${browser.name}. Screenshot directory: ${screenshotDirectory}/. Use --session ${browser.name} on every invocation; close only that named browser when finished. Browser checks supplement required repository verification.\n`,
         scope_fingerprint:
           e.workflow_policy === "full-openspec" ? e.plan_fingerprint : e.scope?.fingerprint,
         approvals: e.approval_receipts,

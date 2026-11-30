@@ -188,6 +188,22 @@ const fields = {
   approved_plan_tree: Schema.optional(GitTree),
   object_directory: Schema.optional(AbsolutePath),
   paused_session_id: Schema.optional(SessionId),
+  verifier_custody: Schema.optional(
+    Schema.Struct({
+      operation_id: OperationId,
+      generation: Count,
+      head: Commit,
+      name: NonEmpty,
+      state: Schema.Literals(["prepared", "provisioning", "active", "retired"]),
+      actor: Schema.optional(
+        Schema.Struct({ name: NonEmpty, uid: ActorUid, template_uid: ActorUid }),
+      ),
+      error: Schema.optional(Schema.String),
+      command_error: Schema.optional(
+        Schema.Struct({ code: Schema.String, message: Schema.String }),
+      ),
+    }),
+  ),
   sandbox_checks: Schema.optional(
     Schema.Struct({
       head: Commit,

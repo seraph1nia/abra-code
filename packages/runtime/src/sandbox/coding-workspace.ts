@@ -140,8 +140,15 @@ export class CodingWorkspace {
         role === "apply" || (role === "explore" && !e.sandbox_actor?.candidate)
           ? e.approved_plan_tree
           : undefined;
+      // Reused actors keep their image/schema and retained layout across role handoffs.
+      const layout = existing?.assignment ?? workspace?.assignment;
       const assignment = {
         role,
+        ...(!layout
+          ? { browser_layout: "external-v1" as const }
+          : layout.browser_layout
+            ? { browser_layout: layout.browser_layout }
+            : {}),
         ...(e.workflow_policy === "full-openspec" && { change: e.openspec_change }),
         generation: e.control_generation,
         execution_id: e.execution_id,
@@ -345,7 +352,9 @@ export class CodingWorkspace {
             "SCHEMA_IDENTITY",
             "Planning checkpoint belongs to another assignment",
           );
-        yield* sandboxIO(() => retainPlan(e.object_directory!, delta, e.openspec_change, session));
+        yield* sandboxIO(() =>
+          retainPlan(e.object_directory!, delta, e.openspec_change, route.assignment),
+        );
         yield* this.records.commitOwned(e, {
           approved_plan_tree: delta.after,
           actor_spec: snapshot,

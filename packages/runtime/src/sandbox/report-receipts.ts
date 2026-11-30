@@ -8,6 +8,7 @@ import { ContentHash } from "@abracode/contracts/identities";
 import { ensure, type Execution } from "../domain.ts";
 import { isActiveWorker } from "../workflow/worker-assignment.ts";
 import { sha256Json } from "../digest.ts";
+import { WorkerReportRefusal } from "../errors.ts";
 
 export type Delivery = {
   readonly assignment: WorkerAssignment;
@@ -48,11 +49,12 @@ export function recordReport(e: Execution, delivery: Delivery | undefined, resul
   if (!delivery) return {};
   if (priorReport(e, delivery)) return {};
   const receipts = e.sandbox_actor!.receipts ?? [];
-  ensure(
-    receipts.length < 512,
-    "REPORT_LIMIT",
-    "The assignment has reached its retained tool call limit",
-  );
+  if (receipts.length >= 512)
+    throw new WorkerReportRefusal(
+      "REPORT_LIMIT",
+      "The assignment has reached its retained tool call limit",
+      "Ask Abra to inspect retained task limits; do not repeat the same report.",
+    );
   return {
     sandbox_actor: {
       ...e.sandbox_actor!,

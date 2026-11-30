@@ -1,3 +1,4 @@
+import { WorkerReportRefusal } from "../errors.ts";
 import type { CodingExecution } from "./coding-execution.ts";
 import { contentFingerprint, submittedContent } from "../sandbox/objects.ts";
 import { WorkflowError } from "../errors.ts";
@@ -37,8 +38,10 @@ export class CodingChecks {
     private coordination: Coordination,
     private queries: Queries,
     private checkpoints: CheckpointEvidence,
-    private coding?: Pick<CodingExecution, "verify" | "reviewGuidance">,
+    private coding?: Pick<CodingExecution, "verify" | "reviewGuidance" | "reconcileVerification">,
   ) {}
+  reconcileVerification = (e: Execution) =>
+    this.coding?.reconcileVerification(e) ?? Effect.succeed(e);
   private launch = (e: Execution, role: "review") => this.sessions.launch(e, role);
   private get = (id: IssueId) => this.queries.get(id);
   assertPlan = Effect.fn("CodingChecks.assertPlan")({ self: this }, function* (e: Execution) {
@@ -184,7 +187,7 @@ export class CodingChecks {
             prior.fingerprint === fingerprint;
           const through = same ? prior.through : 0;
           if (offset > through)
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "REVIEW_OFFSET",
               "Read the preceding review page first",
             );
@@ -259,7 +262,7 @@ export class CodingChecks {
             "Review report",
           );
           if (e.workflow_policy === "full-openspec" && !report.spec_verification)
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "SPEC_VERIFICATION_REQUIRED",
               "Full-spec Review requires completeness, correctness, coherence and conflict evidence",
             );
@@ -268,7 +271,7 @@ export class CodingChecks {
             ((report.spec_verification && !specVerificationPassed(report.spec_verification)) ||
               (report.scope_status && report.scope_status !== "in_scope"))
           )
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "REVIEW_CONTRADICTION",
               "A passing Review cannot contain failed/unverified assessments or unresolved scope conflicts",
             );
@@ -291,7 +294,7 @@ export class CodingChecks {
                 coverage.session_id !== session ||
                 coverage.generation !== e.control_generation
               )
-                return yield* new WorkflowError(
+                return yield* new WorkerReportRefusal(
                   "REVIEW_COVERAGE",
                   "Read all verified review pages and resolve missing patch evidence before passing Review",
                 );

@@ -1,4 +1,5 @@
 import { type WorkItem, type LeadSummary } from "../visibility/protocol.ts";
+import { activeWaits } from "@abracode/contracts/workflow/obligation-summary";
 export const leadNeedsAttention = (lead: LeadSummary) =>
   lead.outstanding_count > 0 ||
   lead.pending_proposals.length > 0 ||
@@ -41,11 +42,17 @@ export function section(work: WorkItem): Section {
   if (work.outcome?.cleanup.state === "blocked") return "attention";
   if (
     work.decisions?.some((d) => d.status === "open") ||
-    work.waits?.some((w) => ["expired", "invalid"].includes(w.status)) ||
+    activeWaits(work.waits, work.generation).some((w) =>
+      ["expired", "invalid"].includes(w.status),
+    ) ||
     work.attention?.some((a) => !["handled", "superseded"].includes(a.status))
   )
     return "attention";
-  if (work.delivery_wait || work.command_wait || work.waits?.some((w) => w.status === "waiting"))
+  if (
+    work.delivery_wait ||
+    work.command_wait ||
+    activeWaits(work.waits, work.generation).some((w) => w.status === "waiting")
+  )
     return "working";
   if (work.capacity_wait) return "queued";
   if (
@@ -91,7 +98,7 @@ export function stateLabel(work: WorkItem) {
     return `Synchronizing · ${finishing.synchronization.stage} · ${finishing.consumed} attempts consumed`;
   const attention = work.attention?.findLast((a) => !["handled", "superseded"].includes(a.status));
   if (attention) return `${attention.code.replaceAll("_", " ")} · ${attention.status}`;
-  const wait = work.waits?.find((w) => !["cleared", "superseded"].includes(w.status));
+  const wait = activeWaits(work.waits, work.generation)[0];
   if (wait)
     return `${wait.status === "waiting" ? "Waiting" : wait.status} · ${wait.owner}: ${wait.condition}`;
   if (work.delivery_wait)
