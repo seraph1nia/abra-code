@@ -18,7 +18,6 @@ export const phaseMetadata = {
   planning: { section: "working", label: "Planning" },
   awaiting_plan_approval: { section: "attention", label: "Approve plan" },
   applying: { section: "working", label: "Implementing" },
-  validating_external: { section: "working", label: "External validation" },
   verifying: { section: "working", label: "Verifying" },
   archiving: { section: "working", label: "Archiving" },
   delivering: { section: "working", label: "Delivering" },

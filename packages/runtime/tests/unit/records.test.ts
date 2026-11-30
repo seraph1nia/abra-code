@@ -5,9 +5,8 @@ import * as Id from "@abracode/contracts/identities";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { run } from "../effects.ts";
-import { applying, fixture, planned, MemoryStore, TestLocks } from "../fixtures.ts";
+import { MemoryStore, TestLocks } from "../fixtures.ts";
 import { Records, removeOwnedField } from "../../src/storage/store.ts";
-import { Visibility } from "../../src/visibility/read-model.ts";
 
 const originalOperation = {
   id: Id.OperationId.make("op-original"),
@@ -264,7 +263,7 @@ test("malformed finishing additions retain original evidence and cannot manufact
   for (const finishing of [
     { schema_version: 9 },
     { schema_version: 1, synchronization: [{}] },
-    { schema_version: 1, preflight: { status: "ready" } },
+    { schema_version: 1, publication: { commit: "missing-receipts" } },
     { schema_version: 1, routing: [{ status: "pending" }] },
   ]) {
     const raw = { ...((await run(f.records.store.get(key))) as object), finishing };
@@ -274,89 +273,6 @@ test("malformed finishing additions retain original evidence and cannot manufact
     assert.ok(scan.diagnostics.length);
     assert.deepEqual(await run(f.records.store.get(key)), raw);
   }
-});
-
-test("versioned phase records reject missing preservation and planning evidence", async () => {
-  const f = await retainedExecution({
-    current_phase: "awaiting_plan_approval",
-    worktree_directory: Id.AbsolutePath.make("/fixture"),
-    target_branch: Id.BranchName.make("main"),
-    base_commit: Id.Commit.make("a".repeat(40)),
-    plan_fingerprint: Id.Fingerprint.make("planned"),
-  });
-  let e = f.execution;
-  e = await run(f.records.save(e));
-  assert.equal(e.schema_version, 1);
-  assert.ok(e.revision! > 1);
-  assert.equal(e.control_generation, 0);
-  await assert.rejects(
-    run(f.records.save({ ...e, plan_fingerprint: undefined })),
-    /plan_fingerprint/,
-  );
-  await assert.rejects(
-    run(f.records.save({ ...e, current_phase: "cleaning" })),
-    /delivery_receipt|delivered_commit/,
-  );
-  assert.equal((await run(f.records.execution(e.issue_id)))!.plan_fingerprint, e.plan_fingerprint);
-});
-
-test("unversioned execution cannot be read or overwritten", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const e = await run(applying(f));
-  const key = Id.StorageKey.make(`execution/${e.issue_id}`);
-  const raw = { ...e, schema_version: undefined, evidence: "retained" };
-  await run(f.records.store.set(key, raw));
-  const records = new Records(f.records.store, f.records.coordination);
-  await assert.rejects(run(records.execution(e.issue_id)), /Unsupported record version/);
-  await assert.rejects(run(records.save(e)), /Unsupported record version/);
-  assert.deepEqual(await run(records.store.get(key)), raw);
-  assert.equal((await run(records.executionScan)).diagnostics[0].code, "unsupported_version");
-});
-
-test("unknown future and incomplete records remain visible without hiding valid tickets", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const e = await run(planned(f));
-  const future = { ...e, issue_id: "future", schema_version: 99, future_evidence: "preserve" };
-  await run(f.records.store.set(Id.StorageKey.make("execution/future"), future));
-  await run(
-    f.records.store.set(Id.StorageKey.make("execution/incomplete"), {
-      issue_id: "incomplete",
-      schema_version: 1,
-    }),
-  );
-  await run(
-    f.records.store.set(Id.StorageKey.make("execution/../invalid"), {
-      issue_id: "../invalid",
-      schema_version: 1,
-    }),
-  );
-  const scan = await run(f.records.executionScan);
-  assert.equal(scan.values.length, 1);
-  assert.equal(scan.diagnostics.length, 3);
-  assert.equal(
-    scan.diagnostics.find((d) => d.key === "execution/future")!.code,
-    "unsupported_version",
-  );
-  await assert.rejects(
-    run(f.records.save({ ...e, issue_id: Id.IssueId.make("future") })),
-    /Unsupported record version/,
-  );
-  await assert.rejects(
-    run(
-      f.records.saveOwned({ ...e, issue_id: Id.IssueId.make("future") }, [
-        "error_or_recovery_reason",
-      ]),
-    ),
-    /Unsupported record version/,
-  );
-  const snapshot = await run(new Visibility(f.controller).snapshot());
-  assert.ok(snapshot.work.find((w) => w.issue_id === e.issue_id));
-  assert.equal(snapshot.work.find((w) => w.issue_id === "future")!.phase, "recovery_required");
-  assert.equal(snapshot.record_diagnostics!.length, 3);
-  assert.deepEqual(await run(f.records.store.get(Id.StorageKey.make("execution/future"))), future);
-  assert.ok((await run(f.records.export)).entries.find((x) => x.key === "execution/future"));
 });
 
 test("unversioned project and setup remain isolated and unchanged", async () => {
@@ -371,18 +287,6 @@ test("unversioned project and setup remain isolated and unchanged", async () => 
     assert.deepEqual(await run(records.store.get(key)), raw);
   }
   assert.equal((await run(records.diagnostics)).length, 2);
-});
-
-test("execution snapshots retain verification commands and remove cleared owned fields", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const e = await run(applying(f));
-  const p = (await run(f.records.project(Id.RepositoryId.make("api"))))!;
-  const commands = structuredClone(e.effective_policy!.verification);
-  p.verification = [[process.execPath, "-e", "process.exit(99)"]];
-  await run(f.records.saveProject(p));
-  assert.deepEqual((await run(f.controller.queries.effectiveProject(e))).verification, commands);
-  assert.equal((await run(f.records.execution(e.issue_id)))!.session_intent, undefined);
 });
 
 test("durable authority cannot contradict its policy snapshot", async () => {

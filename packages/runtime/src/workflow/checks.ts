@@ -1,17 +1,13 @@
+import { WorkerReportRefusal } from "../errors.ts";
+import type { CodingExecution } from "./coding-execution.ts";
+import { contentFingerprint, submittedContent } from "../sandbox/objects.ts";
 import { WorkflowError } from "../errors.ts";
 import { readReviewChanges } from "../git/review-changes.ts";
 import { progress } from "../opencode/progress.ts";
-import {
-  Executable,
-  ActivityId,
-  timestamp,
-  IssueId,
-  SessionId,
-  RelativePath,
-} from "@abracode/contracts/identities";
+import { timestamp, IssueId, SessionId, RelativePath } from "@abracode/contracts/identities";
 
 import type { CheckpointEvidence } from "./authorization.ts";
-import { Clock, Effect } from "effect";
+import { Effect } from "effect";
 import { type Execution, type Project } from "../domain.ts";
 import { removeOwnedField, type Records } from "../storage/store.ts";
 import { type Git } from "../git/repository.ts";
@@ -21,6 +17,8 @@ import { type Coordination } from "./coordination.ts";
 import { type WorkerSessions } from "./sessions.ts";
 import { type Queries } from "./queries.ts";
 import { decode } from "../decode.ts";
+import { priorReport, recordReport, type Delivery } from "../sandbox/report-receipts.ts";
+import { tryDomainValue } from "../effect.ts";
 import { isActiveWorker } from "./worker-assignment.ts";
 import { activeSynchronization } from "./finishing/synchronization.ts";
 import {
@@ -40,188 +38,108 @@ export class CodingChecks {
     private coordination: Coordination,
     private queries: Queries,
     private checkpoints: CheckpointEvidence,
-    private ocr: Executable,
+    private coding?: Pick<
+      CodingExecution,
+      "verify" | "reviewGuidance" | "reconcileVerification" | "assertClean"
+    >,
   ) {}
+  reconcileVerification = (e: Execution) =>
+    this.coding?.reconcileVerification(e) ?? Effect.succeed(e);
   private launch = (e: Execution, role: "review") => this.sessions.launch(e, role);
   private get = (id: IssueId) => this.queries.get(id);
   assertPlan = Effect.fn("CodingChecks.assertPlan")({ self: this }, function* (e: Execution) {
     if (e.workflow_policy === "full-openspec") yield* this.spec.assertSchema(e);
     return yield* this.checkpoints.assertPlan(e);
   });
-  verify = Effect.fn("CodingChecks.verify")({ self: this }, function* (e: Execution, p: Project) {
-    if (e.workflow_policy === "full-openspec") yield* this.spec.implemented(e);
-    const approved = yield* this.assertPlan(e);
-    if (!(p.verification.length > 0))
-      return yield* new WorkflowError(
-        "CHECKS_MISSING",
-        "Configure at least one explicit verification command",
-      );
-    const before = yield* this.git.fingerprint(approved.worktree_directory);
-    let completed = 0;
-    yield* progress({
-      stage: "verify",
-      status: "started",
-      completed,
-      total: p.verification.length,
-    });
-    for (const command of p.verification) {
-      const {
-        argv: [file, ...args],
-        env,
-        ...options
-      } = verificationCommand(command);
-      const started = yield* Clock.currentTimeMillis;
-      if (!e.operation)
+  /** Prepare approved content for a fresh Apply turn; callers retain phase and turn authority. */
+  prepareApply = Effect.fn("CodingChecks.prepareApply")({ self: this }, function* (e: Execution) {
+    if (e.workflow_policy === "full-openspec") yield* this.spec.plan(e);
+    return yield* this.assertPlan(e);
+  });
+  verify = Effect.fn("CodingChecks.verify")(
+    { self: this },
+    function* (e: Execution, _project: Project) {
+      if (!e.configuration_snapshot?.sandbox)
         return yield* new WorkflowError(
-          "OPERATION_MISSING",
-          "Verification requires owned operation identity",
+          "SANDBOX_UNAVAILABLE",
+          "Configure the repository's pinned Substrate template and reconnect the controller to run verification.",
         );
-      const operationId = e.operation.id;
-      e = {
-        ...e,
-        command_wait: {
-          operation_id: operationId,
-          command: JSON.stringify([file, ...args]),
-          started_at: started,
-          deadline_at: started + options.deadline_ms,
-        },
-      };
-      e = yield* this.records.saveOwned(e, ["command_wait"]);
-      let lastOutput: bigint | undefined;
-      let cleared = false;
-      const result = yield* Effect.gen({ self: this }, function* () {
-        const outcome = yield* Effect.result(
-          this.git.runner.run(Executable.make(file), args, approved.worktree_directory, env, {
-            ...options,
-            onProgress: (output) =>
-              Clock.monotonicTimeNanos.pipe(
-                Effect.flatMap((now) => {
-                  if (lastOutput !== undefined && now - lastOutput < 1_000_000_000n)
-                    return Effect.void;
-                  lastOutput = now;
-                  return progress({
-                    stage: "verify",
-                    status: "running",
-                    completed,
-                    total: p.verification.length,
-                    stdout_bytes: output.stdout_bytes,
-                    stderr_bytes: output.stderr_bytes,
-                  }).pipe(
-                    Effect.andThen(
-                      this.records
-                        .update(e.issue_id, (current) => {
-                          if (
-                            current.control_generation !== e.control_generation ||
-                            current.command_wait?.operation_id !== operationId
-                          )
-                            return;
-                          return {
-                            ...current,
-                            progress: {
-                              schema_version: 1,
-                              generation: e.control_generation,
-                              session_id: e.apply_session_id ?? e.execution_id,
-                              at: output.at,
-                              source: "command",
-                              summary: `${file}: ${output.stdout_bytes} stdout / ${output.stderr_bytes} stderr bytes`,
-                              identity: ActivityId.make(
-                                `command:${output.stdout_bytes}:${output.stderr_bytes}`,
-                              ),
-                            },
-                          };
-                        })
-                        .pipe(Effect.asVoid),
-                    ),
-                  );
-                }),
-              ),
-          }),
-        );
-        e = { ...e, command_wait: undefined };
-        e = yield* this.records.saveOwned(e, ["command_wait"]);
-        cleared = true;
-        return outcome;
-      }).pipe(
-        Effect.ensuring(
-          Effect.suspend(() => {
-            if (cleared) return Effect.void;
-            cleared = true;
-            e = { ...e, command_wait: undefined };
-            return this.records
-              .update(e.issue_id, (current) => {
-                if (current.command_wait?.operation_id !== operationId) return;
-                const next = { ...current };
-                delete next.command_wait;
-                return next;
-              })
-              .pipe(Effect.ignore);
-          }),
-        ),
-      );
-      if (result._tag === "Failure")
+      const commands = e.configuration_snapshot.sandbox_checks;
+      if (!commands?.length)
         return yield* new WorkflowError(
-          "VERIFICATION_FAILED",
-          `Verification ${file}: ${result.failure.message}`,
+          "CHECKS_MISSING",
+          "Configure at least one explicit verification command.",
+        );
+      if (e.workflow_policy === "full-openspec") yield* this.spec.implemented(e);
+      yield* this.assertPlan(e);
+      const before = (yield* submittedContent(this.git, e)).fingerprint;
+      yield* progress({ stage: "verify", status: "started", completed: 0, total: commands.length });
+      if (!this.coding)
+        return yield* new WorkflowError(
+          "SANDBOX_UNAVAILABLE",
+          "Missing sandbox verification transport",
+        );
+      e = yield* this.coding.verify(e);
+      if (
+        before !== (yield* submittedContent(this.git, e)).fingerprint ||
+        e.sandbox_checks?.head !== e.sandbox_actor?.candidate?.head ||
+        !e.sandbox_checks?.retired
+      )
+        return yield* new WorkflowError(
+          "CHECKS_MUTATED",
+          "The verification receipt differs from the submitted candidate",
         );
       yield* progress({
         stage: "verify",
-        status: "running",
-        completed: ++completed,
-        total: p.verification.length,
+        status: "completed",
+        completed: commands.length,
+        total: commands.length,
       });
-    }
-    yield* progress({
-      stage: "verify",
-      status: "completed",
-      completed,
-      total: p.verification.length,
-    });
-    if (before !== (yield* this.git.fingerprint(approved.worktree_directory)))
-      return yield* new WorkflowError(
-        "CHECKS_MUTATED",
-        "Checks modified tracked/untracked content; preserve or ignore generated output and retry",
-      );
-    const synchronization = activeSynchronization(e);
-    const at = yield* timestamp;
-    const check = {
-      fingerprint: before,
-      at,
-      commands: p.verification.map((command) => verificationCommand(command).argv.join(" ")),
-    };
-    e = yield* this.records.commitOwned(e, (current) => ({
-      ...(synchronization &&
-        current.finishing?.synchronization && {
-          finishing: {
-            ...current.finishing,
-            schema_version: 1,
-            synchronization: current.finishing.synchronization.map((attempt) =>
-              attempt.ordinal === synchronization.ordinal
-                ? { ...attempt, stage: "reviewing" as const }
-                : attempt,
-            ),
-          },
-        }),
-      check_history: [
-        ...(current.check_history ?? []).filter((item) => item.fingerprint !== before),
-        check,
-      ].slice(-16),
-      verification_receipt: {
+      const synchronization = activeSynchronization(e);
+      const at = yield* timestamp;
+      const check = {
         fingerprint: before,
-        commands: p.verification,
         at,
-      },
-      review_receipt: removeOwnedField,
-      review_coverage: removeOwnedField,
-    }));
-    e = yield* this.launch(e, "review");
-    return e;
-  });
+        commands: commands.map((command) => verificationCommand(command).argv.join(" ")),
+      };
+      e = yield* this.records.commitOwned(e, (current) => ({
+        ...(synchronization &&
+          current.finishing?.synchronization && {
+            finishing: {
+              ...current.finishing,
+              schema_version: 1,
+              synchronization: current.finishing.synchronization.map((attempt) =>
+                attempt.ordinal === synchronization.ordinal
+                  ? { ...attempt, stage: "reviewing" as const }
+                  : attempt,
+              ),
+            },
+          }),
+        check_history: [
+          ...(current.check_history ?? []).filter((item) => item.fingerprint !== before),
+          check,
+        ].slice(-16),
+        verification_receipt: {
+          fingerprint: before,
+          commands,
+          at,
+        },
+        review_receipt: removeOwnedField,
+        review_coverage: removeOwnedField,
+      }));
+      e = yield* this.launch(e, "review");
+      return e;
+    },
+  );
   reviewChanges = Effect.fn("CodingChecks.reviewChanges")(
     { self: this },
     function* (session: SessionId, offset = 0, selected?: RelativePath) {
       const e = yield* this.records.workerAssignment(session);
       if (
-        !e?.worktree_directory ||
+        !e ||
+        !e.object_directory ||
+        !e.sandbox_actor?.candidate ||
+        !this.coding ||
         !e.base_commit ||
         !e.worker_context_id ||
         !e.verification_receipt ||
@@ -233,18 +151,20 @@ export class CodingChecks {
         );
       const prompt = e.worker_context_id;
       const fingerprint = e.verification_receipt.fingerprint;
-      yield* this.git.validate(yield* this.queries.effectiveProject(e), e);
-      if (fingerprint !== (yield* this.git.fingerprint(e.worktree_directory)))
+      if (fingerprint !== (yield* contentFingerprint(this.git, e)))
         return yield* new WorkflowError("REVIEW_STALE", "Verified content changed before review");
       const page = yield* readReviewChanges(
         this.git,
-        this.ocr,
-        e.worktree_directory,
+        e.object_directory,
         e.base_commit,
         offset,
         selected,
+        {
+          head: e.sandbox_actor.candidate.head,
+          guidance: (paths) => this.coding!.reviewGuidance(e, paths),
+        },
       );
-      if (fingerprint !== (yield* this.git.fingerprint(e.worktree_directory)))
+      if (fingerprint !== (yield* contentFingerprint(this.git, e)))
         return yield* new WorkflowError("REVIEW_STALE", "Verified content changed during review");
       yield* this.coordination.with(() =>
         Effect.gen({ self: this }, function* () {
@@ -270,7 +190,7 @@ export class CodingChecks {
             prior.fingerprint === fingerprint;
           const through = same ? prior.through : 0;
           if (offset > through)
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "REVIEW_OFFSET",
               "Read the preceding review page first",
             );
@@ -308,20 +228,40 @@ export class CodingChecks {
       scope_status?: typeof import("@abracode/contracts/workflow/correction-contracts").ScopeDispositionSchema.Type,
       spec_verification?: SpecVerification,
       patch_assessments?: typeof PatchAssessment.Type,
+      delivery?: Delivery,
     ) {
       const assigned = yield* this.records.workerAssignment(session);
-      if (!assigned?.worktree_directory || assigned.review_session_id !== session)
+      if (
+        !assigned ||
+        !assigned.object_directory ||
+        !assigned.sandbox_actor?.candidate ||
+        assigned.review_session_id !== session
+      )
         return yield* new WorkflowError("REVIEW_ROLE", "Assigned Review session required");
-      const fingerprint = yield* this.git.fingerprint(assigned.worktree_directory);
+      if (delivery && (yield* tryDomainValue(priorReport, assigned, delivery))) return assigned;
+      const candidate = assigned.sandbox_actor.candidate;
+      const actor = assigned.sandbox_actor.current.assignment.actor_uid;
+      const fingerprint = yield* contentFingerprint(this.git, assigned);
+      if (!this.coding)
+        return yield* new WorkflowError(
+          "WORKSPACE_UNAVAILABLE",
+          "Reconnect the current Review actor before submitting a new report.",
+        );
+      yield* this.coding.assertClean(assigned);
       return yield* this.coordination.with(() =>
         Effect.gen({ self: this }, function* () {
           let e = yield* this.get(assigned.issue_id);
+          if (delivery && (yield* tryDomainValue(priorReport, e, delivery))) return e;
           if (
             !isActiveWorker(e, session, {
               role: "review",
               generation: assigned.control_generation,
             }) ||
-            e.verification_receipt?.fingerprint !== fingerprint
+            e.verification_receipt?.fingerprint !== fingerprint ||
+            e.prompt_id !== assigned.prompt_id ||
+            e.worker_context_id !== assigned.worker_context_id ||
+            e.sandbox_actor?.current.assignment.actor_uid !== actor ||
+            e.sandbox_actor?.candidate?.head !== candidate.head
           )
             return yield* new WorkflowError(
               "REVIEW_ROLE",
@@ -333,7 +273,7 @@ export class CodingChecks {
             "Review report",
           );
           if (e.workflow_policy === "full-openspec" && !report.spec_verification)
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "SPEC_VERIFICATION_REQUIRED",
               "Full-spec Review requires completeness, correctness, coherence and conflict evidence",
             );
@@ -342,7 +282,7 @@ export class CodingChecks {
             ((report.spec_verification && !specVerificationPassed(report.spec_verification)) ||
               (report.scope_status && report.scope_status !== "in_scope"))
           )
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "REVIEW_CONTRADICTION",
               "A passing Review cannot contain failed/unverified assessments or unresolved scope conflicts",
             );
@@ -365,7 +305,7 @@ export class CodingChecks {
                 coverage.session_id !== session ||
                 coverage.generation !== e.control_generation
               )
-                return yield* new WorkflowError(
+                return yield* new WorkerReportRefusal(
                   "REVIEW_COVERAGE",
                   "Read all verified review pages and resolve missing patch evidence before passing Review",
                 );
@@ -375,12 +315,20 @@ export class CodingChecks {
             ...e,
             review_receipt: {
               ...report,
+              ...(e.object_directory &&
+                e.sandbox_actor?.candidate && {
+                  actor_uid: e.sandbox_actor.current.assignment.actor_uid,
+                  head: e.sandbox_actor.candidate.head,
+                }),
               scope_status: reviewScope(report),
               session_id: session,
               fingerprint,
             },
           };
-          return yield* this.records.saveOwned(e, ["review_receipt"]);
+          return yield* this.records.commitOwned(e, {
+            review_receipt: e.review_receipt,
+            ...(yield* tryDomainValue(recordReport, e, delivery, { accepted: true, fingerprint })),
+          });
         }),
       );
     },

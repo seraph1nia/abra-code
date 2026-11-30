@@ -1,3 +1,5 @@
+import { assertPlanDelta } from "@abracode/agents/plan-transfer";
+import { approvedArtifactText } from "./approved-artifacts.ts";
 import { GitError } from "../errors.ts";
 import {
   RelativePath,
@@ -18,7 +20,6 @@ import { Effect } from "effect";
 import { createHash } from "node:crypto";
 import {
   realpath,
-  access,
   readDirectoryEntries,
   readFile,
   readlink,
@@ -71,26 +72,13 @@ export class Git {
   );
   validate = Effect.fn("Git.validate")(
     { self: this },
-    function* (p: Project, e?: ManagedExecution) {
+    function* (p: Project, _e?: ManagedExecution) {
       const current = yield* this.identity(p.path);
       if (current.git_common_dir !== p.git_common_dir || current.remote !== p.remote)
         return yield* new GitError(
           "GIT_IDENTITY",
           "Registered repository identity or origin changed",
         );
-      if (e?.worktree_directory) {
-        yield* access(e.worktree_directory);
-        const common = yield* realpath(
-          resolve(
-            e.worktree_directory,
-            yield* this.run(e.worktree_directory, ["rev-parse", "--git-common-dir"]),
-          ),
-        );
-        if (common !== p.git_common_dir)
-          return yield* new GitError("WORKTREE_IDENTITY", "Worktree belongs to another repository");
-        if ((yield* this.run(e.worktree_directory, ["branch", "--show-current"])) !== e.branch)
-          return yield* new GitError("WORKTREE_BRANCH", "Owned worktree branch changed");
-      }
     },
   );
   head(path: AbsolutePath) {
@@ -150,61 +138,18 @@ export class Git {
       yield* this.run(root, ["cat-file", "-e", `${tree}^{tree}`]);
     },
   );
-  /** No rename collapsing: both endpoints, modes and index-only changes remain visible. */
-  planningDelta = Effect.fn("Git.planningDelta")(
-    { self: this },
-    function* (root: AbsolutePath, before: GitTree | Commit, after: GitTree, change: ChangeName) {
-      const names = (yield* this.run(
-        root,
-        ["diff", "--no-renames", "--name-only", "-z", before, after, "--"],
-        { trim: false },
-      ))
-        .split("\0")
-        .filter(Boolean);
-      const prefix = `openspec/changes/${change}/`;
-      if (names.some((name) => !name.startsWith(prefix)))
-        return yield* new GitError(
-          "EXPLORE_SOURCE_EDIT",
-          "Explore modified files outside assigned OpenSpec change",
-        );
-      // Inspect bounded batches of literal pathspecs; deleted entries are absent.
-      for (let offset = 0; offset < names.length; offset += 32) {
-        const entries = yield* this.run(
-          root,
-          [
-            "--literal-pathspecs",
-            "ls-tree",
-            "-z",
-            after,
-            "--",
-            ...names.slice(offset, offset + 32),
-          ],
-          { trim: false },
-        );
-        if (entries.split("\0").some((entry) => entry && !/^100644 blob [a-f0-9]+\t/.test(entry)))
-          return yield* new GitError(
-            "SPEC_SYMLINK",
-            "Planning artifacts must be nonexecutable regular files",
-          );
-      }
-      const checkedDirs = new Set<string>();
-      for (const name of names) {
-        const parts = name.split("/");
-        let current = root;
-        for (const part of parts.slice(0, -1)) {
-          current = AbsolutePath.make(join(current, part));
-          if (checkedDirs.has(current)) continue;
-          const stat = yield* lstat(current);
-          if (stat.type !== "Directory")
-            return yield* new GitError(
-              "SPEC_SYMLINK",
-              "Planning artifact ancestor is not a real directory",
-            );
-          checkedDirs.add(current);
-        }
-      }
-    },
-  );
+  /** Validate retained objects; controller repositories need no working tree. */
+  planningDelta = (
+    root: AbsolutePath,
+    before: GitTree | Commit,
+    after: GitTree,
+    change: ChangeName,
+    includeMetadata = true,
+  ) =>
+    Effect.tryPromise({
+      try: () => assertPlanDelta(root, before, after, change, includeMetadata),
+      catch: (error) => new GitError("EXPLORE_SOURCE_EDIT", String(error)),
+    });
   dirty(path: AbsolutePath) {
     return this.run(path, ["status", "--porcelain=v1", "--untracked-files=all"]);
   }
@@ -290,7 +235,7 @@ export class Git {
                 );
               let content = yield* readFile(name, "utf8");
               observeDocument?.(name.slice(root.length + 1), content);
-              if (item.name === "tasks.md") content = content.replace(/\[[xX ]\]/g, "[ ]");
+              content = approvedArtifactText(item.name, content);
               hash.update(name.slice(root.length)).update(content);
             }
           }

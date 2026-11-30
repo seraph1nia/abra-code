@@ -1,3 +1,4 @@
+import { contentFingerprint } from "../sandbox/objects.ts";
 import { reviewSatisfied } from "./proposal-review-contracts.ts";
 import { type ProposalReviews } from "./proposal-reviews.ts";
 import { WorkflowError } from "../errors.ts";
@@ -51,8 +52,6 @@ export type RecoveryOutcome =
 export class ExecutionRecovery {
   constructor(private c: Dependencies) {}
   private project = (e: Execution) => this.c.queries.effectiveProject(e);
-  private assertPlan = (...args: Parameters<Dependencies["checks"]["assertPlan"]>) =>
-    this.c.checks.assertPlan(...args);
   private launch = (...args: Parameters<Dependencies["sessions"]["launch"]>) =>
     this.c.sessions.launch(...args);
   private recoverApproval = Effect.fn("ExecutionRecovery.recoverApproval")(
@@ -115,8 +114,7 @@ export class ExecutionRecovery {
         if (e.current_phase === "planning" && e.workflow_policy === "full-openspec")
           yield* this.c.spec.create(e);
         if (e.current_phase === "applying") {
-          if (e.workflow_policy === "full-openspec") yield* this.c.spec.plan(e);
-          yield* this.assertPlan(e);
+          yield* this.c.checks.prepareApply(e);
         }
         e = yield* this.launch(e, pendingRole);
         return e;
@@ -141,15 +139,8 @@ export class ExecutionRecovery {
           return yield* this.c.finalization.recoverPublication(e, yield* this.project(e));
         case "cleaning":
           return yield* this.c.finalization.recoverFinalization(e, yield* this.project(e));
-        case "awaiting_merge": {
-          const p = yield* this.project(e);
-          const issue = yield* this.c.work.show(e.issue_id);
-          if (issue.status === "in_progress" && issue.assignee === e.execution_id) {
-            const admission = yield* this.c.finishing.recoverAdmission(e, p);
-            if (admission) return admission;
-          }
-          return yield* this.c.finalization.recoverFinalization(e, p);
-        }
+        case "awaiting_merge":
+          return yield* this.c.finalization.recoverFinalization(e, yield* this.project(e));
         default:
           return undefined;
       }
@@ -158,6 +149,7 @@ export class ExecutionRecovery {
   recover: (e: Execution) => Effect.Effect<RecoveryOutcome, CrewError> = Effect.fn(
     "ExecutionRecovery.reconcileOne",
   )({ self: this }, function* (e: Execution) {
+    e = yield* this.c.checks.reconcileVerification(e);
     if (terminal(e))
       return e.finishing?.completion_notice?.status === "pending"
         ? yield* this.c.finalization.notifyCompletion(e)
@@ -223,18 +215,10 @@ export class ExecutionRecovery {
       return yield* new WorkflowError("POLICY_DRIFT", "Issue workflow policy changed");
     const p = yield* this.project(e);
     if (e.current_phase === "cleaning") {
-      if (
-        e.cleanup_blocker?.generation === e.control_generation &&
-        !e.error_or_recovery_reason &&
-        (yield* Clock.currentTimeMillis) < e.cleanup_blocker.next_check_at
-      )
-        return e;
       return yield* this.c.finalization.cleanup(e, p);
     }
     yield* this.c.git.validate(p, e);
     yield* this.c.sessions.validateLocations(e);
-    if (e.current_phase === "validating_external")
-      return { action: "checkpoint", execution: e } as const;
     if (e.current_phase === "awaiting_merge") {
       const finishing = yield* this.c.finishing.prepare(e, p);
       e = finishing.execution;
@@ -252,14 +236,10 @@ export class ExecutionRecovery {
       if ((yield* Clock.currentTimeMillis) < e.capacity_wait.next_check_at) return e;
       const role = e.capacity_wait.role;
       if (role === "apply") {
-        if (e.workflow_policy === "full-openspec") yield* this.c.spec.plan(e);
-        yield* this.assertPlan(e);
+        yield* this.c.checks.prepareApply(e);
       }
       if (role === "review") {
-        if (
-          e.verification_receipt?.fingerprint !==
-          (yield* this.c.git.fingerprint(e.worktree_directory!))
-        )
+        if (e.verification_receipt?.fingerprint !== (yield* contentFingerprint(this.c.git, e)))
           return yield* new WorkflowError(
             "VERIFICATION_STALE",
             "Content changed while awaiting Review capacity",

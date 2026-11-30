@@ -32,6 +32,23 @@ function checkedRecord(key: StorageKey, raw: unknown): Record<string, unknown> {
   return raw;
 }
 
+/** Restore only ignored extensions after validation; recognized fields always use decoded values. */
+function preserveExtensions(original: unknown, decoded: unknown): unknown {
+  if (Array.isArray(original) && Array.isArray(decoded))
+    return decoded.map((value, index) => preserveExtensions(original[index], value));
+  if (isRecordObject(original) && isRecordObject(decoded))
+    return {
+      ...original,
+      ...Object.fromEntries(
+        Object.entries(decoded).map(([key, value]) => [
+          key,
+          preserveExtensions(original[key], value),
+        ]),
+      ),
+    };
+  return decoded;
+}
+
 export function decodeRecord<S extends Schema.ConstraintDecoder<unknown>>(
   key: StorageKey,
   raw: unknown,
@@ -43,7 +60,10 @@ export function decodeRecord<S extends Schema.ConstraintDecoder<unknown>>(
       error instanceof RecordFormatError
         ? new CrewError(error.code, error.message)
         : CrewError.from(error),
-  }).pipe(Effect.flatMap((record) => decode(schema, record, key)));
+  }).pipe(
+    Effect.flatMap((record) => decode(schema, record, key)),
+    Effect.map((decoded) => preserveExtensions(raw, decoded) as S["Type"]),
+  );
 }
 
 export function unknownExtensions(

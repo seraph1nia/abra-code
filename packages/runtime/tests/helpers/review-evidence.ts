@@ -1,75 +1,7 @@
 import * as Id from "@abracode/contracts/identities";
 import { type FeedbackPage } from "@abracode/contracts/workflow/feedback-contracts";
-import { type ExternalRecord } from "@abracode/contracts/validation/contracts";
-
-export const externalFixture = (): ExternalRecord => {
-  const branch = Id.BranchName.make("work/fixture"),
-    head = Id.Commit.make("b".repeat(40));
+export function feedbackFixture(): FeedbackPage {
   return {
-    schema_version: 1,
-    generation: 0,
-    nonce: "external-fixture",
-    validation_generation: "generation-1",
-    submitted_head: head,
-    intent: "Accepted scope",
-    intent_digest: "f".repeat(64),
-    branch,
-    custody: "external",
-    status: "gated",
-    preflight: {
-      schema_version: 1,
-      version: "1.84.0",
-      bin: Id.Executable.make("fixture-engine"),
-      home: Id.AbsolutePath.make("/fixture/engine"),
-      fix_limits: {
-        intent: 0,
-        rebase: 3,
-        review: 1,
-        test: 3,
-        document: 3,
-        lint: 3,
-        push: 0,
-        pr: 0,
-        ci: 3,
-      },
-      config_digest: "fixture-config",
-    },
-    created_at: 0,
-    observed_at: 1,
-    next_check_at: 1000,
-    launch: {
-      run_id: "external-run-1",
-      disposition: "created",
-      launch_nonce: "external-fixture",
-      validation_generation: "generation-1",
-      branch,
-      head_sha: head,
-      submitted_head_sha: head,
-      intent_digest: "f".repeat(64),
-    },
-    observation: {
-      run: { id: "external-run-1", branch, head_sha: head, status: "running", steps: [] },
-      gate: {
-        step: "review",
-        status: "awaiting_approval",
-        summary: "Confirm accepted scope",
-        findings: [
-          {
-            id: "R1",
-            severity: "blocking",
-            file: "source.txt",
-            action: "ask_user",
-            description: "Keep the approved behavior",
-          },
-        ],
-      },
-    },
-    responses: [],
-  };
-};
-
-export function feedbackFixture(external: boolean): FeedbackPage {
-  const result: FeedbackPage = {
     issue_id: Id.IssueId.make("abra-1"),
     generation: 0,
     head: Id.Commit.make("b".repeat(40)),
@@ -167,41 +99,5 @@ export function feedbackFixture(external: boolean): FeedbackPage {
     finding_total: 1,
     history_total: 0,
     action_total: 3,
-    external_history: [],
-    external_history_total: 0,
   };
-  return external
-    ? {
-        ...result,
-        observation: undefined,
-        findings: [],
-        actions: [
-          {
-            schema_version: 1,
-            id: "preflight-native",
-            generation: 0,
-            repository_id: Id.RepositoryId.make("api"),
-            pr: Id.PullRequestUrl.make("https://example.invalid/fixture/api/pull/1"),
-            head: Id.Commit.make("b".repeat(40)),
-            kind: "reviewers",
-            target: { users: ["alice"], teams: [] },
-            status: "prepared",
-            authority: "manual",
-            created_at: 0,
-            updated_at: 1,
-            submission: { stage: "unsubmitted" },
-            preflight: {
-              code: Id.ErrorCode.make("COMMAND_FAILED"),
-              reason: "Permission lookup unavailable",
-              retryable: true,
-              next_check_at: 30000,
-            },
-          },
-        ],
-        finding_total: 0,
-        action_total: 0,
-        external_validation: externalFixture(),
-        external_gate_digest: "fixture-gate",
-      }
-    : result;
 }

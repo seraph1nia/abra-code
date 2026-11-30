@@ -8,13 +8,18 @@
     ".": "./src/index.ts",
     "./bundled": "./src/bundled.ts",
     "./proposal-reader": "./src/proposal-reader.ts",
+    "./worker-file": "./src/worker-file.ts",
+    "./sandbox-git": "./src/sandbox-git.ts",
+    "./sandbox-worker": "./src/sandbox-worker.ts",
     "./policy": "./src/policy.ts",
     "./tool-boundary": "./src/tool-boundary.ts",
     "./skills": "./src/skills.ts",
     "./native": "./src/native.ts",
     "./contracts": "./src/contracts.ts",
     "./engineering-skills": "./src/engineering-skills.ts",
-    "./capabilities": "./src/capabilities.ts"
+    "./capabilities": "./src/capabilities.ts",
+    "./git-transfer": "./src/git-transfer.ts",
+    "./plan-transfer": "./src/plan-transfer.ts"
   },
   "scripts": {
     "check": "tsc --noEmit"
@@ -23,6 +28,7 @@
     "@abracode/contracts": "workspace:*",
     "@opencode/plugin": "2.3.0",
     "@opencode/schema": "2.3.0",
+    "@opencode/util": "2.3.0",
     "effect": "4.1.4",
     "yaml": "2.9.1"
   },

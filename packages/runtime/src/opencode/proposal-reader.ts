@@ -15,7 +15,7 @@ export const ensureProposalReader = Effect.fn("NativeRuntime.ensureProposalReade
   model?: WorkerModel,
 ) {
   const sessions = nativeSession(ctx);
-  const directory = e.worktree_directory!;
+  const directory = ctx.location.directory;
   const metadata = {
     issue: e.issue_id,
     execution: e.execution_id,

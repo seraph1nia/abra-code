@@ -18,6 +18,9 @@ import { AbraAgent, AbraRunner, WorkspaceFeed } from "./agent.ts";
 import { WorkspaceUnavailable } from "@abracode/contracts/web/http-api";
 import type { WebBackend } from "./contracts.ts";
 import { workspaceHandlers } from "./workspace-handlers.ts";
+import { previewFrame } from "./preview-frame.ts";
+import { IssueId } from "@abracode/contracts/identities";
+import { Schema } from "effect";
 const maximumBodyBytes = 262144;
 const securityHeaders = {
   "x-content-type-options": "nosniff",
@@ -147,6 +150,38 @@ export const workspaceServer = (options: WorkspaceServerOptions) =>
       workspaceHandlers(options.backend, feed),
       HttpRouter.add(
         "GET",
+        "/api/preview/frame",
+        Effect.gen(function* () {
+          const req = yield* HttpServerRequest.HttpServerRequest;
+          const params = new URL(req.url, origin).searchParams;
+          const issue = params.get("issue_id");
+          if (
+            [...params.keys()].some((k) => k !== "issue_id") ||
+            params.getAll("issue_id").length !== 1 ||
+            !Schema.is(IssueId)(issue)
+          )
+            return json({ error: "Invalid preview selection" }, 400);
+          const read: Effect.Effect<{ message: string; url?: string }, CrewError> =
+            options.backend.preview?.(issue) ?? Effect.succeed({ message: "Preview unavailable" });
+          const status = yield* read.pipe(
+            Effect.orElseSucceed(() => ({
+              message: "Preview transport unavailable. Retry from Abra.",
+              url: undefined,
+            })),
+          );
+          if (!status.url) return HttpServerResponse.text(status.message, { status: 503 });
+          const frame = yield* Effect.try(() => previewFrame(status.url!)).pipe(
+            Effect.orElseSucceed(() => undefined),
+          );
+          if (!frame) return json({ error: "Invalid preview address" }, 503);
+          return HttpServerResponse.text(frame.html, {
+            contentType: "text/html; charset=utf-8",
+            headers: { "content-security-policy": frame.policy },
+          });
+        }),
+      ),
+      HttpRouter.add(
+        "GET",
         "/catalog/work/v1/catalog.json",
         Effect.sync(() => json(workCatalogDocument, 200)),
       ),
@@ -212,8 +247,12 @@ export const workspaceServer = (options: WorkspaceServerOptions) =>
             Effect.gen(function* () {
               const request = yield* HttpServerRequest.HttpServerRequest;
               const preview = request.url.split("?")[0] === "/api/report/export/preview";
+              const liveFrame = request.url.split("?")[0] === "/api/preview/frame";
               return HttpServerResponse.setHeaders(response, {
                 ...securityHeaders,
+                ...(liveFrame && response.headers["content-security-policy"]
+                  ? { "content-security-policy": response.headers["content-security-policy"] }
+                  : {}),
                 ...(response.status === 200 &&
                 /^(?:GET|HEAD)$/.test(request.method) &&
                 /^\/assets\/[a-zA-Z0-9_.-]+-[a-zA-Z0-9_-]{8,}\.(?:js|css|svg|woff2?|ttf)$/.test(

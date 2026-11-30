@@ -42,9 +42,9 @@ export class Scheduler {
         );
         const attempted = new Set<IssueId>();
         const results = [];
-        const limit = (yield* this.controller.ready()).length;
+        const limit = (yield* this.controller.queries.ready()).length;
         for (let attempt = 0; attempt < limit; attempt++) {
-          const eligible = (yield* this.controller.ready()).filter(
+          const eligible = (yield* this.controller.queries.ready()).filter(
             (item) => item.eligible && !attempted.has(item.issue.id),
           );
           if (!eligible.length) break;
@@ -68,7 +68,7 @@ export class Scheduler {
             ].sort((a, b) => a.priority - b.priority),
           };
           results.push(
-            yield* this.controller
+            yield* this.controller.execution
               .start(item.issue.id, authority.session_id)
               .pipe(
                 Effect.catch((error) =>

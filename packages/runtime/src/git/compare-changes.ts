@@ -1,12 +1,10 @@
 import { GitError } from "../errors.ts";
 import { Effect } from "effect";
 
-import { realpath } from "../filesystem.ts";
 import { AbsolutePath, Commit, RelativePath } from "@abracode/contracts/identities";
 import { type Git } from "./repository.ts";
 import { type WorkDiff } from "../visibility/protocol.ts";
 import { documentLimit } from "../workflow/read-model/documents.ts";
-import { untrackedDiff } from "../workflow/read-model/untracked-diff.ts";
 
 const fileLimit = 500;
 type DiffFile = WorkDiff["files"][number];
@@ -16,9 +14,8 @@ export const compareChanges = Effect.fn("Git.compareChanges")(function* (
   path: AbsolutePath,
   base: Commit,
   head: Commit,
-  historical: boolean,
 ) {
-  const range = historical ? [base, head] : [base];
+  const range = [base, head];
   const diff = [
     "--literal-pathspecs",
     "diff",
@@ -27,13 +24,10 @@ export const compareChanges = Effect.fn("Git.compareChanges")(function* (
     "--no-textconv",
     "--no-renames",
   ];
-  const [stats, names, untracked] = yield* Effect.all(
+  const [stats, names] = yield* Effect.all(
     [
       git.run(path, [...diff, "--numstat", "-z", ...range, "--"]),
       git.run(path, [...diff, "--name-status", "-z", ...range, "--"]),
-      historical
-        ? Effect.succeed("")
-        : git.run(path, ["ls-files", "--others", "--exclude-standard", "-z"]),
     ],
     { concurrency: "unbounded" },
   );
@@ -44,12 +38,8 @@ export const compareChanges = Effect.fn("Git.compareChanges")(function* (
       RelativePath.make(tokens[i + 1]),
       tokens[i] === "A" ? "added" : tokens[i] === "D" ? "deleted" : "modified",
     );
-  let files: DiffFile[] = [];
+  const files: DiffFile[] = [];
   const records = stats.split("\0").filter(Boolean);
-  const extra = untracked
-    .split("\0")
-    .filter(Boolean)
-    .map((path) => RelativePath.make(path));
   for (const record of records.slice(0, fileLimit)) {
     const parsed = /^(-|\d+)\t(-|\d+)\t([\s\S]+)$/.exec(record);
     if (!parsed) return yield* new GitError("DIFF_FORMAT", "Git returned invalid diff statistics");
@@ -62,19 +52,12 @@ export const compareChanges = Effect.fn("Git.compareChanges")(function* (
       limited: false,
     });
   }
-  const tree = historical ? undefined : yield* realpath(path);
-  const extraDiff = historical
-    ? { files, patches: new Map<RelativePath, { patch?: string; message?: string }>() }
-    : yield* untrackedDiff(git, tree!, base, files, extra, fileLimit);
-  files = extraDiff.files;
   files.sort((a, b) => a.path.localeCompare(b.path));
   const preview = (entry: DiffFile) =>
     Effect.gen(function* () {
       if (entry.binary) return { message: "Binary file changed. A text patch is not available." };
       if (entry.limited)
         return { message: "File is too large or unavailable for safe preview (64 KiB limit)." };
-      const fresh = extraDiff.patches.get(entry.path);
-      if (fresh) return fresh;
       const patch = yield* git
         .run(path, [...diff, "--unified=3", ...range, "--", entry.path], {
           trim: false,
@@ -85,5 +68,5 @@ export const compareChanges = Effect.fn("Git.compareChanges")(function* (
         return { message: "Text preview is unavailable or exceeds 64 KiB." };
       return { patch: patch.success };
     });
-  return { files, preview, limited: new Set([...statuses.keys(), ...extra]).size > fileLimit };
+  return { files, preview, limited: statuses.size > fileLimit };
 });

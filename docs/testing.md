@@ -49,7 +49,7 @@ rerun everything after a few small edits. Import-based selection cannot discover
 subprocess entrypoints or file-loaded assets; select those tests explicitly.
 
 The routine suite includes fast contracts, controller behavior, integration
-checks, browser behavior and one real native workspace journey. Aim for roughly
+checks and browser behavior. The actor acceptance journeys run against an explicitly configured Substrate installation. Aim for roughly
 a minute of core feedback and a couple of minutes for routine acceptance.
 
 Slow, overlapping native journeys, fresh installation, development/HMR and
@@ -78,54 +78,9 @@ batch Git's untracked-file hashing. Regression coverage preserves kernel-lock
 release and the exact persisted fingerprint bytes, filters and unusual paths.
 See [API evidence](supported-apis.md).
 
-# Acceptance coverage
+## Task execution acceptance
 
-`work-queries.test.ts` exercises real in-memory/file SQLite pages, Unicode and
-literal search, legacy identifier collation, complete totals/readiness,
-normalized request-byte preservation and malformed dependency refusal. A native
-statement spy verifies constant SQL operation counts for 161 issues and paged
-reads. `work-database.ts` supplies the shared scoped database fixture; existing
-independent-process batch/claim tests continue to use the same graph owner.
-
-Specification Review regressions in `packages/runtime/tests/unit/spec-verification.test.ts` cover required assessment evidence, contradictory verdicts, intentional schema omissions, retained conflict decisions, blocked unsafe retry, approved-scope correction, fresh planning approval and legacy Review recovery. The native provider fixture submits the same full-spec evidence through `abra_review_report`; lightweight Review retains its short-contract report.
-
-`packages/runtime/tests/unit/native-contracts.test.ts` covers native model/error projection, UTC validation with TestClock, JSON omission semantics, phase evidence types, lazy single-flight acquisition with failure retry and injected FileSystem reads. Native guard fixtures assert the Effect cause category as well as rejection text. Existing Effect/process, coordination and native-renderer suites continue to validate callback lifetime, process-tree cancellation, task replacement and cleanup.
-
-Validation uses Vite+ default formatting and linting, TypeScript strict checking, Vitest, disposable Git repositories, CLI adapters and a real OpenCode v2 server. No production repositories or forge endpoints are mutated.
-
-| Requested behavior                                           | Coverage                                                                                                                                                                                                                      |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Three independent projects, preserving existing instructions | Unit onboarding; real v2 onboarding of frontend/api/worker                                                                                                                                                                    |
-| Remote onboarding and fresh pinned bases                     | URL-only managed clone; remote HEAD changes/explicit overrides; failed fetch; force-push/GC recovery; native SHA creation                                                                                                     |
-| Missing setup registration and isolated initialization       | Setup blockers before claim; fetched-base recheck; CLI init/native setup worktree; durable approval and cleanup gates                                                                                                         |
-| Requested goal becomes work and Explore                      | Controller intake validation/retry recovery; SQLite creation/request identity/dependencies; native model-facing creation then Explore                                                                                         |
-| Register/list work and explicit association                  | Unit registry; typed SQLite repository association; native plugin tools                                                                                                                                                       |
-| Dependency chains and ready filtering                        | SQLite three-project chain; controller filtering                                                                                                                                                                              |
-| Atomic claims and duplicate scheduling                       | Competing SQLite claims in independent processes, shared controller locks, scheduler capacity                                                                                                                                 |
-| Issue worktree                                               | Real Git unit fixtures; real native v2 worktree API                                                                                                                                                                           |
-| Explore/Apply share worktree                                 | Controller test and real native session location assertions                                                                                                                                                                   |
-| Apply prerequisites and human approval                       | Incomplete/invalid plans, pending/rejected forms, real native form gate                                                                                                                                                       |
-| Successful strict validation advances                        | Real OpenSpec and native vertical slice                                                                                                                                                                                       |
-| False completion rejected                                    | Unfinished real OpenSpec task and controller task gate tests                                                                                                                                                                  |
-| Failed tests/review                                          | Controller checks/fingerprint/review failures and retry feedback                                                                                                                                                              |
-| Worker diagnostics and model inheritance                     | Native provider 403 surfaced/redacted; Supervisor selection differs from native default; same-session retry; GPT-family native patch planning and source-edit denial; worker diagnostics denied; unavailable-session fallback |
-| Restart recovery                                             | Unit interrupted-session recovery; real restart during pending approval and after completion                                                                                                                                  |
-| Existing PR rediscovered                                     | Fake forge exact-head/branch PR discovery, no duplicate create                                                                                                                                                                |
-| Incomplete/ambiguous delivery retains worktree               | Missing merge approval, changed/unpreserved work and cleanup failure                                                                                                                                                          |
-| Close only after preservation and cleanup                    | Controller merge/cleanup/closure; real remote-branch delivery and native retirement                                                                                                                                           |
-| Dependents become ready after closure                        | SQLite and full controller closure chain                                                                                                                                                                                      |
-| No simultaneous worktree writers                             | Busy-session handoff rejection and worker allowlists                                                                                                                                                                          |
-
-The real-server test uses a test-only native RPC probe to invoke the actual registered model-facing tool executors and a local OpenAI-compatible streaming fixture for native model execution. It exercises file-tool permissions/hooks, persistent session creation and inbox execution, full planning/application/review, real CLI validation/archive, a real local Git push, non-force native worktree retirement and issue closure. It deliberately attempts an Explore source edit; the guard must reject it while permitting planning files. Portable skill registration is checked at the worker location.
-
-The test selects an explicit preserved-branch delivery condition against a disposable bare remote. GitHub merge behavior is tested with fake forge replies; no live GitHub PR or branch protection mutation is part of validation. Real provider/model quality, production forge permissions and a repository's chosen checks still require onboarding verification.
-
-Use the [testing skill](../.agents/skills/testing/SKILL.md) for focused commands
-and [CONTRIBUTING](../CONTRIBUTING.md) for required final acceptance. The routine runner
-has four projects: fast, unit, integration and E2E, plus the explicit extended suite. Real boundary tests declare
-their own deadlines; a per-test deadline does not establish the suite time budget.
-
-Skill frontmatter is validated with the bundled skill-creator validator (using a temporary `uv` environment for its PyYAML dependency); linked local references and documented scripts are checked separately.
+The actor journeys exercise both issue policies using the running product. They cover live untracked edits, pause and resume, controller restart, clean check and Review environments, candidate-bound delivery to the recording forge, and actor retirement. The fixture blocks the host task-checkout path. See the [verification recipe](verification/README.md) for commands and evidence.
 
 ## Continuous integration
 
@@ -192,35 +147,6 @@ See [saved reports](reports.md) for explicit save/export/preview commands and le
 
 Set `ABRACODE_TEST_EVIDENCE_DIR` outside disposable roots to retain portable-report screenshots and measured output bytes. Native workspace/report journeys exercise the installed RPC/HTTP owner, restart and worktree retirement. Source inspection of the native graphical viewer is distinct from an actual paired-GUI click-through.
 
-## PR action lifecycle regressions
-
-`action-lifecycle.test.ts` records run-level POSTs for two failed job findings, preserves reservations through restart/control generation, recovers an approved permission preflight without another form, and proves a pause between preparation and admission sends nothing. Legacy uncertain permission errors remain observation-only and keep their original receipts. `action-clearance.test.ts` exercises explicit finish, completed merge approval and periodic reconciliation before required outbox work exists, checks same-head approval retention and verifies the manual-default path. A completed merge shares one canonical check observation with feedback clearance. `action-recovery.test.ts` covers lost command responses, deadlines, malformed output and interruption across ready/reviewer/reply/rerun actions, crash after admission, and mixed legacy stages through storage. Every potentially submitted case reloads its original identity and reconciles without another send.
-
-The canonical provenance fixtures in `pr-feedback.test.ts` keep same-name required/advisory apps and commit statuses distinct and exclude superseded failures. Supplemental logs may be unavailable without changing authority. Shared feedback/external fixtures live in `packages/runtime/tests/helpers/review-evidence.ts`; browser acceptance covers lazy reads, narrow layout, uncertain/unsubmitted action states and preflight/stale evidence. The custom terminal renderer test is retired with its presentation. Existing external validation and coordination fixtures exercise custody, capacity and stop/restart through the owning service rather than an inline lifecycle branch.
-
-The native `packages/runtime/tests/e2e/pr-feedback.ts` scenario runs through the real server and workers with a local recording forge: recoverable permission preflight, completed approval before required actions, two failed jobs sharing one old-attempt rerun, correction, lost reply response, resolution, merge and server restart. `native-harness.ts` owns the shared process/worker harness. External preflight failure separately verifies reservation release before launch.
-
-All fixtures remain temporary and external mutations are recording fakes; no live GitHub write, user remote, model provider or shared no-mistakes runtime is used. Action versions must preserve IDs/forms/markers/history/budget and refuse unsupported or incomplete evidence without inventing a safe retry.
-
-## Worker policy and context acceptance
-
-`packages/runtime/tests/unit/role-policy.test.ts` covers role authority, native permission scope, additive requirements and forbidden alternatives. `packages/runtime/tests/unit/patch-guards.test.ts` retains symlink/move/control-file checks and direct forbidden/inactive tool calls. `packages/runtime/tests/unit/worker-context.test.ts` covers native-ID skill resolution, unusable content, tool alternatives, immutable capture, pre-session failures, bounded/legacy/malformed diagnostics, read-only inspection with an unresolved question, partial payload publication, stale observations, policy incompatibility and cold-location activation. `packages/runtime/tests/unit/worker-lifecycle.test.ts` changes issue/role sources between uncertain admission attempts and requires the original prompt identity and payload.
-
-The real native test in `packages/runtime/tests/extended/native.test.ts` also runs `packages/runtime/tests/e2e/worker-context.ts`. It uses copied central role definitions and disposable foreign repositories to verify that a central-only explicit agent is absent at a worker location, a required skill blocks before session creation, and a permitted required tool removed by the test plugin prevents its provider request. Its deterministic provider counts requests carrying the missing-tool assignment. Existing patch-only, denied management, full-spec/lightweight/research, spec-verification Review, protected approval/delivery, restart and retired-resource cases remain in the same suite. The fixtures use local bare remotes only.
-
-| Contract                                                | Verification evidence                                                                                                                     |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Authoritative role permissions and preserved boundaries | Role-policy native rules, patch/direct-call guards, central Supervisor profile assertions and foreign `build` selection                   |
-| Additive capability requirements without grants         | Config decoding/example tests, forbidden alternative test and skill resolution without granting additional tool authority                 |
-| Explicit assignment context                             | Captured full-spec context and policy-appropriate lightweight/research lifecycle fixtures; preserved repository configuration             |
-| Retained context and uncertain submission               | Immutable payload/orphan tests, lost-response and lost-submission source-change tests, native restart assertions                          |
-| Required worker-local skills                            | Missing/ambiguous/unusable ID tests, cold activation test, portable-skill native assertion and missing-skill native blocker               |
-| Effective request tools                                 | Patch alternatives, missing-tool request blocker and zero matching provider calls in the native fixture                                   |
-| Bounded diagnostics without authority                   | Read-only export comparison with an open question, large-reference omitted counts, invalid/legacy cases and retired context after restart |
-| Worker-location admission validation                    | Explicit missing agent, model inventory/capability tests, prerequisite failure with retained worktree and admitted-prompt recovery        |
-
-A context record proves supplied AbraCode instructions, not native admission, skill consumption or checkpoint authorization. Registry readiness, queue admission and provider execution are distinct assertions.
-
 ## Agent-browser acceptance
 
 Provision Chrome before running browser E2E (there is no test-time download or silent skip):
@@ -245,30 +171,6 @@ The browser setup integration test runs the actual doctor entrypoint in a dispos
 `configuration.test.ts` and `declarations.test.ts` cover strict decoding, role overrides, schema/example agreement, exact ignore rules, generated settings in two roots, legacy-path refusal, comment preservation, cooperating concurrent writes, independent edit conflicts, unwritable/interrupted writes, pending failures and omission semantics. Release CI additionally runs `pnpm config:schema` and offline `pnpm licenses:check`; changed or unreviewed evidence is a release failure.
 
 Delivery-outcome regressions cover receipt-only merge approval, actual execution-lock contention versus helper/body failures, independent stage projection, safe bounded path samples, cleanup backoff and attention deduplication, and cleanup-only continuation after restart. The native forge fixture delays a local-only merge to exercise an overlapping approval request, retains ignored fixture residue through service restart, compares status/detail outcomes, then answers its native generated-directory form and verifies automatic retirement and closure without another finish call. A new unknown file after restart survives the directory-only answer; explicit preservation and fresh absence permit closure. Its existing local bare-remote guard remains mandatory; no user remote is a test target.
-
-## Engineering procedures and verification recipes
-
-Use the [executable recipe and feature map](verification/README.md) for isolated journeys and evidence that survives teardown. `engineering-skills.test.ts` tests portable registration, local preservation, exact IDs and role/default/configured selection. `engineering-recovery.test.ts` exercises NativeRuntime preflight against a serialized pre-suite context with only old inventory, lost admitted responses, original provenance, current policy incompatibility and fresh admission defaults. Existing immutable-context/request-tool and lost-response lifecycle regressions remain applicable.
-
-`packages/runtime/tests/e2e/engineering.ts` supplies deterministic native tool calls within the existing real-server fixture: applicable skill loading by every coding role, post-loading management/delegation and edit/shell denials, a symptom-specific failing consumer invocation followed by the original green recheck, and Review reading unstaged/untracked proof under controller receipts. A separate full-spec unavailable-evidence report uses existing `not_verified` and scope decisions. The lightweight fixture retains correction budgets. The foreign repository has no upstream package or AbraCode recipe, preserves local skills/control files and uses existing documented checks. No automatic recipe/glossary/host setup is performed.
-
-Set `ABRACODE_TEST_JOURNEY=engineering` to execute the complete engineering recipe through the missing-evidence decision; the default native run retains all PR-feedback and post-merge assertions. Set `ABRACODE_TEST_EVIDENCE_DIR` outside the disposable installation root to retain `native-engineering.json`; bounded tool text, actual outcomes and matching receipts survive teardown. The fixture waits for its own server to exit before deleting its root and records success only after cleanup, with `cleanup_complete: true`. Screenshots remain scratch and are not claimed as durable attachments. These are scripted integration assertions, not an evaluation of autonomous model quality or proof of live remote behavior.
-
-The engineering integration also exercises the foreign repository's existing README check through a native Apply read before running the source consumer proof. Verification setup stays fixture-owned. Native teardown waits for the owned server to exit and retains evidence only after cleanup completes.
-
-Finishing baseline regressions retain the required pre-submission controller guard: forge-adapter tests reject a missing guard and assert the explicit test guard runs before any merge request. The delivery-wait fixture resumes through the controller API; setup residue blocks merge before collecting the retained answered approval. Native post-merge cleanup residue is introduced only after the guarded merge has been submitted, so it tests late cleanup without bypassing pre-merge disposition.
-
-Research-report concurrency regressions in `policies.test.ts` rotate the reconciliation operation while report input is inspected, then require the report receipt and newer operation identity to survive. The paired pause case rejects the superseded assignment without publishing an intent or receipt. Report intent and receipt updates use the current record under the commit lock rather than saving an old operation snapshot; native acceptance reruns the original report path.
-
-The cleanup concurrency regression in `finishing-decisions.test.ts` first reproduced a retained `cleaning` phase after a fresh absence scan when an independent observation advanced the record revision. Atomic residue resolution now preserves that observation and closes the preserved work. Preflight observations and resolution update current records under the commit lock; only inspected residue keys are superseded, and newer or unrelated decisions remain blocking.
-
-## Reliable finishing acceptance
-
-The full native PR journey in `pr-feedback.ts` uses an actual local-ahead commit after publication and a stale merge form. Exact-content adoption starts revision planning, configured checks and independent native Review without Apply, then fast-forwards the same owned PR. A fresh head needs its own merge form. The source asserted after restart is the validated late revision; forge creation and merge counts stay one. Revision OpenSpec metadata is created by the controller before native Explore admission, including recovery of a persisted planning phase.
-
-That journey disables diagnostics and holds an initial Explore response under a short fixture watchdog to observe a real exhausted suspected stall. An explicit retry retains that history, and successful work supersedes it before unexpected generated output enters pre-merge inspection. The exact native directory form is still delivered and does not consume a diagnostic turn. Matching authorization permits normal approval and merge. Post-submission residue survives service restart; the pending form is recreated under its retained identity before reply. A new unknown sibling survives that directory-only answer, receives a new preservation question and closes only after explicit preservation and a fresh absence scan. No shell cleanup or explicit finish is used to dispose of authorized generated output.
-
-Focused `finishing`, `finishing-decisions` and `finishing-recovery` tests cover legacy/malformed evidence, read-only preflight and publication, exact directory identity/regeneration/replacement, file-hash-bound inclusion, preservation/defer/reconsider, undelivered forms, shared read-only output, two durable synchronization admissions and one exact-input extra receipt under concurrent reconciliation. Lost native form, staging, commit, push and retirement responses retain existing identities; notification failure leaves closure intact. `records.test.ts` additionally preserves malformed original evidence and concurrent questions while committing owned finishing receipts. Native form selections are scripted integration proof, not model judgment or live GitHub evidence.
 
 ## Native communication, batch scheduling and report snapshots
 

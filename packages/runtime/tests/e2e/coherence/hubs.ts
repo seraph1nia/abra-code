@@ -108,7 +108,7 @@ test("Activity consolidates legacy routes and preserves disabled lead request/pr
       .getByRole("tablist", { name: "Work details", exact: true })
       .getByRole("tab")
       .allTextContents(),
-    ["Overview", "Plan", "Diff", "Verification", "Activity", "Reports"],
+    ["Overview", "Plan", "Diff", "Preview", "Verification", "Activity", "Reports"],
   );
   const composer = page.locator('[aria-label="Message Abra"]');
   await page.getByRole("button", { name: "Close inspector", exact: true }).click();

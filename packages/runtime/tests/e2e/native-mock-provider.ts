@@ -1,11 +1,7 @@
 import { MemoryFixture } from "./agent-memory.ts";
 import { roadExcerpt, roadQuestion } from "./memos-thoughts.ts";
 import { briefingFixtureAnswer, briefingQuestion } from "./work-briefing.ts";
-import { simplifyCalls } from "./simplify-loop.ts";
-import { planningCalls as planningWorkerCalls } from "./planning-recovery.ts";
-import { acceptanceJourney } from "./acceptance.ts";
 import { leadJourney } from "./leads.ts";
-import { parallelJourney } from "./parallel.ts";
 
 import { browserCalls, browserPage } from "./browser.ts";
 import { engineeringCalls } from "./engineering.ts";
@@ -48,8 +44,6 @@ export async function startMockProvider(
   const providerRequests: Record<string, number> = {};
   const reviewedTrees = new Set<string>();
   const leads = leadJourney();
-  const parallel = parallelJourney();
-  const acceptance = acceptanceJourney();
   const streamProof = { tool: false, text: false };
   const releaseStreamProof: { tool?: () => void; text?: () => void } = {};
   const provider = createServer(async (req, res) => {
@@ -87,7 +81,7 @@ export async function startMockProvider(
       messages.findLast((m: any) => m.role === "user")?.content ??
       "";
     const independent =
-      journey === "proposal-review" &&
+      (journey === "proposal-review" || journey === "sandbox-issue") &&
       typeof user === "string" &&
       user.startsWith("What goal, boundaries and observable success");
     if (independent) {
@@ -96,8 +90,7 @@ export async function startMockProvider(
       const clean =
         users.length === 1 &&
         !JSON.stringify(messages).includes("AUTHOR_CONTEXT_ONLY") &&
-        tools.length === 1 &&
-        tools[0] === "read";
+        tools.length === 0;
       engineeringEvidence.push({
         reader_input: user,
         tools,
@@ -154,8 +147,6 @@ export async function startMockProvider(
       });
     }
     providerRequests[role] = (providerRequests[role] ?? 0) + 1;
-    await acceptance.observe(role, user);
-    await parallel.observe(role, user);
     await leads.observe(role, user);
     if (
       role === "research" &&
@@ -232,7 +223,10 @@ export async function startMockProvider(
       );
       return;
     }
-    if (!["gpt-fixture", "gpt-specialist"].includes(input.model)) {
+    if (
+      !["gpt-fixture", "gpt-specialist"].includes(input.model) &&
+      !(independent && journey === "sandbox-issue" && input.model === "abra-apply")
+    ) {
       res.writeHead(403, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify({
@@ -509,6 +503,7 @@ export async function startMockProvider(
         name: "abra_review_report",
         args: {
           passed:
+            user.includes("Sandbox parser journey") ||
             !user.includes("Approved short scope:") ||
             (user.includes("Correction round") &&
               !user.includes("Exhaust native correction budget")),
@@ -516,7 +511,6 @@ export async function startMockProvider(
             user.includes("Approved short scope:") && !user.includes("Correction round")
               ? "Correct the scoped edge case"
               : "Specification implemented; deterministic check passes.",
-          ...acceptance.review(user),
           scope_status: "in_scope",
           ...(!user.includes("Approved short scope:")
             ? {
@@ -661,8 +655,6 @@ export async function startMockProvider(
       );
     if (role === "research" && user.includes("Use its private PR procedure"))
       calls.unshift({ name: "skill", args: { id: "abra-open-code-review-delegate" } });
-    await simplifyCalls(user, role, calls);
-    planningWorkerCalls(user, role, calls);
     calls.unshift(...browserCalls(user, role, `http://127.0.0.1:${address.port}`, messages));
     calls.unshift(...engineeringCalls(user, role, journey === "engineering"));
     if (
@@ -744,14 +736,20 @@ export async function startMockProvider(
               role: "assistant",
               content: independent
                 ? JSON.stringify({
-                    reading: "The proposal adds a sample response.",
-                    findings: [
-                      {
-                        owner: "human",
-                        question: "Should previews include the sample?",
-                        evidence: "The proposal describes only a sample response.",
-                      },
-                    ],
+                    reading:
+                      journey === "sandbox-issue"
+                        ? "The proposal preserves decimal fractions under the existing five parser cases and leaves source unchanged during planning."
+                        : "The proposal adds a sample response.",
+                    findings:
+                      journey === "sandbox-issue"
+                        ? []
+                        : [
+                            {
+                              owner: "human",
+                              question: "Should previews include the sample?",
+                              evidence: "The proposal describes only a sample response.",
+                            },
+                          ],
                   })
                 : briefing
                   ? briefingFixtureAnswer(user, scopedMessages)
@@ -828,8 +826,6 @@ export async function startMockProvider(
     provider,
     address,
     controls,
-    parallel,
-    acceptance,
     leads,
     memory,
     streamProof,

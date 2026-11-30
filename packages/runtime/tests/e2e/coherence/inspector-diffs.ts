@@ -108,7 +108,7 @@ test("a finding from chat opens its exact file, survives Back and reload, and at
   t.onTestFinished(f.close);
   const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
   const issue = f.source.value.work.work[0].issue_id;
-  const feedback = feedbackFixture(false);
+  const feedback = feedbackFixture();
   const finding = {
     ...feedback.findings[0],
     head: "f".repeat(40),
@@ -258,7 +258,7 @@ test("late inspector responses cannot replace a new selection and live updates i
   assert.equal(f.source.submissions, 0);
 });
 
-test("typed reviews and external validation keep pending evidence distinct and paginate retained results", async (t) => {
+test("typed reviews and checks keep pending evidence distinct and paginate retained results", async (t) => {
   const f = await fixture();
   t.onTestFinished(f.close);
   const head = "a".repeat(40);
@@ -272,44 +272,6 @@ test("typed reviews and external validation keep pending evidence distinct and p
     blocking: true,
     logs: "Native check has not completed",
   }));
-  const limits = Object.fromEntries(
-    ["intent", "rebase", "review", "test", "document", "lint", "push", "pr", "ci"].map((step) => [
-      step,
-      1,
-    ]),
-  );
-  const external = {
-    schema_version: 1,
-    generation: 0,
-    nonce: "current-external",
-    validation_generation: "generation-one",
-    submitted_head: head,
-    intent: "Verify retained patch",
-    intent_digest: "digest",
-    branch: "fixture/work",
-    custody: "external",
-    status: "gated",
-    preflight: {
-      schema_version: 1,
-      version: "1.84.0",
-      bin: "validation-engine",
-      home: "/fixture",
-      fix_limits: limits,
-      config_digest: "config-digest",
-    },
-    created_at: 1,
-    observed_at: 2,
-    next_check_at: 3,
-    responses: [],
-    observation: {
-      gate: {
-        step: "test",
-        status: "awaiting_approval",
-        summary: "An existing native approval is needed",
-        findings: [],
-      },
-    },
-  };
   const common = {
     observation: {
       head,
@@ -320,47 +282,25 @@ test("typed reviews and external validation keep pending evidence distinct and p
       complete: false,
     },
     finding_total: 21,
-    external_validation: external,
-    external_history_total: 2,
   };
   f.feedbackPages.set(0, {
     ...common,
     findings: findings.slice(0, 20),
-    external_history: [
-      {
-        ...external,
-        nonce: "past-external-one",
-        status: "aborted",
-        custody: "uncertain",
-        error: "Retained validation was interrupted",
-      },
-    ],
   });
   f.feedbackPages.set(1, {
     ...common,
     findings: findings.slice(20),
-    external_history: [
-      {
-        ...external,
-        nonce: "past-external-two",
-        status: "aborted",
-        custody: "uncertain",
-        error: "Earlier retained validation was interrupted",
-      },
-    ],
   });
   const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(`${f.origin}/?issue=abra-web&tab=Feedback`);
   await page.getByRole("heading", { name: "Reviews & checks", exact: true }).waitFor();
   assert.equal(await page.locator('[data-presentation="finding"]').count(), 20);
   await page.getByText(/Feedback observation incomplete/).waitFor();
-  assert.equal(await page.getByText("No terminal outcome recorded", { exact: true }).count(), 2);
   await page.getByRole("button", { name: "Next evidence", exact: true }).click();
   await page
     .locator('[data-slot="card-description"]')
     .filter({ hasText: /^Pending validation 20$/ })
     .waitFor();
-  await page.getByText("Earlier retained validation was interrupted", { exact: true }).waitFor();
   assert.equal(
     await page.getByRole("button", { name: "Next evidence", exact: true }).isDisabled(),
     true,
@@ -406,7 +346,7 @@ test("policy-specific planning and independent outcomes remain usable when a doc
         observed_at: 1,
         approval: { kind: "plan", state: "recorded" },
         delivery: { kind: "branch", state: "verified" },
-        cleanup: { state: "in_progress", generated_paths: [] },
+        cleanup: { state: "in_progress" },
         closure: "open",
         next_action: "Clean up retained resources",
       },
@@ -489,7 +429,7 @@ test("policy-specific planning and independent outcomes remain usable when a doc
 test("review evidence retains uncertain submissions, preflight recovery and stale observations without forge actions", async (t) => {
   const f = await fixture();
   t.onTestFinished(f.close);
-  f.feedbackPages.set(0, { ...feedbackFixture(false), issue_id: IssueId.make("abra-web") });
+  f.feedbackPages.set(0, { ...feedbackFixture(), issue_id: IssueId.make("abra-web") });
   const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(`${f.origin}/?issue=abra-web&tab=Feedback`);
   await page.getByText(/Stale retained observation/).waitFor();

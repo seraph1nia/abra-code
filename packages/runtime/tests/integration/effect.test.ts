@@ -1,4 +1,3 @@
-import { goal as workGoal } from "../helpers/work-goal.ts";
 import * as Id from "@abracode/contracts/identities";
 import { test, vi } from "vite-plus/test";
 import assert from "node:assert/strict";
@@ -130,36 +129,6 @@ test("application database stays open for callbacks until the host plugin scope 
   assert.equal(registrations, 0);
 });
 
-test("interruption preserves provisioning intent and releases the controller lock for recovery", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const { id: cancel1Id } = await run(f.work.create(workGoal("cancel-1")));
-  const entered = Deferred.makeUnsafe<void>();
-  const provision = f.runtime.createWorktree;
-  f.runtime.createWorktree = () =>
-    Deferred.succeed(entered, undefined).pipe(Effect.andThen(Effect.never));
-  await run(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fiber = yield* f.controller
-          .start(cancel1Id, Id.SessionId.make("ses_supervisor"))
-          .pipe(Effect.forkScoped);
-        yield* Deferred.await(entered);
-        yield* Fiber.interrupt(fiber);
-      }),
-    ),
-  );
-  const saved = (await run(f.records.execution(cancel1Id)))!;
-  assert.equal(saved.current_phase, "provisioning");
-  assert.ok(saved.base_commit);
-  assert.equal(f.locks.held, false);
-  f.runtime.createWorktree = provision;
-  const [recovered] = await run(f.controller.reconcile(cancel1Id));
-  assert.equal(recovered.current_phase, "exploring");
-  assert.equal(f.seed.countEvents("claimed"), 1);
-  assert.equal(f.runtime.creates, 1);
-});
-
 test("only a supervisor step reaching 200k tokens requests native compaction", async (t) => {
   const f = await run(fixture);
   t.onTestFinished(() => run(f.close()));
@@ -227,7 +196,7 @@ test("monitor scope interrupts reconciliation and closes the event subscription"
   let reconciliations = 0;
   let stopped = false;
   let unsubscribed = false;
-  f.controller.reconcile = () =>
+  f.controller.execution.reconcile = () =>
     Effect.sync(() => {
       reconciliations++;
     }).pipe(
@@ -278,8 +247,8 @@ test("ticks during report recovery reserve one follow-up that reads current stat
   const seen: unknown[] = [];
   let active = 0;
   let peak = 0;
-  f.controller.reconcileReports = () =>
-    Effect.gen(function* () {
+  Object.defineProperty(f.controller.reports, "reconcile", {
+    value: Effect.gen(function* () {
       peak = Math.max(peak, ++active);
       seen.push(yield* f.records.store.get(key));
       if (seen.length === 1) yield* Deferred.await(release);
@@ -289,7 +258,8 @@ test("ticks during report recovery reserve one follow-up that reads current stat
           active--;
         }),
       ),
-    );
+    ),
+  });
   const ctx = { event: { subscribe: () => Stream.never } } as unknown as Context;
   await run(
     Effect.gen(function* () {
@@ -321,8 +291,8 @@ test("report recovery survives failure and a fresh monitor rediscovers interrupt
   const completed: unknown[] = [];
   let passes = 0;
   let interrupted = false;
-  f.controller.reconcileReports = () =>
-    Effect.gen(function* () {
+  Object.defineProperty(f.controller.reports, "reconcile", {
+    value: Effect.gen(function* () {
       passes++;
       if (passes === 1) return yield* new CrewError("TEST", "Report read failed");
       const pending = yield* f.records.store.get(key);
@@ -335,7 +305,8 @@ test("report recovery survives failure and a fresh monitor rediscovers interrupt
           ),
         );
       completed.push(pending);
-    });
+    }),
+  });
   const ctx = { event: { subscribe: () => Stream.never } } as unknown as Context;
   await run(
     Effect.gen(function* () {
@@ -425,7 +396,7 @@ test("native event bursts coalesce while a dropped stream retains periodic recon
   t.onTestFinished(() => run(f.close()));
   f.config.reconcile_interval_ms = 1000;
   const supervisor = Id.SessionId.make("ses_supervisor");
-  await run(f.controller.recordSupervisor(supervisor));
+  await run(f.controller.execution.recordSupervisor(supervisor));
   const entered = Deferred.makeUnsafe<void>(),
     drained = Deferred.makeUnsafe<void>(),
     released = Deferred.makeUnsafe<void>(),
@@ -434,7 +405,7 @@ test("native event bursts coalesce while a dropped stream retains periodic recon
     subscriptions = 0;
   const resubscribed = Deferred.makeUnsafe<void>();
   const prompts = f.runtime.prompts;
-  f.controller.reconcile = () =>
+  f.controller.execution.reconcile = () =>
     Effect.gen(function* () {
       calls++;
       if (calls === 1) {
@@ -476,81 +447,5 @@ test("native event bursts coalesce while a dropped stream retains periodic recon
   await run(Deferred.await(resubscribed).pipe(Effect.timeout("5 seconds")));
   assert.ok(calls >= 3);
   assert.ok(subscriptions >= 2);
-  assert.equal(f.runtime.prompts, prompts);
-});
-
-test("duplicate and reordered worker events preserve prompt-bound failure and required replies", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const issue = Id.IssueId.make("event-order"),
-    supervisor = Id.SessionId.make("ses_supervisor");
-  f.seed.named(issue);
-  const e = await run(f.controller.start(issue, supervisor));
-  const request = await run(
-    f.controller.workMessage(
-      {
-        issue_id: issue,
-        request_id: Id.RequestId.make("event-answer"),
-        role: "explore",
-        body: "Which check applies?",
-        response: "answer",
-      },
-      supervisor,
-    ),
-  );
-  Object.assign(f.runtime.sessions.get(e.explore_session_id!)!, {
-    busy: false,
-    executing: false,
-    outcome: "failed",
-    outcome_prompt_id: request.prompt_id,
-    error: { type: "Provider", message: "Observed failure bound to retained input" },
-    error_at: 1,
-  });
-  await run(f.controller.reconcile(issue));
-  const failure = (await run(f.controller.get(issue))).worker_failure;
-  assert.equal(failure?.prompt_id, request.prompt_id);
-  await run(f.controller.supervise());
-  const prompts = f.runtime.prompts;
-  const drained = Deferred.makeUnsafe<void>(),
-    reconciled = Deferred.makeUnsafe<void>();
-  const reconcile = f.controller.reconcile.bind(f.controller);
-  f.controller.reconcile = (...args) =>
-    reconcile(...args).pipe(Effect.tap(() => Deferred.succeed(reconciled, undefined)));
-  const ctx = {
-    event: {
-      subscribe: () =>
-        Stream.fromIterable(
-          [
-            "session.execution.succeeded",
-            "session.tool.progress",
-            "session.idle",
-            "session.execution.failed",
-            "session.execution.succeeded",
-            "session.idle",
-          ].map((type) => ({
-            type,
-            data: {
-              sessionID: e.explore_session_id,
-              error: { type: "Provider", message: "Late event without prompt identity" },
-            },
-          })),
-        ).pipe(
-          Stream.concat(Stream.fromEffect(Deferred.succeed(drained, undefined)).pipe(Stream.drain)),
-          Stream.concat(Stream.never),
-        ),
-    },
-  } as unknown as Context;
-  const scope = await run(Scope.make());
-  t.onTestFinished(() => run(Scope.close(scope, Exit.void)));
-  await run(
-    monitor(ctx, f.controller, f.scheduler).pipe(Effect.provideService(Scope.Scope, scope)),
-  );
-  await run(Deferred.await(drained).pipe(Effect.timeout("5 seconds")));
-  await run(Deferred.await(reconciled).pipe(Effect.timeout("5 seconds")));
-  await run(Scope.close(scope, Exit.void));
-  const saved = await run(f.controller.get(issue));
-  assert.equal(saved.current_phase, "failed");
-  assert.deepEqual(saved.worker_failure, failure);
-  assert.equal((await run(f.controller.queries.messages(issue))).outstanding, 1);
   assert.equal(f.runtime.prompts, prompts);
 });

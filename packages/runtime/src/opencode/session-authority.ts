@@ -7,7 +7,6 @@ import type { Controller } from "../workflow/controller.ts";
 import type { LeadRecord } from "../workflow/leads/contracts.ts";
 import { isActiveWorker } from "../workflow/worker-assignment.ts";
 import type { WorkerContext } from "../workflow/worker-context-contracts.ts";
-import { roleFor } from "./guards.ts";
 import type { SessionIdentity } from "./runtime.ts";
 import type { SessionState } from "./session-observer.ts";
 import { workerToolAllowed } from "./role-policy.ts";
@@ -39,7 +38,7 @@ export const assertActiveLead = (
   } = {},
 ): Effect.Effect<LeadRecord, CrewError> =>
   Effect.gen(function* () {
-    const lead = "lead" in options ? options.lead : yield* controller.lead().principal(sessionID);
+    const lead = "lead" in options ? options.lead : yield* controller.leads.principal(sessionID);
     if (
       (options.central !== undefined && !options.central) ||
       (options.allowed !== undefined && !options.allowed) ||
@@ -113,7 +112,9 @@ export function assertSupervisor(
 
 /** Assert the caller is an active assigned worker session matching optional role/generation/issue constraints. */
 export const assertActiveWorker = (
-  controller: Controller,
+  controller: {
+    readonly queries: import("../workflow/worker-report-ports.ts").WorkerAssignmentReader;
+  },
   sessionID: SessionId,
   options: {
     readonly execution?: Execution;
@@ -132,8 +133,9 @@ export const assertActiveWorker = (
         options.code ?? "WORKER_REQUIRED",
         options.message ?? "Assigned worker session required",
       );
-    const role = options.role ?? roleFor(execution, sessionID);
+    const role = execution.active_role;
     if (
+      !role ||
       !isActiveWorker(execution, sessionID, {
         role: options.role,
         generation: options.generation,
@@ -188,8 +190,8 @@ export const authorizeHybridPrincipal = (
         checkNotWorker: false,
         ...failure,
       });
-      yield* controller.guardAttention(call.sessionID, call.messageID, true);
-      yield* controller.recordSupervisor(call.sessionID);
+      yield* controller.attention.guard(call.sessionID, call.messageID, true);
+      yield* controller.execution.recordSupervisor(call.sessionID);
       return { kind: "supervisor" } as const;
     }
     const { role, profile } = yield* assertVerifiedWorker(
@@ -201,7 +203,9 @@ export const authorizeHybridPrincipal = (
     );
     if (
       native.agent !== call.agent ||
-      native.directory !== assignment.worktree_directory ||
+      !("issue_id" in native) ||
+      native.issue_id !== assignment.issue_id ||
+      native.directory !== "/workspace" ||
       !workerToolAllowed(role, profile, tool)
     )
       return yield* new CrewError(failure.code, failure.message);
@@ -215,7 +219,7 @@ export const authorizePrincipal = (
   context: Tool.Context,
 ) =>
   Effect.gen(function* () {
-    const lead = yield* c.lead().principal(context.sessionID);
+    const lead = yield* c.leads.principal(context.sessionID);
     if (lead || context.agent === "project-lead") {
       yield* assertActiveLead(c, context.sessionID, context.agent, {
         lead,
@@ -237,6 +241,6 @@ export const authorizePrincipal = (
       central,
       agent: context.agent,
     });
-    yield* c.guardAttention(context.sessionID, context.messageID, access.diagnostic);
-    yield* c.recordSupervisor(context.sessionID);
+    yield* c.attention.guard(context.sessionID, context.messageID, access.diagnostic);
+    yield* c.execution.recordSupervisor(context.sessionID);
   });

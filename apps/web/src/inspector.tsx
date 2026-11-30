@@ -48,6 +48,7 @@ import { ActivityPanel } from "./inspector/activity.tsx";
 import { TaskSummary, OutcomeReport } from "./inspector/task-summary.tsx";
 import { SessionsPanel } from "./presentation/sessions.tsx";
 import { Reports } from "./inspector/reports.tsx";
+import { PreviewPanel } from "./inspector/preview.tsx";
 
 const tabIcons = {
   Overview: LayoutGrid,
@@ -56,6 +57,7 @@ const tabIcons = {
   Verification: ShieldCheck,
   Activity,
   Reports: BarChart3,
+  Preview: LayoutGrid,
 } as const;
 
 type Props = {
@@ -408,29 +410,30 @@ function InspectorContent({
           className="tabs w-full overflow-x-auto justify-start"
           aria-label="Work details"
         >
-          {(taskPage ? (["Plan", "Diff", "Reports", "Activity"] as const) : inspectorTabs).map(
-            (name) => {
-              const Icon = tabIcons[name];
-              return (
-                <TabsTrigger
-                  key={name}
-                  value={name}
-                  onClick={() => {
-                    if (
-                      taskPage &&
-                      name === primaryTab &&
-                      (tab === "Verification" ||
-                        (tab === "Activity" && route.activity && route.activity !== "sessions"))
-                    )
-                      setTab(name);
-                  }}
-                >
-                  <Icon aria-hidden="true" />
-                  <span>{taskPage && name === "Activity" ? "Live session" : name}</span>
-                </TabsTrigger>
-              );
-            },
-          )}
+          {(taskPage
+            ? (["Plan", "Diff", "Preview", "Reports", "Activity"] as const)
+            : inspectorTabs
+          ).map((name) => {
+            const Icon = tabIcons[name];
+            return (
+              <TabsTrigger
+                key={name}
+                value={name}
+                onClick={() => {
+                  if (
+                    taskPage &&
+                    name === primaryTab &&
+                    (tab === "Verification" ||
+                      (tab === "Activity" && route.activity && route.activity !== "sessions"))
+                  )
+                    setTab(name);
+                }}
+              >
+                <Icon aria-hidden="true" />
+                <span>{taskPage && name === "Activity" ? "Live session" : name}</span>
+              </TabsTrigger>
+            );
+          })}
         </TabsList>
       </Tabs>
       {showApprovalBar && boundApproval && (
@@ -563,6 +566,8 @@ function InspectorPanel({
       return <PlanPanel work={work} inspect={inspect} />;
     case "Diff":
       return <DiffPanel issue={work.issue_id} />;
+    case "Preview":
+      return <PreviewPanel key={work.issue_id} issue={work.issue_id} />;
     case "Activity":
       return <ActivityPanel key={work.issue_id} work={work} inspect={inspect} />;
     case "Reports":

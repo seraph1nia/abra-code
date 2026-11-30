@@ -10,59 +10,6 @@ import { type Decision } from "../obligation-contracts.ts";
 import { assertDecisionCapacity, makeControllerDecision } from "../decision-ledger.ts";
 import { MAX_OUTBOX_ATTEMPTS, nextAttemptCount, nextCheckAt } from "../messaging/outbox.ts";
 
-/** Fresh absence resolves only the residue questions inspected by the owning operation. */
-export const supersedeResidueDecisions = Effect.fn("FinishingDispositions.supersedeResidue")(
-  function* (records: Records, e: Execution, keys: readonly ObligationKey[]) {
-    const now = yield* Clock.currentTimeMillis;
-    const saved = yield* records.update(e.issue_id, (current) => {
-      if (
-        current.control_generation !== e.control_generation ||
-        current.operation?.id !== e.operation?.id
-      )
-        throw new WorkflowError("STALE_OPERATION", "Residue inspection ownership changed");
-      const resolved = new Set(
-        current.decisions
-          ?.filter(
-            (d) =>
-              d.generation === e.control_generation &&
-              d.status === "open" &&
-              d.finishing_target?.kind === "residue" &&
-              keys.includes(d.key),
-          )
-          .map((d) => d.key),
-      );
-      return {
-        ...current,
-        decisions: current.decisions?.map((d) =>
-          resolved.has(d.key) && d.generation === e.control_generation
-            ? { ...d, status: "superseded" as const, resolved_at: now }
-            : d,
-        ),
-        finishing: current.finishing
-          ? {
-              ...current.finishing,
-              current_question: current.decisions?.some(
-                (d) =>
-                  d.key === current.finishing?.current_question &&
-                  d.generation === e.control_generation &&
-                  d.status === "open" &&
-                  !resolved.has(d.key),
-              )
-                ? current.finishing.current_question
-                : undefined,
-              routing: current.finishing.routing?.map((r) =>
-                r.generation === e.control_generation && resolved.has(r.key)
-                  ? { ...r, status: "superseded" as const, observed_at: now }
-                  : r,
-              ),
-            }
-          : undefined,
-      };
-    });
-    return saved;
-  },
-);
-
 /** Open or refocus a finishing disposition question and enqueue its durable routing state. */
 export const openFinishingDecision = Effect.fn("FinishingDispositions.openFinishing")(function* (
   records: Records,
@@ -70,9 +17,7 @@ export const openFinishingDecision = Effect.fn("FinishingDispositions.openFinish
   target: FinishingTarget,
   question: string,
 ) {
-  const digest = sha256(
-    target.kind === "planning_baseline_adoption" ? canonicalJSON(target) : JSON.stringify(target),
-  ).slice(0, 40);
+  const digest = sha256(canonicalJSON(target)).slice(0, 40);
   const key = ObligationKey.make(`finishing-${digest}`);
   const now = yield* Clock.currentTimeMillis;
   const saved = yield* records.update(e.issue_id, (current) => {
@@ -103,10 +48,7 @@ export const openFinishingDecision = Effect.fn("FinishingDispositions.openFinish
         makeControllerDecision({
           key,
           generation: target.generation,
-          scope:
-            target.kind === "planning_baseline_adoption"
-              ? "Prospective planning baseline adoption"
-              : "Finishing existing work",
+          scope: "Prospective planning baseline adoption",
           question,
           openedAt: now,
           finishingTarget: target,

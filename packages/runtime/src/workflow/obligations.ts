@@ -1,3 +1,5 @@
+import { WorkerReportRefusal } from "../errors.ts";
+import { priorReport, recordReport, type Delivery } from "../sandbox/report-receipts.ts";
 import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
 import type { ApprovalActorCheck, CheckpointEvidence } from "./authorization.ts";
@@ -5,6 +7,7 @@ import type { Git } from "../git/repository.ts";
 import { captureEvidence, captureReference } from "./worker-evidence.ts";
 import {
   CaptureInputSchema,
+  EvidenceReceiptSchema,
   type CaptureInput,
   type RetainedReference,
   type WorkerReference,
@@ -16,7 +19,7 @@ import {
   ObligationKey,
   SessionId,
 } from "@abracode/contracts/identities";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { Form } from "@opencode/schema/form";
 import { CrewError, type Execution } from "../domain.ts";
 import { type Records } from "../storage/store.ts";
@@ -29,21 +32,28 @@ import { canonicalJSON } from "../presentation/identity.ts";
 import {
   type FinishingTarget,
   type FinishingAnswer,
-  validFinishingAnswer,
+  FinishingAnswerSchema,
 } from "./finishing/contracts.ts";
 import {
+  ProgressSchema,
+  DeclaredWaitSchema,
   QuestionInputSchema,
   WaitInputSchema,
   type Decision,
   type DeclaredWait,
 } from "./obligation-contracts.ts";
 import { appendDecision } from "./decision-ledger.ts";
+import { activeWaits } from "@abracode/contracts/workflow/obligation-summary";
 import {
   collectPendingDecisions,
   openFinishingDecision,
   reconsiderFinishingDecision,
-  supersedeResidueDecisions,
 } from "./finishing/decisions.ts";
+
+const progressResult = Schema.Struct({
+  ...ProgressSchema.fields,
+  capture: Schema.optional(EvidenceReceiptSchema),
+});
 
 export class Obligations {
   constructor(
@@ -51,14 +61,11 @@ export class Obligations {
     private runtime: Runtime,
     private work: WorkGraph,
     private coordination: Coordination,
-    private home: AbsolutePath,
+    _home: AbsolutePath,
     private git: Git,
     private assertActor: ApprovalActorCheck,
     private checkpoints: CheckpointEvidence,
   ) {}
-  /** Fresh absence resolves only the residue questions inspected by the owning operation. */
-  supersedeResidue = (e: Execution, keys: readonly ObligationKey[]) =>
-    supersedeResidueDecisions(this.records, e, keys);
   openFinishing = (e: Execution, target: FinishingTarget, question: string) =>
     openFinishingDecision(this.records, e, target, question);
   private assigned = Effect.fn("Obligations.assigned")(
@@ -73,18 +80,19 @@ export class Obligations {
       return e;
     },
   );
-  question = (session: SessionId, input: typeof QuestionInputSchema.Type) =>
+  question = (session: SessionId, input: typeof QuestionInputSchema.Type, delivery?: Delivery) =>
     this.coordination.with(() =>
       Effect.gen({ self: this }, function* () {
         const a = yield* decode(QuestionInputSchema, input, "worker question");
         if (a.key.startsWith("reader-"))
-          return yield* new WorkflowError(
+          return yield* new WorkerReportRefusal(
             "DECISION_KEY",
             "This decision key is reserved for the proposal reviewer",
           );
         let e = yield* this.assigned(session, a.generation);
+        if (delivery) yield* tryDomainValue(priorReport, e, delivery);
         if (a.choices && (a.owner !== "user" || e.active_role !== "explore"))
-          return yield* new WorkflowError(
+          return yield* new WorkerReportRefusal(
             "DECISION_OWNER",
             "Design choices require Explore and a user answer",
           );
@@ -97,9 +105,14 @@ export class Obligations {
             existing.owner !== a.owner ||
             existing.session_id !== session
           )
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "DECISION_REBIND",
               "Decision key already identifies a different question",
+            );
+          if (delivery)
+            yield* this.records.commitOwned(
+              e,
+              yield* tryDomainValue(recordReport, e, delivery, existing),
             );
           return existing;
         }
@@ -119,7 +132,10 @@ export class Obligations {
             "Decision history is full; inspect retained work",
           ),
         };
-        yield* this.records.saveOwned(e, ["decisions"]);
+        yield* this.records.commitOwned(e, {
+          decisions: e.decisions,
+          ...(yield* tryDomainValue(recordReport, e, delivery, decision)),
+        });
         return decision;
       }),
     );
@@ -129,13 +145,17 @@ export class Obligations {
     summary: string,
     capture?: CaptureInput,
     references?: readonly WorkerReference[],
+    delivery?: Delivery,
+    actorBytes?: Buffer,
   ) =>
     Effect.gen({ self: this }, function* () {
       const initial = yield* this.assigned(session, generation);
+      const prior = delivery ? yield* tryDomainValue(priorReport, initial, delivery) : undefined;
+      if (prior) return yield* decode(progressResult, prior.result, "Retained progress result");
       if (!(summary.length > 0 && summary.length <= 8192))
         return yield* new WorkflowError("PROGRESS", "Progress must contain 1–8192 characters");
       const prepared = capture
-        ? yield* captureEvidence(this.records.store, this.home, initial, session, capture)
+        ? yield* captureEvidence(this.records.store, initial, session, capture, actorBytes)
         : undefined;
       const capturedRefs: RetainedReference[] = [];
       if (references?.length) {
@@ -151,7 +171,7 @@ export class Obligations {
           )
             continue;
           if (items.length >= 64)
-            return yield* new WorkflowError("WORKER_EVIDENCE", "Reference history is full");
+            return yield* new WorkerReportRefusal("WORKER_EVIDENCE", "Reference history is full");
           const ref = yield* captureReference(this.git, initial, session, source);
           items.push(ref);
           capturedRefs.push(ref);
@@ -160,6 +180,8 @@ export class Obligations {
       return yield* this.coordination.with(() =>
         Effect.gen({ self: this }, function* () {
           let e = yield* this.assigned(session, generation);
+          const prior = delivery ? yield* tryDomainValue(priorReport, e, delivery) : undefined;
+          if (prior) return yield* decode(progressResult, prior.result, "Retained progress result");
           const receipt = prepared?.receipt;
           let persist: Effect.Effect<void, CrewError> = Effect.void;
           if (prepared && receipt) {
@@ -172,13 +194,13 @@ export class Obligations {
                 previous.generation !== e.control_generation ||
                 canonicalJSON(prior) !== canonicalJSON(incoming)
               )
-                return yield* new WorkflowError(
+                return yield* new WorkerReportRefusal(
                   "WORKER_EVIDENCE",
                   "Evidence request has different inputs or ownership",
                 );
             } else {
               if ((e.worker_evidence?.length ?? 0) >= 64)
-                return yield* new WorkflowError(
+                return yield* new WorkerReportRefusal(
                   "WORKER_EVIDENCE",
                   "The task already has 64 retained evidence items",
                 );
@@ -199,7 +221,10 @@ export class Obligations {
               )
                 continue;
               if (items.length >= 64)
-                return yield* new WorkflowError("WORKER_EVIDENCE", "Reference history is full");
+                return yield* new WorkerReportRefusal(
+                  "WORKER_EVIDENCE",
+                  "Reference history is full",
+                );
               items.push(ref);
             }
             e = { ...e, worker_references: items };
@@ -214,25 +239,24 @@ export class Obligations {
           };
           e = { ...e, progress };
           yield* persist;
-          e = yield* this.records.saveOwned(e, [
-            "progress",
-            ...(capture ? ["worker_evidence" as const] : []),
-            ...(references?.length ? ["worker_references" as const] : []),
-          ]);
-          return {
-            ...progress,
-            ...(capture && {
-              capture: e.worker_evidence?.find((item) => item.request_id === capture.request_id),
-            }),
-          };
+          const result = { ...progress, ...(receipt && { capture: receipt }) };
+          yield* this.records.commitOwned(e, {
+            progress,
+            ...(capture && { worker_evidence: e.worker_evidence }),
+            ...(references?.length && { worker_references: e.worker_references }),
+            ...(yield* tryDomainValue(recordReport, e, delivery, result)),
+          });
+          return result;
         }),
       );
     });
-  wait = (session: SessionId, input: typeof WaitInputSchema.Type) =>
+  wait = (session: SessionId, input: typeof WaitInputSchema.Type, delivery?: Delivery) =>
     this.coordination.with(() =>
       Effect.gen({ self: this }, function* () {
         const a = yield* decode(WaitInputSchema, input, "worker wait");
         let e = yield* this.assigned(session, a.generation);
+        const prior = delivery ? yield* tryDomainValue(priorReport, e, delivery) : undefined;
+        if (prior) return yield* decode(DeclaredWaitSchema, prior.result, "Retained wait result");
         const previous = e.waits?.find((w) => w.key === a.key && w.generation === a.generation);
         if (previous) {
           if (
@@ -242,18 +266,34 @@ export class Obligations {
             previous.owner !== a.owner ||
             previous.expires_in_ms !== a.expires_in_ms
           )
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "WAIT_REBIND",
               "Wait key already identifies another condition",
+            );
+          if (delivery)
+            yield* this.records.commitOwned(
+              e,
+              yield* tryDomainValue(recordReport, e, delivery, previous),
             );
           return previous;
         }
         if (!((e.waits?.length ?? 0) < 256))
-          return yield* new WorkflowError("WAIT_LIMIT", "Wait history is full");
+          return yield* new WorkerReportRefusal("WAIT_LIMIT", "Wait history is full");
         if (a.kind === "dependency") {
           if (a.reference === e.issue_id)
-            return yield* new WorkflowError("WAIT_REFERENCE", "Cannot wait on self");
-          yield* this.work.show(a.reference);
+            return yield* new WorkerReportRefusal("WAIT_REFERENCE", "Cannot wait on self");
+          yield* this.work
+            .show(a.reference)
+            .pipe(
+              Effect.mapError((error) =>
+                error.code === "ISSUE_MISSING"
+                  ? new WorkerReportRefusal(
+                      "WAIT_REFERENCE",
+                      "A dependency wait requires an existing issue ID. Use a user wait with an open decision key for a question.",
+                    )
+                  : error,
+              ),
+            );
         }
         if (a.kind === "user") {
           if (
@@ -261,14 +301,17 @@ export class Obligations {
               (d) => d.key === a.reference && d.generation === a.generation && d.status === "open",
             )
           )
-            return yield* new WorkflowError("WAIT_REFERENCE", "Open matching decision required");
+            return yield* new WorkerReportRefusal(
+              "WAIT_REFERENCE",
+              "Open matching decision required",
+            );
         }
         if (a.kind === "command") {
           if (
             e.command_wait?.operation_id !== a.reference ||
             !(e.command_wait.deadline_at > (yield* Clock.currentTimeMillis))
           )
-            return yield* new WorkflowError(
+            return yield* new WorkerReportRefusal(
               "WAIT_REFERENCE",
               "Live controller-owned command required",
             );
@@ -284,7 +327,10 @@ export class Obligations {
           status: "waiting",
         };
         e = { ...e, waits: [...(e.waits ?? []), wait] };
-        yield* this.records.saveOwned(e, ["waits"]);
+        yield* this.records.commitOwned(e, {
+          waits: e.waits,
+          ...(yield* tryDomainValue(recordReport, e, delivery, wait)),
+        });
         return wait;
       }),
     );
@@ -395,10 +441,11 @@ export class Obligations {
           if (result.status === "pending") return yield* pending();
           action = result.status === "answered" ? "answer" : "cancel";
           finishingAnswer = result.status === "answered" ? result.answer : undefined;
-          if (finishingAnswer && !validFinishingAnswer(retained.finishing_target, finishingAnswer))
-            return yield* new WorkflowError(
-              "DECISION_ANSWER",
-              "Native disposition does not match its target",
+          if (finishingAnswer)
+            finishingAnswer = yield* decode(
+              FinishingAnswerSchema,
+              finishingAnswer,
+              "Planning baseline decision",
             );
           answer = finishingAnswer ? JSON.stringify(finishingAnswer) : undefined;
         } else {
@@ -480,15 +527,9 @@ export class Obligations {
                 ),
               },
             };
-            e = { ...e, cleanup_blocker: undefined };
           }
           e = { ...e, decisions: e.decisions!.map((d) => (d === current ? next : d)) };
-          yield* this.records.saveOwned(e, [
-            "resume_after_decision",
-            "finishing",
-            "cleanup_blocker",
-            "decisions",
-          ]);
+          yield* this.records.saveOwned(e, ["resume_after_decision", "finishing", "decisions"]);
           return next;
         }),
       );
@@ -567,14 +608,13 @@ export class Obligations {
       if (changed) e = { ...e, decisions: decisions };
       const waits = [];
       for (const wait of e.waits ?? []) {
-        if (wait.status !== "waiting") {
+        if (wait.generation !== e.control_generation || wait.status !== "waiting") {
           waits.push(wait);
           continue;
         }
         let status: DeclaredWait["status"] = wait.status;
         let evidence: string | undefined;
-        if (wait.generation !== e.control_generation) status = "superseded";
-        else if (now >= wait.next_check_at) {
+        if (now >= wait.next_check_at) {
           if (wait.kind === "dependency") {
             if (!closed.has(wait.reference)) {
               waits.push(wait);
@@ -619,7 +659,7 @@ export class Obligations {
       return {
         execution: e,
         blocked:
-          waits.some((w) => ["waiting", "expired", "invalid"].includes(w.status)) ||
+          activeWaits(waits, e.control_generation).length > 0 ||
           e.decisions?.some((d) => d.generation === e.control_generation && d.status === "open") ===
             true,
       };

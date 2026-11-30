@@ -29,7 +29,7 @@ import {
   InboxTarget,
   InboxDetail,
 } from "@abracode/contracts/visibility/github-inbox";
-import { ContentHash } from "@abracode/contracts/identities";
+import { ContentHash, SessionId } from "@abracode/contracts/identities";
 import { EvidenceDataSchema, EvidenceQuerySchema } from "@abracode/contracts/web/worker-evidence";
 import { VerificationViewSchema } from "@abracode/contracts/web/verification";
 import {
@@ -116,16 +116,6 @@ const work = Schema.Struct({
       unsubmitted_count: Schema.optional(Count),
       reruns: Count,
       error: Schema.optional(Schema.String),
-    }),
-  ),
-  external_summary: Schema.optional(
-    Schema.Struct({
-      custody: Schema.String,
-      status: Schema.String,
-      run: Schema.optional(Schema.String),
-      gate: Schema.optional(Schema.String),
-      runs: Count,
-      observed_at: Count,
     }),
   ),
   operation: Schema.optional(OperationIntentSchema),
@@ -250,6 +240,7 @@ export const visibility = Rpc.define({
       Schema.Struct({
         issue_id: IssueId,
         scope: DiffScopeSchema,
+        session_id: Schema.optional(SessionId),
         file: Schema.optional(RelativePath),
       }),
       diff,

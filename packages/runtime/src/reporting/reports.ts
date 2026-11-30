@@ -1,6 +1,6 @@
-import { captureText } from "@abracode/report-export/renderer-cache";
-import { randomUUID } from "node:crypto";
-import { join, resolve } from "node:path";
+import { WorkerReportRefusal } from "../errors.ts";
+import { isDeepStrictEqual } from "node:util";
+import { join } from "node:path";
 import { Effect } from "effect";
 import {
   AbsolutePath,
@@ -13,7 +13,6 @@ import {
 } from "@abracode/contracts/identities";
 import { CrewError, type Execution } from "../domain.ts";
 import { decode } from "../decode.ts";
-import { open, pathExists, realpath, rename, rm } from "../filesystem.ts";
 import { type Git } from "../git/repository.ts";
 import { type Runtime } from "../opencode/runtime.ts";
 import { type Locks } from "../storage/lock.ts";
@@ -21,7 +20,7 @@ import { type Records } from "../storage/store.ts";
 import { type WorkGraph } from "../work/graph.ts";
 import { isActiveWorker } from "../workflow/worker-assignment.ts";
 import { verifyDiagrams } from "./diagrams.ts";
-import { reportDirectory, reportHash } from "./report-build.ts";
+import { reportHash } from "./report-build.ts";
 import {
   ReportEvidenceSchema,
   ReportInputSchema,
@@ -32,6 +31,7 @@ import { ReactDocumentRenderer } from "./report-export.ts";
 import { ReportExports } from "./report-exports.ts";
 import { SurfacePublications } from "../web/surface-publications.ts";
 import { VisualReports } from "./visual-reports.ts";
+import { ReportFile } from "./report-files.ts";
 
 const digest = reportHash;
 
@@ -42,10 +42,14 @@ export class Reports {
   constructor(
     private home: AbsolutePath,
     private records: Records,
-    private git: Git,
+    git: Git,
     private locks: Locks,
     work: WorkGraph,
     notify: Runtime["notify"],
+    private sandbox?: Pick<
+      import("../workflow/coding-execution.ts").CodingExecution,
+      "assertClean"
+    >,
   ) {
     this.exports = new ReportExports(home, locks, new ReactDocumentRenderer(home, git.runner));
     this.surfaces = new SurfacePublications(records.store, locks);
@@ -62,15 +66,16 @@ export class Reports {
   private path(e: Execution, id: ReportId) {
     return AbsolutePath.make(join(this.home, ".abracode/reports", e.issue_id, `${id}.md`));
   }
+  private file(e: Execution, id: ReportId) {
+    return new ReportFile(this.home, [".abracode", "reports", e.issue_id], `${id}.md`, 65536);
+  }
   private unchanged = Effect.fn("Reports.unchanged")({ self: this }, function* (e: Execution) {
-    if (
-      (yield* this.git.head(e.worktree_directory!)) !== e.base_commit ||
-      (yield* this.git.dirty(e.worktree_directory!))
-    )
+    if (!this.sandbox)
       return yield* new CrewError(
-        "RESEARCH_CHANGED",
-        "Research worktree must remain unchanged at its retained base",
+        "SANDBOX_UNAVAILABLE",
+        "Reconnect the assigned research actor before submitting its report",
       );
+    yield* this.sandbox.assertClean(e);
   });
   submit = Effect.fn("Reports.submit")(
     { self: this },
@@ -85,6 +90,25 @@ export class Reports {
           Effect.gen({ self: this }, function* () {
             const e = (yield* this.records.execution(assigned.issue_id))!;
             if (
+              e.report_receipt?.report_id === a.report_id &&
+              e.report_receipt.session_id === session &&
+              e.control_generation === a.generation
+            ) {
+              const evidence = yield* decode(ReportEvidenceSchema, a, "Research replay input");
+              if (digest(researchMarkdown(e, a.report_id, evidence)) !== e.report_receipt.hash)
+                return yield* new WorkerReportRefusal(
+                  "REPORT_IMMUTABLE",
+                  "Published report is immutable",
+                );
+              yield* this.readReceipt(e, e.report_receipt);
+              if (!a.render) return e.report_receipt;
+              const visual = e.visual_reports?.find(
+                (b) => b.request.request_id === a.render!.request_id,
+              );
+              if (visual && isDeepStrictEqual(visual.request, a.render))
+                return { ...e.report_receipt, visual };
+            }
+            if (
               e.workflow_policy !== "research-only" ||
               !isActiveWorker(e, session, { role: "research", generation: a.generation }) ||
               !e.scope
@@ -98,14 +122,14 @@ export class Reports {
               a.acceptance.length !== e.scope.contract.acceptance.length ||
               !a.acceptance.every((r, i) => r.criterion === e.scope!.contract.acceptance[i])
             )
-              return yield* new CrewError(
+              return yield* new WorkerReportRefusal(
                 "REPORT_ACCEPTANCE",
                 "Report must address every scoped acceptance criterion in order",
               );
             for (const finding of a.findings)
               for (const reference of finding.evidence) {
                 if (reference.path && reference.base !== e.base_commit)
-                  return yield* new CrewError(
+                  return yield* new WorkerReportRefusal(
                     "REPORT_BASE",
                     "File evidence must use the retained research base",
                   );
@@ -121,7 +145,7 @@ export class Reports {
             const content = researchMarkdown(e, a.report_id, evidence);
             const bytes = Buffer.byteLength(content);
             if (!(bytes <= 65536))
-              return yield* new CrewError("REPORT_LIMIT", "Report exceeds 64 KiB");
+              return yield* new WorkerReportRefusal("REPORT_LIMIT", "Report exceeds 64 KiB");
             const receipt: typeof ReportReceiptSchema.Type = {
               schema_version: 1,
               issue_id: e.issue_id,
@@ -137,6 +161,7 @@ export class Reports {
             const current = yield* this.records.update(e.issue_id, (current) => {
               if (
                 current.execution_id !== e.execution_id ||
+                current.prompt_id !== e.prompt_id ||
                 current.base_commit !== receipt.base_commit ||
                 current.scope?.fingerprint !== receipt.scope_fingerprint ||
                 !isActiveWorker(current, session, { role: "research", generation: a.generation })
@@ -158,7 +183,7 @@ export class Reports {
                 report_acceptance_met: a.acceptance.every((r) => r.met),
               };
             });
-            const { receipt: published } = yield* this.publish(current);
+            const { receipt: published } = yield* this.publish(current, true);
             if (!a.render) return published;
             const visual = yield* this.visual.attach(
               session,
@@ -171,63 +196,50 @@ export class Reports {
       );
     },
   );
-  private publish = Effect.fn("Reports.publish")({ self: this }, function* (e: Execution) {
-    const intent = e.report_intent;
-    if (!intent)
-      return yield* new CrewError(
-        "REPORT_REQUIRED",
-        "No retained research report publication intent",
-      );
-    const { receipt, content } = intent;
-    if (
-      receipt.path !== this.path(e, receipt.report_id) ||
-      digest(content) !== receipt.hash ||
-      Buffer.byteLength(content) !== receipt.bytes
-    )
-      return yield* new CrewError("REPORT_IDENTITY", "Report publication identity changed");
-    const dir = yield* reportDirectory(this.home, [".abracode", "reports", e.issue_id]);
-    if (!(yield* pathExists(receipt.path))) {
-      const temporary = join(dir, `.${receipt.report_id}-${randomUUID()}.tmp`);
-      yield* Effect.acquireUseRelease(
-        open(temporary, "wx"),
-        (file) =>
-          Effect.tryPromise({
-            try: async () => {
-              await file.chmod(0o600);
-              await file.writeFile(content, "utf8");
-              await file.sync();
-            },
-            catch: CrewError.from,
-          }).pipe(Effect.uninterruptible),
-        (file) =>
-          Effect.tryPromise({ try: () => file.close(), catch: CrewError.from }).pipe(
-            Effect.catch((error) => Effect.logWarning("Resource cleanup failed", error)),
-          ),
-      );
-      yield* rename(temporary, receipt.path).pipe(
-        Effect.onError(() =>
-          rm(temporary, { force: true }).pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("Temporary report file preserved", error.code),
-            ),
-          ),
-        ),
-      );
-    }
-    yield* this.readReceipt(e, receipt);
-    const current = yield* this.records.update(e.issue_id, (current) => {
+  private publish = Effect.fn("Reports.publish")(
+    { self: this },
+    function* (e: Execution, fromWorker = false) {
+      const intent = e.report_intent;
+      if (!intent)
+        return yield* new CrewError(
+          "REPORT_REQUIRED",
+          "No retained research report publication intent",
+        );
+      const { receipt, content } = intent;
       if (
-        current.execution_id !== e.execution_id ||
-        current.control_generation !== e.control_generation ||
-        current.research_session_id !== receipt.session_id ||
-        current.scope?.fingerprint !== receipt.scope_fingerprint ||
-        current.report_intent?.receipt.hash !== receipt.hash
+        receipt.path !== this.path(e, receipt.report_id) ||
+        digest(content) !== receipt.hash ||
+        Buffer.byteLength(content) !== receipt.bytes
       )
-        throw new CrewError("REPORT_STALE", "Report publication was superseded");
-      return { ...current, report_receipt: receipt };
-    });
-    return { execution: current, receipt };
-  });
+        return yield* new CrewError("REPORT_IDENTITY", "Report publication identity changed");
+      const { result: current } = yield* this.file(e, receipt.report_id).publish(
+        { text: content, identity: receipt, expectedPath: receipt.path },
+        this.records.update(e.issue_id, (current) => {
+          if (
+            current.execution_id !== e.execution_id ||
+            current.control_generation !== e.control_generation ||
+            current.research_session_id !== receipt.session_id ||
+            current.prompt_id !== e.prompt_id ||
+            current.stop_status ||
+            current.current_phase !== "researching" ||
+            (fromWorker &&
+              !isActiveWorker(current, receipt.session_id, {
+                role: "research",
+                generation: e.control_generation,
+              })) ||
+            current.base_commit !== receipt.base_commit ||
+            current.scope?.fingerprint !== receipt.scope_fingerprint ||
+            current.report_intent?.receipt.hash !== receipt.hash
+          )
+            throw new CrewError("REPORT_STALE", "Report publication was superseded");
+          return { ...current, report_receipt: receipt };
+        }),
+      );
+
+      if (!current) return yield* new CrewError("REPORT_STALE", "Report receipt commit missing");
+      return { execution: current, receipt };
+    },
+  );
 
   generate = (...args: Parameters<VisualReports["generate"]>) => this.visual.generate(...args);
   saveSurface = (...args: Parameters<VisualReports["saveSurface"]>) =>
@@ -242,7 +254,6 @@ export class Reports {
       .readDocument(issue, request, hash)
       .pipe(Effect.andThen(this.exports.read(hash, exporter)));
   readonly reconcile = Effect.suspend(() => this.visual.recover());
-  recover = () => this.visual.recover();
   readDocument = (...args: Parameters<VisualReports["readDocument"]>) =>
     this.visual.readDocument(...args);
   private readReceipt = Effect.fn("Reports.readReceipt")(
@@ -260,25 +271,7 @@ export class Reports {
           "REPORT_IDENTITY",
           "Report receipt does not match the execution",
         );
-      if (
-        (yield* realpath(receipt.path)) !==
-        resolve(
-          yield* realpath(this.home),
-          ".abracode/reports",
-          e.issue_id,
-          `${receipt.report_id}.md`,
-        )
-      )
-        return yield* new CrewError("REPORT_PATH", "Report storage traverses a symbolic link");
-      const content = yield* Effect.tryPromise({
-        try: () => captureText(receipt.path, 65536),
-        catch: CrewError.from,
-      });
-      if (digest(content) !== receipt.hash || Buffer.byteLength(content) !== receipt.bytes)
-        return yield* new CrewError(
-          "REPORT_TAMPERED",
-          "Report content no longer matches its retained hash",
-        );
+      const { text: content } = yield* this.file(e, receipt.report_id).read(receipt);
       return content;
     },
   );

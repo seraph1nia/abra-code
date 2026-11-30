@@ -3,7 +3,7 @@ import { test } from "vite-plus/test";
 import { Schema } from "effect";
 import { SessionMessage } from "@opencode/schema/session-message";
 import { MessageSchema } from "@ag-ui/core/schemas";
-import { projectMessage } from "../../src/web/backend.ts";
+import { projectMessage } from "../../src/opencode/worker-history.ts";
 import { nativeAguiMessages, transcriptFromAgent } from "@abracode/contracts/web/transcript";
 import { TranscriptMessageSchema } from "@abracode/contracts/web/workspace-wire";
 

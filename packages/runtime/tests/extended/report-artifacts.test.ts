@@ -27,8 +27,8 @@ test(
     const hostile =
       '</ScRiPt><script>globalThis.reportExecuted=true</script><img src="https://example.invalid/asset">';
     f.seed.db.prepare("UPDATE issues SET title = ? WHERE id = ?").run(hostile, issue);
-    await run(f.controller.recordSupervisor(parent));
-    await run(f.controller.start(issue, parent));
+    await run(f.controller.execution.recordSupervisor(parent));
+    await run(f.controller.execution.start(issue, parent));
     const reports = new Reports(f.config.home, f.records, f.git, f.locks, f.work, (...args) =>
       f.runtime.notify(...args),
     );

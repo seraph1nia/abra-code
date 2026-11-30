@@ -123,7 +123,7 @@ test("mounted review age changes at its deadline without another resource poll",
   t.onTestFinished(f.close);
   const page = await f.browser.newPage();
   const now = Date.now();
-  const evidence = feedbackFixture(false);
+  const evidence = feedbackFixture();
   f.feedbackPages.set(0, {
     ...evidence,
     observation: { ...evidence.observation!, next_check_at: now + 60_000 },

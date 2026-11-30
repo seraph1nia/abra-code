@@ -9,7 +9,6 @@ import {
   WebSubmissionId,
 } from "@abracode/contracts/identities";
 import { Count, NonEmpty, RoleSchema } from "@abracode/contracts/primitives";
-import { ValidationInput } from "@abracode/contracts/validation/contracts";
 import { BriefingQuery, WorkBriefing } from "@abracode/contracts/visibility/briefing";
 import { MessageInputSchema } from "@abracode/contracts/workflow/message-contracts";
 import { CrewError } from "../../domain.ts";
@@ -55,7 +54,7 @@ export function workTools(c: Controller): DefinedTool[] {
         "Send a retained correlated request to an existing current worker. Queue or steer without changing scope, permissions or approvals. Reuse request_id after response loss.",
       input: MessageInputSchema,
       output: toolOutputs.work_message,
-      run: (a, s) => c.workMessage(a, s),
+      run: (a, s) => c.execution.workMessage(a, s),
     }),
     define({
       name: "work_messages",
@@ -71,14 +70,6 @@ export function workTools(c: Controller): DefinedTool[] {
       }),
       output: toolOutputs.work_messages,
       run: (a) => c.queries.messages(a.issue_id, a.offset, a.limit),
-    }),
-    define({
-      name: "work_validation",
-      output: toolOutputs.work_validation,
-      description:
-        "Inspect selected no-mistakes preflight or explicitly approve setup, a bound gate response, abort, or guarded custody adoption. Never selects blanket yes or native fallback.",
-      input: ValidationInput,
-      run: (a, s) => c.validation(a, s),
     }),
     define({
       name: "work_report",
@@ -102,7 +93,7 @@ export function workTools(c: Controller): DefinedTool[] {
               { session_id: s, message_id: call.messageID, tool_call_id: call.id },
             )
           : a.action === "artifacts"
-            ? c.get(a.issue_id).pipe(Effect.map((e) => e.visual_reports ?? []))
+            ? c.queries.get(a.issue_id).pipe(Effect.map((e) => e.visual_reports ?? []))
             : c.queries.report(a.issue_id),
     }),
     define({
@@ -111,7 +102,7 @@ export function workTools(c: Controller): DefinedTool[] {
       description:
         "Explicitly revise a research/lightweight contract before delivery; invalidates approval/check/review and requires the configured new scope approval.",
       input: Schema.Struct({ issue_id: IssueId, scope: ScopeSchema }),
-      run: (a) => c.reviseScope(a.issue_id, a.scope),
+      run: (a) => c.execution.reviseScope(a.issue_id, a.scope),
     }),
     define({
       name: "work_attention",
@@ -127,7 +118,7 @@ export function workTools(c: Controller): DefinedTool[] {
         reason: NonEmpty.check(Schema.isMaxLength(8192)),
       }),
       run: (a) =>
-        c.attentionDisposition(a.issue_id, a.incident_id, a.generation, a.action, a.reason),
+        c.attention.disposition(a.issue_id, a.incident_id, a.generation, a.action, a.reason),
     }),
     define({
       name: "work_wait_disposition",
@@ -141,7 +132,7 @@ export function workTools(c: Controller): DefinedTool[] {
         generation: Count,
         evidence: NonEmpty.check(Schema.isMaxLength(8192)),
       }),
-      run: (a) => c.waitDisposition(a.issue_id, a.key, a.generation, a.evidence),
+      run: (a) => c.obligations.supersedeWait(a.issue_id, a.key, a.generation, a.evidence),
     }),
     define({
       name: "work_decision",
@@ -156,7 +147,7 @@ export function workTools(c: Controller): DefinedTool[] {
         action: Schema.Literals(["answer", "collect", "cancel", "supersede", "reconsider"]),
         answer: Schema.optional(NonEmpty.check(Schema.isMaxLength(8192))),
       }),
-      run: (a, s) => c.decision(a.issue_id, a.key, a.generation, s, a.action, a.answer),
+      run: (a, s) => c.obligations.resolve(a.issue_id, a.key, a.generation, s, a.action, a.answer),
     }),
     define({
       name: "work_create",
@@ -165,7 +156,7 @@ export function workTools(c: Controller): DefinedTool[] {
       description:
         "Turn a requested goal into a central issue for a registered repository, with optional priority and dependencies. Return the issue and readiness; use work_start to begin Explore when requested. Reuse request_id on retries; use a new key for intentionally separate requests.",
       input: WorkInputSchema,
-      run: (a, s) => c.createWork(a, s),
+      run: (a, s) => c.admission.createWork(a, s),
     }),
     define({
       name: "work_create_batch",
@@ -173,7 +164,7 @@ export function workTools(c: Controller): DefinedTool[] {
       description:
         "Atomically record 1–32 keyed tasks with local/existing dependencies. Reuse request_id and identical keyed definitions after response loss. This creates no execution or approval authority.",
       input: BatchInputSchema,
-      run: (a, s) => c.createWorkBatch(a, s),
+      run: (a, s) => c.admission.createWorkBatch(a, s),
     }),
     define({
       name: "work_list",
@@ -190,15 +181,15 @@ export function workTools(c: Controller): DefinedTool[] {
       output: toolOutputs.work_ready,
       description: "Return ready work and dependency, policy, registration and capacity blockers.",
       input: Schema.Struct({}),
-      run: () => c.ready(),
+      run: () => c.queries.ready(),
     }),
     define({
       name: "work_start",
       output: toolOutputs.work_start,
       description:
-        "Atomically claim ready work and start/recover its native worktree and Explore session.",
+        "Atomically claim ready work and start/recover its Substrate workspace and role session.",
       input: issueInput,
-      run: (a, s) => c.start(a.issue_id, s),
+      run: (a, s) => c.execution.start(a.issue_id, s),
     }),
     define({
       name: "work_diagnostics",
@@ -207,7 +198,7 @@ export function workTools(c: Controller): DefinedTool[] {
       description:
         "Read the assigned worker sessions for an issue: native provider errors/status, actual and configured models, bounded recent messages and failed tool summaries. Available to the Supervisor without filesystem log access; no arbitrary session or log paths.",
       input: Schema.Struct({ issue_id: IssueId, role: Schema.optional(RoleSchema) }),
-      run: (a) => c.diagnostics(a.issue_id, a.role),
+      run: (a) => c.queries.diagnostics(a.issue_id, a.role),
     }),
     define({
       name: "work_status",
@@ -237,19 +228,14 @@ export function workTools(c: Controller): DefinedTool[] {
                 ? null
                 : e.archive_path
                   ? { archive: e.archive_path }
-                  : e.worktree_directory
+                  : e.actor_spec
                     ? yield* c.queries
                         .specStatus(e)
                         .pipe(
                           Effect.catch((error) => Effect.sync(() => ({ error: error.message }))),
                         )
                     : null,
-            git:
-              e.worktree_directory && e.current_phase !== "completed"
-                ? yield* c.queries
-                    .dirty(e.worktree_directory)
-                    .pipe(Effect.catch((error) => Effect.sync(() => ({ error: error.message }))))
-                : null,
+            git: e.delivered_commit ?? e.sandbox_actor?.candidate?.head ?? e.base_commit ?? null,
             sessions: yield* Effect.forEach(
               [
                 e.explore_session_id,
@@ -295,7 +281,7 @@ export function workTools(c: Controller): DefinedTool[] {
         Effect.gen(function* () {
           const generation =
             a.action === "steer" ? (yield* c.queries.get(a.issue_id)).control_generation : 0;
-          return yield* c.control(a.issue_id, a.action, a.text, {
+          return yield* c.execution.control(a.issue_id, a.action, a.text, {
             sender: session,
             id:
               a.request_id ??
@@ -312,7 +298,12 @@ export function workTools(c: Controller): DefinedTool[] {
         "Request a native human approval form or collect its answered decision. Merge collection reports the receipt independently; eligible delivery continues through reconciliation. operation_in_progress means this request did not run or queue.",
       input: Schema.Struct({ issue_id: IssueId, kind: Schema.Literals(["plan", "merge"]) }),
       run: (a, s) =>
-        deliveryAction(c.queries, a.issue_id, "approve", c.approve(a.issue_id, a.kind, s)),
+        deliveryAction(
+          c.queries,
+          a.issue_id,
+          "approve",
+          c.execution.approve(a.issue_id, a.kind, s),
+        ),
     }),
     define({
       name: "work_finish",
@@ -320,7 +311,7 @@ export function workTools(c: Controller): DefinedTool[] {
       description:
         "Verify authorized delivery and report delivery, cleanup and closure separately. Ordinary retained files return a cleanup blocker; operation_in_progress means this request did not run or queue.",
       input: issueInput,
-      run: (a) => deliveryAction(c.queries, a.issue_id, "finish", c.finish(a.issue_id)),
+      run: (a) => deliveryAction(c.queries, a.issue_id, "finish", c.publication.finish(a.issue_id)),
     }),
     define({
       name: "work_reconcile",
@@ -328,7 +319,7 @@ export function workTools(c: Controller): DefinedTool[] {
       description:
         "Reconcile issues, native sessions/worktree inventory, OpenSpec and delivery after interruption.",
       input: Schema.Struct({ issue_id: Schema.optional(IssueId) }),
-      run: (a) => c.reconcile(a.issue_id),
+      run: (a) => c.execution.reconcile(a.issue_id),
     }),
   ];
 }

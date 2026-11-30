@@ -1,3 +1,5 @@
+import { verifiedEvidence } from "./evidence.ts";
+import { contentFingerprint } from "../sandbox/objects.ts";
 import { reviewSatisfied } from "./proposal-review-contracts.ts";
 import { selectReview, type ProposalReviews } from "./proposal-reviews.ts";
 import { capturePlanBrief } from "../openspec/plan-brief.ts";
@@ -15,8 +17,6 @@ import {
   messageRequests,
   requiresResponse,
 } from "@abracode/contracts/workflow/message-contracts";
-import { ExternalValidation } from "./external-validation.ts";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import {
   OperationAction,
   StorageKey,
@@ -82,7 +82,6 @@ export interface AdvancementDependencies {
   readonly messages: Messages;
   readonly checks: CodingChecks;
   readonly transitions: ExecutionTransitions;
-  readonly external: ExternalValidation;
   readonly finishing: Finishing;
   readonly finalization: Finalization;
 }
@@ -198,7 +197,7 @@ export class Advancement {
               ) ?? []),
             ].join("\n")
           : error.message;
-      const fp = yield* this.c.git.fingerprint(e.worktree_directory!);
+      const fp = yield* contentFingerprint(this.c.git, e);
       if (source === "review" && e.review_receipt?.fingerprint !== fp) return;
       yield* this.c.checks.assertPlan(e);
       const key = FindingId.make(
@@ -251,19 +250,15 @@ export class Advancement {
         return yield* this.c.authorizations.reconcilePlan(e);
       }
       const { status } = yield* this.c.spec.plan(e);
-      yield* this.c.planning.assertDelta(e);
-      yield* this.c.git.run(e.worktree_directory!, [
-        "add",
-        "--",
-        `openspec/changes/${e.openspec_change}`,
-      ]);
-      e = yield* this.c.planning.planned(e);
+      if (!e.approved_plan_tree)
+        return yield* new WorkflowError("PLAN_INCOMPLETE", "No retained Explore plan tree");
       const artifact = status.artifacts.find((a) => a.id === "proposal" && a.status === "done");
       let proposal = "";
       const fingerprint = yield* this.c.checkpoints.plan(e, (path, content) => {
         if (path === artifact?.outputPath) proposal = content;
       });
-      e = yield* this.c.transitions.move(e, "awaiting_plan_approval", {
+      e = yield* this.c.transitions.move(e, "awaiting_plan_approval", (current) => ({
+        ...this.c.planning.completionPatch(current, e),
         plan_fingerprint: fingerprint,
         ...(e.proposal_review &&
           fingerprint && {
@@ -277,7 +272,7 @@ export class Advancement {
             e.approval_receipts.some((r) => r.kind === "plan" && r.fingerprint !== fingerprint),
           ),
         }),
-      });
+      }));
       if (e.proposal_review) {
         e = yield* this.c.proposalReviews.reconcile(e, p);
         if (!reviewSatisfied(e)) return e;
@@ -299,12 +294,7 @@ export class Advancement {
     function* (e: Execution) {
       if (e.workflow_policy === "full-openspec") yield* this.c.spec.implemented(e);
       yield* this.assertPlan(e);
-      e = yield* this.c.transitions.move(
-        e,
-        e.effective_policy.validation?.engine === "no-mistakes"
-          ? "validating_external"
-          : "verifying",
-      );
+      e = yield* this.c.transitions.move(e, "verifying");
       return yield* this.checkpointExecution(e);
     },
   );
@@ -312,6 +302,7 @@ export class Advancement {
     { self: this },
     function* (e: Execution, p: Project, completedRole?: Role) {
       if (
+        e.review_receipt?.passed &&
         p.delivery === "github-pr" &&
         e.effective_policy.publication &&
         e.effective_policy.publication !== "ready" &&
@@ -345,7 +336,7 @@ export class Advancement {
           "Independent Review completed without a matching report",
         );
       if (!e.review_receipt) return yield* this.verify(e, p);
-      const fp = yield* this.c.git.fingerprint(e.worktree_directory!);
+      const fp = yield* contentFingerprint(this.c.git, e);
       if (!e.review_receipt.passed || e.review_receipt.fingerprint !== fp)
         return yield* new WorkflowError(
           "REVIEW_FAILED",
@@ -382,7 +373,7 @@ export class Advancement {
             }
           : {},
       );
-      return yield* this.c.finalization.archive(e, p);
+      return yield* this.c.finalization.archive(yield* verifiedEvidence(e), p);
     },
   );
   checkpointExecution: (e: Execution) => Effect.Effect<Execution, CrewError> = Effect.fn(
@@ -423,16 +414,12 @@ export class Advancement {
         ),
       ),
       Match.when("applying", () => this.checkpointApplying(e)),
-      Match.when("validating_external", () =>
-        this.c.external.advance(e, p).pipe(
-          Effect.filterOrElse(
-            (external) => external.current_phase !== "verifying",
-            (external) => this.checkpointExecution(external),
-          ),
+      Match.when("verifying", () => this.checkpointVerifying(e, p, completedRole)),
+      Match.when("archiving", () =>
+        verifiedEvidence(e).pipe(
+          Effect.flatMap((verified) => this.c.finalization.archive(verified, p)),
         ),
       ),
-      Match.when("verifying", () => this.checkpointVerifying(e, p, completedRole)),
-      Match.when("archiving", () => this.c.finalization.archive(e, p)),
       Match.when("delivering", () => this.c.finalization.deliver(e, p)),
       Match.when("awaiting_merge", () => this.c.finalization.finish(e, p)),
       Match.when("cleaning", () => this.c.finalization.cleanup(e, p)),
@@ -462,8 +449,7 @@ export class Advancement {
         e = yield* this.c.proposalReviews.reconcile(e, p);
         if (!reviewSatisfied(e)) return e;
       }
-      if (e.workflow_policy === "full-openspec") yield* this.c.spec.plan(e);
-      yield* this.assertPlan(e);
+      yield* this.c.checks.prepareApply(e);
       if (activeSynchronization(e)) {
         const committed = yield* this.c.transitions.move(e, "verifying");
         return yield* this.verify(committed, p);
@@ -475,10 +461,7 @@ export class Advancement {
     },
   );
   private verify = (...args: Parameters<CodingChecks["verify"]>) => this.c.checks.verify(...args);
-  reviewChanges = (...args: Parameters<CodingChecks["reviewChanges"]>) =>
-    this.c.checks.reviewChanges(...args);
-  reviewReport = (...args: Parameters<CodingChecks["reviewReport"]>) =>
-    this.c.checks.reviewReport(...args);
+
   reserveCheckpointResponse = (...args: Parameters<Authorizations["reserveResponse"]>) =>
     this.c.authorizations.reserveResponse(...args);
   approve = Effect.fn("Advancement.approve")(
@@ -571,11 +554,6 @@ export class Advancement {
       text?: string,
       request?: ControlRequest,
     ) {
-      if (action === "replan" && externalOwns(e))
-        return yield* new WorkflowError(
-          "EXTERNAL_CUSTODY",
-          "Abort and return external custody before invalidating the plan",
-        );
       if (e.stop_status || e.current_phase === "interrupted")
         return yield* new WorkflowError(
           "CONTROL_PAUSED",
@@ -638,6 +616,21 @@ export class Advancement {
           "STOP_PENDING",
           "Wait for owned operation and native worker termination before replacing a writer",
         );
+      if (e.paused_session_id && e.stop_status === "confirmed" && e.resume_phase) {
+        const resumed = yield* this.c.sessions.resumeSuspended(e);
+        if (!resumed.admitted) return resumed.execution;
+        return yield* this.c.transitions.move(resumed.execution, e.resume_phase, {
+          paused_session_id: removeOwnedField,
+          stop_status: removeOwnedField,
+          capacity_reservation: {
+            role: e.active_role!,
+            generation: e.control_generation,
+            status: "admitted",
+            session_id: e.paused_session_id,
+            prompt_id: e.prompt_id,
+          },
+        });
+      }
       if (e.stop_status === "confirmed")
         e = yield* this.c.planning.continue(e, yield* this.project(e));
       const changes: ExecutionPatch = {
@@ -715,7 +708,9 @@ export class Advancement {
   control = (id: IssueId, action: ControlAction, text?: string, request?: ControlRequest) =>
     Match.value(action).pipe(
       Match.when("advance", () => this.advance(id)),
-      Match.whenOr("pause", "interrupt", () => this.c.transitions.pause(id)),
+      Match.whenOr("pause", "interrupt", (action) =>
+        this.c.transitions.pause(id, action === "pause"),
+      ),
       Match.when("steer", () =>
         this.withOwnedRecord(id, "control", (e) => this.steer(e, text, request)),
       ),

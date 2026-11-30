@@ -1,3 +1,8 @@
+import type { WorkerReplyCommands } from "./worker-report-ports.ts";
+import type { ReviewCommands } from "./review-commands.ts";
+import type { ObligationCommands } from "./obligation-commands.ts";
+import type { ReportCommands } from "../reporting/commands.ts";
+export type { ReviewCommands, ObligationCommands, ReportCommands };
 import type { Effect } from "effect";
 import type { CrewError, Execution, WorkerModel } from "../domain.ts";
 import type { FormId, IssueId, SessionId, ToolName } from "@abracode/contracts/identities";
@@ -8,14 +13,13 @@ import type { BatchInput, BatchResultSchema } from "../work/batch.ts";
 import type { Issue } from "../work/model.ts";
 import type { Queries } from "./queries.ts";
 import type { PRFeedback } from "./pr/supervision.ts";
-import type { ExternalValidation } from "./external-validation.ts";
-import type { Reports } from "../reporting/reports.ts";
+
 import type { AttentionService } from "./attention.ts";
-import type { Obligations } from "./obligations.ts";
+
 import type { Messages } from "./messaging/messages.ts";
 import type { WorkerContexts } from "./worker-context.ts";
 import type { WorkerSessions } from "./sessions.ts";
-import type { CodingChecks } from "./checks.ts";
+
 import type { LeadActions as Leads } from "./leads/actions.ts";
 
 /** Public ports name domain responsibilities. Composition supplies implementations;
@@ -50,8 +54,6 @@ export interface ExecutionCommands {
   recordSupervisor(session: SessionId): Result<void>;
   recordWorkerTools(session: SessionId, model: WorkerModel, names: ToolName[]): Result<void>;
   recordWorkerFailure: WorkerSessions["recordFailure"];
-  reviewChanges: CodingChecks["reviewChanges"];
-  reviewReport: CodingChecks["reviewReport"];
   control(
     id: IssueId,
     action:
@@ -81,26 +83,12 @@ export interface VerificationCommands extends Pick<
   PRFeedback,
   "correct" | "prAction" | "feedbackDisposition" | "reviewerSuggestions" | "findings"
 > {}
-export interface ValidationCommands extends Pick<ExternalValidation, "command"> {}
-export interface ReportCommands extends Pick<
-  Reports,
-  | "exportDocument"
-  | "readExport"
-  | "readDocument"
-  | "saveSurface"
-  | "recover"
-  | "generate"
-  | "submit"
-> {}
 export interface AttentionCommands extends Pick<
   AttentionService,
   "guard" | "observe" | "disposition" | "scan"
 > {}
-export interface ObligationCommands extends Pick<
-  Obligations,
-  "supersedeWait" | "question" | "progress" | "wait" | "resolve"
-> {}
-export interface CommunicationCommands extends Pick<Messages, "reply" | "refuseResolvedReminder"> {}
+export interface CommunicationCommands
+  extends WorkerReplyCommands, Pick<Messages, "refuseResolvedReminder"> {}
 export interface ContextCommands extends Pick<WorkerContexts, "request"> {}
 export interface LeadCommands extends Pick<
   Leads,
@@ -121,8 +109,8 @@ export interface ControllerServices {
   readonly execution: ExecutionCommands;
   readonly publication: PublicationCommands;
   readonly verification: VerificationCommands;
-  readonly validation: ValidationCommands;
   readonly reports: ReportCommands;
+  readonly reviews: ReviewCommands;
   readonly attention: AttentionCommands;
   readonly obligations: ObligationCommands;
   readonly communication: CommunicationCommands;

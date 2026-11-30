@@ -111,14 +111,14 @@ export class GitHubReviewers {
   suggest = Effect.fn("GitHubReviewers.suggest")(
     { self: this },
     function* (p: Project, e: ManagedExecution) {
-      if (!(e.delivered_commit && e.worktree_directory && e.base_commit))
+      if (!(e.delivered_commit && e.object_directory && e.base_commit))
         return yield* new GitError(
           "REVIEWER_HEAD",
           "Suggestions require the retained delivered comparison",
         );
       const repo = yield* this.forge.repo(p);
       const changed = yield* this.git.run(
-        e.worktree_directory,
+        e.object_directory,
         ["diff", "--name-only", "-z", e.base_commit, e.delivered_commit],
         { trim: false, max_output_bytes: 65536 },
       );
@@ -128,7 +128,7 @@ export class GitHubReviewers {
         notes: string[] = [];
       for (const path of [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"]) {
         const text = yield* Effect.result(
-          this.git.run(e.worktree_directory, ["show", `${e.base_commit}:${path}`], {
+          this.git.run(e.object_directory, ["show", `${e.base_commit}:${path}`], {
             max_output_bytes: 65536,
             trim: false,
           }),

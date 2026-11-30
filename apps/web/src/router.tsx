@@ -30,6 +30,11 @@ const agentSettingsRoute = createRoute({
   path: "/",
   component: lazyRouteComponent(() => import("./settings.tsx"), "AgentSettings"),
 });
+const workerSettingsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "workers",
+  component: lazyRouteComponent(() => import("./worker-settings.tsx"), "WorkerSettings"),
+});
 const repositorySettingsRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "repositories",
@@ -56,6 +61,7 @@ export const router = createRouter({
 
     settingsRoute.addChildren([
       agentSettingsRoute,
+      workerSettingsRoute,
       repositorySettingsRoute,
       appearanceRoute,
       aboutRoute,

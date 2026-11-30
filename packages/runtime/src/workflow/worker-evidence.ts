@@ -1,8 +1,6 @@
+import { WorkerReportRefusal } from "../errors.ts";
 import { sha256 } from "../digest.ts";
 import type { Git } from "../git/repository.ts";
-import { constants } from "node:fs";
-import { open, realpath, lstat } from "node:fs/promises";
-import { resolve } from "node:path";
 import { Effect, Schema } from "effect";
 import {
   CaptureInputSchema,
@@ -14,63 +12,22 @@ import {
   type EvidenceReceipt,
 } from "@abracode/contracts/web/worker-evidence";
 import { CrewError, type Execution } from "../domain.ts";
-import {
-  ContentHash,
-  StorageKey,
-  timestamp,
-  type AbsolutePath,
-  type SessionId,
-} from "@abracode/contracts/identities";
+import { ContentHash, StorageKey, timestamp, type SessionId } from "@abracode/contracts/identities";
 import { decode } from "../decode.ts";
 import type { Store } from "../storage/store.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 
 const maxBytes = 2 * 1024 * 1024;
-const fail = (message: string) => new CrewError("WORKER_EVIDENCE", message);
+const fail = (message: string) => new WorkerReportRefusal("WORKER_EVIDENCE", message);
 const digest = (bytes: Buffer) => ContentHash.make(sha256(bytes));
 const key = (hash: ContentHash) => StorageKey.make("work/evidence/bytes/" + hash);
 
-/** Compare every path component with its canonical spelling. Never follow a replaced final link. */
-async function readOwned(root: string, relative: string, limit: number) {
-  const path = resolve(root, relative);
-  if (
-    (await realpath(root)) !== root ||
-    (await realpath(path)) !== path ||
-    !path.startsWith(root + "/")
-  )
-    throw fail("Evidence must be a regular file inside its assigned directory");
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const stat = await file.stat();
-    if (!stat.isFile() || stat.size < 1 || stat.size > limit)
-      throw fail("Evidence file is empty, unavailable or exceeds the capture size limit");
-    const buffer = Buffer.alloc(stat.size + 1);
-    let length = 0;
-    while (length < buffer.length) {
-      const { bytesRead } = await file.read(buffer, length, buffer.length - length, length);
-      if (!bytesRead) break;
-      length += bytesRead;
-    }
-    const current = await lstat(path);
-    if (
-      length !== stat.size ||
-      (await realpath(path)) !== path ||
-      current.ino !== stat.ino ||
-      current.dev !== stat.dev ||
-      current.mtimeMs !== stat.mtimeMs
-    )
-      throw fail("Evidence changed during capture");
-    return buffer.subarray(0, length);
-  } finally {
-    await file.close();
-  }
-}
 export function captureEvidence(
   store: Store,
-  home: AbsolutePath,
   e: Execution,
   session: SessionId,
   input: CaptureInput,
+  actorBytes?: Buffer,
 ) {
   return Effect.gen(function* () {
     const source = yield* decode(CaptureInputSchema, input, "Worker evidence");
@@ -87,13 +44,14 @@ export function captureEvidence(
     }
     if ((e.worker_evidence?.length ?? 0) >= 64)
       return yield* fail("The task already has 64 retained evidence items");
-    const root =
-      source.kind === "trace" ? e.worktree_directory : resolve(home, ".abracode/browser", session);
-    if (!root) return yield* fail("The owned worktree is unavailable");
-    const bytes = yield* Effect.tryPromise({
-      try: () => readOwned(root, source.path, maxBytes),
-      catch: CrewError.from,
-    });
+    if (!actorBytes)
+      return yield* new CrewError(
+        "WORKER_EVIDENCE",
+        "The assigned actor did not supply evidence bytes",
+      );
+    const bytes = actorBytes;
+    if (!bytes.length || bytes.length > maxBytes)
+      return yield* fail("Evidence exceeds the capture size limit");
     const common = {
       ...source,
       issue_id: e.issue_id,
@@ -135,7 +93,7 @@ export function retainedEvidence(store: Store, e: Execution | undefined, q: Evid
     const data = yield* decode(Schema.String, yield* store.get(key(q.hash)), "Evidence bytes");
     const bytes = Buffer.from(data, "base64");
     if (bytes.length !== receipt.bytes || digest(bytes) !== q.hash)
-      return yield* fail("Retained evidence integrity failed");
+      return yield* new CrewError("WORKER_EVIDENCE", "Retained evidence integrity failed");
     return { receipt, data };
   });
 }
@@ -181,10 +139,15 @@ export function captureReference(
       generation: e.control_generation,
     };
     if (source.kind === "documentation") return result;
-    const root = e.worktree_directory;
+    const root = e.object_directory;
     if (
       !root ||
-      ![e.base_commit, e.implementation_head, e.delivered_commit].includes(source.revision)
+      ![
+        e.base_commit,
+        e.implementation_head,
+        e.sandbox_actor?.candidate?.head,
+        e.delivered_commit,
+      ].includes(source.revision)
     )
       return result;
     const entry = yield* git

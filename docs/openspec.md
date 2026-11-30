@@ -128,3 +128,9 @@ policies; lightweight assignments still do not invent OpenSpec tasks. Research
 uses captured JSON and the trusted React exporter, replacing retired Vite/Solid
 instruction text. Existing captured contexts are immutable and are never rewritten
 to pretend an older worker received today's instructions.
+
+## Sandbox execution and guard guidance
+
+Fresh worker admissions have general shell access inside their actor, subject to explicit profile denials. The existing `abra-openspec-execution` procedure owns local setup, scratch experiments and refusal recovery. Explore still returns only its assigned planning change and preserves source HEAD; Apply may make local implementation commits. Review and Research preserve assigned HEAD, real index and source. Their new output is accepted only after actor validation, while local Review commands supplement controller checks.
+
+The contributor-only [guard-policy skill](../.agents/skills/guard-policy/SKILL.md) maps enforcement owners and tests. It is not bundled or added to worker prerequisites. Generated OpenSpec workflows remain unchanged. Current source-edit symlink allowances do not change evidence capture containment, controller authority or retained admission recovery.

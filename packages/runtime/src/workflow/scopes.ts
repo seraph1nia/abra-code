@@ -1,10 +1,9 @@
 import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
 import { applyExecutionPatch } from "../storage/store.ts";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { ObligationKey } from "@abracode/contracts/identities";
 import { Clock, Effect } from "effect";
-import { type Execution, type Issue, CrewError } from "../domain.ts";
+import { type Execution, type ExecutionDraft, type Issue, CrewError } from "../domain.ts";
 import { decode, decodeJSON } from "../decode.ts";
 import { ScopeSchema, completeScope, scopeIdentity, type Scope } from "../work/scope.ts";
 import { type Records } from "../storage/store.ts";
@@ -68,11 +67,6 @@ export class Scopes {
     },
   );
   validateRevision = Effect.fn("Scopes.validateRevision")(function* (e: Execution, input: Scope) {
-    if (externalOwns(e))
-      return yield* new WorkflowError(
-        "EXTERNAL_CUSTODY",
-        "Return external branch custody before admitting a native writer or changing its scope",
-      );
     if (e.stop_status || e.current_phase === "interrupted")
       return yield* new WorkflowError(
         "SCOPE_PAUSED",
@@ -92,13 +86,13 @@ export class Scopes {
     function* (
       e: Execution,
       input: Scope,
-      saveControl: (e: Execution) => Effect.Effect<Execution, CrewError>,
+      saveControl: (e: ExecutionDraft) => Effect.Effect<Execution, CrewError>,
     ) {
       const contract = yield* this.validateRevision(e, input);
       yield* tryDomainValue(assertTransition, e, "awaiting_plan_approval", "scope");
       const revision = (e.scope?.revision ?? 0) + 1;
       const fingerprint = scopeIdentity(revision, contract);
-      e = {
+      const revised: ExecutionDraft = {
         ...(yield* tryDomainValue(() =>
           applyExecutionPatch(e, resetDeliveryArtifactsPatch({ clearReportArtifacts: true })),
         )),
@@ -112,9 +106,9 @@ export class Scopes {
         decisions: e.decisions?.map((d) =>
           d.status === "open" ? { ...d, status: "superseded" } : d,
         ),
-        current_phase: "awaiting_plan_approval",
+        current_phase: "awaiting_plan_approval" as const,
       };
-      return yield* saveControl(e);
+      return yield* saveControl(revised);
     },
   );
 }

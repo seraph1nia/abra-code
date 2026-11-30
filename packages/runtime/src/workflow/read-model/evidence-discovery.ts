@@ -60,6 +60,24 @@ function retained(e: Execution, add: Collect) {
     );
   for (const c of e.check_history ?? [])
     add("check", c.fingerprint + "/" + c.at, c.commands.join(" · "), c.fingerprint);
+  for (const result of e.sandbox_checks?.results ?? []) {
+    const head = e.sandbox_checks!.head;
+    add(
+      "check",
+      head + "/" + result.index,
+      result.command,
+      [
+        head,
+        "exit " + result.exit,
+        result.timed_out && "timed out",
+        result.overflow && "output limit exceeded",
+        result.mutated && "checkout changed",
+        result.output,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
+  }
   if (e.verification_receipt) {
     const c = e.verification_receipt;
     add(
@@ -213,7 +231,7 @@ export function discoverEvidence(
                 });
               }
           }
-          if (wanted("plan") && (e.worktree_directory || e.archive_path)) {
+          if (wanted("plan") && (e.approved_plan_tree || e.archive_path)) {
             const docs = yield* reads.planDocuments(e).pipe(Effect.result);
             if (docs._tag === "Failure" || docs.success.observation.limited)
               coverage.add("Planning document coverage is limited for " + issue_id);

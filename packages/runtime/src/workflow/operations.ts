@@ -105,13 +105,6 @@ export class Operations {
                 next_check_at: 0,
               },
             },
-            cleanup_blocker: removeOwnedField,
-            attention:
-              e.attention?.map((a) =>
-                a.code === "cleanup_blocked" && a.status !== "superseded"
-                  ? { ...a, status: "superseded" as const }
-                  : a,
-              ) ?? removeOwnedField,
           }),
         });
       }),

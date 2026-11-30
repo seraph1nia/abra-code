@@ -1,3 +1,5 @@
+import type { CheckpointOwner } from "@abracode/contracts/web/workspace-wire";
+import { checkpointClaim, assertCheckpointClaim } from "./checkpoint-owner.ts";
 import { reviewSatisfied } from "./proposal-review-contracts.ts";
 import { WorkflowError } from "../errors.ts";
 import {
@@ -26,7 +28,6 @@ import type { Git } from "../git/repository.ts";
 import type { Records } from "../storage/store.ts";
 import { scopeIdentity } from "../work/scope.ts";
 import { approvedEvidence } from "./evidence.ts";
-import { currentPlanning } from "./planning-contracts.ts";
 
 type Kind = "plan" | "merge";
 type ApprovalTarget =
@@ -50,31 +51,31 @@ export class CheckpointEvidence {
   ): Effect.Effect<Fingerprint | undefined, CrewError> {
     if (e.workflow_policy !== "full-openspec")
       return Effect.succeed(e.scope && scopeIdentity(e.scope.revision, e.scope.contract));
-    return this.git.planFingerprint(e.worktree_directory!, e.openspec_change, observeDocument).pipe(
-      Effect.map((content) =>
-        currentPlanning(e)
-          ? Fingerprint.make(
-              createHash("sha256")
-                .update("abracode-controlled-plan-v1")
-                .update(currentPlanning(e)!.id)
-                .update(content)
-                .digest("hex"),
-            )
-          : // Identical artifact bytes in a new revision still require fresh authorization.
-            e.planning_base_commit
-            ? Fingerprint.make(
-                createHash("sha256")
-                  .update(e.openspec_change)
-                  .update(
-                    e.rounds?.findLast((r) => r.openspec_change !== e.openspec_change)?.id ??
-                      "revision",
-                  )
-                  .update(content)
-                  .digest("hex"),
-              )
-            : content,
-      ),
-    );
+    if (e.object_directory)
+      return Effect.gen({ self: this }, function* () {
+        if (!e.approved_plan_tree) return undefined;
+        const dir = "openspec/changes/" + e.openspec_change;
+        const tree = yield* this.git.run(e.object_directory!, [
+          "rev-parse",
+          "--verify",
+          e.approved_plan_tree + ":" + dir,
+        ]);
+        const proposal = e.actor_spec?.status.artifacts.find(
+          (a) => a.id === "proposal" && a.status === "done",
+        );
+        if (observeDocument && proposal) {
+          const blob = yield* this.git.run(
+            e.object_directory!,
+            ["cat-file", "blob", tree + ":" + proposal.outputPath],
+            { max_output_bytes: 65536, trim: false },
+          );
+          observeDocument(proposal.outputPath, blob);
+        }
+        return Fingerprint.make(
+          createHash("sha256").update(e.openspec_change).update(tree).digest("hex"),
+        );
+      });
+    return Effect.undefined;
   }
 
   /** Retained status alone never proves that current worktree content still matches. */
@@ -87,7 +88,7 @@ export class CheckpointEvidence {
         : "missing";
   }
 
-  observe(e: Execution, session: SessionId, form: string) {
+  observe(e: ManagedExecution, session: SessionId, form: string) {
     return Effect.gen({ self: this }, function* () {
       const receipt = e.approval_receipts.find(
         (a) => a.session_id === session && a.form_id === form,
@@ -99,13 +100,13 @@ export class CheckpointEvidence {
         e.current_phase ===
           (receipt.kind === "plan" ? "awaiting_plan_approval" : "awaiting_merge") &&
         receipt.fingerprint === retainedIdentity(e, receipt.kind);
-      if (active && receipt.kind === "plan" && e.workflow_policy === "full-openspec") {
+      if (active && !e.setup && receipt.kind === "plan" && e.workflow_policy === "full-openspec") {
         const observed = yield* this.plan(e).pipe(Effect.result);
         active = observed._tag === "Success" && observed.success === receipt.fingerprint;
       }
       return {
         active,
-        issue_id: e.issue_id,
+        ...(!e.setup && { issue_id: e.issue_id }),
         kind: receipt.kind,
         fingerprint: receipt.fingerprint,
         generation: e.control_generation,
@@ -163,7 +164,7 @@ export class Authorizations {
   reserveResponse = Effect.fn("Authorizations.reserveResponse")(
     { self: this },
     function* (
-      issue: IssueId,
+      owner: IssueId | CheckpointOwner,
       session: SessionId,
       form: FormId,
       fingerprint: string,
@@ -171,45 +172,69 @@ export class Authorizations {
       answered: boolean,
     ) {
       yield* this.assertActor(session);
-      const e = yield* this.records.execution(issue);
+      const e = yield* checkpointClaim(this.records, session, form);
+      if (
+        e &&
+        (typeof owner === "string"
+          ? e.setup || e.issue_id !== owner
+          : e.execution_id !== owner.execution_id ||
+            e.control_generation !== owner.generation ||
+            (owner.kind === "setup"
+              ? !e.setup || e.repository_id !== owner.repository_id
+              : e.setup || e.issue_id !== owner.issue_id))
+      )
+        return yield* new WorkflowError("STALE_FORM", "Checkpoint owner changed");
       if (!e)
         return yield* new WorkflowError("EXECUTION_MISSING", "No execution for this checkpoint");
       const observed = yield* this.evidence.observe(e, session, form);
       if (observed?.fingerprint !== fingerprint)
         return yield* new WorkflowError("STALE_FORM", "Checkpoint changed");
-      yield* this.records.update(issue, (current) => {
-        const receipt = current.approval_receipts.find(
-          (r) => r.form_id === form && r.session_id === session && r.fingerprint === fingerprint,
-        );
-        ensure(receipt, "STALE_FORM", "Checkpoint changed");
-        if (receipt.response_intent) {
-          ensure(
-            receipt.response_intent.authorize === response.authorize &&
-              (receipt.response_intent.authorize ||
-                (!response.authorize && receipt.response_intent.feedback === response.feedback)),
-            "FORM_CONFLICT",
-            "Another response was reserved for this checkpoint",
-          );
-          return;
-        }
-        ensure(
-          !answered &&
-            observed.active &&
-            current.control_generation === e.control_generation &&
-            current.current_phase === e.current_phase &&
-            !receipt.authorized_at &&
-            !receipt.rejected_at &&
-            retainedIdentity(current, receipt.kind) === fingerprint,
-          "STALE_FORM",
-          "Checkpoint is no longer answerable",
-        );
-        return {
-          ...current,
-          approval_receipts: current.approval_receipts.map((r) =>
-            r === receipt ? { ...r, response_intent: response } : r,
-          ),
-        };
-      });
+      yield* this.records.coordinateCommit(() =>
+        Effect.gen({ self: this }, function* () {
+          yield* assertCheckpointClaim(this.records, e, session, form);
+          yield* this.records.commitOwned(e, (current) => {
+            const receipt = current.approval_receipts.find(
+              (r) =>
+                r.form_id === form && r.session_id === session && r.fingerprint === fingerprint,
+            );
+            ensure(receipt, "STALE_FORM", "Checkpoint changed");
+            ensure(
+              current.execution_id === e.execution_id &&
+                current.control_generation === e.control_generation &&
+                retainedIdentity(current, receipt.kind) === fingerprint,
+              "STALE_FORM",
+              "Checkpoint owner or target changed",
+            );
+            if (receipt.response_intent) {
+              ensure(
+                receipt.response_intent.authorize === response.authorize &&
+                  (receipt.response_intent.authorize ||
+                    (!response.authorize &&
+                      receipt.response_intent.feedback === response.feedback)),
+                "FORM_CONFLICT",
+                "Another response was reserved for this checkpoint",
+              );
+              return;
+            }
+            ensure(
+              !answered &&
+                observed.active &&
+                current.control_generation === e.control_generation &&
+                current.current_phase === e.current_phase &&
+                !receipt.authorized_at &&
+                !receipt.rejected_at &&
+                retainedIdentity(current, receipt.kind) === fingerprint,
+              "STALE_FORM",
+              "Checkpoint is no longer answerable",
+            );
+            return {
+              approval_receipts: current.approval_receipts.map((r) =>
+                r === receipt ? { ...r, response_intent: response } : r,
+              ),
+            };
+          });
+        }),
+      );
     },
   );
 
@@ -291,7 +316,8 @@ export class Authorizations {
       for (const receipt of currentReceipts(e, "merge")) {
         if (receipt.kind !== "merge" || receipt.authorized_at) continue;
         yield* this.assertActor(receipt.session_id);
-        const result = yield* this.collectIdentity(e, receipt.session_id, receipt);
+        const result: { execution: Execution; decision: "pending" | "approved" | "rejected" } =
+          yield* this.collectIdentity(e, receipt.session_id, receipt);
         e = result.execution;
         if (result.decision === "rejected") return { execution: e, rejected: "merge" as const };
       }
@@ -383,8 +409,9 @@ export const collectForm = Effect.fn("Authorizations.collectForm")(function* <
     };
   });
   const receipt = reserved.approval_receipts.find(active)!;
-  if (receipt.authorized_at) return { execution: reserved, decision: "approved" as const, receipt };
   const { session_id, form_id } = receipt;
+  yield* assertCheckpointClaim(records, reserved, session_id, form_id);
+  if (receipt.authorized_at) return { execution: reserved, decision: "approved" as const, receipt };
   const observed = yield* runtime.requestApproval(session_id, form_id, title, fingerprint).pipe(
     Effect.andThen(() => runtime.approval(session_id, form_id)),
     Effect.result,
@@ -414,22 +441,27 @@ export const collectForm = Effect.fn("Authorizations.collectForm")(function* <
     r.fingerprint === fingerprint &&
     r.session_id === session_id &&
     r.form_id === form_id;
-  const saved = yield* records.commitOwned(e, (current) => {
-    assertCurrent(current);
-    const bound = current.approval_receipts.find(matches);
-    ensure(bound, "STALE_CHECKPOINT", "Saved approval form changed");
-    if (decision === "approved" ? bound.authorized_at : bound.rejected_at) return;
-    ensure(
-      !bound.authorized_at && !bound.rejected_at,
-      "STALE_CHECKPOINT",
-      "Saved approval decision changed",
-    );
-    const answer = decision === "approved" ? { authorized_at: at } : { rejected_at: at };
-    return {
-      approval_receipts: current.approval_receipts.map((r) =>
-        r === bound ? { ...r, ...answer } : r,
-      ),
-    };
-  });
+  const saved = yield* records.coordinateCommit(() =>
+    Effect.gen(function* () {
+      yield* assertCheckpointClaim(records, reserved, session_id, form_id);
+      return yield* records.commitOwned(e, (current) => {
+        assertCurrent(current);
+        const bound = current.approval_receipts.find(matches);
+        ensure(bound, "STALE_CHECKPOINT", "Saved approval form changed");
+        if (decision === "approved" ? bound.authorized_at : bound.rejected_at) return;
+        ensure(
+          !bound.authorized_at && !bound.rejected_at,
+          "STALE_CHECKPOINT",
+          "Saved approval decision changed",
+        );
+        const answer = decision === "approved" ? { authorized_at: at } : { rejected_at: at };
+        return {
+          approval_receipts: current.approval_receipts.map((r) =>
+            r === bound ? { ...r, ...answer } : r,
+          ),
+        };
+      });
+    }),
+  );
   return { execution: saved, decision, receipt: saved.approval_receipts.find(matches)! };
 });

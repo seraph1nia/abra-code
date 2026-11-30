@@ -82,7 +82,7 @@ test("delivery, cleanup and closure stay independent and quiet waits do not ask 
     observed_at: 20,
     approval: { kind: "merge", state: "recorded" },
     delivery: { kind: "branch", state: "verified" },
-    cleanup: { state: "blocked", generated_paths: [] },
+    cleanup: { state: "blocked" },
     closure: "open",
     next_action: "Inspect retained files in Abra",
   };
@@ -135,7 +135,7 @@ test("only a delivered input for the human enters the action count", () => {
         observed_at: 1,
         approval: { kind: "plan", state: "pending", form_id: "frm_plan" },
         delivery: { kind: "branch", state: "unconfirmed" },
-        cleanup: { state: "not_started", generated_paths: [] },
+        cleanup: { state: "not_started" },
         closure: "open",
         next_action: "Review the plan",
       },

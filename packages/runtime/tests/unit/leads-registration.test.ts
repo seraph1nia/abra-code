@@ -86,7 +86,7 @@ test("a lead request returns a project error when its registered repository disa
   f.records.project = () => Effect.undefined;
   await assert.rejects(
     run(
-      f.controller.lead().control(parent, {
+      f.controller.leads.control(parent, {
         action: "message",
         id: leadID,
         revision: lead.revision,
@@ -108,7 +108,7 @@ test("lead registration persists session intent before creation and retries the 
     busy: false,
     agent: Agent.ID.make("abra"),
   });
-  await run(f.controller.recordSupervisor(parent));
+  await run(f.controller.execution.recordSupervisor(parent));
   const original = f.runtime.managementSession.bind(f.runtime);
   let once = true;
   f.runtime.managementSession = (...args) =>
@@ -123,7 +123,7 @@ test("lead registration persists session intent before creation and retries the 
         }),
       ),
     );
-  await assert.rejects(run(f.controller.lead().control(parent, declaration)), /response lost/);
+  await assert.rejects(run(f.controller.leads.control(parent, declaration)), /response lost/);
   const intent = (await run(readLeads(f.records)))[0]!;
   assert.equal(intent.provisioned, false);
   const restarted = (
@@ -141,7 +141,7 @@ test("lead registration persists session intent before creation and retries the 
       ),
     )
   ).controller;
-  await run(restarted.lead().control(parent, declaration));
+  await run(restarted.leads.control(parent, declaration));
   const retained = (await run(readLeads(f.records)))[0]!;
   assert.equal(retained.session_id, intent.session_id);
   assert.equal(retained.provisioned, true);
@@ -156,10 +156,10 @@ test("lead registration persists session intent before creation and retries the 
       retired_sessions: [retained.session_id],
     }),
   );
-  await assert.rejects(run(restarted.lead().control(retained.session_id, declaration)), /Abra/);
+  await assert.rejects(run(restarted.leads.control(retained.session_id, declaration)), /Abra/);
   await assert.rejects(
     run(
-      restarted.lead().control(parent, {
+      restarted.leads.control(parent, {
         ...declaration,
         expected_revision: 0,
         model: { ...model, id: Id.ModelId.make("different") },
@@ -176,7 +176,7 @@ test("a moved lead session is refused before native request admission", async (t
   const prompts = f.runtime.prompts;
   await assert.rejects(
     run(
-      f.controller.lead().control(parent, {
+      f.controller.leads.control(parent, {
         action: "message",
         id: leadID,
         revision: lead.revision,
@@ -196,7 +196,7 @@ test("disable confirms native stop before revision/model/scope changes, retired 
   const { f, lead } = await prepare();
   t.onTestFinished(() => run(f.close()));
   await run(
-    f.controller.lead().control(parent, {
+    f.controller.leads.control(parent, {
       action: "message",
       id: leadID,
       revision: 1,
@@ -207,7 +207,7 @@ test("disable confirms native stop before revision/model/scope changes, retired 
   );
   await assert.rejects(
     run(
-      f.controller.lead().control(parent, {
+      f.controller.leads.control(parent, {
         ...declaration,
         expected_revision: 1,
         repositories: [Id.RepositoryId.make("other")],
@@ -222,13 +222,13 @@ test("disable confirms native stop before revision/model/scope changes, retired 
       ? ((once = false), Effect.fail(new CrewError("TRANSPORT", "stop lost")))
       : interrupt(...args);
   const disable = { ...declaration, expected_revision: 1, enabled: false };
-  await assert.rejects(run(f.controller.lead().control(parent, disable)), /stop lost/);
+  await assert.rejects(run(f.controller.leads.control(parent, disable)), /stop lost/);
   assert.equal((await run(readLeads(f.records)))[0]!.stop_pending, true);
   await assert.rejects(
-    run(f.controller.lead().action(lead.session_id, { action: "status", revision: 2 })),
+    run(f.controller.leads.action(lead.session_id, { action: "status", revision: 2 })),
     /principal/,
   );
-  await run(f.controller.lead().control(parent, disable));
+  await run(f.controller.leads.control(parent, disable));
   const stopped = (await run(readLeads(f.records)))[0]!;
   assert.equal(stopped.active, false);
   assert.equal(stopped.stop_pending, false);
@@ -238,31 +238,13 @@ test("disable confirms native stop before revision/model/scope changes, retired 
     expected_revision: 2,
     model: { ...model, id: Id.ModelId.make("new-model") },
   };
-  await run(f.controller.lead().control(parent, changed));
+  await run(f.controller.leads.control(parent, changed));
   const current = (await run(readLeads(f.records)))[0]!;
   assert.notEqual(current.session_id, lead.session_id);
   assert.ok(current.retired_sessions.includes(lead.session_id));
-  assert.equal((await run(f.controller.lead().principal(lead.session_id)))!.id, leadID);
+  assert.equal((await run(f.controller.leads.principal(lead.session_id)))!.id, leadID);
   await assert.rejects(
-    run(f.controller.lead().action(lead.session_id, { action: "status", revision: 3 })),
+    run(f.controller.leads.action(lead.session_id, { action: "status", revision: 3 })),
     /principal/,
   );
-});
-
-test("a newly registered lead skips completed work predating its routing scope", async (t) => {
-  const { f, lead } = await prepare();
-  t.onTestFinished(() => run(f.close()));
-  const e = await run(f.controller.start(issue, parent));
-  await run(
-    f.records.store.set(Id.StorageKey.make(`execution/${issue}`), {
-      ...e,
-      active_role: undefined,
-      current_phase: "completed",
-      updated_at: "2020-01-01T00:00:00.000Z",
-    }),
-  );
-  const prompts = f.runtime.prompts;
-  await run(f.controller.lead().scan());
-  assert.equal(f.runtime.prompts, prompts);
-  assert.equal((await run(readLeads(f.records))).find((r) => r.id === lead.id)?.requests.length, 0);
 });

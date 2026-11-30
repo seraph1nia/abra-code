@@ -1,9 +1,11 @@
 import {
-  EvidenceReferenceSchema,
+  ReportEvidenceSchema,
   VisualRenderRequestSchema,
   visualBuildFields,
 } from "./report-metadata.ts";
 export {
+  ReportInputSchema,
+  ReportEvidenceSchema,
   EvidenceReferenceSchema,
   VisualRenderRequestSchema,
   ReportDocumentReceiptSchema,
@@ -23,32 +25,8 @@ import {
   AbsolutePath,
 } from "../identities.ts";
 import { Schema } from "effect";
-import { NonEmpty, Commit, Count, Positive } from "../primitives.ts";
+import { NonEmpty, Commit, Positive } from "../primitives.ts";
 const text = NonEmpty.check(Schema.isMaxLength(16384));
-const strings = Schema.Array(text).check(Schema.isMaxLength(64));
-export const ReportEvidenceSchema = Schema.Struct({
-  diagrams: ReportSnapshotSchema.fields.diagrams,
-  conclusions: text,
-  findings: Schema.Array(
-    Schema.Struct({
-      finding: text,
-      evidence: Schema.Array(EvidenceReferenceSchema).check(
-        Schema.isMinLength(1),
-        Schema.isMaxLength(64),
-      ),
-    }),
-  ).check(Schema.isMaxLength(64)),
-  acceptance: Schema.Array(
-    Schema.Struct({ criterion: text, met: Schema.Boolean, evidence: text }),
-  ).check(Schema.isMinLength(1), Schema.isMaxLength(64)),
-  limitations: strings,
-});
-export const ReportInputSchema = Schema.Struct({
-  ...ReportEvidenceSchema.fields,
-  render: Schema.optional(VisualRenderRequestSchema),
-  report_id: ReportId,
-  generation: Count,
-});
 export const ReportReceiptSchema = Schema.Struct({
   schema_version: Schema.Literal(1),
   issue_id: IssueId,

@@ -1,3 +1,4 @@
+import { sandboxRole } from "./worker-assignment.ts";
 import { currentReview } from "./proposal-review-contracts.ts";
 import { WorkflowError } from "../errors.ts";
 import type { SessionInspection } from "./worker-assignment.ts";
@@ -12,7 +13,6 @@ import {
   requestPromptIDs,
 } from "@abracode/contracts/workflow/message-contracts";
 import { join } from "node:path";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { removeOwnedField, type Records } from "../storage/store.ts";
 import {
   SessionId,
@@ -68,7 +68,7 @@ export class WorkerSessions {
     private capacity: Capacity,
     private coordination: Coordination,
     private queries: Queries,
-    private git: Git,
+    _git: Git,
     private spec: OpenSpec,
     attention: AttentionService,
     private inspection: SessionInspection,
@@ -257,29 +257,21 @@ export class WorkerSessions {
         });
         return yield* turn.error;
       }
+      if (turn.kind === "completed" && turn.role === "apply" && e.configuration_snapshot?.sandbox) {
+        if (!this.runtime.coding)
+          return yield* new WorkflowError(
+            "SANDBOX_UNAVAILABLE",
+            "Missing sandbox candidate transport",
+          );
+        e = yield* this.runtime.coding.adopt(e);
+      }
+      if (turn.kind === "completed" && turn.role !== "apply" && sandboxRole(e, turn.role!)) {
+        yield* this.runtime.coding!.finishRole(e, this.sessionID(e, turn.role)!);
+      }
       e = yield* this.records.commitOwned(e, idleCapacity);
       if (turn.kind !== "completed") {
         const outcome = turn.kind === "stopped" ? turn.phase : (turn.outcome ?? "unknown");
         return yield* new WorkflowError("SESSION_OUTCOME", `Worker outcome is ${outcome}`);
-      }
-      if (turn.role === "apply" && e.worktree_directory && e.apply_session_id && e.prompt_id) {
-        e = {
-          ...e,
-          finishing: {
-            ...e.finishing,
-            schema_version: 1,
-            attribution: {
-              schema_version: 1,
-              generation: e.control_generation,
-              fingerprint: yield* this.git.fingerprint(e.worktree_directory),
-              head: yield* this.git.head(e.worktree_directory),
-              session_id: e.apply_session_id,
-              prompt_id: e.prompt_id,
-              at: yield* timestamp,
-            },
-          },
-        };
-        e = yield* this.records.saveFinishing(e, ["attribution"]);
       }
       e = yield* this.records.commitOwned(e, { active_role: removeOwnedField });
       return { execution: e, role: turn.role };
@@ -321,6 +313,18 @@ export class WorkerSessions {
           "Unadmitted legacy prompt has no captured payload; inspect native evidence and explicitly retry a new turn",
         );
       const context = yield* readWorkerContext(this.records.store, e.worker_context_id);
+      if (sandboxRole(e, e.active_role)) {
+        const admission = yield* this.runtime.promptAdmission(
+          turn.sessionID,
+          e.prompt_id,
+          context.prompt,
+        );
+        if (admission !== "absent") return { execution: e, kind: "waiting" };
+        return yield* new WorkflowError(
+          "PROMPT_AMBIGUOUS",
+          "The assigned actor has no conclusive receipt for the retained prompt. The writer reservation is unresolved.",
+        );
+      }
       yield* this.runtime.prompt(turn.sessionID, context.prompt, e.prompt_id);
       return { execution: e, kind: "waiting" };
     },
@@ -345,14 +349,19 @@ export class WorkerSessions {
   private prepareAdmission = Effect.fn("WorkerSessions.admit")(
     { self: this },
     function* (e: Execution, role: Role) {
-      if (externalOwns(e))
+      if (!sandboxRole(e, role) || !this.runtime.coding)
         return yield* new WorkflowError(
-          "EXTERNAL_CUSTODY",
-          "Return external branch custody before admitting a native writer or changing its scope",
+          "SANDBOX_UNAVAILABLE",
+          "The assigned Substrate Apply transport is unavailable on this controller",
         );
+      e = yield* this.runtime.coding.reconcileVerification(e);
       yield* this.idle(e);
       yield* this.planning.beforeAdmission(e, role);
-      if (e.workflow_policy === "full-openspec") yield* this.spec.assertSchema(e);
+      if (
+        e.workflow_policy === "full-openspec" &&
+        !(role === "explore" && e.object_directory && !e.actor_spec)
+      )
+        yield* this.spec.assertSchema(e);
       const project = yield* this.project(e);
       const reservation = yield* this.capacity.reserve(e, role, project);
       e = reservation.execution;
@@ -368,10 +377,11 @@ export class WorkerSessions {
                 }),
               ),
             );
+      const remoteSession = sandboxRole(e, role);
       if (e.configuration_snapshot?.agent_selection_version === 1) {
         const intent = e.session_intent ?? {
           role,
-          id: this.sessionID(e, role) ?? Session.ID.create(),
+          id: Session.ID.create(),
           prompt: SessionMessage.ID.create(),
         };
         if (intent.role !== role || !intent.prompt)
@@ -380,9 +390,11 @@ export class WorkerSessions {
             "Retained preparation identity conflicts with the assigned role",
           );
         e = yield* this.records.commitOwned(e, { session_intent: intent });
-        yield* this.contexts
+        const prepared = yield* this.contexts
           .prepareAgent(e, role, yield* loadIssue(), intent.prompt)
           .pipe(Effect.tapError((error) => this.contexts.failure(e, role, error)));
+        if (remoteSession && prepared && this.runtime.coding)
+          e = yield* this.runtime.coding.prepare(e, prepared);
       }
       const environment = yield* this.runtime
         .preflight(e, role)
@@ -397,7 +409,7 @@ export class WorkerSessions {
           session_intent: { ...e.session_intent, native_started: true },
         });
       }
-      let id = this.sessionID(e, role);
+      let id = remoteSession ? undefined : this.sessionID(e, role);
       if (!id) {
         const intent = e.session_intent ?? { role, id: Session.ID.create() };
         if (intent.role !== role)
@@ -417,9 +429,8 @@ export class WorkerSessions {
         e.workflow_policy === "full-openspec"
           ? (yield* this.queries.specStatus(e)).artifacts.map((artifact) =>
               join(
-                e.worktree_directory!,
-                "openspec/changes",
-                e.openspec_change,
+                "/workspace",
+                e.archive_path ?? `openspec/changes/${e.openspec_change}`,
                 artifact.outputPath,
               ),
             )
@@ -487,10 +498,24 @@ export class WorkerSessions {
       return saved;
     },
   );
+  resumeSuspended = Effect.fn("WorkerSessions.resumeSuspended")(
+    { self: this },
+    function* (e: Execution) {
+      if (!this.runtime.coding || !e.active_role || !e.paused_session_id || !e.prompt_id)
+        return yield* new WorkflowError("SANDBOX_IDENTITY", "Missing paused assignment");
+      const reservation = yield* this.capacity.reserve(e, e.active_role, yield* this.project(e));
+      if (reservation.admitted) yield* this.runtime.coding.resume(e, e.paused_session_id);
+      return reservation;
+    },
+  );
   /** Called under exclusive execution ownership, outside shared coordination. */
   confirmStopped = Effect.fn("WorkerSessions.confirmStopped")(
     { self: this },
     function* (e: Execution) {
+      if (e.paused_session_id && this.runtime.coding) {
+        yield* this.runtime.coding.stop(e, e.paused_session_id, "paused");
+        return idleCapacity;
+      }
       const reader = currentReview(e);
       if (reader && e.capacity_reservation?.session_id === reader.session)
         yield* this.runtime.interrupt(reader.session, reader.prompt).pipe(
@@ -499,6 +524,15 @@ export class WorkerSessions {
             () => Effect.void,
           ),
         );
+      if (
+        e.session_intent &&
+        sandboxRole(e, e.session_intent.role) &&
+        !e.session_intent.native_started &&
+        e.configuration_snapshot?.sandbox &&
+        this.runtime.coding
+      ) {
+        yield* this.runtime.coding.stop(e, e.session_intent.id, "interrupted");
+      }
       const intent = nativeSessionIntent(e);
       if (intent) {
         const state = yield* this.runtime.session(intent.id);

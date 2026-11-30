@@ -1,3 +1,5 @@
+import { sandboxRuntime } from "../sandbox/runtime.ts";
+import { sandboxServices, type SandboxServices } from "../sandbox/services.ts";
 import { type InboxDetailCache } from "../work/inbox-cache.ts";
 import { answerSelection } from "../workflow/messaging/selected-requests.ts";
 import { AgentMemory } from "../memory/service.ts";
@@ -14,7 +16,6 @@ import {
 import { WorkAdmission } from "../workflow/admission.ts";
 import { ProposalReviews } from "../workflow/proposal-reviews.ts";
 import { Advancement } from "../workflow/advancement.ts";
-import { readWorkerContext } from "../workflow/worker-context.ts";
 import { Obligations } from "../workflow/obligations.ts";
 import { AttentionService } from "../workflow/attention.ts";
 import { Operations } from "../workflow/operations.ts";
@@ -28,7 +29,6 @@ import { WorkerSessions } from "../workflow/sessions.ts";
 import { LeadActions as Leads } from "../workflow/leads/actions.ts";
 import { CodingChecks } from "../workflow/checks.ts";
 import { ExecutionTransitions } from "../workflow/transitions.ts";
-import { ExternalValidation } from "../workflow/external-validation.ts";
 import { PRFeedback } from "../workflow/pr/supervision.ts";
 import { Finishing } from "../workflow/finishing/preparation.ts";
 import { Finalization } from "../workflow/finishing/pipeline.ts";
@@ -36,7 +36,7 @@ import { Scheduler } from "../scheduler/scheduler.ts";
 import { ConfigApplication } from "../config/application.ts";
 import { invalidationsLayer } from "../invalidations.ts";
 import { readBindings } from "../visibility/bindings.ts";
-import { AbsolutePath, Executable, IssueId } from "@abracode/contracts/identities";
+import { AbsolutePath, IssueId } from "@abracode/contracts/identities";
 import type { BindingSelection } from "@abracode/contracts/web/bindings";
 import { Context, Effect, Layer } from "effect";
 import { type Context as PluginContext } from "@opencode/plugin/effect/plugin";
@@ -84,7 +84,12 @@ function createInfrastructure(
   resources: WorkflowResources & { operations: Operations },
 ) {
   const sources = new RepositorySources(git, config.repository_root);
-  const workspaces = new Workspaces(git, sources, runtime, config.worktree_root);
+  const workspaces = new Workspaces(
+    git,
+    sources,
+    runtime,
+    AbsolutePath.make(join(config.home, ".abracode/objects")),
+  );
   const coordination = records.coordination;
   const assertActor = assertApprovalActor(records, runtime, config.home);
   const checkpoints = new CheckpointEvidence(git);
@@ -136,7 +141,15 @@ function createReporting(
   work: WorkGraph,
   runtime: Runtime,
 ) {
-  return new Reports(config.home, records, git, locks, work, runtime.notify.bind(runtime));
+  return new Reports(
+    config.home,
+    records,
+    git,
+    locks,
+    work,
+    runtime.notify.bind(runtime),
+    runtime.coding,
+  );
 }
 
 function createWorkflowCore(
@@ -205,7 +218,7 @@ function createWorkflowCore(
     infra.coordination,
     queries,
     infra.checkpoints,
-    Executable.make(join(config.home, "node_modules/.bin/ocr")),
+    runtime.coding,
   );
   const transitions = new ExecutionTransitions(
     records,
@@ -216,13 +229,6 @@ function createWorkflowCore(
     infra.operations,
     sessions,
   );
-  const external = new ExternalValidation(records, git, runtime, {
-    capacity: infra.capacity,
-    work,
-    operations: infra.operations,
-    queries,
-    sessions,
-  });
   const prFeedback = new PRFeedback({
     records,
     work,
@@ -235,22 +241,12 @@ function createWorkflowCore(
     corrections: infra.corrections,
     transitions,
   });
-  const finishing = new Finishing({
-    git,
-    records,
-    delivery,
-    workspaces: infra.workspaces,
-    sessions,
-    obligations: infra.obligations,
-    checks,
-    spec,
-  });
+  const finishing = new Finishing({ git, sessions, obligations: infra.obligations });
   const finalization = new Finalization({
     operations: infra.operations,
     finishing,
     feedback: prFeedback,
     git,
-    spec,
     records,
     delivery,
     work,
@@ -270,7 +266,6 @@ function createWorkflowCore(
     messages,
     checks,
     transitions,
-    external,
     prFeedback,
     finishing,
     finalization,
@@ -360,7 +355,6 @@ function createWorkflowControl(
     messages,
     checks: core.checks,
     transitions: core.transitions,
-    external: core.external,
     finishing: core.finishing,
     finalization: core.finalization,
   });
@@ -393,7 +387,7 @@ function createWorkflowControl(
     execution: advancement,
     publication: advancement,
     verification: core.prFeedback,
-    validation: core.external,
+    reviews: core.checks,
     reports,
     attention,
     obligations: infra.obligations,
@@ -414,15 +408,7 @@ function createConfigurationServices(
   infra: Infrastructure,
   controller: Controller,
 ) {
-  const onboarding = new Onboarding(
-    records,
-    git,
-    git.runner,
-    config.commands.openspec,
-    config.repository_root,
-    locks,
-    config,
-  );
+  const onboarding = new Onboarding(records, git, config.repository_root, locks, config);
   const setup = new ProjectSetup({
     catalog: infra.catalog,
     config,
@@ -442,19 +428,10 @@ function createConfigurationServices(
   };
 }
 
-const resolveAgentProfiles = (
-  catalog: Context.Service.Shape<typeof Agents>,
-  records: Records,
-  location: AbsolutePath,
-  central: boolean,
-) =>
+const resolveAgentProfiles = (catalog: Context.Service.Shape<typeof Agents>) =>
   Effect.gen(function* () {
-    const executions = yield* records.executions;
-    for (const execution of executions) records.rememberWorkers(execution);
-    const owned =
-      central || executions.some((execution) => execution.worktree_directory === location);
     const profiles: StaticProfile[] = [];
-    for (const definition of owned ? yield* catalog.list : []) {
+    for (const definition of yield* catalog.list) {
       const resolved = yield* catalog.get(definition.id).pipe(Effect.result);
       if (resolved._tag === "Failure") {
         yield* Effect.logWarning(
@@ -466,7 +443,6 @@ const resolveAgentProfiles = (
       }
       const agent = resolved.success;
       for (const role of definition.roles) {
-        if (!central && (role === "supervisor" || role === "project-lead")) continue;
         const profile = yield* agent.resolve(role).pipe(Effect.result);
         if (profile._tag === "Success") profiles.push(profile.success);
         else
@@ -476,24 +452,6 @@ const resolveAgentProfiles = (
             role,
             profile.failure.code,
           );
-      }
-    }
-    // Exact retained static profiles must exist before a worker inventory can be exposed.
-    for (const execution of executions) {
-      if (execution.worktree_directory !== location) continue;
-      profiles.push(...Object.values(execution.configuration_snapshot?.definitions ?? {}));
-      if (execution.worker_context_id) {
-        const context = yield* readWorkerContext(records.store, execution.worker_context_id).pipe(
-          Effect.result,
-        );
-        if (context._tag === "Failure")
-          yield* Effect.logWarning(
-            "Unavailable retained worker profile",
-            execution.issue_id,
-            context.failure.code,
-          );
-        else if (context.success.schema_version === 2)
-          profiles.push(context.success.prepared.profile);
       }
     }
     return profiles;
@@ -574,6 +532,7 @@ export class Crew extends Context.Service<
   Crew,
   Effect.Success<ReturnType<typeof createWorkflow>> & {
     readonly store: NativeStore;
+    readonly sandbox: SandboxServices;
     readonly runtime: NativeRuntime;
     readonly central: boolean;
     readonly locks: FileLocks;
@@ -594,6 +553,9 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
       const coordination = new Coordination(locks);
       const records = new Records(store, coordination);
       const nativeRuntime = new NativeRuntime(ctx, config, records);
+      const sandbox = sandboxServices(records);
+      yield* Effect.addFinalizer(() => sandbox.close);
+      const routedRuntime = sandboxRuntime(nativeRuntime, sandbox, config);
       const thoughts = new PersonalThoughts(config, work);
       const operations = yield* Effect.acquireRelease(
         Operations.make(records, locks, coordination, work),
@@ -610,7 +572,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
         work,
         new OpenSpec(runner, config.commands.openspec),
         git,
-        nativeRuntime,
+        routedRuntime,
         new GitHubDelivery(git, runner, config.commands.forge),
         locks,
         bundledAssets,
@@ -623,7 +585,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
       yield* Effect.addFinalizer(() => application.controller.inbox.close);
       const location = yield* realpath(ctx.location.directory);
       const central = location === config.home;
-      const profiles = yield* resolveAgentProfiles(catalog, records, location, central);
+      const profiles = central ? yield* resolveAgentProfiles(catalog) : [];
       yield* Layer.build(
         OpenCodeAgentsLive(ctx, {
           central,
@@ -641,6 +603,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
         ...application,
         store,
         runtime: nativeRuntime,
+        sandbox,
         central,
         locks,
       };

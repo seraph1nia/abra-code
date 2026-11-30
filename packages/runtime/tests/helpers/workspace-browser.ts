@@ -220,8 +220,7 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
             generation: 0,
             page: Number(input.page ?? 0),
             page_size: 20,
-            external_history: [],
-            external_history_total: 0,
+
             findings: [],
             history: [],
             actions: [],
@@ -264,11 +263,13 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
       return result.pipe(Effect.flatMap((value) => decode(schema, value, "Fixture work read")));
     };
   const backend: WebBackend = {
+    preview: (issue) => source.preview(issue),
     memoryEnabled: Effect.suspend(() => source.memoryEnabled),
     memorySearch: (input) => source.memorySearch(input),
     memoryRead: (input) => source.memoryRead(input),
     memoryPublish: (input) => source.memoryPublish(input),
     repositories: Effect.suspend(() => source.repositories),
+    workerInventory: Effect.suspend(() => source.workerInventory),
     agents: Effect.suspend(() => source.agents),
     get reviews() {
       return source.reviews;

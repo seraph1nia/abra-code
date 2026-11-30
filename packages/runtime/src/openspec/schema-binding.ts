@@ -54,16 +54,16 @@ function ownedFile(path: string, root: string) {
   });
 }
 /** Native new-change precedence: explicit selection, target config, built-in root default. */
-export function schemaName(e: Execution) {
+export function schemaName(e: Pick<Execution, "openspec_schema"> & { directory?: AbsolutePath }) {
   return Effect.gen(function* () {
     if (e.openspec_schema)
       return yield* decode(SchemaName, e.openspec_schema, "Selected schema name");
-    if (!e.worktree_directory)
+    if (!e.directory)
       return yield* new CrewError(
         "WORKTREE_MISSING",
         "Owned worktree required for schema selection",
       );
-    const root = yield* realpath(e.worktree_directory);
+    const root = yield* realpath(e.directory);
     for (const name of ["config.yaml", "config.yml"]) {
       const path = join(root, "openspec", name);
       if (!(yield* pathExists(path))) continue;
@@ -80,7 +80,7 @@ export function schemaName(e: Execution) {
 }
 /** Content evidence, never a second schema registry or executable template loader. */
 export function schemaEvidence(
-  e: Execution,
+  e: Pick<Execution, "openspec_schema"> & { directory?: AbsolutePath },
   resolution: typeof SchemaResolution.Type,
   selection: BoundSchema["selection_source"],
 ) {
@@ -90,9 +90,8 @@ export function schemaEvidence(
     if (stat.type !== "Directory" || root !== resolve(resolution.path))
       return yield* new CrewError("SCHEMA_PATH", "Schema resolution must be a real directory");
     if (resolution.source === "project") {
-      if (!e.worktree_directory)
-        return yield* new CrewError("WORKTREE_MISSING", "Owned worktree required");
-      if (root !== join(yield* realpath(e.worktree_directory), "openspec/schemas", resolution.name))
+      if (!e.directory) return yield* new CrewError("WORKTREE_MISSING", "Owned worktree required");
+      if (root !== join(yield* realpath(e.directory), "openspec/schemas", resolution.name))
         return yield* new CrewError(
           "SCHEMA_PATH",
           "Project schema resolution escaped the owned worktree",

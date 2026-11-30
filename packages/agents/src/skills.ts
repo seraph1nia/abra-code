@@ -52,6 +52,13 @@ export const readSkill = Effect.fn("Agents.readSkill")(function* (root: string, 
         }),
     ),
   );
+  return yield* skillFromSource(name, file, source);
+});
+export const skillFromSource = Effect.fn("Agents.skillFromSource")(function* (
+  name: string,
+  file: string,
+  source: string,
+) {
   const { frontmatter, body } = parseFrontmatter(source);
   if (frontmatter === undefined)
     return yield* new AgentDefinitionError({

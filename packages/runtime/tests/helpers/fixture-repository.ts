@@ -69,7 +69,6 @@ export function fixtureConfig(root: string) {
       config_digest: "fixture",
       home: root,
       work_database: Id.AbsolutePath.make(join(root, "work.sqlite")),
-      worktree_root: Id.AbsolutePath.make(join(root, "trees")),
       repository_root: Id.AbsolutePath.make(join(root, "repositories")),
       default_workflow: "full-openspec",
       auto_schedule: false,

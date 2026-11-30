@@ -25,7 +25,21 @@ Review, CI and skills supply evidence and guidance, not permission to revise app
 
 For Mermaid diagrams in requested reports or dashboards, use `abra_mermaid_verify` on identified literal sources before submission. Read [report guidance](../../../../../docs/reports.md) for supported syntax, limits and diagnostic meanings. Verification covers renderability and safety; report publication and controller checkpoints remain with their existing owners.
 
-All worker roles can load `abra-browser` for website interaction and application behavior checks. Explore, Review and Research have only the agent-browser shell exception; repository edit scope and controller checkpoints remain unchanged. Apply retains its development shell.
+All worker roles can load `abra-browser` for website interaction and application behavior checks. Fresh sandbox admissions have general shell command access, subject to explicit profile denials. Use documented dependency preparation and scoped tests or fixtures without requesting separate permission for routine actor setup. Keep host installation, credentials, egress changes and external writes within their existing authority. A missing prerequisite is a concrete worker report, not permission to change controller policy.
+
+Explore leaves only assigned-change planning edits and retains its source HEAD. Review and Research preserve assigned HEAD, the actual index, tracked files and unignored files; ignored dependency caches and build output are permitted. Source-changing experiments for these roles belong in separate scratch copies outside the assigned source checkout. Preserve conflicting files before deliberately restoring your own changes; rerun proof that restoration invalidates. Do not silently reset the checkout. Finish relevant checks before reporting and stop only processes you created. Apply may commit local implementation work descended from its assigned base; candidate adoption and controller verification still apply. Native editing keeps its role scope, including contained symlink targets; shell is trusted actor execution, not a read-only filesystem guarantee.
+
+### Recover from a refusal
+
+| Refusal                                              | Valid next action                                                                                                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROLE_TOOL` or captured `PROFILE_DENIED`             | Use your assigned reporting tools to request the controller action or explain the explicit restriction. Skills do not override permissions. |
+| `WORKER_ASSIGNMENT` / `SANDBOX_IDENTITY`             | Stop calls from the replaced session and ask Abra to reconcile the retained assignment.                                                     |
+| `PATH_SCOPE` / `READ_SCOPE`                          | Use the assigned writable/read roots; report unresolved path or scope conflicts. Screenshot/trace capture retains stricter containment.     |
+| `WORKER_OUTPUT_CHANGED`                              | Preserve changed files, deliberately restore assigned source/HEAD/index, rerun invalidated proof, then submit a new report call.            |
+| `WORKSPACE_POLICY` / `CONTEXT_POLICY`                | Ask Abra for explicit fresh-admission recovery using a current worker image/policy. Preserve old captures; do not replay uncertain prompts. |
+| `WORKER_UNAVAILABLE` / unavailable actor observation | Report or declare a bounded wait for controller reconnection; controller objects alone cannot confirm the actor checkout.                   |
+| Semantic report refusal                              | Correct the stated input and make a new call. After a lost response, retry the same exact call identity to recover its original result.     |
 
 ## Review verification
 
@@ -37,7 +51,7 @@ checks, archival, delivery and authorization.
 Read the assigned change's available artifacts using the configured schema and
 paths, implementation, nearby tests, relevant repository instructions and retained
 check evidence. Do not infer completion from checked task boxes or passing CI alone.
-Shell commands are limited to agent-browser for relevant browser checks; load abra-browser and use the assigned browser name and scratch screenshot directory. Do not invoke apply, update, sync or archive workflows.
+Use scoped sandbox shell checks and fixtures; load abra-browser for browser work and use the assigned browser name and scratch screenshot directory. Preserve the adopted candidate checkout. Do not invoke apply, update, sync or archive workflows.
 
 Submit `abra_review_report` with `spec_verification`:
 
@@ -90,14 +104,14 @@ treat a decision answer as checkpoint authorization.
 
 New coding admissions select role-relevant native engineering skills. Explore loads `abra-codebase-design`, `abra-domain-modeling` or `abra-verification` for relevant planning decisions; Apply can also load `abra-diagnosing-bugs` and `abra-blast-radius` for difficult bugs and concrete safety assumptions. Review loads design, verification or blast-radius guidance only for applicable read-only assessments. Procedures remain conditional; trivial tasks do not need every technique. Research has no new coding prerequisites.
 
-Review includes current staged, unstaged and untracked implementation and proof, not only a committed diff ending at HEAD. Match proof to accepted scenarios, the verified worktree and existing controller check receipts. Inaccessible Apply output or scratch paths are not automatically available evidence. Full-spec applicable missing proof is `not_verified` under the existing dimensions; lightweight Review keeps the short contract. Skill loading proves no behavior and changes no gate, permission, scope or correction budget.
+Candidate collection includes Apply's remaining staged, unstaged and untracked implementation and proof before verification. Review assesses that adopted candidate, not an earlier committed diff or unsubmitted edits in its own actor. Match proof to accepted scenarios, the verified worktree and existing controller check receipts. Inaccessible Apply output or scratch paths are not automatically available evidence. Full-spec applicable missing proof is `not_verified` under the existing dimensions; lightweight Review keeps the short contract. Skill loading proves no behavior and changes no gate, permission, scope or correction budget.
 
 ## Assignment reports and reusable role procedures
 
 Assignments supply the issue, accepted contract, retained base/worktree, generation,
 schema and recovery feedback. Role instructions supply responsibility and boundaries;
 use this skill for the shared procedure instead of duplicating it in every prompt.
-Never claim/close work, approve checkpoints, commit/push/merge/archive, remove
+Never claim/close work, approve checkpoints, push/merge/archive, remove
 execution resources or delegate another writing session from a worker. Repository
 edits stay in the assigned worktree; screenshots stay in assigned scratch evidence.
 
@@ -121,6 +135,6 @@ acceptance result per criterion in order, and limitations. The controller publis
 outside the worktree. Native success without this report is incomplete. Optional
 visual output uses `render: {request_id, title?}` in that ordinary retained submission.
 Reuse request identity after response loss. The controller captures canonical JSON
-and uses its trusted React renderer for optional portable HTML; workers gain no
-shell or template-editing authority. Pending/building is not a ready artifact.
+and uses its trusted React renderer for optional portable HTML; exporting grants no additional
+shell, template-editing or controller authority. Pending/building is not a ready artifact.
 Preserve retained Markdown and report concrete build failures through existing tools.

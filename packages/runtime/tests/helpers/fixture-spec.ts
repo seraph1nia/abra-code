@@ -1,5 +1,10 @@
 import { decode } from "../../src/decode.ts";
-import { SpecStatusSchema, ApplyStatusSchema, OpenSpec } from "../../src/openspec/adapter.ts";
+import {
+  SpecStatusSchema,
+  ApplyStatusSchema,
+  OpenSpec,
+  type SpecWorkspace,
+} from "../../src/openspec/adapter.ts";
 import * as Id from "@abracode/contracts/identities";
 import { domainEffect } from "../effects.ts";
 import { Effect } from "effect";
@@ -15,8 +20,8 @@ export class FakeSpec extends OpenSpec {
   constructor() {
     super(new ProcessRunner(), Id.Executable.make("unused"));
   }
-  update = (_e: Execution): Effect.Effect<void, CrewError> => Effect.void;
-  bind = (e: Execution) =>
+  update = (_e: SpecWorkspace): Effect.Effect<void, CrewError> => Effect.void;
+  bind = (e: SpecWorkspace) =>
     Effect.succeed({
       schema_version: 1 as const,
       state: "bound" as const,
@@ -33,14 +38,14 @@ export class FakeSpec extends OpenSpec {
       ],
       hash: Id.ContentHash.make("b".repeat(64)),
     });
-  assertSchema = (_e: Execution): Effect.Effect<void, CrewError> => Effect.void;
+  assertSchema = (_e: SpecWorkspace): Effect.Effect<void, CrewError> => Effect.void;
   create = Effect.fn("FakeSpec.create")(
-    function* (this: FakeSpec, e: Execution) {
-      yield* writePlan(e.worktree_directory!, e.openspec_change);
+    function* (this: FakeSpec, e: SpecWorkspace) {
+      yield* writePlan(e.directory!, e.openspec_change);
     }.bind(this),
     domainEffect,
   );
-  status(e: Execution) {
+  status(e: SpecWorkspace & Pick<Execution, "proposal_review">) {
     return Effect.suspend(() =>
       decode(
         SpecStatusSchema,
@@ -104,11 +109,11 @@ export class FakeSpec extends OpenSpec {
     );
   };
   archive = Effect.fn("FakeSpec.archive")(
-    function* (this: FakeSpec, e: Execution) {
-      const target = join(e.worktree_directory!, "openspec/changes/archive");
+    function* (this: FakeSpec, e: SpecWorkspace) {
+      const target = join(e.directory!, "openspec/changes/archive");
       yield* mkdir(target, { recursive: true });
       yield* rename(
-        join(e.worktree_directory!, "openspec/changes", e.openspec_change),
+        join(e.directory!, "openspec/changes", e.openspec_change),
         join(target, `2026-10-14-${e.openspec_change}`),
       );
       return Id.RelativePath.make(`openspec/changes/archive/2026-10-14-${e.openspec_change}`);

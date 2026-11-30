@@ -16,6 +16,7 @@ import { Skill } from "@opencode/schema/skill";
 import { workerRoles } from "../config/dispatch.ts";
 
 type NewExecution = {
+  current_phase: "queued" | "claiming" | "provisioning";
   quality_profile?: QualityProfile;
   dispatch?: Dispatch;
   privateReview?: boolean;
@@ -28,7 +29,6 @@ type NewExecution = {
   | "repository_id"
   | "execution_id"
   | "workflow_policy"
-  | "current_phase"
   | "branch"
   | "supervisor_session_id"
   | "intent"
@@ -78,7 +78,6 @@ export function createConfiguredExecution(
       merge_method: project.merge_method,
       ci_policy: coding?.ci_policy ?? project.ci_policy,
       allow_no_checks: project.allow_no_checks,
-      generated_paths: project.generated_paths,
       diagnostic_turns: project.diagnostic_turns,
       repair_rounds: project.repair_rounds,
     } as const;
@@ -107,8 +106,13 @@ export function createConfiguredExecution(
           ),
         ),
       );
+      const environment = project.coding_execution;
       return {
         ...snapshot,
+        ...(environment && {
+          sandbox: structuredClone(environment),
+          sandbox_checks: structuredClone(project.verification),
+        }),
         agent_selection_version: 1 as const,
         definitions: Object.fromEntries(definitions),
       };

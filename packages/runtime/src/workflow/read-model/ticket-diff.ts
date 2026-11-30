@@ -19,13 +19,20 @@ import { resolveCommit } from "./archived-plans.ts";
 /** Owns comparison identity and bounded, lazy patch reads. Never stages or refreshes the index. */
 export class TicketDiff {
   constructor(
-    private c: Pick<Queries, "issue" | "execution" | "project"> & {
-      git: Pick<Git, "run" | "validate">;
+    private c: Pick<Queries, "issue" | "execution"> & {
+      sandbox?: Pick<import("../sandbox-observation.ts").SandboxObservation, "diff">;
+      git: Pick<Git, "run">;
     },
   ) {}
   read = Effect.fn("TicketDiff.read")(
     { self: this },
-    function* (issueID: IssueId, scope: DiffScope, selected?: RelativePath, filesOnly = false) {
+    function* (
+      issueID: IssueId,
+      scope: DiffScope,
+      selected?: RelativePath,
+      filesOnly = false,
+      session?: import("@abracode/contracts/identities").SessionId,
+    ) {
       yield* tryDomainValue(identifier, issueID);
       yield* this.c.issue(issueID);
       const e = yield* this.c.execution(issueID);
@@ -37,42 +44,44 @@ export class TicketDiff {
         limited: false,
         message,
       });
-      if (!e?.base_commit || !e.worktree_directory)
-        return empty("No worktree yet. Changes appear after this ticket starts.");
-      const p = yield* this.c.project(e.repository_id);
-      if (!p) return yield* new WorkflowError("DIFF_REPOSITORY", "Repository is not registered");
-      const historical = e.current_phase === "completed";
-      if (historical && scope === "uncommitted")
-        return empty("Uncommitted changes are unavailable after worktree retirement.");
-      if (historical && !e.delivered_commit)
-        return empty("Historical diff unavailable: no delivered commit was retained.");
-      const path = historical ? p.path : e.worktree_directory;
-      yield* this.c.git.validate(p, historical ? undefined : e);
+      if (!e?.base_commit) return empty("Changes appear after the issue workspace starts.");
+      const candidate = e.sandbox_actor?.candidate?.head;
+      const immutable = e.delivered_commit ?? candidate;
+      if (e.configuration_snapshot?.sandbox && !immutable && e.current_phase !== "completed") {
+        if (!this.c.sandbox)
+          return empty("Diff unavailable. The Substrate connection is unavailable.");
+        return yield* this.c.sandbox.diff(e, scope, selected, filesOnly, session);
+      }
+      if (scope === "session") return empty("Session diff unavailable for this revision.");
+      if (!immutable || !e.object_directory)
+        return empty("Diff unavailable. No immutable revision was retained for this issue.");
+      if (scope === "uncommitted")
+        return empty("Uncommitted changes are unavailable for an immutable revision.");
       const base = yield* resolveCommit(
         this.c.git,
-        path,
-        scope === "uncommitted" ? "HEAD" : e.base_commit,
+        e.object_directory,
+        e.base_commit,
         "Diff base commit",
       );
       const head = yield* resolveCommit(
         this.c.git,
-        path,
-        historical ? e.delivered_commit! : "HEAD",
+        e.object_directory,
+        immutable,
         "Diff head commit",
       );
       const { files, preview, limited } = yield* compareChanges(
         this.c.git,
-        path,
+        e.object_directory,
         base,
         head,
-        historical,
       );
       const file = selected;
       const result: { -readonly [K in keyof WorkDiff]: WorkDiff[K] } = {
         at,
         base,
         head,
-        historical,
+        historical: true,
+        source: e.delivered_commit ? "Delivered revision" : "Submitted candidate",
         files,
         file,
         limited,

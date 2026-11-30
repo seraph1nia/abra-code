@@ -20,10 +20,10 @@ import {
   PolicySchema,
   Positive,
   WorkerModelSchema,
+  exactParseOptions,
 } from "@abracode/contracts/primitives";
 
 import { WatchdogPolicySchema } from "@abracode/contracts/workflow/attention-contracts";
-import { GeneratedPathsSchema } from "@abracode/contracts/config/paths";
 import { Schema, Effect } from "effect";
 
 import { parseDocument } from "yaml";
@@ -48,7 +48,23 @@ export function verificationCommand(command: VerificationCommand) {
 }
 import { AutomationFields, QualityProfile } from "./policy.ts";
 
+export const SubstrateEnvironment = Schema.Struct({
+  setup: Schema.optional(VerificationSchema.check(Schema.isMaxLength(32))),
+  mode: Schema.Literal("substrate"),
+  state_directory: AbsolutePath,
+  template: Schema.String.check(Schema.isPattern(/^worker-[0-9a-f]{48}$/)),
+  api_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
+  router_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
+  preview_port: Schema.optional(
+    Positive.check(
+      Schema.isLessThanOrEqualTo(65535),
+      Schema.makeFilter((port) => port !== 80 || "Port 80 is reserved for native control"),
+    ),
+  ),
+}).annotate(exactParseOptions);
+
 export const ProjectInputFields = {
+  coding_execution: Schema.optional(SubstrateEnvironment),
   dispatch: Schema.optional(ProjectDispatchSchema),
   ...AutomationFields,
   quality_profile: Schema.optional(QualityProfile),
@@ -58,7 +74,6 @@ export const ProjectInputFields = {
   repair_rounds: Schema.optional(
     Schema.Int.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(5)),
   ),
-  generated_paths: Schema.optional(GeneratedPathsSchema),
   merge_method: Schema.optional(MergeMethodSchema),
   ci_policy: Schema.optional(CIPolicySchema),
   allow_no_checks: Schema.optional(Schema.Boolean),
@@ -133,7 +148,6 @@ export const ConfigInputSchema = Schema.Struct({
   attention_capacity: Schema.optional(Positive),
   progress_timeout_ms: Schema.optional(WatchdogPolicySchema),
   work_database: Schema.optional(AbsolutePath),
-  worktree_root: Schema.optional(AbsolutePath),
   repository_root: Schema.optional(AbsolutePath),
   server_url: Schema.optional(NonEmpty),
   default_workflow: PolicySchema.pipe(Schema.withDecodingDefault(Effect.succeed("full-openspec"))),
@@ -170,7 +184,6 @@ export const ConfigSchema = Schema.Struct({
   supervisor_model: WorkerModelSchema,
   home: AbsolutePath,
   work_database: AbsolutePath,
-  worktree_root: AbsolutePath,
   repository_root: AbsolutePath,
   default_workflow: PolicySchema,
   auto_schedule: Schema.Boolean,

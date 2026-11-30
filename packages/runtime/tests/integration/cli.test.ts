@@ -29,18 +29,13 @@ test("installed OpenSpec: schema planning, strict validation, unfinished tasks, 
       new Onboarding(
         new Records(new MemoryStore(), new Coordination(new TestLocks())),
         new Git(r),
-        r,
-        Id.Executable.make(bin("openspec")),
-      ).register(
-        {
-          id: Id.RepositoryId.make("api"),
-          path: Id.AbsolutePath.make(path),
-        },
-        false,
-      ),
+      ).register({
+        id: Id.RepositoryId.make("api"),
+        path: Id.AbsolutePath.make(path),
+      }),
     )
   ).project;
-  let e: Execution = {
+  let e: Execution & { directory: Id.AbsolutePath } = {
     ...(await run(
       createConfiguredExecution(
         project,
@@ -48,7 +43,7 @@ test("installed OpenSpec: schema planning, strict validation, unfinished tasks, 
           issue_id: Id.IssueId.make("abra-1"),
           repository_id: project.id,
           execution_id: Id.ExecutionId.make("abra-test"),
-          current_phase: "planning",
+          current_phase: "provisioning",
           workflow_policy: "full-openspec",
           branch: Id.BranchName.make("main"),
           openspec_change: Id.ChangeName.make("sample"),
@@ -56,7 +51,7 @@ test("installed OpenSpec: schema planning, strict validation, unfinished tasks, 
         await run(fixtureConfig(root)),
       ),
     )),
-    worktree_directory: Id.AbsolutePath.make(path),
+    directory: Id.AbsolutePath.make(path),
   };
   const spec = new OpenSpec(r, Id.Executable.make(bin("openspec")));
   await run(spec.update(e));
@@ -98,7 +93,7 @@ test("real kernel lock excludes independent controllers and releases safely", as
   await run(Scope.close(scope, Exit.void));
   await run(b.acquire(Id.LockKey.make("controller")));
 });
-test("registration permits missing OpenSpec and explicit legacy init preserves existing instructions", async (t) => {
+test("registration records missing OpenSpec without editing existing project instructions", async (t) => {
   const { Onboarding } = await import("../../src/config/onboard.ts");
   const { Records } = await import("../../src/storage/store.ts");
   const { MemoryStore } = await import("../fixtures.ts");
@@ -112,7 +107,7 @@ test("registration permits missing OpenSpec and explicit legacy init preserves e
   await mkdir(join(path, ".agents/skills/existing"), { recursive: true });
   await writeFile(join(path, ".agents/skills/existing/SKILL.md"), "Existing skill.\n");
   const records = new Records(new MemoryStore(), new Coordination(new TestLocks()));
-  const onboarding = new Onboarding(records, new Git(r), r, Id.Executable.make(bin("openspec")));
+  const onboarding = new Onboarding(records, new Git(r));
   assert.equal(
     (
       await run(
@@ -122,10 +117,7 @@ test("registration permits missing OpenSpec and explicit legacy init preserves e
     true,
   );
   const pending = await run(
-    onboarding.register(
-      { id: Id.RepositoryId.make("api"), path: Id.AbsolutePath.make(path) },
-      false,
-    ),
+    onboarding.register({ id: Id.RepositoryId.make("api"), path: Id.AbsolutePath.make(path) }),
   );
   assert.equal(pending.project.openspec, false);
   assert.match(pending.setup_blockers.join(), /OpenSpec/);
@@ -141,13 +133,6 @@ test("registration permits missing OpenSpec and explicit legacy init preserves e
     ),
     "",
   );
-  const registered = await run(
-    onboarding.register(
-      { id: Id.RepositoryId.make("api"), path: Id.AbsolutePath.make(path) },
-      true,
-    ),
-  );
-  assert.equal(registered.project.openspec, true);
   const { readFile } = await import("node:fs/promises");
   assert.equal(await readFile(join(path, "AGENTS.md"), "utf8"), "Keep this project instruction.\n");
   assert.equal(

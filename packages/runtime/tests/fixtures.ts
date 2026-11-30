@@ -77,24 +77,13 @@ export const fixture = domainEffect(
         "version: 1\nmodels: { default: { providerID: fixture, id: fixture } }\nrepositories: []\n",
       );
       runtime.profiles = config.workers;
-      const onboarding = new Onboarding(
-        records,
-        git,
-        runner,
-        Id.Executable.make("openspec"),
-        config.repository_root,
-        locks,
-        config,
-      );
+      const onboarding = new Onboarding(records, git, config.repository_root, locks, config);
       for (const id of ["frontend", "api", "worker"].map((value) => Id.RepositoryId.make(value)))
-        yield* onboarding.register(
-          {
-            id,
-            path: Id.AbsolutePath.make(yield* repo(root, id)),
-            verification: [[process.execPath, "-e", "process.exit(0)"]],
-          },
-          false,
-        );
+        yield* onboarding.register({
+          id,
+          path: Id.AbsolutePath.make(yield* repo(root, id)),
+          verification: [[process.execPath, "-e", "process.exit(0)"]],
+        });
       const catalog = yield* Agents;
       const { controller, setup, scheduler } = yield* createWorkflow(
         catalog,
@@ -120,7 +109,7 @@ export const fixture = domainEffect(
                 return;
               let offset: number | undefined = 0;
               while (offset !== undefined)
-                offset = (yield* controller.reviewChanges(id, offset)).next_offset;
+                offset = (yield* controller.reviews.reviewChanges(id, offset)).next_offset;
             }),
           ),
         );
@@ -155,10 +144,13 @@ export function planned(
   return domainEffect(
     Effect.gen(function* () {
       f.seed.named(id, undefined, dependencies, choices);
-      let e = yield* f.controller.start(Id.IssueId.make(id), Id.SessionId.make("ses_supervisor"));
+      let e = yield* f.controller.execution.start(
+        Id.IssueId.make(id),
+        Id.SessionId.make("ses_supervisor"),
+      );
       f.spec.planned = true;
       f.runtime.success(e.explore_session_id!);
-      e = yield* f.controller.advance(Id.IssueId.make(id));
+      e = yield* f.controller.execution.advance(Id.IssueId.make(id));
       return e;
     }),
   );
@@ -171,7 +163,7 @@ export function applying(
   return domainEffect(
     Effect.gen(function* () {
       let e = yield* planned(f, id, choices);
-      const pending = (yield* f.controller.approve(
+      const pending = (yield* f.controller.execution.approve(
         Id.IssueId.make(id),
         "plan",
         Id.SessionId.make("ses_supervisor"),
@@ -179,7 +171,7 @@ export function applying(
         form_id: string;
       };
       f.runtime.forms.set(Id.FormId.make(pending.form_id), "approved");
-      e = (yield* f.controller.approve(
+      e = (yield* f.controller.execution.approve(
         Id.IssueId.make(id),
         "plan",
         Id.SessionId.make("ses_supervisor"),
@@ -198,10 +190,16 @@ export function delivered(
       let e = yield* applying(f, id, choices);
       f.spec.done = true;
       f.runtime.success(e.apply_session_id!);
-      e = yield* f.controller.advance(Id.IssueId.make(id));
-      yield* f.controller.reviewReport(e.review_session_id!, true, "Pass", undefined, verifiedSpec);
+      e = yield* f.controller.execution.advance(Id.IssueId.make(id));
+      yield* f.controller.reviews.reviewReport(
+        e.review_session_id!,
+        true,
+        "Pass",
+        undefined,
+        verifiedSpec,
+      );
       f.runtime.success(e.review_session_id!);
-      e = yield* f.controller.advance(Id.IssueId.make(id));
+      e = yield* f.controller.execution.advance(Id.IssueId.make(id));
       return e;
     }),
   );

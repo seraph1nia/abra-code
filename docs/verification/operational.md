@@ -107,18 +107,6 @@ the probe never silently substitutes a successful build for an interrupted one.
 Use the [comparison protocol](comparison.md) for repeated paired scenarios with
 Firstmate. Deterministic native receipts do not establish practical parity.
 
-The [reconciliation benchmark](../../packages/runtime/tests/benchmarks/reconciliation.ts) is a
-separate deterministic count probe:
-
-```sh
-pnpm exec tsx packages/runtime/tests/benchmarks/reconciliation.ts > /tmp/reconciliation.json
-```
-
-Its 35 cases use one warmup and five counted samples with a real adapter and
-public API stubs. Timing is fixture overhead, not network/provider latency. The
-benchmark explicitly leaves lock contention and scheduler delay unavailable;
-the native soak measures the relevant lock/tick durations separately.
-
 ## Failed deadline or interruption
 
 The runner signals only its newly owned process group, then forces termination

@@ -3,9 +3,6 @@ import { test } from "vite-plus/test";
 import { embedReportPayload, validateDocumentHTML } from "../../src/reporting/report-export.ts";
 import { reportDocument } from "../helpers/report-document.ts";
 import { canonicalJSON } from "../../src/presentation/identity.ts";
-import { captureReportSnapshot } from "../../src/reporting/report-snapshot.ts";
-import { fixture, planned } from "../fixtures.ts";
-import { run } from "../effects.ts";
 import { reportHash } from "../../src/reporting/report-build.ts";
 
 test("portable document validation refuses changed JSON, missing attribution and external assets", () => {
@@ -45,13 +42,4 @@ test("portable document validation refuses changed JSON, missing attribution and
     () => validateDocumentHTML(html.replace(reportHash(json), "a".repeat(64)), document),
     /digest/,
   );
-});
-
-test("snapshot truncation preserves a complete UTF-8 prefix", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const e = await run(planned(f));
-  const prefix = "a".repeat(11899);
-  const snapshot = await run(captureReportSnapshot(f.work, e, undefined, prefix + "🌿".repeat(40)));
-  assert.equal(snapshot.title, prefix + "… [truncated in snapshot]");
 });

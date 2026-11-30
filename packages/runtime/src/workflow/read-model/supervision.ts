@@ -1,4 +1,5 @@
 import { type Execution, type ReadinessBlocker } from "../../domain.ts";
+import { activeWaits } from "@abracode/contracts/workflow/obligation-summary";
 import type { SessionState } from "../../opencode/runtime.ts";
 import type { Timestamp } from "@abracode/contracts/identities";
 import type { SupervisionSummary } from "@abracode/contracts/visibility/supervision";
@@ -32,8 +33,9 @@ export function supervisionSummary(options: {
   const native_activity = nativeActivity(native, unavailable);
   const decisions =
     e?.decisions?.filter((d) => d.status === "open" && d.generation === e.control_generation) ?? [];
-  const waiting =
-    e?.waits?.filter((w) => w.generation === e.control_generation && w.status === "waiting") ?? [];
+  const waiting = activeWaits(e?.waits, e?.control_generation).filter(
+    (w) => w.status === "waiting",
+  );
   let primary: SupervisionSummary["primary"];
   if (e?.current_phase === "completed" || (!e && options.closed)) primary = "completed";
   else if (e?.current_phase === "recovery_required" || e?.stop_status === "requested")

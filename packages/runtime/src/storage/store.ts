@@ -16,6 +16,8 @@ import {
   CrewError,
   ensure,
   type Execution,
+  type ExecutionDraft,
+  type ManagedExecutionDraft,
   type ManagedExecution,
   type Project,
   type SavedExecution,
@@ -72,10 +74,16 @@ export type ExecutionPatch = {
     | (undefined extends Execution[K] ? typeof removeOwnedField : never);
 };
 
-export function applyExecutionPatch<E extends ManagedExecution>(
+export function applyExecutionPatch(current: ExecutionDraft, patch: ExecutionPatch): ExecutionDraft;
+export function applyExecutionPatch(current: SetupExecution, patch: ExecutionPatch): SetupExecution;
+export function applyExecutionPatch(
+  current: ManagedExecutionDraft,
+  patch: ExecutionPatch,
+): ManagedExecutionDraft;
+export function applyExecutionPatch<E extends ManagedExecutionDraft>(
   current: E,
   patch: ExecutionPatch,
-): E {
+): ManagedExecutionDraft {
   const next = { ...current };
   for (const [field, value] of Object.entries(patch)) {
     ensure(value !== undefined, "INVALID_PATCH", "Use explicit removal to clear an owned field");
@@ -183,10 +191,6 @@ export class Records {
     return capacityRecords(this, selected);
   }
 
-  rememberWorkers(execution: Execution) {
-    this.workerTickets.remember(execution);
-  }
-
   workerAssignment(session: SessionId) {
     return this.workerTickets.lookup(this, session);
   }
@@ -244,7 +248,7 @@ export class Records {
   private writeManagedRecord<S extends typeof executionSchema | typeof setupSchema>(
     key: StorageKey,
     schema: S,
-    change: (prior: S["Type"] | undefined) => ManagedExecution | undefined,
+    change: (prior: S["Type"] | undefined) => ManagedExecutionDraft | undefined,
     control = false,
   ): Effect.Effect<S["Type"], CrewError> {
     return this.coordinateCommit(() =>
@@ -266,12 +270,11 @@ export class Records {
           schema_version: 1,
           revision: prior ? prior.revision + 1 : 1,
         });
-        const decoded = yield* decode(schema, record, key);
+        const decoded = yield* decodeRecord(key, record, schema);
         yield* this.commitRecord(key, record, decoded);
         const failureRole = newWorkerFailureRole(prior, decoded);
         if (failureRole) yield* providerFailure(failureRole);
         yield* updateActiveIndex(this, decoded);
-        if (!decoded.setup) this.rememberWorkers(decoded);
         return decoded;
       }),
     );
@@ -289,9 +292,9 @@ export class Records {
     );
   }
 
-  private mutate<E extends ManagedExecution>(
+  private mutate<E extends ManagedExecutionDraft>(
     e: E,
-    change: (current: SavedManagedRecord | undefined) => ManagedExecution | undefined,
+    change: (current: SavedManagedRecord | undefined) => ManagedExecutionDraft | undefined,
     control = false,
   ) {
     const key = StorageKey.make(e.setup ? `setup/${e.repository_id}` : `execution/${e.issue_id}`);
@@ -335,7 +338,7 @@ export class Records {
       return patch ? applyExecutionPatch(current, patch) : undefined;
     });
   }
-  create<E extends ManagedExecution>(e: E, patch: ExecutionPatch = {}) {
+  create<E extends ManagedExecutionDraft>(e: E, patch: ExecutionPatch = {}) {
     return this.mutate(e, (current) => {
       ensure(!current, "EXECUTION_EXISTS", "Execution is already retained");
       return applyExecutionPatch(e, patch);
@@ -373,7 +376,7 @@ export class Records {
   }
 
   /** Read, validate and change current state under the same commit lock. */
-  update(id: IssueId, change: (current: Execution) => Execution | undefined) {
+  update(id: IssueId, change: (current: Execution) => ExecutionDraft | undefined) {
     return this.writeManagedRecord(
       StorageKey.make(`execution/${id}`),
       executionSchema,
@@ -384,7 +387,7 @@ export class Records {
     );
   }
 
-  commitControl(e: Execution) {
+  commitControl(e: ExecutionDraft) {
     const generation = e.control_generation + 1;
     const messages = e.messages?.map((m) =>
       m.type !== "finding" && m.generation !== generation && needsDisposition(m)
@@ -420,7 +423,7 @@ export class Records {
           schema_version: 1,
           revision: prior ? prior.revision + 1 : 1,
         });
-        const decoded = yield* decode(projectSchema, record, key);
+        const decoded = yield* decodeRecord(key, record, projectSchema);
         return yield* this.commitRecord(key, record, decoded);
       }),
     );
@@ -429,7 +432,7 @@ export class Records {
   saveSetup(e: SetupExecution) {
     return this.mutate(e, () => e);
   }
-  save(e: Execution) {
+  save(e: ExecutionDraft) {
     return this.mutate(e, () => e);
   }
 }

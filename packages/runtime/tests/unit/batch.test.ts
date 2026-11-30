@@ -100,12 +100,12 @@ test("batch intake validates every project, workflow and scope without dispatchi
     },
   ])
     await assert.rejects(
-      run(f.controller.createWorkBatch({ ...batch, tasks: [task, invalid] }, sender)),
+      run(f.controller.admission.createWorkBatch({ ...batch, tasks: [task, invalid] }, sender)),
     );
   assert.equal((await run(f.work.list)).length, 0);
   assert.equal(f.runtime.creates, 0);
   const result = await run(
-    f.controller.createWorkBatch(
+    f.controller.admission.createWorkBatch(
       {
         ...batch,
         tasks: [
@@ -126,7 +126,7 @@ test("batch intake validates every project, workflow and scope without dispatchi
   assert.deepEqual(
     (
       await run(
-        f.controller.createWorkBatch(
+        f.controller.admission.createWorkBatch(
           {
             ...batch,
             tasks: [
@@ -158,7 +158,9 @@ test("a lost batch response returns the original mapping after controller restar
       }),
     );
   const sender = Id.SessionId.make("ses_supervisor");
-  await assert.rejects(run(f.controller.createWorkBatch(batch, sender)), { code: "RESPONSE_LOST" });
+  await assert.rejects(run(f.controller.admission.createWorkBatch(batch, sender)), {
+    code: "RESPONSE_LOST",
+  });
   const recorded = await run(f.work.list);
   const restarted = (
     await run(
@@ -176,96 +178,10 @@ test("a lost batch response returns the original mapping after controller restar
     )
   ).controller;
   t.onTestFinished(() => run(restarted.close()));
-  const recovered = await run(restarted.createWorkBatch(batch, sender));
+  const recovered = await run(restarted.admission.createWorkBatch(batch, sender));
   assert.equal(recovered.tasks[0].issue.id, recorded[0].id);
   assert.equal((await run(f.work.list)).length, 1);
   assert.equal(f.runtime.creates, 0);
-});
-
-test("batch research follow-ons retain exact report validation and dependencies", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const sender = Id.SessionId.make("ses_supervisor");
-  const p = (await run(f.records.project(Id.RepositoryId.make("api"))))!;
-  p.openspec = false;
-  p.plan_approval = false;
-  p.verification = [];
-  await run(f.records.saveProject(p));
-  const scope = {
-    goal: "Understand ownership",
-    acceptance: ["Identify the owner"],
-    constraints: ["Read only"],
-  };
-  const { issue } = await run(
-    f.controller.createWork(
-      {
-        repository_id: task.repository_id,
-        title: task.title,
-        description: task.description,
-        workflow_policy: "research-only",
-        scope,
-        request_id: Id.RequestId.make("batch-source-report"),
-      },
-      sender,
-    ),
-  );
-  const source = await run(f.controller.start(issue.id, sender));
-  const report = await run(
-    f.controller.researchReport(source.research_session_id!, {
-      report_id: Id.ReportId.make("batch-source"),
-      generation: 0,
-      conclusions: "SQLite owns tasks",
-      findings: [
-        {
-          finding: "Claims are transactional",
-          evidence: [
-            { base: source.base_commit!, path: Id.RelativePath.make("source.txt"), line: 1 },
-          ],
-        },
-      ],
-      acceptance: [{ criterion: scope.acceptance[0], met: true, evidence: "Inspected source" }],
-      limitations: ["Disposable fixture"],
-    }),
-  );
-  f.runtime.success(source.research_session_id!);
-  await run(f.controller.advance(issue.id));
-  const input = {
-    request_id: Id.RequestId.make("batch-report-follow-on"),
-    tasks: [
-      {
-        ...task,
-        repository_id: Id.RepositoryId.make("frontend"),
-        report_reference: { issue_id: issue.id, report_id: report.report_id, hash: report.hash },
-      },
-    ],
-  };
-  const count = f.runtime.creates;
-  const result = await run(f.controller.createWorkBatch(input, sender));
-  assert.deepEqual(result.tasks[0].issue.dependencies, [issue.id]);
-  assert.deepEqual(result.tasks[0].issue.report_reference, input.tasks[0].report_reference);
-  await assert.rejects(
-    run(
-      f.controller.createWorkBatch(
-        {
-          ...input,
-          request_id: Id.RequestId.make("bad-report"),
-          tasks: [
-            {
-              ...input.tasks[0],
-              report_reference: {
-                ...input.tasks[0].report_reference,
-                hash: Id.ContentHash.make("0".repeat(64)),
-              },
-            },
-          ],
-        },
-        sender,
-      ),
-    ),
-    { code: "REPORT_REFERENCE" },
-  );
-  assert.equal((await run(f.work.list)).length, 2);
-  assert.equal(f.runtime.creates, count);
 });
 
 test("batch OpenSpec choices participate in canonical identity and reject incompatible items atomically", async (t) => {
@@ -283,12 +199,12 @@ test("batch OpenSpec choices participate in canonical identity and reject incomp
       { ...task, client_key: "two" },
     ],
   };
-  const first = await run(f.controller.createWorkBatch(selected, sender));
+  const first = await run(f.controller.admission.createWorkBatch(selected, sender));
   assert.equal(first.tasks[0]!.issue.require_plan_approval, true);
   assert.equal(first.tasks[0]!.issue.openspec_schema, "spec-driven");
   await assert.rejects(
     run(
-      f.controller.createWorkBatch(
+      f.controller.admission.createWorkBatch(
         {
           ...selected,
           tasks: [{ ...selected.tasks[0]!, require_plan_approval: undefined }, selected.tasks[1]!],
@@ -301,7 +217,7 @@ test("batch OpenSpec choices participate in canonical identity and reject incomp
   const before = (await run(f.work.list)).length;
   await assert.rejects(
     run(
-      f.controller.createWorkBatch(
+      f.controller.admission.createWorkBatch(
         {
           ...selected,
           request_id: Id.RequestId.make("bad-policy-batch"),

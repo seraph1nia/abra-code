@@ -16,7 +16,6 @@ import type {
 import type { PrepareDiagramSelection } from "@abracode/contracts/web/diagram-actions";
 import { NativeSessionReader } from "../opencode/agui/source.ts";
 import { type NativeEventEnvelope } from "../opencode/agui/native-state.ts";
-import { projectNativeMessage } from "../opencode/agui/messages.ts";
 import type { ChangeScope } from "@abracode/contracts/web/changes";
 import { checkpointMatchesForm } from "./form-binding.ts";
 import type {
@@ -24,12 +23,10 @@ import type {
   ExportDocumentSchema,
   ReadExportSchema,
 } from "@abracode/contracts/web/report-actions";
-import { workerHistoryMessage } from "@abracode/contracts/web/worker-history";
 import { Effect, Schema, Stream } from "effect";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import { Form } from "@opencode/schema/form";
 import { Permission } from "@opencode/schema/permission";
-import type { SessionMessage } from "@opencode/schema/session-message";
 import { type Endpoint } from "@opencode/client/effect/service";
 import { CrewError } from "../domain.ts";
 import {
@@ -47,21 +44,20 @@ import { visibility } from "../visibility/protocol.ts";
 import { webGateway } from "./protocol.ts";
 import type { AttentionForm, WebBackend, WorkQueries, WorkspaceSnapshot } from "./contracts.ts";
 import type { ResourceSelection } from "@abracode/contracts/web/resources";
-import { toolPresentation } from "./tool-presentation.ts";
+import { toolPresentation } from "../presentation/tool-presentation.ts";
 import { nativeRpcError, readWorkReport } from "./native-errors.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import { isTransportFailure, nativeChanges } from "./native-changes.ts";
 export const fingerprint = (value: unknown) => sha256(canonicalJSON(value));
-export const projectMessage = (message: SessionMessage.Info) =>
-  projectNativeMessage(message, toolPresentation);
 
 export class NativeWebBackend implements WebBackend {
+  preview = (issue: string) =>
+    this.gatewayCall("read", (rpc) => rpc.preview, { issue_id: IssueId.make(issue) });
   private lastObservation?: WorkspaceSnapshot;
   private lastValidWork?: WorkspaceSnapshot["work"];
   private cachedClient?: OpenCodeClient;
   readonly sessionID: SessionId;
   private reader: NativeSessionReader;
-  private workerCursors = new Set<string>();
   constructor(
     private home: AbsolutePath,
     sessionID: string,
@@ -182,6 +178,9 @@ export class NativeWebBackend implements WebBackend {
     this.gatewayCall("read", (rpc) => rpc.memoryRead, input);
   memoryPublish = (input: MemoryPublication) =>
     this.gatewayCall("write", (rpc) => rpc.memoryPublish, input);
+  readonly workerInventory = Effect.suspend(() =>
+    this.gatewayCall("read", (rpc) => rpc.workerInventory, {}),
+  );
   readonly agents = Effect.suspend(() => this.gatewayCall("read", (rpc) => rpc.agents, {}));
   readonly repositories = Effect.suspend(() => this.gatewayCall("read", (rpc) => rpc.projects, {}));
   private location() {
@@ -218,7 +217,11 @@ export class NativeWebBackend implements WebBackend {
         form,
         checkpoint,
         active,
-        binding: fingerprint(form),
+        binding: fingerprint({
+          form,
+          owner: checkpoint?.owner,
+          generation: checkpoint?.generation,
+        }),
       } satisfies AttentionForm;
     });
   }
@@ -416,7 +419,13 @@ export class NativeWebBackend implements WebBackend {
         request_offset: input.request_offset ?? 0,
         proposal_offset: input.proposal_offset ?? 0,
       }),
-    diff: (input) => this.workMethod((rpc) => rpc.diff)({ ...input, scope: input.scope ?? "all" }),
+    diff: (input) =>
+      this.workMethod((rpc) => rpc.diff)({
+        issue_id: input.issue_id,
+        scope: input.scope ?? "all",
+        ...(input.session_id && { session_id: input.session_id }),
+        ...(input.file && { file: input.file }),
+      }),
     messages: (input) =>
       this.workMethod((rpc) => rpc.messages)({ ...input, offset: input.offset ?? 0 }),
     feedback: (input) =>
@@ -431,44 +440,7 @@ export class NativeWebBackend implements WebBackend {
     decisions: (input) => this.gatewayCall("read", (rpc) => rpc.history, input),
     artifactDocument: (input) => this.gatewayCall("read", (rpc) => rpc.artifactDocument, input),
     artifactSummary: (input) => this.gatewayCall("read", (rpc) => rpc.artifactSummary, input),
-    "worker-history": (input) =>
-      this.read((client) =>
-        Effect.gen({ self: this }, function* () {
-          const { issue_id, session_id } = input;
-          yield* this.gateway(client).resolve(
-            {
-              session_id: this.sessionID,
-              target: { action: "open_session", issue_id, session_id },
-            },
-            this.location(),
-          );
-          const key = (cursor: string) => JSON.stringify([issue_id, session_id, cursor]);
-          if (input.cursor && !this.workerCursors.has(key(input.cursor)))
-            return yield* new CrewError(
-              "WEB_CURSOR",
-              "Transcript cursor was not issued for this owned worker session; refresh first",
-            );
-          const page = yield* client.message.list({
-            sessionID: session_id,
-            limit: 8,
-            ...(input.cursor ? { cursor: input.cursor } : { order: "desc" as const }),
-          });
-          if (page.cursor.next) {
-            this.workerCursors.add(key(page.cursor.next));
-            if (this.workerCursors.size > 500)
-              this.workerCursors.delete(this.workerCursors.values().next().value!);
-          }
-          return {
-            session_id,
-            observed_at: yield* timestamp,
-            older: page.cursor.next,
-            messages: [...page.data].reverse().flatMap((message) => {
-              const projected = projectMessage(message);
-              return projected ? [workerHistoryMessage(projected)] : [];
-            }),
-          };
-        }),
-      ),
+    "worker-history": (query) => this.gatewayCall("read", (rpc) => rpc.workerHistory, { query }),
   };
   replyForm = (input: { id: string; binding: string; answer: Form.Answer }) =>
     this.use((client) =>
@@ -494,7 +466,7 @@ export class NativeWebBackend implements WebBackend {
         const checkpoint = current.checkpoint;
         if (
           (checkpoint?.kind === "plan" || checkpoint?.kind === "merge") &&
-          checkpoint.issue_id &&
+          (checkpoint.owner || checkpoint.issue_id) &&
           checkpoint.fingerprint
         ) {
           const { authorize, feedback } = answer;
@@ -513,7 +485,9 @@ export class NativeWebBackend implements WebBackend {
           yield* this.gateway(client).checkpointResponse(
             {
               session_id: this.sessionID,
-              issue_id: IssueId.make(checkpoint.issue_id),
+              ...(checkpoint.owner
+                ? { owner: checkpoint.owner }
+                : { issue_id: IssueId.make(checkpoint.issue_id ?? "") }),
               form_id: form.id,
               fingerprint: checkpoint.fingerprint,
               response: authorize

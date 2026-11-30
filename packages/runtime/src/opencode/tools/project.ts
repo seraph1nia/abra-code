@@ -56,8 +56,8 @@ export function projectTools(
       run: (a, s) =>
         Effect.gen(function* () {
           if (a.action !== "register") return yield* onboard.inspect(a);
-          const report = yield* onboard.register(a, a.initialize_openspec === true);
-          if (report.project.managed && !report.project.openspec && a.initialize_openspec === true)
+          const report = yield* onboard.register(a);
+          if (!report.project.openspec && a.initialize_openspec === true)
             return {
               ...report,
               setup: yield* setup.run(a.id, "prepare", s, true),

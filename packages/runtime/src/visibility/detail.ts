@@ -6,7 +6,6 @@ import { type IssueId } from "@abracode/contracts/identities";
 import { type CrewError, identifier } from "../domain.ts";
 import { diagnosticText } from "../opencode/diagnostics.ts";
 import { type Queries } from "../workflow/queries.ts";
-import { changeDocument } from "../workflow/read-model/documents.ts";
 import { bindRetainedWork, retainedOverviewBlockers, retainedWork } from "./projections.ts";
 import { type WorkDetail, type WorkItem } from "./protocol.ts";
 
@@ -141,7 +140,7 @@ export function buildDetail(
       }
       return result;
     }
-    if (!e.worktree_directory) return result;
+    if (!e.object_directory) return result;
     const { statusPart, applyPart, documentsPart } = yield* Effect.all(
       {
         statusPart: Effect.gen(function* () {
@@ -155,7 +154,7 @@ export function buildDetail(
           let proposal: string | undefined;
           const errors: string[] = [];
           if (artifact) {
-            proposal = yield* changeDocument(e, artifact.outputPath, "Proposal").pipe(
+            proposal = yield* queries.planDocument(e, artifact.outputPath).pipe(
               Effect.catch((error) =>
                 Effect.sync(() => {
                   errors.push(diagnosticText(error.message));

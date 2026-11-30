@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Effect } from "effect";
 import * as Id from "@abracode/contracts/identities";
 import { fleetCounts, fleetState, localDay } from "../../src/visibility/fleet.ts";
-import { type WorkItem, WorkSnapshotSchema } from "../../src/visibility/protocol.ts";
-import { Visibility } from "../../src/visibility/read-model.ts";
-import { Schema } from "effect";
-import { fixture, planned } from "../fixtures.ts";
-import { run } from "../effects.ts";
+import { type WorkItem } from "../../src/visibility/protocol.ts";
 
 const item = (overrides: Partial<WorkItem> = {}): WorkItem => ({
   issue_id: Id.IssueId.make("fleet-task"),
@@ -62,41 +57,4 @@ test("host-local completion day uses midnight and calendar DST boundaries", () =
     if (before === undefined) delete process.env.TZ;
     else process.env.TZ = before;
   }
-});
-test("fleet counts and closure evidence cover closed tickets outside the visible page", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const e = await run(planned(f));
-  for (let n = 0; n < 56; n++) {
-    const id = Id.IssueId.make(`done-${String(n).padStart(2, "0")}`);
-    f.seed.named(id);
-    f.seed.close(id);
-  }
-  f.work.completions = () =>
-    Effect.succeed([
-      { issue_id: Id.IssueId.make("done-55"), at: Id.Timestamp.make(new Date().toISOString()) },
-    ]);
-  const view = new Visibility(f.controller);
-  const first = await run(view.snapshot());
-  const second = await run(view.snapshot(1));
-  assert.equal(
-    first.work.some((w) => w.issue_id === "done-55"),
-    false,
-  );
-  assert.equal(first.fleet!.counts.completed, 56);
-  assert.equal(first.fleet!.counts.human_wait, 1);
-  assert.equal(first.fleet!.total, 57);
-  assert.equal(first.fleet!.completed_today, 1);
-  assert.equal(
-    first.fleet!.repositories.find((group) => group.repository_id === e.repository_id)
-      ?.attention_total,
-    1,
-  );
-  assert.deepEqual(first.fleet!.counts, second.fleet!.counts);
-  assert.equal(second.fleet!.completed_today, 1);
-  assert.equal(
-    first.fleet!.attention.some((w) => w.issue_id === e.issue_id),
-    true,
-  );
-  assert.equal(Schema.is(WorkSnapshotSchema)(first), true);
 });

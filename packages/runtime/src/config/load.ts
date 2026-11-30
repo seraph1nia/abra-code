@@ -90,7 +90,6 @@ export function resolveConfig(
         config_path: path,
         config_digest: configDigest(content),
         work_database: input.work_database ?? join(home, ".abracode/work.sqlite"),
-        worktree_root: input.worktree_root ?? join(home, ".abracode/worktrees"),
         repository_root: input.repository_root ?? join(home, ".abracode/repositories"),
         workers,
         supervisor_model: input.models.overrides?.supervisor ?? input.models.default,

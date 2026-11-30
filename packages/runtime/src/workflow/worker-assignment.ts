@@ -1,11 +1,17 @@
 import { WorkflowError } from "../errors.ts";
-import { type Execution, type Role, type Phase, type Policy } from "../domain.ts";
+import {
+  type Execution,
+  type ManagedExecution,
+  type Role,
+  type Phase,
+  type Policy,
+} from "../domain.ts";
 import { type SessionId } from "@abracode/contracts/identities";
 import { Effect } from "effect";
 import { type Runtime } from "../opencode/runtime.ts";
 import { messageRequests } from "@abracode/contracts/workflow/message-contracts";
 
-export const workerSessionID = (e: Execution, role = e.active_role) =>
+export const workerSessionID = (e: ManagedExecution, role = e.active_role) =>
   role ? e[`${role}_session_id`] : undefined;
 /** Legacy intents are written at native creation. New intents also cover preflight. */
 export function nativeSessionIntent(e: Execution) {
@@ -25,6 +31,8 @@ export function workerSessionIDs(e: Execution) {
     e.review_session_id,
     e.research_session_id,
     e.session_intent?.id,
+    e.sandbox_actor?.current.assignment.session_id,
+    ...(e.sandbox_actor?.earlier.map((r) => r.assignment.session_id) ?? []),
     ...historicalWorkers(e).map((worker) => worker.id),
   ];
 }
@@ -50,6 +58,20 @@ export function isActiveWorker(
     (expected.generation === undefined || expected.generation === e.control_generation)
   );
 }
+
+export function sandboxRole(e: ManagedExecution, role: Role | undefined) {
+  return !!e.configuration_snapshot?.sandbox && !!role;
+}
+
+export const workerDirectory = (e: Execution, session: SessionId) =>
+  workerRoles.some(
+    (role) =>
+      sandboxRole(e, role) &&
+      (e[`${role}_session_id`] === session ||
+        (e.session_intent?.role === role && e.session_intent.id === session)),
+  )
+    ? "/workspace"
+    : undefined;
 
 /** Policy selects initial admission; phase identifies the same worker during recovery. */
 export const initialRole = (policy: Policy): Role =>
@@ -87,7 +109,7 @@ export class SessionInspection {
     { self: this },
     function* (e: Execution) {
       const states = yield* this.states(e);
-      if (states.some((state) => state.directory !== e.worktree_directory))
+      if (states.some((state) => state.directory !== workerDirectory(e, state.id)))
         return yield* new WorkflowError(
           "SESSION_LOCATION",
           "Managed session moved out of owned worktree",

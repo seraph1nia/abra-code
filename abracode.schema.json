@@ -239,16 +239,6 @@
         }
       ]
     },
-    "worktree_root": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/AbsolutePath"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
     "repository_root": {
       "anyOf": [
         {
@@ -741,6 +731,129 @@
           "items": {
             "type": "object",
             "properties": {
+              "coding_execution": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "setup": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "minItems": 1
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "argv": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "minItems": 1
+                                    },
+                                    "deadline_ms": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "max_output_bytes": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "env": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": ["argv"],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "maxItems": 32
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": ["substrate"]
+                      },
+                      "state_directory": {
+                        "$ref": "#/$defs/AbsolutePath"
+                      },
+                      "template": {
+                        "type": "string"
+                      },
+                      "api_port": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "router_port": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["mode", "state_directory", "template"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "dispatch": {
                 "anyOf": [
                   {
@@ -977,50 +1090,6 @@
                   }
                 ]
               },
-              "validation": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "engine": {
-                        "type": "string",
-                        "enum": ["native", "no-mistakes"]
-                      },
-                      "bin": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "home": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/$defs/AbsolutePath"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "max_runs": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 6
-                      }
-                    },
-                    "required": ["engine", "max_runs"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "quality_profile": {
                 "anyOf": [
                   {
@@ -1050,19 +1119,6 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 5
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "generated_paths": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
                   },
                   {
                     "type": "null"

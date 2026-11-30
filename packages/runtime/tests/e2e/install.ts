@@ -62,6 +62,22 @@ export async function installSource(home: string, options: { buildWeb?: boolean 
   });
   if (options.buildWeb !== false)
     await command("pnpm", ["web:build"], { cwd: home, timeout: 60000, maxBuffer: 4 * 1024 * 1024 });
+  if (process.env.ABRACODE_TEST_JOURNEY === "sandbox") {
+    // Stall only this disposable installation after OpenCode accepts the original prompt.
+    const path = join(home, "packages/runtime/src/sandbox/runtime.ts");
+    const source = await readFile(path, "utf8");
+    const anchor = ".pipe(Effect.asVoid),\n        () => local.prompt(id, text, message, steer)";
+    if (!source.includes(anchor)) throw Error("Sandbox prompt transport fixture seam changed");
+    const marker = JSON.stringify(join(home, "accepted-remote-prompt.json"));
+    await writeFile(
+      path,
+      'import { existsSync,writeFileSync } from "node:fs";\n' +
+        source.replace(
+          anchor,
+          `.pipe(Effect.flatMap(() => existsSync(${marker})?Effect.void:Effect.sync(() => writeFileSync(${marker}, JSON.stringify({id,message}), {flag:"wx"})).pipe(Effect.andThen(Effect.never)))),\n        () => local.prompt(id, text, message, steer)`,
+        ),
+    );
+  }
   if (process.env.ABRACODE_TEST_METRICS === "1") {
     await mkdir(join(home, "packages/runtime/tests/operational"), { recursive: true });
     await cp(

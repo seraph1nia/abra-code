@@ -49,7 +49,6 @@ export function memoryDirectoryEffect(
     for (const path of [
       config.home,
       config.repository_root,
-      config.worktree_root,
       ...projects,
       ...config.repositories.flatMap((r) => (r.path ? [r.path] : [])),
     ]) {

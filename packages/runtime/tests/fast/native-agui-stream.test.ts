@@ -1,4 +1,4 @@
-import { toolPresentation } from "../../src/web/tool-presentation.ts";
+import { toolPresentation } from "../../src/presentation/tool-presentation.ts";
 import { catalogId } from "@abracode/contracts/web/catalog";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";

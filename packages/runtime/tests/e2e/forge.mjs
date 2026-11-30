@@ -224,12 +224,14 @@ else if (state.inboxFixture && args[0] === "api" && args[1] === "--hostname") {
         data: {
           repository: {
             ref: {
-              branchProtectionRule: {
-                requiresStatusChecks: false,
-                requiresLinearHistory: false,
-                requiresApprovingReviews: false,
-                requiredStatusChecks: [],
-              },
+              branchProtectionRule: Object.fromEntries(
+                Object.entries({
+                  requiresStatusChecks: false,
+                  requiresLinearHistory: false,
+                  requiresApprovingReviews: false,
+                  requiredStatusChecks: [],
+                }).filter(([key]) => new RegExp(`\\b${key}\\b`).test(query)),
+              ),
             },
           },
         },

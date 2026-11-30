@@ -32,7 +32,7 @@ const policies = {
   explore: {
     tools: [...reading, ...reporting, "abra_mermaid_verify", "abra_spec", ...editing, "shell"],
     write_scope: "assigned-change",
-    shell_commands: ["agent-browser", "agent-browser *"],
+    shell_commands: ["*"],
   },
   apply: {
     tools: [
@@ -58,12 +58,12 @@ const policies = {
       "shell",
     ],
     write_scope: "none",
-    shell_commands: ["agent-browser", "agent-browser *"],
+    shell_commands: ["*"],
   },
   research: {
     tools: [...reading, ...reporting, "abra_mermaid_verify", "abra_research_report", "shell"],
     write_scope: "none",
-    shell_commands: ["agent-browser", "agent-browser *"],
+    shell_commands: ["*"],
   },
 } as const;
 export const memoryReadTools = ["abra_memory_search", "abra_memory_read"];
@@ -79,10 +79,29 @@ export const validDenial = (action: string) => /^(?:\*|[a-z][a-z0-9_-]*\*?)$/.te
 const matchesAction = (pattern: string, action: string) =>
   pattern === "*" ||
   (pattern.endsWith("*") ? action.startsWith(pattern.slice(0, -1)) : pattern === action);
-export const profileBaseline = (profile: StaticProfile) =>
-  profile.role === "project-lead"
-    ? leadPermissions()
-    : nativePermissions(profile.role, "*", [], profile);
+export const profileBaseline = (profile: StaticProfile) => {
+  const current =
+    profile.role === "project-lead"
+      ? leadPermissions()
+      : nativePermissions(profile.role, "*", [], profile);
+  // Recognize the earlier canonical baseline without rewriting its signed profile.
+  // Count authored denials after that baseline, never after today's shorter rule list.
+  if (
+    ["explore", "review", "research"].includes(profile.role) &&
+    profile.permissions.some(
+      (r) => r.action === "shell" && r.effect === "allow" && r.resource === "agent-browser",
+    ) &&
+    !profile.permissions.some(
+      (r) => r.action === "shell" && r.effect === "allow" && r.resource === "*",
+    )
+  )
+    return current.flatMap((rule) =>
+      rule.action === "shell" && rule.effect === "allow"
+        ? ["agent-browser", "agent-browser *"].map((resource) => ({ ...rule, resource }))
+        : [rule],
+    );
+  return current;
+};
 const capturedDenials = new WeakMap<StaticProfile, StaticProfile["permissions"]>();
 function authoredDenials(profile?: StaticProfile) {
   if (!profile) return [];
@@ -116,7 +135,7 @@ export const policyIdentity = (role: ManagedRole) =>
   createHash("sha256")
     .update(
       JSON.stringify({
-        version: 2,
+        version: role === "supervisor" ? 2 : 3,
         role,
         ...policies[role],
         ...(role === "supervisor" ? { excluded: restrictedSupervisorTools } : {}),

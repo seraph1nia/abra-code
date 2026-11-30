@@ -27,7 +27,7 @@ const failed = (code: string, reason: string): OperationResult => ({
   reason: reason.slice(0, 2048),
 });
 const ready: OperationResult = { category: "completed", value: undefined };
-const protectionQuery = `query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){branchProtectionRule{requiresStatusChecks requiredStatusChecks{context app{databaseId}}}}}}`;
+const protectionQuery = `query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){branchProtectionRule{requiresStatusChecks requiresLinearHistory requiresApprovingReviews requiredStatusChecks{context app{databaseId}}}}}}`;
 /** Explicit check policy with authoritative missing-context and application identity evidence. */
 export class GitHubReadiness {
   constructor(private forge: Forge) {}

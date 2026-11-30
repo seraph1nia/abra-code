@@ -2,6 +2,7 @@ import { type Timestamp } from "@abracode/contracts/identities";
 import { actionable } from "@abracode/contracts/workflow/feedback-contracts";
 import { messageRequests, requiresResponse } from "@abracode/contracts/workflow/message-contracts";
 import { workerRoles } from "../config/dispatch.ts";
+import { activeWaits } from "@abracode/contracts/workflow/obligation-summary";
 import { type Config, type Execution, type Issue } from "../domain.ts";
 import { diagnosticText } from "../opencode/diagnostics.ts";
 import { deliveryOutcome } from "./delivery-outcome.ts";
@@ -48,16 +49,6 @@ export function supervision(mode: Config["supervision_mode"], e?: Execution) {
     generation: e?.control_generation,
     delivered_head: e?.delivered_commit,
     implementation_head: e?.implementation_head,
-    external_summary: e?.external_validation
-      ? {
-          custody: e.external_validation.custody,
-          status: e.external_validation.status,
-          run: e.external_validation.launch?.run_id,
-          gate: e.external_validation.observation?.gate?.step,
-          runs: (e.external_history?.length ?? 0) + 1,
-          observed_at: e.external_validation.observed_at,
-        }
-      : undefined,
     feedback_summary: e?.feedback
       ? {
           complete: e.feedback.complete,
@@ -95,7 +86,7 @@ export function supervision(mode: Config["supervision_mode"], e?: Execution) {
     attention_turns: e?.attention_turns,
     decisions: e?.decisions?.filter((d) => d.status === "open").slice(0, 20),
     decision_count: e?.decisions?.length,
-    waits: e?.waits?.filter((w) => !["cleared", "superseded"].includes(w.status)).slice(0, 20),
+    waits: e ? activeWaits(e.waits, e.control_generation).slice(0, 20) : undefined,
     wait_count: e?.waits?.length,
     progress: e?.progress
       ? { ...e.progress, summary: diagnosticText(e.progress.summary, 1500) }
@@ -107,7 +98,6 @@ export function supervision(mode: Config["supervision_mode"], e?: Execution) {
           reviewers: e.effective_policy.reviewers,
           discussion: e.effective_policy.discussion,
           ci_retry: e.effective_policy.ci_retry,
-          validation: e.effective_policy.validation,
           plan_approval: e.effective_policy.plan_approval,
           merge_approval: e.effective_policy.merge_approval,
           merge_method: e.effective_policy.merge_method,

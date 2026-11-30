@@ -1,0 +1,118 @@
+import { prepareDiagrams } from "../reporting/diagrams.ts";
+import { Effect, Schema } from "effect";
+import { WorkerReport, type WorkerAssignment } from "@abracode/contracts/workflow/worker-report";
+import type { MessageId } from "@abracode/contracts/identities";
+import type { WorkerReportPort } from "../workflow/worker-report-ports.ts";
+import { workerProgress } from "../workflow/worker-report.ts";
+import { verifiedWorkerCaller } from "../opencode/tool-caller.ts";
+import { tryDomainValue } from "../effect.ts";
+import { CrewError } from "../domain.ts";
+import { decode } from "../decode.ts";
+import { priorReport, reportDelivery } from "./report-receipts.ts";
+import { canonicalJSON } from "../presentation/identity.ts";
+import { stripUndefined } from "../json-wire.ts";
+import { WorkerReportRefusal } from "../errors.ts";
+import { diagnosticText } from "../opencode/diagnostics.ts";
+
+export interface ReportActor {
+  poll(assignment: WorkerAssignment): Effect.Effect<WorkerReport | null, CrewError>;
+  origin(report: WorkerReport): Effect.Effect<MessageId | undefined, CrewError>;
+  capture(report: WorkerReport): Effect.Effect<Buffer, CrewError>;
+  answer(
+    id: string,
+    assignment: WorkerAssignment,
+    response: Schema.Json,
+  ): Effect.Effect<void, CrewError>;
+}
+export const collectWorkerReport = Effect.fn("Sandbox.collectWorkerReport")(function* (
+  c: WorkerReportPort,
+  assignment: WorkerAssignment,
+  actor: ReportActor,
+) {
+  const report = yield* actor.poll(assignment);
+  if (report === null) return false;
+  const session = assignment.session_id;
+  if (
+    canonicalJSON(report.assignment) !== canonicalJSON(assignment) ||
+    ("generation" in report.input && report.input.generation !== assignment.generation) ||
+    (report.tool.startsWith("review_") && assignment.role !== "review") ||
+    (report.tool === "research_report" && assignment.role !== "research")
+  )
+    return yield* new CrewError("WORKER_ASSIGNMENT", "Sandbox supplied a different assignment");
+  const delivery = reportDelivery(report);
+  const current = () => c.queries.get(assignment.issue_id);
+  const initial = yield* current();
+  const existing = yield* tryDomainValue(priorReport, initial, delivery);
+  yield* verifiedWorkerCaller(
+    initial,
+    { sessionID: session, agent: report.agent },
+    c.queries.capturedWorkerPrompt(initial),
+    actor.origin(report),
+  );
+  const bytes =
+    !existing &&
+    report.tool === "worker_progress" &&
+    "capture" in report.input &&
+    report.input.capture
+      ? yield* actor.capture(report)
+      : undefined;
+  const response = yield* Effect.result(
+    Effect.gen(function* () {
+      switch (report.tool) {
+        case "research_report": {
+          const receipt = yield* c.reports.submit(session, report.input);
+          return { report_id: receipt.report_id, hash: receipt.hash };
+        }
+        case "mermaid_verify": {
+          const { assets: _assets, ...result } = yield* prepareDiagrams(report.input.diagrams);
+          return result;
+        }
+        case "review_changes":
+          return yield* c.reviews.reviewChanges(session, report.input.offset, report.input.file);
+        case "review_report": {
+          const a = report.input;
+          const reviewed = yield* c.reviews.reviewReport(
+            session,
+            a.passed,
+            a.findings,
+            a.scope_status,
+            a.spec_verification,
+            a.patch_assessments,
+            delivery,
+          );
+          return { accepted: true, fingerprint: reviewed.review_receipt!.fingerprint };
+        }
+        case "worker_question":
+          return yield* c.obligations.question(session, report.input, delivery);
+        case "worker_wait":
+          return yield* c.obligations.wait(session, report.input, delivery);
+        case "worker_reply":
+          return yield* c.communication.reply(session, report.input, delivery);
+        case "worker_progress":
+          return yield* workerProgress(c, session, report.input, delivery, bytes);
+      }
+    }),
+  );
+  // Repeat ownership validation before releasing retained evidence or answers to the actor.
+  yield* tryDomainValue(priorReport, yield* current(), delivery);
+  if (response._tag === "Failure") {
+    const code = response.failure.code;
+    if (!(response.failure instanceof WorkerReportRefusal)) return yield* response.failure;
+    yield* actor.answer(delivery.id, assignment, {
+      ok: false,
+      code,
+      message: diagnosticText(response.failure.message),
+      action: diagnosticText(response.failure.action),
+    });
+  } else
+    yield* actor.answer(
+      delivery.id,
+      assignment,
+      yield* decode(
+        Schema.Json,
+        stripUndefined({ ok: true, result: response.success }),
+        "Worker reply",
+      ),
+    );
+  return true;
+});

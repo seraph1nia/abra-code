@@ -1,5 +1,5 @@
+import { readWorkerInventory } from "../sandbox/inventory.ts";
 import { WorkflowError } from "../errors.ts";
-import { executionAuthority } from "./execution-authority.ts";
 import { feedbackPage } from "./read-model/feedback-page.ts";
 import { Effect } from "effect";
 import {
@@ -31,7 +31,6 @@ import { type Runtime } from "../opencode/runtime.ts";
 import { type OpenSpec } from "../openspec/adapter.ts";
 import { type Records } from "../storage/store.ts";
 import { archivedPlans } from "./read-model/archived-plans.ts";
-import { changeDocument, changeDocuments } from "./read-model/documents.ts";
 import { discoverEvidence } from "./read-model/evidence-discovery.ts";
 import { executionContract } from "./read-model/execution-contract.ts";
 import { type DiffScope } from "@abracode/contracts/visibility/document-contracts";
@@ -102,11 +101,23 @@ export class Queries {
 
   feedback = (id: IssueId, page = 0, finding_id?: FindingId, revision?: FindingRevisionId) =>
     feedbackPage(this.records, id, page, finding_id, revision);
+  workerInventory = () =>
+    Effect.all([this.records.projects, this.records.capacityRecords()], { concurrency: 2 }).pipe(
+      Effect.flatMap(([projects, { executions, setups }]) =>
+        this.runtime.observation
+          ? this.runtime.observation.inventory(
+              [...this.config.repositories, ...projects],
+              [...executions, ...setups],
+            )
+          : readWorkerInventory(
+              [...this.config.repositories, ...projects],
+              [...executions, ...setups],
+            ),
+      ),
+    );
   projects = () => this.records.projects;
   project = (id: RepositoryId) => this.records.project(id);
   executions = () => this.records.executions;
-  externalWorktrees = () =>
-    executionAuthority(this.records).pipe(Effect.map((index) => index.worktrees));
   execution = (id: IssueId) => this.records.execution(id);
   thoughtWork = (query: Parameters<WorkGraph["thoughtWork"]>[0]) => this.work.thoughtWork(query);
   searchOwners = (after: string, repository?: RepositoryId, issue?: IssueId) =>
@@ -178,28 +189,15 @@ export class Queries {
 
   planDocuments = (e: Execution) =>
     Effect.gen({ self: this }, function* () {
-      if (e.archive_path || e.current_phase === "completed") {
-        const archive = yield* archivedPlans(this.git, yield* this.project(e.repository_id), e);
-        return {
-          paths: archive.paths,
-          read: archive.read,
-          observation: {
-            source: "archive" as const,
-            commit: archive.commit,
-            limited: archive.limited,
-          },
-        };
-      }
-      const paths = yield* changeDocuments(e);
+      const archive = yield* archivedPlans(this.git, e);
       return {
-        paths,
-        observation: { source: "worktree" as const, limited: paths.length >= 100 },
-        read: (path: RelativePath) =>
-          paths.includes(path)
-            ? changeDocument(e, path)
-            : Effect.fail(
-                new WorkflowError("SPEC_PATH", "Select a document from the owned change"),
-              ),
+        paths: archive.paths,
+        read: archive.read,
+        observation: {
+          source: e.archive_path ? ("archive" as const) : ("sandbox" as const),
+          commit: archive.commit,
+          limited: archive.limited,
+        },
       };
     });
 
@@ -222,15 +220,18 @@ export class Queries {
     this.runtime.sessionOwner
       ? this.runtime.sessionOwner(id).pipe(
           Effect.map((owner) =>
-            (
-              owner.issue_id
-                ? owner.issue_id === e.issue_id
-                : owner.directory === e.worktree_directory
-            )
-              ? ("available" as const)
-              : ("unavailable" as const),
+            owner.issue_id === e.issue_id ? ("available" as const) : ("unavailable" as const),
           ),
-          Effect.orElseSucceed(() => "unavailable" as const),
+          Effect.catch(() =>
+            this.runtime.observation
+              ? this.runtime.observation.retainedSession(e, id).pipe(
+                  Effect.map((retained) =>
+                    retained ? ("available" as const) : ("unavailable" as const),
+                  ),
+                  Effect.orElseSucceed(() => "unavailable" as const),
+                )
+              : Effect.succeed("unavailable" as const),
+          ),
         )
       : Effect.succeed("unverified" as const);
 
@@ -279,13 +280,19 @@ export class Queries {
   );
 
   assignment = (sessionID: SessionId) => this.records.workerAssignment(sessionID);
-  diff = (id: IssueId, scope: DiffScope, file?: RelativePath, filesOnly = false) =>
+  diff = (
+    id: IssueId,
+    scope: DiffScope,
+    file?: RelativePath,
+    filesOnly = false,
+    session?: SessionId,
+  ) =>
     new TicketDiff({
+      sandbox: this.runtime.observation,
       issue: this.issue,
       execution: this.execution,
-      project: this.project,
-      git: { run: this.git.run.bind(this.git), validate: this.git.validate },
-    }).read(id, scope, file, filesOnly);
+      git: { run: this.git.run.bind(this.git) },
+    }).read(id, scope, file, filesOnly, session);
 
   report = (id: IssueId) =>
     this.get(id).pipe(

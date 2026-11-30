@@ -1,3 +1,9 @@
+import {
+  WorkerHistoryQuery,
+  WorkerHistoryPageSchema,
+} from "@abracode/contracts/web/worker-history";
+import { WorkerInventorySchema } from "@abracode/contracts/web/worker-inventory";
+import { PreviewStatus, PreviewQuery } from "@abracode/contracts/web/preview";
 import { CheckpointResponseSchema, exactParseOptions } from "@abracode/contracts/primitives";
 import {
   ScopedMemorySearch,
@@ -44,6 +50,7 @@ import {
   SurfaceIndexEntrySchema,
   ProjectsSchema,
   CheckpointSchema,
+  CheckpointOwnerSchema,
   NativeHistorySchema,
   PresentationPageSchema,
 } from "@abracode/contracts/web/workspace-wire";
@@ -59,6 +66,10 @@ export const webGateway = Rpc.define({
   id: "abracode-web",
   events: {},
   methods: {
+    preview: method(
+      Schema.Struct({ session_id: SessionId, ...PreviewQuery.fields }),
+      PreviewStatus,
+    ),
     observeSections: method(
       Schema.Struct({
         session_id: SessionId,
@@ -87,6 +98,11 @@ export const webGateway = Rpc.define({
       MemoryReference,
     ),
     memoryEnabled: method(Schema.Struct({ session_id: SessionId }), Schema.Boolean),
+    workerHistory: method(
+      Schema.Struct({ session_id: SessionId, query: WorkerHistoryQuery }),
+      WorkerHistoryPageSchema,
+    ),
+    workerInventory: method(Schema.Struct({ session_id: SessionId }), WorkerInventorySchema),
     agents: method(Schema.Struct({ session_id: SessionId }), AgentCatalogSchema),
     reviewReceipt: method(
       Schema.Struct({ session_id: SessionId, ...ReviewResponseQuerySchema.fields }),
@@ -185,14 +201,24 @@ export const webGateway = Rpc.define({
     ),
     projects: method(Schema.Struct({ session_id: SessionId }), ProjectsSchema),
     checkpointResponse: method(
-      Schema.Struct({
-        session_id: SessionId,
-        issue_id: IssueId,
-        form_id: FormId,
-        fingerprint: Schema.String,
-        response: CheckpointResponseSchema,
-        answered: Schema.Boolean,
-      }),
+      Schema.Union([
+        Schema.Struct({
+          session_id: SessionId,
+          issue_id: IssueId,
+          form_id: FormId,
+          fingerprint: Schema.String,
+          response: CheckpointResponseSchema,
+          answered: Schema.Boolean,
+        }),
+        Schema.Struct({
+          session_id: SessionId,
+          owner: CheckpointOwnerSchema,
+          form_id: FormId,
+          fingerprint: Schema.String,
+          response: CheckpointResponseSchema,
+          answered: Schema.Boolean,
+        }),
+      ]),
       Schema.Boolean,
     ),
     checkpoint: method(

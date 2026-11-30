@@ -14,7 +14,6 @@ export const presentConfig = (config: Config) => ({
   },
   paths: {
     database: config.work_database,
-    worktrees: config.worktree_root,
     repositories: config.repository_root,
   },
   default_workflow: config.default_workflow,
@@ -44,6 +43,7 @@ export const presentConfig = (config: Config) => ({
     remote: repo.remote,
     path: repo.path,
     dispatch: repo.dispatch,
+    coding_execution: repo.coding_execution ? "substrate" : "unconfigured",
     target_branch: repo.target_branch ?? "remote default",
     verification_commands: repo.verification?.length ?? 0,
     status: "declared; live registration not inspected",

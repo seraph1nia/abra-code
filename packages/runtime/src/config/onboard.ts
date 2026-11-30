@@ -6,13 +6,7 @@ import { diagnosticText } from "../opencode/diagnostics.ts";
 import { declarationDigest, saveDeclaration, saveDeclarationOutcome } from "./declarations.ts";
 import { type Config } from "../domain.ts";
 import { registrationPolicy } from "./policy.ts";
-import {
-  Executable,
-  LockKey,
-  AbsolutePath,
-  BranchName,
-  RepositoryId,
-} from "@abracode/contracts/identities";
+import { LockKey, AbsolutePath, BranchName, RepositoryId } from "@abracode/contracts/identities";
 
 import { type Locks } from "../storage/lock.ts";
 import { Effect } from "effect";
@@ -21,7 +15,6 @@ import { join } from "node:path";
 import { CrewError, identifier, type Project, type OnboardInput } from "../domain.ts";
 import { type Records } from "../storage/store.ts";
 import { Git } from "../git/repository.ts";
-import { type Runner } from "../process.ts";
 import { decode, decodeJSON } from "../decode.ts";
 import { PackageSchema, ProjectInputSchema, VerificationSchema } from "./contracts.ts";
 import { RepositorySources, remoteIdentity } from "../git/source.ts";
@@ -30,8 +23,6 @@ export class Onboarding {
   constructor(
     private records: Records,
     private git: Git,
-    private runner: Runner,
-    private openspec: Executable,
     private repositoryRoot?: AbsolutePath,
     private locks?: Locks,
     private config?: Config,
@@ -188,13 +179,12 @@ export class Onboarding {
         reviewers: input.reviewers ?? previous?.reviewers,
         discussion: input.discussion ?? previous?.discussion,
         ci_retry: input.ci_retry ?? previous?.ci_retry,
-        validation: input.validation ?? previous?.validation,
         merge_approval: input.merge_approval ?? previous?.merge_approval ?? true,
         delivery: input.delivery ?? previous?.delivery ?? "github-pr",
         dispatch: input.dispatch ?? previous?.dispatch,
+        coding_execution: input.coding_execution ?? previous?.coding_execution,
         diagnostic_turns: input.diagnostic_turns ?? previous?.diagnostic_turns ?? 1,
         repair_rounds: input.repair_rounds ?? previous?.repair_rounds ?? 0,
-        generated_paths: input.generated_paths ?? previous?.generated_paths ?? [],
         merge_method: input.merge_method ?? previous?.merge_method ?? "merge",
         allow_no_checks: input.allow_no_checks ?? previous?.allow_no_checks ?? false,
       };
@@ -239,7 +229,7 @@ export class Onboarding {
       };
     },
   );
-  register = (input: OnboardInput, initialize: boolean) =>
+  register = (input: OnboardInput) =>
     Effect.gen({ self: this }, function* () {
       const existing = yield* this.records.project(input.id);
       if (
@@ -266,7 +256,7 @@ export class Onboarding {
           digest,
           status: "declared/pending",
         });
-      return yield* this.owned(input.id, () => this.registerOwned(declaration, initialize)).pipe(
+      return yield* this.owned(input.id, () => this.registerOwned(declaration)).pipe(
         Effect.tap((report) =>
           this.config
             ? saveDeclarationOutcome(this.records, {
@@ -302,21 +292,13 @@ export class Onboarding {
     });
   private registerOwned = Effect.fn("Onboarding.register")(
     { self: this },
-    function* (input: OnboardInput, initialize: boolean) {
+    function* (input: OnboardInput) {
       if ((yield* this.records.diagnostics).length !== 0)
         return yield* new ConfigurationError(
           "RECORD_UNAVAILABLE",
           "Unavailable durable records require inspection before registry mutation",
         );
-      let report = yield* this.inspectOwned(input);
-      if (!report.project.openspec && initialize && !report.project.managed) {
-        yield* this.runner.run(
-          this.openspec,
-          ["init", "--tools", "none", "--no-animation", report.project.path],
-          report.project.path,
-        );
-        report = yield* this.inspectOwned(input);
-      }
+      const report = yield* this.inspectOwned(input);
       return yield* this.records.coordinateCommit(() =>
         Effect.gen({ self: this }, function* () {
           if ((yield* this.records.diagnostics).length !== 0)

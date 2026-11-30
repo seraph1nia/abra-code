@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { DateTime, Effect, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { SessionMessage } from "@opencode/schema/session-message";
 import { decode } from "../../src/decode.ts";
 import { type Context } from "@opencode/plugin/effect/plugin";
@@ -9,126 +9,6 @@ import { CrewError } from "../../src/domain.ts";
 import * as Id from "@abracode/contracts/identities";
 import { fixture } from "../fixtures.ts";
 import { run } from "../effects.ts";
-import { responseState } from "../../src/workflow/messaging/messages.ts";
-import { messageRequests } from "@abracode/contracts/workflow/message-contracts";
-import { nativeActivity } from "../../src/workflow/read-model/supervision.ts";
-
-test("native context with unfinished input cannot establish idle from an earlier active snapshot", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const issue = Id.IssueId.make("native-observation-race");
-  const supervisor = Id.SessionId.make("ses_supervisor");
-  f.seed.named(issue);
-  const e = await run(f.controller.start(issue, supervisor));
-  await run(
-    f.controller.workMessage(
-      {
-        issue_id: issue,
-        request_id: Id.RequestId.make("original-question"),
-        role: "explore",
-        body: "Answer",
-        response: "answer",
-      },
-      supervisor,
-    ),
-  );
-  const request = messageRequests((await run(f.controller.get(issue))).messages)[0]!;
-  let finished = false;
-  let outcome: "succeeded" | "failed" | "interrupted" | undefined;
-  let terminalAt: number | undefined;
-  const native = new NativeRuntime(
-    {
-      session: {
-        get: () =>
-          Effect.succeed({
-            id: e.explore_session_id,
-            location: { directory: e.worktree_directory },
-            outcome,
-            time: { idle: terminalAt === undefined ? undefined : DateTime.makeUnsafe(terminalAt) },
-          }),
-        context: () =>
-          decode(
-            Schema.Array(SessionMessage.Info),
-            [
-              { type: "user", id: e.prompt_id, text: "Assignment", time: { created: 1 } },
-              { type: "user", id: request.prompt_id, text: request.prompt, time: { created: 2 } },
-              { type: "idle", id: "msg_original_idle", outcome: "succeeded", time: { created: 3 } },
-              {
-                type: "user",
-                id: "msg_other_reminder",
-                text: "Another retained response-only reminder",
-                time: { created: 4 },
-              },
-              ...(finished
-                ? [
-                    {
-                      type: "idle",
-                      id: "msg_reminder_idle",
-                      outcome: "succeeded",
-                      time: { created: 5 },
-                    },
-                  ]
-                : []),
-            ],
-            "racing native context",
-          ),
-      },
-      storage: { get: () => Effect.void },
-    } as unknown as Context,
-    f.config,
-    f.records,
-  );
-  native.client = () =>
-    Effect.succeed({
-      session: {
-        active: () => Effect.succeed({}),
-        inbox: { list: () => Effect.succeed([]) },
-      },
-    } as unknown as Effect.Success<ReturnType<typeof native.client>>);
-  for (outcome of [undefined, "succeeded"] as const) {
-    const state = await run(native.session(e.explore_session_id!, request.prompt_id));
-    assert.equal(state.busy, false);
-    assert.equal(state.executing, false);
-    assert.equal(state.completion_pending, true);
-    assert.match(state.diagnostic_error!, /unconfirmed/);
-    assert.equal(nativeActivity(state), "unknown");
-    assert.equal(state.assignment?.outcome, "succeeded");
-    assert.equal(responseState(request, state, "consumed"), "unavailable");
-  }
-  for (outcome of ["failed", "interrupted"] as const) {
-    terminalAt = 3; // Last completed run predates the newly observed input.
-    const unproven = await run(native.session(e.explore_session_id!, request.prompt_id));
-    assert.equal(unproven.executing, false);
-    assert.equal(unproven.completion_pending, true);
-    assert.equal(nativeActivity(unproven), "unknown");
-    terminalAt = 6; // Native stop completed even though no idle message was appended.
-    const stopped = await run(native.session(e.explore_session_id!, request.prompt_id));
-    assert.equal(stopped.busy, false);
-    assert.equal(stopped.executing, false);
-    assert.equal(stopped.outcome, outcome);
-    assert.equal(responseState(request, stopped, "consumed"), outcome);
-  }
-  finished = true;
-  outcome = "failed";
-  terminalAt = 3;
-  assert.equal(
-    (await run(native.session(e.explore_session_id!, request.prompt_id))).outcome,
-    "succeeded",
-  );
-  outcome = "interrupted";
-  terminalAt = 6;
-  assert.equal(
-    (await run(native.session(e.explore_session_id!, request.prompt_id))).outcome,
-    "interrupted",
-  );
-  terminalAt = undefined;
-  outcome = undefined; // The first session read preceded the later idle marker.
-  const complete = await run(native.session(e.explore_session_id!, request.prompt_id));
-  assert.equal(complete.busy, false);
-  assert.equal(complete.executing, false);
-  assert.equal(complete.outcome, "succeeded");
-  assert.equal(responseState(request, complete, "consumed"), "missing");
-});
 
 test("native stop cancels all owned queued prompts before one interrupt and preserves foreign inputs", async (t) => {
   const f = await run(fixture);

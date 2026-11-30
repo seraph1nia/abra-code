@@ -74,14 +74,16 @@ export function captureSelection(queries: Queries, selection: WorkSelection) {
               ),
         ),
       )
-    : queries.diff(selection.issue_id, selection.scope, selection.file).pipe(
-        Effect.mapError(
-          () =>
-            new CrewError(
-              "SELECTION_STALE",
-              "The selected diff is unavailable. Open the updated diff or remove the selection.",
-            ),
-        ),
-        Effect.flatMap((diff) => tryDomainValue(selectedDiffExcerpt, diff, selection)),
-      );
+    : queries
+        .diff(selection.issue_id, selection.scope, selection.file, false, selection.session_id)
+        .pipe(
+          Effect.mapError(
+            () =>
+              new CrewError(
+                "SELECTION_STALE",
+                "The selected diff is unavailable. Open the updated diff or remove the selection.",
+              ),
+          ),
+          Effect.flatMap((diff) => tryDomainValue(selectedDiffExcerpt, diff, selection)),
+        );
 }

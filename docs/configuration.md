@@ -8,7 +8,7 @@
 
 ## Defaults and file ownership
 
-The shipped workflow is full-openspec, scheduling is manual, active and retained execution limits are 2, Explore/Review capacities are 2, research capacity follows Explore, reconciliation is 30 seconds, attention capacity is 1, both approvals are required, and automatic repair is off. Existing verification/delivery policies remain enforced. Explicit state paths are absolute; otherwise database/clones/worktrees live beneath `.abracode/`. Local OpenSpec defaults to `<home>/node_modules/.bin/openspec`; the configured forge executable defaults to `gh`.
+The shipped workflow is full-openspec, scheduling is manual, active and retained execution limits are 2, Explore/Review capacities are 2, research capacity follows Explore, reconciliation is 30 seconds, attention capacity is 1, both approvals are required, and automatic repair is off. Existing verification/delivery policies remain enforced. Explicit state paths are absolute; otherwise database, repository sources and bare Git objects live beneath `.abracode/`. Local OpenSpec defaults to `<home>/node_modules/.bin/openspec`; the configured forge executable defaults to `gh`.
 
 The example, schema, prompts and operational skills are tracked. `/abracode.yaml` and `/.abracode/` have exact ignore entries; the narrow rooted `/abracode.yaml.*.tmp` rule also protects interrupted atomic writes of the personal file. The generated OpenCode file at `.abracode/config/opencode/opencode.json` is disposable: edit the personal YAML, not generated host settings. There is no second tracked file containing personal model choices.
 
@@ -47,7 +47,7 @@ Inspection fetches the remote target and reads its committed instructions, skill
 }
 ```
 
-The example verification command is a placeholder: choose commands from this repository's inspection. Omit `target_branch` to follow the current remote default branch. An explicit target selects `branch_policy: fixed`; `branch_policy: default` restores discovery from remote HEAD. Each new execution fetches that target and pins its SHA in both the execution record and `refs/abracode/bases/<execution-id>` before native worktree creation. Saved base refs remain for recovery/history. Failed discovery/fetch blocks execution instead of using stale refs. Resume retains its original SHA and delivery target even if the remote or registry changes.
+The example verification command is a placeholder: choose commands from this repository's inspection. Omit `target_branch` to follow the current remote default branch. An explicit target selects `branch_policy: fixed`; `branch_policy: default` restores discovery from remote HEAD. Each new execution fetches that target and pins its SHA in both the execution record and `refs/abracode/bases/<execution-id>` before provisioning the actor checkout. Saved base refs remain for recovery/history. Failed discovery/fetch blocks execution instead of using stale refs. Resume retains its original SHA and delivery target even if the remote or registry changes.
 
 Existing checkouts remain supported: supply `path` instead of `remote`. Their existing local target selection remains fixed unless changed explicitly. Legacy records without `branch_policy` remain fixed, and active legacy delivery targets are saved before updating a registration. No existing checkout is moved or reset.
 
@@ -67,17 +67,17 @@ After explicit authorization, call `abra_project_setup`:
 { "id": "agent-plugins", "action": "prepare", "initialize_openspec": true }
 ```
 
-This creates a native setup worktree from a pinned remote commit and runs `openspec init --tools none --no-animation`. Only configuration and the CLI's directory placeholders may change; existing AGENTS.md, skills and source stay intact. The managed cache remains clean. Inspect the prepared setup, then deliver it:
+This creates a setup actor checkout from a pinned remote commit and runs `openspec init --tools none --no-animation`. Only configuration and the CLI's directory placeholders may change; existing AGENTS.md, skills and source stay intact. The managed cache remains clean. Inspect the prepared setup, then deliver it:
 
 ```json
 { "id": "agent-plugins", "action": "deliver" }
 ```
 
-GitHub delivery creates/rediscovers a setup PR. `action: approve` requests a native human merge form and collects its answer. Required CI/review and the exact delivered head still gate merge. `action: finish` verifies preservation and performs non-force native cleanup; it cannot bypass a required form. Setup does not claim or close issues. Inspect saved setup/error evidence with `abra_project_list`; retry the same action after resolving a blocker. Restart preserves the recorded worktree, target and approval receipts.
+GitHub delivery creates/rediscovers a setup PR. `action: approve` requests a native human merge form and collects its answer. Required CI/review and the exact delivered head still gate merge. `action: finish` verifies preservation and retires the setup actor; it cannot bypass a required form. Setup does not claim or close issues. Inspect saved setup/error evidence with `abra_project_list`; retry the same action after resolving a blocker. Restart preserves the recorded actor, target and approval receipts.
 
-A configured `branch` delivery can preserve the setup branch and retire its worktree without merging. That alone leaves the default branch unconfigured: merge it through your normal process and re-register to refresh readiness. If setup is merged through the guarded GitHub flow, readiness is refreshed automatically. Configuration must be present at the fetched target before normal workers start.
+A configured `branch` delivery can preserve the setup branch and retire its actor without merging. That alone leaves the default branch unconfigured: merge it through your normal process and re-register to refresh readiness. If setup is merged through the guarded GitHub flow, readiness is refreshed automatically. Configuration must be present at the fetched target before normal workers start.
 
-For convenience, `remote` registration with authorized `initialize_openspec: true` prepares the same setup worktree; delivery is a separate action. The legacy `path` initialization flag still initializes that checkout directly. Commit and push its configuration to the target before normal work, or use the native setup flow instead.
+For either a remote or a registered source path, authorized `initialize_openspec: true` prepares a setup actor. Delivery is a separate action.
 
 ## Model selection and authentication
 
@@ -150,7 +150,7 @@ Open **Work** to see workspace usage and limits. Selecting a project adds its lo
 
 `max_workers` limits concurrent worker reservations. `max_executions` limits admitted executions, including setup preparation and work being claimed or provisioned. One active worker normally uses one of each slot. A repository setup in preparation uses one execution slot and zero workers. Each limit applies both globally and per repository. If omitted, `max_executions` inherits the corresponding worker limit.
 
-A confirmed pause, idle approval or idle input wait preserves the claim, worktree and conversation while using zero slots. If a worker asks a question mid-turn, its reservation lasts until the controller confirms native completion. Starting the next turn checks the execution, worker and role limits again. External writer custody and uncertain native submissions continue to consume capacity.
+A confirmed pause, idle approval or idle input wait preserves the claim, actor workspace and conversation while using zero slots. If a worker asks a question mid-turn, its reservation lasts until the controller confirms native completion. Starting the next turn checks the execution, worker and role limits again. Uncertain native submissions continue to consume capacity.
 
 ## GitHub delivery policy
 
@@ -172,10 +172,6 @@ Example explicit project registration fields:
 
 A prohibited merge method or merge-queue requirement produces a specific wait. The controller does not change methods, enable a queue, use administrator bypass or interpret arbitrary error prose as permission.
 
-`generated_paths` is an empty-by-default array of exact relative generated directories, for example `[node_modules, dist]`. It is snapshotted when work is admitted. Roots, parent traversal, patterns, overlapping directories and repository/agent control paths are invalid. Changing a registration does not widen an existing execution's cleanup authority.
-
-Cleanup inspects each selected directory without following directory links, refuses tracked descendants, nested repositories, special files and escaping links, and records directory identity before deletion. Contained dependency links are unlinked as entries. Other ignored/untracked files remain blockers. Authorize only reproducible generated directories; never use a whole-checkout or blanket ignored-file policy.
-
 Supervision defaults to one diagnostic turn and zero automatic repair rounds per execution. Repository `diagnostic_turns` and `repair_rounds` accept 0–5 and are snapshotted. `progress_timeout_ms` may specify positive millisecond thresholds for `explore`, `apply`, `review`, `research`, and `operation` together; defaults are 15 minutes for read/planning roles, 30 minutes for Apply, and five minutes for controller operations. An owned verification command uses its explicit deadline instead. The captured Supervisor selection supplies attention in the retained Abra session. Missing sessions never cause a replacement Supervisor to be invented.
 
 `research_capacity` defaults to `explore_capacity`; `workers.research` selects native agent/capability prerequisites; `models.overrides.research` selects its model. Research remains read-only regardless of model selection.
@@ -190,7 +186,7 @@ Task profile selection takes precedence over a project profile. Explicit project
 
 For full-openspec work, `require_plan_approval: true` strengthens the resolved result **after** task/project profile selection and repository overrides. A repository override disabling routine plan approval cannot defeat that task requirement. It does not alter merge authority or enable automation. The captured `effective_policy.plan_approval_source` distinguishes `task_requirement`, `repository_policy`, `repository_override`, `task_quality_profile` and `repository_quality_profile`. Existing execution records without that field retain unavailable historical provenance; configuration edits and replanning do not recalculate their authority. Schema size alone grants no approval. See [work intake choices](work-graph.md#openspec-planning-choices).
 
-Independent settings are `publication` (`ready`, `draft-until-verified`, `manual-ready`), `reviewers` (explicit `users`, `teams`, `request: manual | on-ready`, and `rerequest_after_correction`), `discussion` (`replies: manual | verified`, `resolve_threads: manual | addressed`), `ci_retry` (`max_reruns` 0–5 and exact `.github/workflows/*.yml` or `.yaml` paths), and `validation` (`engine: native | no-mistakes`, `max_runs` 1–6). Omission preserves final-ready publication, manual public actions, zero reruns and native validation. These settings never imply each other's authority. YAML changes require explicit application; active executions retain captured settings.
+Independent settings are `publication` (`ready`, `draft-until-verified`, `manual-ready`), `reviewers` (explicit `users`, `teams`, `request: manual | on-ready`, and `rerequest_after_correction`), `discussion` (`replies: manual | verified`, `resolve_threads: manual | addressed`), `ci_retry` (`max_reruns` 0–5 and exact `.github/workflows/*.yml` or `.yaml` paths). Omission preserves final-ready publication, manual public actions, zero reruns and native validation. These settings never imply each other's authority. YAML changes require explicit application; active executions retain captured settings.
 
 ### GitHub publication and review automation
 
@@ -221,22 +217,6 @@ Configured reviewers require exact-repository eligibility. `abra_work_reviewers`
 Verified replies use only the published corrective head and retained native verification/Review evidence. Resolution requires fresh thread revisions and permission; enabling replies does not enable resolution. Automatic resolution waits for its configured evidence reply to be confirmed. Manual actions show exact targets and text in a native approval form. Custom reply text always requires that manual form, even when verified automatic replies are enabled.
 
 An automatic rerun requires a policy-blocking current-head GitHub Actions failure, a retained transient/infrastructure disposition and an exact workflow allowlist match. It reruns failed jobs, without debug logging. Missing required contexts, advisory checks, code defects and active attempts are ineligible. Each prepared retry reserves its own budget slot; it does not consume a code-repair round.
-
-### Optional external validation
-
-```yaml
-validation:
-  engine: no-mistakes
-  max_runs: 2
-  bin: no-mistakes # optional executable; no installation is inferred
-  home: /srv/abracode/no-mistakes # optional NM_HOME; defaults to NM_HOME or ~/.no-mistakes
-```
-
-The initial supported protocol is exactly no-mistakes v1.84.0. Selection performs no initialization, hook installation or daemon restart and never falls back to native validation. An unavailable executable, uninitialized repository, stopped daemon or unsupported finite fix configuration becomes a blocker for that selected execution. Effective per-stage fix limits must be integers from 0 through 10; zero disables automatic fixes and adapter fix requests for that stage. The run receipt retains those limits, configuration digest, executable and runtime home.
-
-Use `abra_work_validation` with `action: preflight` to inspect prerequisites. Explicit `setup` requires a concrete approval form describing repository metadata/hooks/remotes, possible user-skill installation and daemon startup. Do not use setup to alter an active run. External gates have their own bound human forms; no quality profile implies `--yes`, skipped validation or accepted scope/protected-path exceptions. Truncated gate content cannot be answered as complete evidence.
-
-AbraCode always excludes external `rebase,push,pr,ci` stages and suppresses public intent drafting. It retains the pinned base and owns publication and CI. Engine output is never evaluated as shell. Unsupported adoption instructions, missing preserved commits or extra skips/overrides retain a recovery blocker. Adopted results must pass native checks and independent Review before archive, delivery and fresh head-bound merge approval.
 
 ## Required worker capabilities
 
@@ -273,7 +253,7 @@ workers:
       - any_of: [bash, shell]
 ```
 
-The named skill must resolve with usable content in the assigned worktree's native inventory. A central-only skill is insufficient. Configure the target repository's native discovery or repair an explicitly registered skill; AbraCode does not copy project instructions or search unrelated agent homes. Full-spec roles require `abra-openspec-execution`; research and lightweight work require no OpenSpec setup. Apply requires a development shell (`bash` or `shell`). Browser guidance and browser-only shell access remain available to all workers, but ordinary admission does not require them. Workers load `abra-browser` when browser work is needed and report missing prerequisites for that work without installing them.
+The named skill must resolve with usable content in the assigned actor's native inventory. A central-only skill is insufficient. Configure the target repository's native discovery or repair an explicitly registered skill; AbraCode does not copy project instructions or search unrelated agent homes. Full-spec roles require `abra-openspec-execution`; research and lightweight work require no OpenSpec setup. Apply requires a development shell (`bash` or `shell`). Browser guidance and browser-only shell access remain available to all workers, but ordinary admission does not require them. Workers load `abra-browser` when browser work is needed and report missing prerequisites for that work without installing them.
 
 For assignments that must use a browser, explicitly add `abra-browser` to the selected worker profile's `required_skills`. Its guidance is then checked before admission, and the effective browser shell tool becomes required (`shell` for Explore/Review/Research; Apply keeps its development-shell alternative). Shared skills remain registered at worker locations without copying repository control files.
 
@@ -288,12 +268,6 @@ Role policy revisions invalidate incompatible captured contexts rather than sile
 AbraCode pins `agent-browser@0.39.1` in its central development dependencies. Node 24+ and pnpm 11+ are already supplied by the toolchain. Use `pnpm install --frozen-lockfile --prod=false`; `allowBuilds` permits the reviewed package postinstall to prepare the platform native executable (downloading the matching GitHub release if absent). No Rust build, global CLI or managed-repository dependency is required. The managed service already prepends `<home>/node_modules/.bin` to PATH.
 
 As the service user, run `pnpm browser:install` once to download Chrome, or set `AGENT_BROWSER_EXECUTABLE_PATH` to an absolute compatible system Chrome/Chromium executable before starting the service. Restart an idle service after changing its environment. Linux also needs the browser's system libraries; see [operator instructions](operations.md#browser-cli). Headless use needs no separate display server. Routine `pnpm doctor` checks only the absolute central CLI's version with a five-second deadline; it does not install, launch or repair browsers. Chrome is required for browser assignments, not ordinary worker admission.
-
-### Execution-specific cleanup decisions
-
-Captured `generated_paths` remain the repository defaults selected at execution creation. A native finishing form can add exact inspected generated directories for that execution only; it does not edit configuration or broaden later executions. Receipts bind generation, native form/session, worktree and directory device/inode/birth identity. Contents may regenerate in that same directory; replaced directories, new siblings, tracked descendants, nested repositories, escaping links, special files and repository control paths fail safety inspection. An ignore rule alone grants no disposal permission. Preserve arbitrary files or select exact regular files for pre-merge inclusion instead.
-
-Synchronization of existing edits has two retained automatic attempts independent of diagnostic and repair budgets. An additional native exact-input receipt grants one extra assessment; restarting or changing a head never resets accounting. Revalidation still requires configured checks, independent Review, applicable planning approval and fresh exact-head merge authorization.
 
 ## Explicit attended routine opt-in
 
@@ -342,6 +316,8 @@ The root `compose.yaml` runs Memos 26.11.1 on `http://127.0.0.1:5230` by default
 ```sh
 docker compose up -d --wait
 ```
+
+When two checkouts run side by side, give each notebook its own loopback port. For example, add `ABRACODE_MEMOS_PORT=5231` to the second checkout’s root `.env` file. Compose reads it on each launch, and AbraCode discovers the published port automatically.
 
 On a fresh local notebook `pnpm dev` creates the account **abra** with password **abra-local-dev**, obtains a Memos-issued API token, and saves the connection in the installation’s ignored `.abracode/` directory with owner-only permissions. Later launches reuse the token. Personal YAML settings take precedence. An existing notebook with different credentials requires an explicit connection.
 

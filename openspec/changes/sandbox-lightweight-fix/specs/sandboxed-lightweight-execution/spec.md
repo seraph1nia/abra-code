@@ -40,6 +40,12 @@ The remote worker SHALL receive the pinned checkout and controller-authorized sc
 - **THEN** it reconciles the same prompt in the same actor and session, with at most one writer
 - **AND** an unconfirmed admission keeps its reservation and exposes the uncertainty in Work
 
+#### Scenario: Controller records a question before its reply is lost
+
+- **WHEN** the controller records a remote Apply question and disconnects before the worker receives its receipt
+- **THEN** the controller resumes its outbound connection, reconciles the same tool call and Work shows one question
+- **AND** a current assignment can recover the original question and any recorded answer, while an obsolete assignment cannot read evidence or advance the issue
+
 #### Scenario: Pause during remote Apply
 
 - **WHEN** the developer pauses an admitted remote Apply turn
@@ -74,3 +80,19 @@ The controller SHALL obtain check results from a fresh isolated checkout of the 
 
 - **WHEN** a command fails, mutates checked content under existing verification rules, or the verifier result no longer matches the local candidate
 - **THEN** the controller exposes the failure or mismatch and withholds a passing receipt and delivery
+
+### Requirement: Reuse a coding issue's workspace across roles
+
+A project using `coding_execution` SHALL retain one actor per coding execution and issue a fresh role-authorized OpenCode session for each turn. The controller SHALL own source transfer, approval, candidate adoption, independent verification and delivery.
+
+#### Scenario: Full OpenSpec issue progresses through the single-slot installation
+
+- **WHEN** Explore finishes planning and Apply is authorized
+- **THEN** the controller retains the plan in the owned worktree and opens a new Apply session in the same issue actor
+- **AND** after a clean verifier releases the slot, a new read-only Review session receives the verified diff in the issue actor
+- **AND** the original Apply session cannot submit a Review decision
+
+#### Scenario: Existing project uses lightweight-only opt-in
+
+- **WHEN** an existing project continues to select only `lightweight_execution`
+- **THEN** its previous Apply-only routing and local Review remain available

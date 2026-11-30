@@ -182,3 +182,66 @@ test("repository settings retries a failed registry read and displays an empty r
   await page.getByText("No repositories have been onboarded yet.", { exact: true }).waitFor();
   assert.deepEqual(new Set(requests), new Set(["/api/settings/repositories"]));
 });
+
+test("worker settings shows assignments, pod readiness and actor placement and refreshes each source", async (t) => {
+  const f = await workspaceBrowserFixture();
+  t.onTestFinished(f.close);
+  const worker = "worker-" + "a".repeat(55);
+  const actor = "abra-" + "b".repeat(44);
+  const environment = {
+    id: "pool",
+    repositories: ["api"],
+    workers: [{ name: worker, pool: "lightweight", status: "ready" }],
+    actors: [
+      {
+        name: actor,
+        uid: "uid",
+        status: "running",
+        issue: "parse-12",
+        worker,
+        purpose: "Issue workspace" as const,
+      },
+    ],
+  };
+  const inventory = {
+    observed_at: "2026-11-28T12:00:00Z",
+    assignments: [
+      {
+        issue: "parse-12",
+        repository: "api",
+        role: "review",
+        status: "active",
+        runtime: "Substrate" as const,
+        session: "ses_review",
+      },
+    ],
+    environments: [environment],
+  };
+  f.source.workerInventory = Effect.succeed(inventory);
+  const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.goto(f.origin + "/settings");
+  await page.getByRole("link", { name: "Workers & actors" }).click();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "ses_review" })
+    .getByText("api · review · Substrate")
+    .waitFor();
+  await page.getByRole("listitem").filter({ hasText: "lightweight" }).getByText("ready").waitFor();
+  const placement = page.getByRole("listitem").filter({ hasText: actor });
+  await placement.getByText("running").waitFor();
+  await placement.getByText(worker).waitFor();
+  await placement.getByText("parse-12 · Issue workspace").waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.reload();
+  await page.getByText(actor).waitFor();
+  f.source.workerInventory = Effect.succeed({
+    ...inventory,
+    assignments: [],
+    environments: [{ ...environment, actors: [], workers: null }],
+  });
+  await page.getByRole("button", { name: "Refresh retained evidence" }).click();
+  await page.getByText("Worker pod status is unavailable.").waitFor();
+  await page.getByText("No actors in this environment.").waitFor();
+  await page.getByText("No current worker assignments.").waitFor();
+  assert.equal(f.source.submissions + f.source.stops + f.source.replies, 0);
+});

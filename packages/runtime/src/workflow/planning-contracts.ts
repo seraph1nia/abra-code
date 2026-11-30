@@ -20,14 +20,52 @@ import {
   Timestamp,
   ContentHash,
 } from "@abracode/contracts/identities";
-import { DirectoryIdentitySchema } from "@abracode/contracts/git/retirement-contracts";
 
-export const PlanningSourceSchema = Schema.Struct({
-  head: Commit,
-  fingerprint: Fingerprint,
+const sourceIdentity = { head: Commit, fingerprint: Fingerprint };
+const singleSource = Schema.Struct({
+  ...sourceIdentity,
+  tree: GitTree,
+  index: Schema.optionalKey(GitTree),
+  candidate: Schema.optionalKey(GitTree),
+});
+const historicalSource = Schema.Struct({
+  ...sourceIdentity,
   index: GitTree,
   candidate: GitTree,
+  tree: Schema.optionalKey(GitTree),
 });
+export const PlanningSourceSchema = Schema.Union([
+  singleSource.pipe(
+    Schema.refine(
+      (source): source is Pick<typeof singleSource.Type, "head" | "fingerprint" | "tree"> =>
+        source.index === undefined && source.candidate === undefined,
+      { message: "Cannot mix single-tree and historical planning captures" },
+    ),
+  ),
+  // Retained v1 captures keep their original objects, fingerprint and pin names.
+  historicalSource.pipe(
+    Schema.refine(
+      (
+        source,
+      ): source is Pick<
+        typeof historicalSource.Type,
+        "head" | "fingerprint" | "index" | "candidate"
+      > => source.tree === undefined,
+      { message: "Cannot mix single-tree and historical planning captures" },
+    ),
+  ),
+]);
+export const planningTrees = (source: PlanningSource) =>
+  "tree" in source
+    ? [{ ref: "content", tree: source.tree }]
+    : [
+        { ref: "index", tree: source.index },
+        { ref: "candidate", tree: source.candidate },
+      ];
+export const samePlanningSource = (left: PlanningSource, right: PlanningSource) =>
+  left.head === right.head &&
+  left.fingerprint === right.fingerprint &&
+  planningTrees(left).every((a) => planningTrees(right).every((b) => a.tree === b.tree));
 const admission = Schema.Struct({
   generation: Count,
   session_id: SessionId,
@@ -52,8 +90,8 @@ export const PlanningAttemptSchema = Schema.Struct({
   issue_id: IssueId,
   repository_id: RepositoryId,
   execution_id: ExecutionId,
-  worktree: DirectoryIdentitySchema,
-  common_dir: AbsolutePath,
+  actor_uid: Schema.String,
+  object_directory: AbsolutePath,
   branch: BranchName,
   change: ChangeName,
   schema_hash: ContentHash,

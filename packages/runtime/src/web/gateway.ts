@@ -1,3 +1,6 @@
+import { stripUndefined } from "../json-wire.ts";
+import { workerHistoryPage } from "../opencode/worker-history.ts";
+import type { SandboxObservation } from "../workflow/sandbox-observation.ts";
 import { assertSupervisor } from "../opencode/session-authority.ts";
 import { searchPublications } from "../presentation/associations.ts";
 import { selectedFollowups, selectionReceiptKey } from "../workflow/messaging/selected-requests.ts";
@@ -186,7 +189,11 @@ export function registerWebGateway(
   services: {
     store: NativeStore;
     locks: Locks;
-    runtime: Pick<NativeRuntime, "prompt" | "promptAdmission">;
+    runtime: Pick<NativeRuntime, "prompt" | "promptAdmission" | "client">;
+    sandbox: {
+      observation: Pick<SandboxObservation, "history"> &
+        Partial<Pick<SandboxObservation, "preview">>;
+    };
   },
   controller: Controller,
   reviews: Reviews,
@@ -194,6 +201,7 @@ export function registerWebGateway(
   provide: <A, E>(effect: Effect.Effect<A, E>) => Effect.Effect<A, E>,
 ) {
   const { store, locks, runtime } = services;
+  const workerCursors = new Set<string>();
   const surfacePublications = reviews.surfaces;
   let surfaceDiagnostics: { surface_id: string; unavailable: string }[] = [];
   const admissions = new WebAdmissions(
@@ -297,6 +305,40 @@ export function registerWebGateway(
         controller.memory.publish(input),
       ),
       memoryEnabled: sessionHandler(() => Effect.succeed(controller.memory.enabled)),
+      workerHistory: sessionHandler(({ query }) =>
+        Effect.gen(function* () {
+          const { issue_id, session_id, cursor } = query;
+          yield* resolveOwnedResource(controller.queries, {
+            action: "open_session",
+            issue_id,
+            session_id,
+          });
+          const key = (value: string) => JSON.stringify([issue_id, session_id, value]);
+          if (cursor && !workerCursors.has(key(cursor)))
+            return yield* new CrewError(
+              "WEB_CURSOR",
+              "Transcript cursor was not issued for this owned worker session; refresh first",
+            );
+          const page =
+            (yield* services.sandbox.observation.history(query)) ??
+            (yield* workerHistoryPage(yield* runtime.client(), query));
+          if (page.older) {
+            workerCursors.add(key(page.older));
+            if (workerCursors.size > 500)
+              workerCursors.delete(workerCursors.values().next().value!);
+          }
+          return stripUndefined(page);
+        }),
+      ),
+      workerInventory: sessionHandler(() => controller.queries.workerInventory()),
+      preview: sessionHandler(
+        ({ issue_id }) =>
+          services.sandbox.observation.preview?.(issue_id) ??
+          Effect.succeed({
+            state: "unavailable" as const,
+            message: "Preview is unavailable in this controller.",
+          }),
+      ),
       agents: sessionHandler(() => agents),
       reviewReceipt: sessionHandler(({ session_id, ...selection }) =>
         reviews.receipt(session_id, selection, admissions),
@@ -324,7 +366,7 @@ export function registerWebGateway(
               );
             return yield* prepareDiagrams(collectDiagrams(record.surface.createSurface.components));
           }
-          const artifact = yield* controller.visualDocument(
+          const artifact = yield* controller.reports.readDocument(
             selection.issue_id,
             selection.request_id,
             selection.hash,
@@ -376,7 +418,7 @@ export function registerWebGateway(
         ),
       ),
       artifactDocument: sessionHandler(({ issue_id, request_id, hash }) =>
-        controller.visualDocument(issue_id, request_id, hash),
+        controller.reports.readDocument(issue_id, request_id, hash),
       ),
       artifactSummary: sessionHandler(({ issue_id, request_id, hash }) =>
         Effect.gen(function* () {
@@ -392,10 +434,10 @@ export function registerWebGateway(
         }),
       ),
       exportDocument: sessionHandler(({ issue_id, request_id, hash }) =>
-        controller.exportVisualDocument(issue_id, request_id, hash),
+        controller.reports.exportDocument(issue_id, request_id, hash),
       ),
       readExport: sessionHandler(({ issue_id, request_id, hash, exporter_hash }) =>
-        controller.readVisualExport(issue_id, request_id, hash, exporter_hash),
+        controller.reports.readExport(issue_id, request_id, hash, exporter_hash),
       ),
       saveSurface: sessionHandler(
         ({ session_id, issue_id, request_id, surface_id, revision, title }) =>
@@ -408,9 +450,9 @@ export function registerWebGateway(
             .pipe(Effect.map(artifactSummary)),
       ),
       checkpointResponse: sessionHandler((i) =>
-        controller
+        controller.execution
           .reserveCheckpointResponse(
-            i.issue_id,
+            "owner" in i ? i.owner : i.issue_id,
             i.session_id,
             i.form_id,
             i.fingerprint,

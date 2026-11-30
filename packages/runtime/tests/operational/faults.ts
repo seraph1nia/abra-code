@@ -28,7 +28,7 @@ function trip(point: string, identity: Record<string, string | number>) {
 }
 
 /** One-shot pauses in an instrumented disposable copy, never production policy. */
-export function installCommunicationFaults(runtime: Runtime) {
+export function installCommunicationFaults(runtime: Pick<Runtime, "prompt" | "notify">) {
   if (process.env.ABRACODE_TEST_FAULT_PROFILE !== "communication-crash") return;
   const prompt = runtime.prompt.bind(runtime);
   runtime.prompt = (session, text, id, steer) =>

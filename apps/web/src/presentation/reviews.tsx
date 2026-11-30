@@ -6,13 +6,7 @@ import type { IssueId } from "@abracode/contracts/identities";
 import type { FeedbackPageSchema } from "@abracode/contracts/web/wire";
 import { queries } from "../work-data.ts";
 import { RequestState } from "../request-state.tsx";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@abracode/presentation/ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@abracode/presentation/ui/card";
 import { StatusBadge, statusTone } from "@abracode/presentation/cockpit";
 import { FindingCard, Evidence } from "@abracode/presentation/cards";
 const words = (value: string) =>
@@ -34,11 +28,46 @@ export function ReviewsPanel({ issue }: { issue: IssueId }) {
       {(evidence) => {
         const next =
           (page + 1) * evidence.page_size <
-            Math.max(evidence.finding_total, evidence.history_total, evidence.action_total) ||
-          page + 1 < evidence.external_history_total;
+          Math.max(evidence.finding_total, evidence.history_total, evidence.action_total);
         return (
           <div className="space-y-4">
             <h3>Reviews & checks</h3>
+            {evidence.checks && (
+              <section aria-label="Independent verification">
+                <h4>Independent verification</h4>
+                <p>
+                  {evidence.checks.passed ? "Passed" : "No passing receipt"} ·{" "}
+                  <code>{evidence.checks.head}</code>
+                </p>
+                <ul>
+                  {evidence.checks.results.map((result, index) => (
+                    <li key={index}>
+                      <code>{result.command}</code> · {result.passed ? "Passed" : "Failed"} (exit{" "}
+                      {result.exit})
+                    </li>
+                  ))}
+                </ul>
+                <details>
+                  <summary>Verification actor</summary>
+                  <code>{evidence.checks.actor_uid}</code>
+                </details>
+              </section>
+            )}
+            {evidence.review && (
+              <section aria-label="Independent Review">
+                <h4>Independent Review</h4>
+                <p>
+                  {evidence.review.passed ? "Passed" : "Findings"} ·{" "}
+                  <code>{evidence.review.head}</code>
+                </p>
+                <Markdown text={evidence.review.findings} />
+                <details>
+                  <summary>Review actor and session</summary>
+                  <code>{evidence.review.actor_uid}</code> ·{" "}
+                  <code>{evidence.review.session_id}</code>
+                </details>
+              </section>
+            )}
             {evidence.observation ? (
               <>
                 <p>
@@ -122,22 +151,6 @@ export function ReviewsPanel({ issue }: { issue: IssueId }) {
                 ))}
               </section>
             )}
-            {evidence.external_validation && (
-              <ExternalEvidence
-                record={evidence.external_validation}
-                title="Current external validation"
-              />
-            )}
-            {evidence.external_history.map((record) => (
-              <ExternalEvidence
-                key={record.nonce}
-                record={record}
-                title="Retained external validation"
-              />
-            ))}
-            {!evidence.external_validation && !evidence.external_history_total && (
-              <p>No retained external validation. Its outcome is unavailable.</p>
-            )}
             <PaginationBar
               label="Review and check pages"
               previousLabel="Previous evidence"
@@ -175,77 +188,5 @@ function FindingEvidence({
         </p>
       </Evidence>
     </FindingCard>
-  );
-}
-function ExternalEvidence({
-  record,
-  title,
-}: {
-  record: NonNullable<Page["external_validation"]>;
-  title: string;
-}) {
-  const observation = record.observation;
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>
-          {title} <StatusBadge tone={statusTone(record.status)}>{words(record.status)}</StatusBadge>
-        </CardTitle>
-        <CardDescription>
-          {observation?.outcome
-            ? `Observed outcome: ${words(observation.outcome)}`
-            : "No terminal outcome recorded"}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <p>Custody: {words(record.custody)}</p>
-        {record.error && <output>{record.error}</output>}
-        {observation?.gate && (
-          <section>
-            <h4>Awaiting approval · {words(observation.gate.step)}</h4>
-            {observation.gate.summary && <p>{observation.gate.summary}</p>}
-            {observation.gate.risk && <p>{observation.gate.risk}</p>}
-            {observation.gate.findings.map((finding) => (
-              <details key={finding.id}>
-                <summary>
-                  {finding.severity} · {finding.description}
-                </summary>
-                <p>
-                  {finding.file} · {finding.action}
-                </p>
-              </details>
-            ))}
-          </section>
-        )}
-        {observation?.run && (
-          <>
-            <p>Native run: {words(observation.run.status)}</p>
-            <ol>
-              {observation.run.steps.map((step) => (
-                <li key={step.step}>
-                  {words(step.step)} · {words(step.status)} · {step.findings} findings
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
-        <Evidence>
-          <p>
-            Submitted head: <code>{record.submitted_head}</code>
-          </p>
-          <p>Observed {new Date(record.observed_at).toLocaleString()}</p>
-          <p>
-            {record.adoption
-              ? `Adopted head: ${record.adoption.head}`
-              : "No adoption receipt recorded"}
-          </p>
-          {record.responses.map((response) => (
-            <p key={response.id}>
-              {words(response.step)} · {words(response.action)} · {words(response.status)}
-            </p>
-          ))}
-        </Evidence>
-      </CardContent>
-    </Card>
   );
 }

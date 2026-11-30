@@ -201,7 +201,8 @@ test("interactive A2UI review shares drafts, enlarges designs, restores feedback
     .waitFor();
   assert.ok(conflicting > 0);
   assert.equal(fixture.source.submissions, 1);
-  await page.unroute("**/api/review/receipt?**");
+  // Drain receipt callbacks before removing interception; a late fulfill must not race unroute.
+  await page.unrouteAll({ behavior: "wait" });
   await page.reload();
   await inline()
     .getByText("Received by Abra. A revision will appear when published.", { exact: true })

@@ -1,5 +1,10 @@
-import { workGraphAt } from "../helpers/work-database.ts";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { FileStore } from "../helpers/file-store.ts";
+import { removeFixture } from "../helpers/resources.ts";
+import { Records } from "../../src/storage/store.ts";
+import { workGraphAt } from "../helpers/work-database.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 import { Queries } from "../../src/workflow/queries.ts";
 import { Git } from "../../src/git/repository.ts";
@@ -8,51 +13,48 @@ import { checkpointMatchesForm } from "../../src/web/form-binding.ts";
 import { Form } from "@opencode/schema/form";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "vite-plus/test";
-import { readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
-import { join } from "node:path";
-import { createHash } from "node:crypto";
-import { Effect } from "effect";
-import { CrewError } from "../../src/domain.ts";
 import { fixtureConfig, FakeRuntime, FakeSpec } from "../fixtures.ts";
 import { run } from "../effects.ts";
 import * as Id from "@abracode/contracts/identities";
+import { Effect } from "effect";
+import {
+  Authorizations,
+  CheckpointEvidence,
+  collectForm,
+} from "../../src/workflow/authorization.ts";
+import { checkpointOwner } from "../../src/workflow/checkpoint-owner.ts";
+import { observeCheckpoint } from "../../src/workflow/read-model/worker-queries.ts";
+import { requestDisposition, readDisposition } from "../../src/opencode/forms.ts";
+import type { FinishingTarget } from "../../src/workflow/finishing/contracts.ts";
+import { planningAttempt } from "../helpers/planning-attempt.ts";
+import { interruptApprovalWrite } from "../helpers/retained-execution.ts";
 const supervisor = Id.SessionId.make("ses_supervisor");
 
-async function checkpointFixture(t: TestContext, root: string, kind: "plan" | "merge") {
+async function checkpointFixture(t: TestContext, root: string) {
   const git = new Git(new ProcessRunner());
   const directory = Id.AbsolutePath.make(root);
   const change = Id.ChangeName.make("work-one");
   const commit = Id.Commit.make("a".repeat(40));
-  if (kind === "plan") {
-    const path = join(root, "openspec/changes", change);
-    await mkdir(path, { recursive: true });
-    await writeFile(join(path, "proposal.md"), "Original proposal");
-  }
-  const fingerprint = kind === "plan" ? await run(git.planFingerprint(directory, change)) : commit;
-  const approval: import("../../src/domain.ts").Approval =
-    kind === "plan"
-      ? {
-          kind: "plan",
-          fingerprint: Id.Fingerprint.make(fingerprint),
-          form_id: Id.FormId.make("frm_checkpoint"),
-          session_id: supervisor,
-        }
-      : {
-          kind: "merge",
-          fingerprint: commit,
-          form_id: Id.FormId.make("frm_checkpoint"),
-          session_id: supervisor,
-        };
-  const { records, execution } = await retainedExecution({
-    current_phase: kind === "plan" ? "awaiting_plan_approval" : "awaiting_merge",
-    worktree_directory: directory,
+  const approval = {
+    kind: "merge" as const,
+    fingerprint: commit,
+    form_id: Id.FormId.make("frm_checkpoint"),
+    session_id: supervisor,
+  };
+  const retained = await retainedExecution({
+    current_phase: "awaiting_merge",
+    object_directory: directory,
     base_commit: commit,
     target_branch: Id.BranchName.make("main"),
     openspec_change: change,
-    plan_fingerprint: Id.Fingerprint.make(fingerprint),
-    delivered_commit: kind === "merge" ? commit : undefined,
+    plan_fingerprint: Id.Fingerprint.make(commit),
+    delivered_commit: commit,
     approval_receipts: [approval],
   });
+  const storeRoot = await mkdtemp(join(tmpdir(), "abra-checkpoint-records-"));
+  t.onTestFinished(() => removeFixture(storeRoot));
+  const records = new Records(new FileStore(storeRoot), retained.records.coordination);
+  const execution = await run(records.create(retained.execution));
   const config = await run(fixtureConfig(root));
   const queries = new Queries(
     config,
@@ -65,47 +67,9 @@ async function checkpointFixture(t: TestContext, root: string, kind: "plan" | "m
   return { records, execution, git, queries, approval };
 }
 
-test("browser plan checkpoint observes current Git bytes and leaves the native approval unconsumed", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "abra-checkpoint-"));
-  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const f = await checkpointFixture(t, root, "plan");
-  const { execution: retained, approval } = f;
-  const read = () => run(f.queries.checkpoint(supervisor, approval.form_id));
-  const current = await read();
-  assert.equal(current.active, true);
-  assert.equal("kind" in current && current.kind, "plan");
-  assert.equal(
-    (await run(f.queries.checkpoint(Id.SessionId.make("ses_foreign"), approval.form_id))).active,
-    false,
-  );
-  assert.equal((await run(f.queries.checkpoint(supervisor, "frm_unknown"))).active, false);
-  const proposal = join(
-    retained.worktree_directory!,
-    "openspec/changes",
-    retained.openspec_change,
-    "proposal.md",
-  );
-  const bytes = await readFile(proposal);
-  await writeFile(
-    proposal,
-    Buffer.concat([bytes, Buffer.from("\nChanged after the approval request.\n")]),
-  );
-  assert.equal((await read()).active, false);
-  await writeFile(proposal, bytes);
-  assert.equal((await read()).active, true);
-  assert.deepEqual(await run(f.records.execution(retained.issue_id)), retained);
-  assert.equal(approval.authorized_at, undefined);
-  const fingerprint = f.git.planFingerprint.bind(f.git);
-  f.git.planFingerprint = () => Effect.fail(new CrewError("GIT_UNAVAILABLE", "Read unavailable"));
-  assert.equal((await read()).active, false, "Observation must use the supplied Git adapter");
-  assert.deepEqual(await run(f.records.execution(retained.issue_id)), retained);
-  f.git.planFingerprint = fingerprint;
-  assert.equal((await read()).active, true);
-});
-
 test("merge checkpoint does not authorize another delivered-content identity", async (t) => {
   const root = "/fixture";
-  const f = await checkpointFixture(t, root, "merge");
+  const f = await checkpointFixture(t, root);
   let { execution: retained, approval } = f;
   assert.equal((await run(f.queries.checkpoint(supervisor, approval.form_id))).active, true);
   retained = { ...retained, delivered_commit: Id.Commit.make("f".repeat(40)) };
@@ -119,55 +83,294 @@ test("merge checkpoint does not authorize another delivered-content identity", a
   );
 });
 
-test("decision generation and finishing targets remain exact native bindings after supersession", async (t) => {
-  let { records, execution, queries } = await checkpointFixture(t, "/fixture", "merge");
-  const key = Id.ObligationKey.make("finishing-residue");
-  execution = {
-    ...execution,
-    decisions: [
-      {
-        schema_version: 1,
-        generation: execution.control_generation,
-        key,
-        scope: "finishing",
-        question: "Preserve local residue?",
-        owner: "user",
-        session_id: "controller",
-        opened_at: 0,
-        status: "open",
-        form_session: supervisor,
-        form_id: Id.FormId.make("frm_finishing"),
-        finishing_target: {
-          schema_version: 1,
-          generation: execution.control_generation,
-          kind: "residue",
-          worktree: { path: execution.worktree_directory!, device: "1", inode: "2", birth: "3" },
-          fingerprint: Id.Fingerprint.make("residue"),
-          paths: [{ path: Id.RelativePath.make("cache"), kind: "directory", category: "ignored" }],
-          files: [],
-          directories: [],
-          truncated: false,
-        },
-      },
-    ],
+for (const authorize of [true, false])
+  test(`setup ${authorize ? "approval" : "rejection"} retains exact owners and durable native collection across interrupted acknowledgement`, async (t) => {
+    const f = await checkpointFixture(t, "/fixture");
+    await run(f.records.commitOwned(f.execution, { approval_receipts: [] }));
+    let setup = await run(f.records.create({ ...f.execution, setup: true as const }));
+    const evidence = new CheckpointEvidence(f.git);
+    const runtime = new FakeRuntime(f.git);
+    const authorizations = new Authorizations(f.records, runtime, evidence, () => Effect.void);
+    const { form_id, fingerprint } = f.approval;
+    const observation = () =>
+      run(observeCheckpoint({ records: f.records, checkpoints: evidence }, supervisor, form_id));
+    const before = await run(f.records.export);
+    const checkpoint = await observation();
+    assert.equal(checkpoint.active, true);
+    assert.deepEqual(checkpoint.owner, checkpointOwner(setup));
+    assert.equal("issue_id" in checkpoint, false);
+    assert.deepEqual(await run(f.records.export), before, "observation must not mutate records");
+    const reserve = (
+      response: { authorize: true } | { authorize: false; feedback: string },
+      answered = false,
+    ) =>
+      run(
+        authorizations.reserveResponse(
+          checkpointOwner(setup),
+          supervisor,
+          form_id,
+          fingerprint,
+          response,
+          answered,
+        ),
+      );
+    const response = authorize
+      ? { authorize: true as const }
+      : { authorize: false as const, feedback: "Revise setup" };
+    await reserve(response);
+    await reserve(response, true);
+    await assert.rejects(
+      reserve(authorize ? { authorize: false, feedback: "Revise" } : { authorize: true }),
+      /Another response/,
+    );
+    await assert.rejects(
+      run(
+        authorizations.reserveResponse(
+          { ...checkpointOwner(setup), execution_id: Id.ExecutionId.make("replacement") },
+          supervisor,
+          form_id,
+          fingerprint,
+          { authorize: true },
+          false,
+        ),
+      ),
+      /owner changed/,
+    );
+    runtime.requestApproval = (_session, form) => Effect.succeed(form);
+    runtime.approval = () => Effect.succeed(authorize ? "approved" : "rejected");
+    setup = (await run(f.records.setup(setup.repository_id)))!;
+    interruptApprovalWrite(f.records, `setup/${setup.repository_id}`, form_id);
+    const collect = () =>
+      run(
+        collectForm(
+          setup,
+          new Records(f.records.store, f.records.coordination),
+          runtime,
+          f.approval,
+          "Approve setup",
+        ),
+      );
+    await assert.rejects(collect(), /interrupted/);
+    assert.equal(
+      (await run(f.records.setup(setup.repository_id)))!.approval_receipts[0]!.authorized_at,
+      undefined,
+    );
+    const result = await collect();
+    assert.equal(result.decision, authorize ? "approved" : "rejected");
+    assert.ok(authorize ? result.receipt.authorized_at : result.receipt.rejected_at);
+    assert.equal(result.receipt.form_id, form_id);
+    assert.equal((await observation()).active, false);
+    // An issue with a similar identifier cannot reserve this setup form.
+    await assert.rejects(
+      run(
+        authorizations.reserveResponse(
+          setup.issue_id,
+          supervisor,
+          form_id,
+          fingerprint,
+          { authorize: true },
+          true,
+        ),
+      ),
+      /owner changed/,
+    );
+  });
+
+test("multiple issue/setup claims and changed setup generations fail closed", async (t) => {
+  const f = await checkpointFixture(t, "/fixture");
+  const setup = await run(f.records.create({ ...f.execution, setup: true as const }));
+  const evidence = new CheckpointEvidence(f.git);
+  const authorizations = new Authorizations(
+    f.records,
+    new FakeRuntime(f.git),
+    evidence,
+    () => Effect.void,
+  );
+  await assert.rejects(
+    run(f.queries.checkpoint(supervisor, f.approval.form_id)),
+    /Multiple retained owners/,
+  );
+  await assert.rejects(
+    run(
+      collectForm(
+        f.execution,
+        f.records,
+        new FakeRuntime(f.git),
+        f.approval,
+        "Ambiguous checkpoint",
+      ),
+    ),
+    /Multiple retained owners/,
+  );
+  await assert.rejects(
+    run(
+      authorizations.reserveResponse(
+        checkpointOwner(setup),
+        supervisor,
+        f.approval.form_id,
+        f.approval.fingerprint,
+        { authorize: true },
+        false,
+      ),
+    ),
+    /Multiple retained owners/,
+  );
+  await run(f.records.commitOwned(f.execution, { approval_receipts: [] }));
+  const oldOwner = checkpointOwner(setup);
+  await run(
+    f.records.store.set(Id.StorageKey.make(`setup/${setup.repository_id}`), {
+      ...setup,
+      control_generation: 1,
+    }),
+  );
+  await assert.rejects(
+    run(
+      authorizations.reserveResponse(
+        oldOwner,
+        supervisor,
+        f.approval.form_id,
+        f.approval.fingerprint,
+        { authorize: true },
+        false,
+      ),
+    ),
+    /owner changed/,
+  );
+  const currentSetup = (await run(f.records.setup(setup.repository_id)))!;
+  await run(
+    f.records.commitOwned(currentSetup, { delivered_commit: Id.Commit.make("e".repeat(40)) }),
+  );
+  await assert.rejects(
+    run(
+      authorizations.reserveResponse(
+        checkpointOwner(currentSetup),
+        supervisor,
+        f.approval.form_id,
+        f.approval.fingerprint,
+        { authorize: true },
+        false,
+      ),
+    ),
+    /owner or target changed/,
+  );
+});
+
+test("a form claimed during native answer collection cannot commit approval", async (t) => {
+  const f = await checkpointFixture(t, "/fixture");
+  const runtime = new FakeRuntime(f.git);
+  runtime.requestApproval = (_session, form) => Effect.succeed(form);
+  runtime.approval = () =>
+    f.records.create({ ...f.execution, setup: true as const }).pipe(Effect.as("approved" as const));
+  await assert.rejects(
+    run(collectForm(f.execution, f.records, runtime, f.approval, "Changed claimant")),
+    /Multiple retained owners/,
+  );
+  assert.equal(
+    (await run(f.records.execution(f.execution.issue_id)))!.approval_receipts[0]!.authorized_at,
+    undefined,
+  );
+  assert.equal(
+    (await run(f.records.setup(f.execution.repository_id)))!.approval_receipts[0]!.authorized_at,
+    undefined,
+  );
+});
+
+test("native adoption producer, retained observation and browser binding share canonical target identity", async (t) => {
+  const f = await checkpointFixture(t, "/fixture");
+  const attempt = planningAttempt(f.execution, {
+    provenance: { kind: "prospective_adoption" },
+    stage: "offered",
+  });
+  const target: FinishingTarget = {
+    schema_version: 1,
+    kind: "planning_baseline_adoption",
+    generation: 0,
+    attempt,
   };
-  execution = await run(records.save(execution));
-  const retained = (await run(records.execution(execution.issue_id)))!;
-  const current = retained.decisions!.find((item) => item.key === key)!;
-  assert.ok(current.finishing_target);
-  assert.ok(current.form_id);
-  const observed = await run(queries.checkpoint(supervisor, current.form_id!));
-  assert.equal(observed.active, true);
-  assert.equal(
-    "identity" in observed && observed.identity,
-    `${execution.issue_id}:${current.generation}:${current.key}`,
+  const key = Id.ObligationKey.make("adopt-plan");
+  const identity = Id.QuestionIdentity.make(`${f.execution.issue_id}:0:${key}`);
+  const formID = Id.FormId.make("frm_adopt");
+  let form: Form.Info | undefined;
+  let creations = 0;
+  const client = {
+    session: {
+      form: {
+        get: () => Effect.succeed(form),
+        create: (input: Form.Info) =>
+          Effect.sync(() => {
+            creations++;
+            form = input;
+            return input;
+          }),
+      },
+    },
+  };
+  await run(requestDisposition(client as never, supervisor, formID, "Adopt", identity, target));
+  const reordered = {
+    attempt,
+    generation: 0,
+    kind: "planning_baseline_adoption",
+    schema_version: 1,
+  } as const;
+  await run(
+    f.records.commitOwned(f.execution, {
+      decisions: [
+        {
+          schema_version: 1,
+          key,
+          generation: 0,
+          scope: "Planning",
+          question: "Adopt?",
+          owner: "user",
+          session_id: "controller",
+          opened_at: 0,
+          status: "open",
+          form_id: formID,
+          form_session: supervisor,
+          finishing_target: reordered,
+        },
+      ],
+    }),
   );
+  const observed = await run(f.queries.checkpoint(supervisor, formID));
+  assert.equal(checkpointMatchesForm(form!, observed), true);
+  // Rediscovery of an already-issued form must use its original canonical metadata.
+  await run(requestDisposition(client as never, supervisor, formID, "Adopt", identity, reordered));
+  assert.equal(creations, 1);
+  assert.ok(form);
+  const issued = form;
+  const answeredClient = {
+    session: {
+      form: {
+        get: () =>
+          Effect.succeed({
+            id: issued.id,
+            sessionID: issued.sessionID,
+            title: issued.title,
+            fields: issued.fields,
+            metadata: issued.metadata,
+            state: { status: "answered", answer: { action: "authorize" } },
+          }),
+      },
+    },
+  };
   assert.equal(
-    "finishing_target" in observed && observed.finishing_target,
-    createHash("sha256").update(JSON.stringify(current.finishing_target)).digest("hex"),
+    (await run(readDisposition(answeredClient as never, supervisor, formID, identity, reordered)))
+      .status,
+    "answered",
   );
-  await run(records.commitControl(execution));
-  assert.equal((await run(queries.checkpoint(supervisor, current.form_id!))).active, false);
+  await assert.rejects(
+    run(
+      readDisposition(answeredClient as never, supervisor, formID, identity, {
+        ...target,
+        generation: 1,
+      }),
+    ),
+    /another target/,
+  );
+  const current = (await run(f.records.execution(f.execution.issue_id)))!;
+  await run(f.records.commitControl(current));
+  assert.equal((await run(f.queries.checkpoint(supervisor, formID))).active, false);
 });
 
 test("native form metadata cannot bind stale plan/merge, decision or finishing targets", () => {

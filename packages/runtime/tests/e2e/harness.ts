@@ -44,6 +44,23 @@ export default Plugin.define({
         ],
       }),
     );
+    // The central reader uses the captured Review model ID; actor providers are
+    // registered in their own servers. Keep this deterministic reader fixture local.
+    if (process.env.ABRACODE_TEST_JOURNEY === "sandbox-issue") {
+      const id = Provider.ID.make("abra-gateway");
+      await ctx.provider.transform((editor) =>
+        editor.add({
+          info: {
+            id,
+            name: "Fixture central proposal reader",
+            activation: "enabled",
+            package: "@opencode/ai/providers/openai-compatible",
+            settings: { baseURL: process.env.ABRACODE_TEST_MODEL_URL!, apiKey: "fixture" },
+          },
+          models: [Model.Info.default(id, Model.ID.make("abra-apply"))],
+        }),
+      );
+    }
     await ctx.model.transform((editor) => editor.default.set("fixture", "fallback"));
     if (existsSync(join(ctx.location.directory, ".missing-worker-tool")))
       await ctx.tool.transform((editor) => editor.remove("abra_worker_wait"));

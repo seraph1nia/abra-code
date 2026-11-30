@@ -1,3 +1,5 @@
+import { WorkerInventorySchema } from "./worker-inventory.ts";
+import { PreviewStatus, PreviewQuery } from "./preview.ts";
 import { DiffScopeSchema } from "../visibility/document-contracts.ts";
 import { FeedbackQuery } from "../workflow/feedback-contracts.ts";
 import {
@@ -198,9 +200,11 @@ export const reviewGroup = HttpApiGroup.make("reviews").add(
 export const workspaceApi = HttpApi.make("abra-workspace")
   .add(
     HttpApiGroup.make("workspace").add(
+      apiGet("preview", "/api/preview", { query: PreviewQuery, success: PreviewStatus }),
       apiGet("agents", "/api/settings/agents", {
         success: AgentCatalogSchema,
       }),
+      apiGet("workerInventory", "/api/settings/workers", { success: WorkerInventorySchema }),
       apiGet("repositories", "/api/settings/repositories", {
         success: ProjectsSchema,
       }),
@@ -322,6 +326,7 @@ export const workspaceApi = HttpApi.make("abra-workspace")
             ...WorkQuery.fields,
             file: Schema.optional(RelativePath),
             scope: Schema.optional(DiffScopeSchema),
+            session_id: Schema.optional(SessionId),
           }).annotate(exact),
           success: WorkDiffSchema,
         }),

@@ -4,9 +4,6 @@ import { access, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import * as Id from "@abracode/contracts/identities";
-import { OpenSpec } from "../../src/openspec/adapter.ts";
-import { type Runner } from "../../src/process.ts";
-import { fixture } from "../fixtures.ts";
 import { run } from "../effects.ts";
 import { ProcessRunner } from "../../src/process.ts";
 
@@ -24,54 +21,6 @@ async function instructionFiles(root: string) {
   }
   return [...files].sort(([a], [b]) => a.localeCompare(b));
 }
-
-test("installed OpenSpec refreshes outdated instructions in the issue worktree before planning", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const runner: Runner = {
-    run: (file, args, cwd, env, options) =>
-      f.git.runner.run(
-        file,
-        args,
-        cwd,
-        {
-          ...env,
-          XDG_CONFIG_HOME: join(f.root, "config"),
-          XDG_DATA_HOME: join(f.root, "data"),
-        },
-        options,
-      ),
-  };
-  const bin = Id.Executable.make(resolve("node_modules/.bin/openspec"));
-  const p = (await run(f.records.project(Id.RepositoryId.make("api"))))!;
-  const guidance = "packages/agents/assets/skills/openspec-execution/SKILL.md";
-  const controllerGuidance = await readFile(resolve(guidance), "utf8");
-  await mkdir(join(p.path, "packages/agents/assets/skills/openspec-execution"), {
-    recursive: true,
-  });
-  await writeFile(join(p.path, guidance), controllerGuidance);
-  await run(runner.run(bin, ["init", "--tools", "opencode", "--no-animation"], p.path));
-  const generated = ".agents/skills/openspec-propose/SKILL.md";
-  const current = await readFile(join(p.path, generated), "utf8");
-  const outdated = current.replace(/^  generatedBy:.*$/m, '  generatedBy: "0.0.0"');
-  assert.notEqual(outdated, current);
-  await writeFile(join(p.path, generated), outdated);
-  const issue = Id.IssueId.make("abra-1");
-  const base = await run(f.git.commit(p.path, issue, "Outdated OpenSpec instructions"));
-  await run(f.git.run(p.path, ["push", "origin", "main"]));
-  const spec = new OpenSpec(runner, bin);
-  f.spec.update = (e) => spec.update(e);
-  f.seed.named(issue);
-  const e = await run(f.controller.start(issue));
-  assert.equal(e.base_commit, base);
-  assert.notEqual(e.openspec_update_commit, base);
-  assert.equal(await readFile(join(e.worktree_directory!, generated), "utf8"), current);
-  assert.equal(await readFile(join(p.path, generated), "utf8"), outdated);
-  assert.equal(await readFile(join(e.worktree_directory!, guidance), "utf8"), controllerGuidance);
-  f.spec.planned = true;
-  f.runtime.success(e.explore_session_id!);
-  assert.equal((await run(f.controller.advance(issue))).current_phase, "awaiting_plan_approval");
-});
 
 test("OpenSpec 2 refresh is idempotent and preserves all project-owned guidance", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "abracode-openspec2-"));

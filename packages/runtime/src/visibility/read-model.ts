@@ -157,8 +157,12 @@ export class Visibility {
   report = (issueID: IssueId) =>
     this.c.report(issueID).pipe(Effect.map((content) => ({ content })));
 
-  diff = (issueID: IssueId, scope: DiffScope, file?: RelativePath) =>
-    this.c.diff(issueID, scope, file);
+  diff = (
+    issueID: IssueId,
+    scope: DiffScope,
+    file?: RelativePath,
+    session?: import("@abracode/contracts/identities").SessionId,
+  ) => this.c.diff(issueID, scope, file, false, session);
 
   document = (issueID: IssueId, path: RelativePath) =>
     Effect.gen({ self: this }, function* () {

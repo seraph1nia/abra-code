@@ -1,3 +1,4 @@
+import { sandboxRole } from "./worker-assignment.ts";
 import { tryDomainValue } from "../effect.ts";
 import { canonicalJson } from "@abracode/agents/contracts";
 import { WorkflowError } from "../errors.ts";
@@ -28,6 +29,7 @@ import { decode } from "../decode.ts";
 import { pathExists, readFile } from "../filesystem.ts";
 import { policyIdentity, compatiblePolicy, hasReviewDelegate } from "../opencode/role-policy.ts";
 import { workerBrowser } from "../opencode/browser.ts";
+import { workerBrowserDirectory } from "@abracode/contracts/workflow/worker-report";
 import {
   digestText,
   missingTools,
@@ -174,7 +176,7 @@ export class WorkerContexts {
           task: { id: issue.id, title: issue.title, description: issue.description },
           repository: {
             id: e.repository_id,
-            directory: e.worktree_directory!,
+            directory: AbsolutePath.make("/workspace"),
             base: e.base_commit!,
           },
           configuredModel: selected?.model,
@@ -196,7 +198,8 @@ export class WorkerContexts {
       prompt: MessageId,
       artifacts: readonly string[],
     ) {
-      if (!e.worktree_directory || !e.base_commit)
+      const directory = AbsolutePath.make("/workspace");
+      if (!directory || !e.base_commit)
         return yield* new WorkflowError(
           "CONTEXT_LOCATION",
           "Worker context requires its owned worktree and retained base",
@@ -209,8 +212,12 @@ export class WorkerContexts {
         : source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
       if (!content)
         return yield* new WorkflowError("CONTEXT_GUIDANCE", `Role guidance is empty: ${path}`);
-      const instructions = join(e.worktree_directory, "AGENTS.md");
+      const instructions = join(directory, "AGENTS.md");
       const browser = workerBrowser(this.config.home, session);
+      const screenshotDirectory =
+        sandboxRole(e, role) && e.sandbox_actor
+          ? workerBrowserDirectory(e.sandbox_actor.current.assignment)
+          : browser.directory;
       const decisions = yield* tryDomainValue(assignmentDecisions, e);
       const material = {
         schema_version: prepared ? 2 : 1,
@@ -223,7 +230,7 @@ export class WorkerContexts {
         session_id: session,
         prompt_id: prompt,
         workflow: e.workflow_policy,
-        directory: e.worktree_directory,
+        directory: "/workspace",
         base: e.base_commit,
         policy: policyIdentity(role),
         environment,
@@ -243,18 +250,22 @@ export class WorkerContexts {
               "\n"
             : "") +
           `\nRequired skills (load through the native skill tool when relevant): ${environment.skills.map((skill) => skill.id).join(", ") || "none"}. Skill availability does not grant tools.\n` +
-          `When website interaction or application behavior checks are needed, load abra-browser and use agent-browser through the native shell tool. If browser guidance, shell or browser prerequisites are unavailable, report the blocker for browser-dependent work; ordinary work does not require them. Browser session: ${browser.name}. Screenshot directory: ${browser.directory}/. Use --session ${browser.name} on every invocation; close only that named browser when finished. Browser checks supplement required repository verification.\n`,
+          `When website interaction or application behavior checks are needed, load abra-browser and use agent-browser through the native shell tool. If browser guidance, shell or browser prerequisites are unavailable, report the blocker for browser-dependent work; ordinary work does not require them. Browser session: ${browser.name}. Screenshot directory: ${screenshotDirectory}/. Use --session ${browser.name} on every invocation; close only that named browser when finished. Browser checks supplement required repository verification.\n`,
         scope_fingerprint:
           e.workflow_policy === "full-openspec" ? e.plan_fingerprint : e.scope?.fingerprint,
         approvals: e.approval_receipts,
         scope_reference:
           e.workflow_policy === "full-openspec"
-            ? `openspec/changes/${e.openspec_change}`
+            ? (e.archive_path ?? `openspec/changes/${e.openspec_change}`)
             : `execution:${e.execution_id}/scope:${e.scope?.revision ?? "retained"}`,
         references: [
           {
             path: instructions,
-            status: (yield* pathExists(instructions)) ? "discovered" : "unavailable",
+            status: sandboxRole(e, role)
+              ? "declared"
+              : (yield* pathExists(instructions))
+                ? "discovered"
+                : "unavailable",
           },
           ...artifacts.map((artifact) => ({ path: artifact, status: "declared" })),
         ],
@@ -295,7 +306,7 @@ export class WorkerContexts {
             execution_id: e.execution_id,
             role,
             generation: e.control_generation,
-            directory: e.worktree_directory,
+            directory: "/workspace",
             context_id: prompt,
             stage: "captured",
             at: context.at,
@@ -320,7 +331,7 @@ export class WorkerContexts {
           execution_id: e.execution_id,
           role,
           generation: e.control_generation,
-          directory: e.worktree_directory,
+          directory: "/workspace",
           stage: "preflight",
           context_id: prior?.context_id,
           observation: prior?.observation,
@@ -578,16 +589,66 @@ export function workerPrompt(
     e.workflow_policy === "full-openspec"
       ? `OpenSpec change: ${e.openspec_change}. Retained schema: ${e.openspec_schema_binding?.state === "bound" ? e.openspec_schema_binding.name : "original metadata"}. Load abra-openspec-execution.`
       : `Short contract revision: ${e.scope?.revision ?? "unavailable"}.`;
+  const planReceipt = e.approval_receipts.findLast(
+    (receipt) => receipt.kind === "plan" && receipt.fingerprint === e.plan_fingerprint,
+  );
+  const authorization =
+    planReceipt?.authorized_at && !planReceipt.rejected_at
+      ? "Recorded native plan approval: " +
+        JSON.stringify({
+          fingerprint: planReceipt.fingerprint,
+          form_id: planReceipt.form_id,
+          authorized_at: planReceipt.authorized_at,
+        }) +
+        "."
+      : "";
   const common = `You are the AbraCode ${role} for issue ${issue.id}: ${issue.title}.
 ${issue.description ?? ""}
 ${e.retry_instructions ? "Recovery feedback: " + e.retry_instructions : ""}
 Control generation: ${e.control_generation}. Contract fingerprint: ${e.scope?.fingerprint ?? e.plan_fingerprint ?? "pending"}.
 Applicable answers: ${JSON.stringify(decisions)}.
-Base commit: ${e.base_commit}. Worktree: ${e.worktree_directory}
-${plan} Human plan approval required: ${e.plan_approval_required}.
+Base commit: ${e.base_commit}. Workspace: /workspace
+${plan} ${e.archive_path ? "The submitted plan and completed tasks are in " + e.archive_path + "." : ""} Human plan approval required: ${e.plan_approval_required}. ${authorization}
 Read repository AGENTS.md and the registered role instructions. Remain in the assigned role/worktree.
 ${engineeringGuidance(role, e.workflow_policy)}`;
 
+  const applyAssignment = e.sandbox_actor?.candidate?.assignment;
+  const reportedChecks =
+    role === "review" && applyAssignment
+      ? (e.sandbox_actor?.receipts ?? [])
+          .flatMap(({ result }) =>
+            result &&
+            typeof result === "object" &&
+            "source" in result &&
+            result.source === "worker" &&
+            result.session_id === applyAssignment.session_id &&
+            result.generation === applyAssignment.generation &&
+            typeof result.summary === "string"
+              ? [result.summary.slice(0, 2000)]
+              : [],
+          )
+          .slice(-6)
+      : [];
+  const verifiedChecks =
+    role === "review" && sandboxRole(e, role) && e.sandbox_checks
+      ? "\nController verification for Git commit " +
+        e.sandbox_checks.head +
+        ": " +
+        JSON.stringify(
+          e.sandbox_checks.results.map((r) => ({
+            command: r.command,
+            exit: r.exit,
+            mutated: r.mutated,
+            output: r.output.slice(-1000),
+          })),
+        ) +
+        "\n"
+      : "";
+  const reported = reportedChecks.length
+    ? "\nApply progress from the assigned session (worker-reported observations): " +
+      JSON.stringify(reportedChecks) +
+      "\n"
+    : "";
   const reviewGuide =
     role === "review" && hasReviewDelegate(e.configuration_snapshot?.definitions?.review)
       ? "Load abra-open-code-review-delegate and use abra_review_changes for the verified diff. "
@@ -595,25 +656,27 @@ ${engineeringGuidance(role, e.workflow_policy)}`;
   if (role === "research")
     return (
       common +
-      `Investigate read-only against the retained base. Contract: ${JSON.stringify(e.scope?.contract)}. Submit the structured research report through the existing controller tool.`
+      `Investigate the retained base under the unchanged-source boundary in your role guidance. Contract: ${JSON.stringify(e.scope?.contract)}. Submit the structured research report through the existing controller tool.`
     );
   if (e.workflow_policy === "lightweight-fix")
     return (
       common +
+      verifiedChecks +
+      reported +
       reviewGuide +
-      `Approved short scope: ${JSON.stringify(e.scope?.contract)}. ${role === "apply" ? "Implement this scope and run configured checks." : "Review implementation and proof read-only against this scope and submit the review report."}`
+      `Approved short scope: ${JSON.stringify(e.scope?.contract)}. ${role === "apply" ? "Implement this scope and run configured checks." : "Review the adopted implementation and proof against this scope, preserve assigned source and submit the review report."}`
     );
   const task = {
     explore:
       "Investigate this issue and complete the selected schema's required planning artifacts and tasks through abra_spec.",
     apply:
-      "Implement this approved change completely, use abra_spec apply and update its real task checklist.",
+      "Implement this approved change completely. Use abra_spec apply. In the approved planning files, change only task checkbox markers from [ ] to [x]. Keep every other byte of the plan intact. Record verification commands, results and evidence through abra_worker_progress.",
     review:
-      "Review this approved change and current implementation/proof read-only. Submit abra_review_report with full-spec verification evidence.",
+      "Review this approved change and adopted implementation/proof, preserving assigned source. Submit abra_review_report with full-spec verification evidence.",
   };
   const preceding =
     role === "explore" && e.plan_brief
       ? "\nPreceding plan brief: " + JSON.stringify(e.plan_brief)
       : "";
-  return common + reviewGuide + task[role] + preceding;
+  return common + verifiedChecks + reported + reviewGuide + task[role] + preceding;
 }

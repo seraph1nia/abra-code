@@ -22,6 +22,7 @@ export const inspectorTabs = [
   "Overview",
   "Plan",
   "Diff",
+  "Preview",
   "Verification",
   "Activity",
   "Reports",
@@ -80,7 +81,8 @@ export type WorkspaceSearch = {
   activity?: ActivitySection;
   file?: string;
   line?: number;
-  scope?: "all" | "uncommitted";
+  diff_session?: string;
+  scope?: "all" | "uncommitted" | "session";
   resource?: ResourceSelection;
   canvas?: boolean;
   artifact_offset?: number;
@@ -136,7 +138,7 @@ export function workspaceSearch(value: Record<string, unknown>): WorkspaceSearch
     }
   }
   const decision = Schema.decodeUnknownOption(FocusedForm)(value.decision);
-  const result = {
+  const result: WorkspaceSearch = {
     ...(decision._tag === "Some" &&
       typeof value.issue === "string" && { decision: decision.value }),
     ...context,
@@ -149,7 +151,12 @@ export function workspaceSearch(value: Record<string, unknown>): WorkspaceSearch
       ? { line: Number(value.line) }
       : {}),
     ...(typeof value.file === "string" && value.file.length <= 4096 ? { file: value.file } : {}),
-    ...(value.scope === "uncommitted" ? { scope: "uncommitted" as const } : {}),
+    ...(value.scope === "session" &&
+    typeof value.diff_session === "string" &&
+    /^ses_[A-Za-z0-9_-]{1,128}$/.test(value.diff_session)
+      ? { diff_session: value.diff_session }
+      : {}),
+    ...(value.scope === "session" || value.scope === "uncommitted" ? { scope: value.scope } : {}),
     ...(typeof value.artifact_offset === "number" &&
     Number.isSafeInteger(value.artifact_offset) &&
     value.artifact_offset >= 0
@@ -175,6 +182,7 @@ export function resourceFromSearch(search: WorkspaceSearch): ResourceSelection |
     Verification: "verification",
     Activity: "activity",
     Reports: "reports",
+    Preview: "preview",
   } as const;
   const candidate =
     search.tab === "Diff"
@@ -208,6 +216,7 @@ export function searchForResource(resource: ResourceSelection): WorkspaceSearch 
     verification: "Verification",
     activity: "Activity",
     reports: "Reports",
+    preview: "Preview",
   } as const;
   switch (resource.action) {
     case "open_changes":

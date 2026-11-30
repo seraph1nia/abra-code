@@ -24,15 +24,21 @@ type ExecutionState = Omit<
   typeof import("./storage/contracts.ts").ExecutionStateSchema.Type,
   "openspec_change"
 >;
-export type Execution = ExecutionState & {
+export type ExecutionDraft = ExecutionState & {
   readonly setup?: false;
   readonly openspec_change: import("@abracode/contracts/identities").ChangeName;
+};
+type PhaseExecution = typeof import("./storage/contracts.ts").ExecutionRecordSchema.Type;
+export type Execution = PhaseExecution & {
+  readonly setup?: false;
 };
 export type SetupExecution = ExecutionState & {
   readonly setup: true;
   readonly openspec_change: import("@abracode/contracts/identities").ChangeName | "";
 };
 export type ManagedExecution = Execution | SetupExecution;
+/** In-memory write candidates are validated before becoming lifecycle snapshots. */
+export type ManagedExecutionDraft = ExecutionDraft | SetupExecution;
 export type SavedExecution = typeof import("./storage/contracts.ts").ExecutionRecordSchema.Type;
 export type Config = Mutable<typeof import("./config/contracts.ts").ConfigSchema.Type>;
 export type OnboardInput = typeof import("./config/contracts.ts").ProjectInputSchema.Type;

@@ -1,17 +1,14 @@
+import { verifiedEvidence, type VerifiedExecution } from "../evidence.ts";
+import { submittedContent } from "../../sandbox/objects.ts";
 import { WorkflowError } from "../../errors.ts";
 import { removeOwnedField } from "../../storage/store.ts";
 import { type PRFeedback } from "../pr/supervision.ts";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { progress } from "../../opencode/progress.ts";
-import { provisionedEvidence, verifiedEvidence, deliveredEvidence } from "../evidence.ts";
 import { Clock, Effect } from "effect";
-import { join } from "node:path";
-import { access, pathExists } from "../../filesystem.ts";
 import { type Execution, type Project } from "../../domain.ts";
 import { type Git } from "../../git/repository.ts";
 import { type Delivery, type DeliveryAssessment } from "../../git/delivery.ts";
 import { type Workspaces } from "../../git/workspaces.ts";
-import { type OpenSpec } from "../../openspec/adapter.ts";
 import { type Records } from "../../storage/store.ts";
 import { type WorkGraph } from "../../work/graph.ts";
 import { type Coordination } from "../coordination.ts";
@@ -21,20 +18,17 @@ import { type Obligations } from "../obligations.ts";
 import { type ExecutionTransitions } from "../transitions.ts";
 import { type OperationResult } from "../../git/operation-result.ts";
 import { specVerificationPassed } from "@abracode/contracts/workflow/review-contracts";
-import { type CleanupSample } from "../../git/cleanup.ts";
-import { type Finishing } from "./preparation.ts";
+import { verifiedCandidate, type Finishing } from "./preparation.ts";
 import { publicationDestination } from "./contracts.ts";
 import { activeSynchronization } from "./synchronization.ts";
 import { timestamp } from "@abracode/contracts/identities";
 import { SessionMessage } from "@opencode/schema/session-message";
-import { applyDispositions } from "./residue.ts";
 import { MAX_OUTBOX_ATTEMPTS, nextAttemptCount, nextCheckAt } from "../messaging/outbox.ts";
 interface Dependencies {
   finishing: Finishing;
   feedback: PRFeedback;
   operations: import("../operations.ts").Operations;
   git: Git;
-  spec: OpenSpec;
   records: Records;
   delivery: Delivery;
   reports: Reports;
@@ -51,8 +45,7 @@ export class Finalization {
   recoverFinalization = Effect.fn("Finalization.recoverFinalization")(
     { self: this },
     function* (e: Execution, p: Project) {
-      if (e.current_phase !== "recovery_required" || e.stop_status || externalOwns(e))
-        return undefined;
+      if (e.current_phase !== "recovery_required" || e.stop_status) return undefined;
       const issue = yield* this.c.work.show(e.issue_id);
       if (
         issue.status !== "closed" &&
@@ -78,18 +71,10 @@ export class Finalization {
       }
       if (
         e.resume_phase !== "cleaning" ||
-        !e.worktree_directory ||
+        !e.object_directory ||
         !(e.workflow_policy === "research-only" ? e.report_receipt : e.delivery_receipt)
       )
         return undefined;
-      const native = e.retirement?.native;
-      const removing = e.retirement?.generated.filter((entry) => entry.state === "removing") ?? [];
-      if (native === "requested" || native === "confirmed") {
-        if (yield* pathExists(e.worktree_directory)) return undefined;
-      } else if (removing.length) {
-        for (const entry of removing)
-          if (yield* pathExists(join(e.worktree_directory, entry.path))) return undefined;
-      } else return undefined;
       const committed = yield* this.c.transitions.move(e, "cleaning");
       return yield* this.cleanup(committed, p);
     },
@@ -104,9 +89,8 @@ export class Finalization {
         e.current_phase !== "recovery_required" ||
         e.resume_phase !== "delivering" ||
         e.stop_status ||
-        externalOwns(e) ||
         (attempt ? attempt.stage !== "publishing" : !binding) ||
-        !e.worktree_directory ||
+        !e.object_directory ||
         !e.archived_tree ||
         !e.review_receipt?.passed
       )
@@ -115,27 +99,23 @@ export class Finalization {
       if (issue.status !== "in_progress" || issue.assignee !== e.execution_id) return undefined;
       yield* this.c.sessions.idle(e);
       yield* this.c.git.validate(p, e);
-      // Includes native inventory and directory identity, without disposing of residue.
       yield* this.c.workspaces.preflight(p, e);
+      const candidate = yield* submittedContent(this.c.git, e);
+      if (candidate.tree !== e.archived_tree) return undefined;
       if (attempt && !attempt.intended_commit) {
-        // The commit intent predates the native Git call; no push was admitted.
-        if (
-          attempt.publication_tree !== e.archived_tree ||
-          (yield* this.c.git.dirty(e.worktree_directory)) ||
-          (yield* this.c.git.tree(e.worktree_directory)) !== e.archived_tree
-        )
-          return undefined;
-        yield* this.c.git.run(e.worktree_directory, [
+        if (attempt.publication_tree !== candidate.tree) return undefined;
+        yield* this.c.git.run(e.object_directory, [
           "merge-base",
           "--is-ancestor",
           attempt.published,
-          "HEAD",
+          candidate.head,
         ]);
         const committed = yield* this.c.transitions.move(e, "delivering");
         return yield* this.deliver(committed, p);
       }
       if (
         !binding ||
+        binding.commit !== candidate.head ||
         (attempt && binding.commit !== attempt.intended_commit) ||
         binding.generation !== e.control_generation ||
         binding.review_session !== e.review_receipt.session_id ||
@@ -144,7 +124,7 @@ export class Finalization {
         binding.review !== e.review_receipt.fingerprint
       )
         return undefined;
-      const remote = yield* this.c.git.run(e.worktree_directory, [
+      const remote = yield* this.c.git.run(p.path, [
         "ls-remote",
         "--heads",
         "origin",
@@ -222,63 +202,40 @@ export class Finalization {
       return yield* this.c.records.saveFinishing(e, ["completion_notice"]);
     },
   );
-  archive = Effect.fn("Finalization.archive")({ self: this }, function* (e: Execution, p: Project) {
-    if (externalOwns(e))
-      return yield* new WorkflowError(
-        "EXTERNAL_CUSTODY",
-        "External branch custody must return before publication or retirement",
-      );
-    const evidence = yield* verifiedEvidence(e);
-    if (!(e.verification_receipt && e.review_receipt?.passed))
-      return yield* new WorkflowError("VERIFICATION_REQUIRED", "Missing successful checks/review");
-    if (
-      e.workflow_policy === "full-openspec" &&
-      !specVerificationPassed(e.review_receipt.spec_verification)
-    )
-      return yield* new WorkflowError(
-        "SPEC_VERIFICATION_REQUIRED",
-        "Full-spec archival requires independent specification verification",
-      );
-    if (
-      yield* access(join(evidence.worktree_directory, "openspec/changes", e.openspec_change)).pipe(
-        Effect.isSuccess,
-      )
-    ) {
+  archive = Effect.fn("Finalization.archive")(
+    { self: this },
+    function* (e: VerifiedExecution<Execution>, p: Project) {
       if (
-        (yield* this.c.git.fingerprint(evidence.worktree_directory)) !==
-        e.verification_receipt.fingerprint
+        e.workflow_policy === "full-openspec" &&
+        !specVerificationPassed(e.review_receipt?.spec_verification)
       )
-        return yield* new WorkflowError("VERIFICATION_STALE", "Content changed before archival");
-    }
-    if (e.workflow_policy === "lightweight-fix") {
-      if (
-        (yield* this.c.git.fingerprint(evidence.worktree_directory)) !==
-        e.verification_receipt.fingerprint
-      )
-        return yield* new WorkflowError("VERIFICATION_STALE", "Content changed before delivery");
-      yield* this.c.git.run(evidence.worktree_directory, ["add", "--all"]);
+        return yield* new WorkflowError(
+          "SPEC_VERIFICATION_REQUIRED",
+          "Full-spec archival requires independent specification verification",
+        );
+      const candidate = yield* verifiedCandidate(this.c.git, e);
       const committed = yield* this.c.transitions.move(e, "delivering", {
-        archived_tree: yield* this.c.git.tree(evidence.worktree_directory),
+        archived_tree: candidate.tree,
       });
       return yield* this.deliver(committed, p);
-    }
-    // Archival is idempotently reconciled from actual active/archive directories.
-    const archive_path = yield* this.c.spec.archive(e);
-    yield* this.c.git.run(evidence.worktree_directory, ["add", "--all"]);
-    const archived_tree = yield* this.c.git.tree(evidence.worktree_directory);
-    const committed = yield* this.c.transitions.move(e, "delivering", {
-      archive_path,
-      archived_tree,
-    });
-    return yield* this.deliver(committed, p);
-  });
+    },
+  );
   deliver = Effect.fn("Finalization.deliver")({ self: this }, function* (e: Execution, p: Project) {
-    if (externalOwns(e))
-      return yield* new WorkflowError(
-        "EXTERNAL_CUSTODY",
-        "External branch custody must return before publication or retirement",
-      );
+    const submitted = yield* verifiedCandidate(this.c.git, e);
     const evidence = yield* verifiedEvidence(e);
+    const directory = evidence.object_directory;
+    const archivedTree = e.archived_tree;
+    if (!archivedTree || !e.operation)
+      return yield* new WorkflowError(
+        "ARCHIVE_REQUIRED",
+        "Publication needs its archived tree and owned operation",
+      );
+    const operation = e.operation;
+    if (submitted.tree !== e.archived_tree)
+      return yield* new WorkflowError(
+        "VERIFICATION_STALE",
+        "Publication differs from the archived candidate tree",
+      );
     if (
       !(e.workflow_policy === "lightweight-fix" ? e.scope : e.archive_path) ||
       !e.review_receipt?.passed
@@ -289,27 +246,15 @@ export class Finalization {
       prior &&
       prior.generation === e.control_generation &&
       prior.archived_tree === e.archived_tree &&
-      prior.verification === e.verification_receipt!.fingerprint &&
-      prior.review === e.review_receipt!.fingerprint &&
-      prior.review_session === e.review_receipt.session_id
+      prior.verification === evidence.verification_receipt.fingerprint &&
+      prior.review === evidence.review_receipt.fingerprint &&
+      prior.review_session === evidence.review_receipt.session_id
         ? prior
         : undefined;
-    if (
-      !bound &&
-      !(
-        e.archived_tree &&
-        (yield* this.c.git.tree(evidence.worktree_directory)) === e.archived_tree &&
-        !(yield* this.c.git.run(evidence.worktree_directory, ["diff", "--name-only"])) &&
-        !(yield* this.c.git.run(evidence.worktree_directory, [
-          "ls-files",
-          "--others",
-          "--exclude-standard",
-        ]))
-      )
-    )
+    if (bound && bound.commit !== submitted.head)
       return yield* new WorkflowError(
         "DELIVERY_CHANGED",
-        "Archived/reviewed content changed before delivery",
+        "Publication belongs to another candidate",
       );
     if (!e.intent) {
       const issue = yield* this.c.work.show(e.issue_id);
@@ -323,36 +268,34 @@ export class Finalization {
         finishing: {
           ...e.finishing,
           schema_version: 1,
-          synchronization: e.finishing!.synchronization!.map((a) =>
+          synchronization: e.finishing?.synchronization?.map((a) =>
             a.ordinal === synchronization.ordinal
-              ? { ...a, stage: "publishing", publication_tree: e.archived_tree! }
+              ? { ...a, stage: "publishing", publication_tree: archivedTree }
               : a,
           ),
         },
       };
       e = yield* this.c.records.saveFinishing(e, ["synchronization"]);
     }
-    const commit =
-      bound?.commit ?? (yield* this.c.git.commit(evidence.worktree_directory, e.issue_id));
-    yield* this.c.git.assertCommitTree(evidence.worktree_directory, commit, e.archived_tree!);
+    const commit = submitted.head;
+    yield* this.c.git.assertCommitTree(directory, commit, archivedTree);
     const destination = bound?.destination ?? publicationDestination(e);
     e = {
       ...e,
       finishing: {
         ...e.finishing,
         schema_version: 1,
-        preflight: undefined,
         publication: bound
           ? { ...bound, destination }
           : {
               destination,
               schema_version: 1,
               generation: e.control_generation,
-              operation_id: e.operation!.id,
-              verification: e.verification_receipt!.fingerprint,
-              review: e.review_receipt!.fingerprint,
-              review_session: e.review_receipt!.session_id,
-              archived_tree: e.archived_tree!,
+              operation_id: operation.id,
+              verification: evidence.verification_receipt.fingerprint,
+              review: evidence.review_receipt.fingerprint,
+              review_session: evidence.review_receipt.session_id,
+              archived_tree: archivedTree,
               commit,
               at: yield* timestamp,
             },
@@ -363,7 +306,7 @@ export class Finalization {
         ),
       },
     };
-    e = yield* this.c.records.saveFinishing(e, ["publication", "preflight", "synchronization"]);
+    e = yield* this.c.records.saveFinishing(e, ["publication", "synchronization"]);
     const result = yield* this.c.delivery.deliver(p, e, {
       commit,
       destination: bound?.pr ? { ...destination, pr: bound.pr } : destination,
@@ -401,11 +344,6 @@ export class Finalization {
   finish = Effect.fn("Finalization.finishInternal")(
     { self: this },
     function* (e: Execution, p: Project, assessment?: DeliveryAssessment) {
-      if (externalOwns(e))
-        return yield* new WorkflowError(
-          "EXTERNAL_CUSTODY",
-          "External branch custody must return before publication or retirement",
-        );
       return yield* this.finishOperation(e, p, assessment).pipe(
         Effect.catchIf(
           (error) => error.code === "FORGE_OBSERVATION_FAILED",
@@ -462,13 +400,7 @@ export class Finalization {
   private finishOperation = Effect.fn("Finalization.finishOperation")(
     { self: this },
     function* (e: Execution, p: Project, assessment?: DeliveryAssessment) {
-      if (externalOwns(e))
-        return yield* new WorkflowError(
-          "EXTERNAL_CUSTODY",
-          "External branch custody must return before publication or retirement",
-        );
       if (e.current_phase === "completed") return e;
-      const evidence = yield* deliveredEvidence(e);
       if (!["awaiting_merge", "cleaning"].includes(e.current_phase))
         return yield* new WorkflowError(
           "DELIVERY_REQUIRED",
@@ -480,11 +412,11 @@ export class Finalization {
         e = finishing.execution;
         if (!finishing.ready) return e;
         yield* this.c.git.validate(p, e);
-        if (
-          (yield* this.c.git.head(evidence.worktree_directory)) !== e.delivered_commit ||
-          (yield* this.c.git.dirty(evidence.worktree_directory))
-        )
-          return yield* new WorkflowError("DELIVERY_CHANGED", "Delivered worktree changed");
+        if ((yield* submittedContent(this.c.git, e)).head !== e.delivered_commit)
+          return yield* new WorkflowError(
+            "DELIVERY_CHANGED",
+            "The delivered revision differs from the submitted candidate",
+          );
         if (p.delivery === "github-pr") {
           const pr = yield* this.c.delivery.inspect(p, e);
           if (pr?.state !== "MERGED") {
@@ -505,8 +437,9 @@ export class Finalization {
             if (clearance.blocker) return yield* this.wait(e, clearance.blocker);
             const guard = () =>
               Effect.gen({ self: this }, function* () {
+                e = yield* this.c.records.ownedSnapshot(e);
                 yield* this.c.sessions.idle(e);
-                if (e.stop_status || externalOwns(e))
+                if (e.stop_status)
                   return yield* new WorkflowError(
                     "FINISHING_CHANGED",
                     "Finishing ownership changed",
@@ -522,7 +455,7 @@ export class Finalization {
                 if (
                   !binding ||
                   binding.commit !== e.delivered_commit ||
-                  binding.archived_tree !== (yield* this.c.git.tree(e.worktree_directory!))
+                  binding.archived_tree !== (yield* submittedContent(this.c.git, e)).tree
                 )
                   return yield* new WorkflowError(
                     "FINISHING_CHANGED",
@@ -559,101 +492,22 @@ export class Finalization {
       return yield* this.cleanup(e, p);
     },
   );
-  private blockCleanup = Effect.fn("Finalization.blockCleanup")(
-    { self: this },
-    function* (e: Execution, blocker: CleanupSample) {
-      const now = yield* Clock.currentTimeMillis;
-      const preservation =
-        e.workflow_policy === "research-only" ? e.report_receipt!.hash : e.delivered_commit!;
-      const previous = e.cleanup_blocker;
-      const same =
-        previous?.fingerprint === blocker.fingerprint &&
-        previous.generation === e.control_generation &&
-        previous.preservation === preservation;
-      const attempts = same ? nextAttemptCount(previous.attempts) : 1;
-      e = {
-        ...e,
-        cleanup_blocker: {
-          ...blocker,
-          generation: e.control_generation,
-          preservation,
-          observed_at: now,
-          attempts,
-          next_check_at: nextCheckAt(now, attempts),
-        },
-      };
-      e = {
-        ...e,
-        attention: e.attention?.map((a) =>
-          a.code === "cleanup_blocked" &&
-          a.key !== `cleanup:${e.control_generation}:${preservation}:${blocker.fingerprint}`
-            ? { ...a, status: "superseded" as const }
-            : a,
-        ),
-      };
-      e = { ...e, error_or_recovery_reason: undefined };
-      e = yield* this.c.records.saveOwned(e, [
-        "cleanup_blocker",
-        "attention",
-        "error_or_recovery_reason",
-      ]);
-      return yield* this.c.finishing.residue(e, blocker);
-    },
-  );
   cleanup = Effect.fn("Finalization.cleanup")({ self: this }, function* (e: Execution, p: Project) {
-    if (externalOwns(e))
-      return yield* new WorkflowError(
-        "EXTERNAL_CUSTODY",
-        "External branch custody must return before publication or retirement",
-      );
     yield* progress({ stage: "cleanup", status: "started" });
-    const evidence = yield* provisionedEvidence(e);
     if (!(e.workflow_policy === "research-only" ? e.report_receipt : e.delivery_receipt))
       return yield* new WorkflowError("DELIVERY_REQUIRED", "No verified preservation receipt");
     yield* this.c.sessions.idle(e);
-    if (yield* pathExists(evidence.worktree_directory)) {
-      if (e.workflow_policy !== "research-only") {
-        const observation = yield* this.c.finishing.followOn(e, p);
-        e = observation.execution;
-        if (observation.required) return e;
-      }
-      e = (yield* applyDispositions(this.c.git, this.c.records, e)).execution;
-      if (
-        e.decisions?.some(
-          (d) =>
-            d.generation === e.control_generation &&
-            d.status === "open" &&
-            d.finishing_target?.kind === "residue",
-        )
-      ) {
-        const inspected = e.decisions
-          .filter(
-            (d) =>
-              d.generation === e.control_generation &&
-              d.status === "open" &&
-              d.finishing_target?.kind === "residue",
-          )
-          .map((d) => d.key);
-        const residue = yield* this.c.workspaces.preflight(p, e);
-        if (residue) return yield* this.blockCleanup(e, residue);
-        if (!residue) {
-          e = yield* this.c.obligations.supersedeResidue(e, inspected);
-        }
-      }
-    }
     const obligations = yield* this.c.obligations.recheck(e);
     e = obligations.execution;
     if (obligations.blocked) return e;
     if (e.workflow_policy === "research-only") e = yield* this.c.reports.verify(e);
-    if (e.workflow_policy !== "research-only" && (yield* pathExists(evidence.worktree_directory))) {
+    if (e.workflow_policy !== "research-only") {
       e = { ...e, delivery_receipt: yield* this.c.delivery.evidence(p, e) };
       e = yield* this.c.records.saveOwned(e, ["delivery_receipt"]);
     }
-    const retirement = yield* this.c.workspaces.retire(p, e, (candidate, fields) =>
+    e = yield* this.c.workspaces.retire(p, e, (candidate, fields) =>
       this.c.records.saveOwned(candidate, fields),
     );
-    e = retirement.execution;
-    if (retirement.blocker) return yield* this.blockCleanup(e, retirement.blocker);
     yield* this.c.coordination.with(() =>
       Effect.gen({ self: this }, function* () {
         e = yield* this.c.records.commitOwned(e, { pending_issue_status: "closed" });

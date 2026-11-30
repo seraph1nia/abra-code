@@ -1,7 +1,7 @@
+import { GitTree } from "@abracode/contracts/identities";
 import { Context } from "effect";
 import { Agents } from "@abracode/agents";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 import {
   BranchName,
   ExecutionId,
@@ -13,7 +13,6 @@ import {
   type SessionId,
 } from "@abracode/contracts/identities";
 import { Clock, Effect } from "effect";
-import { decode } from "../decode.ts";
 import {
   CrewError,
   identifier,
@@ -21,23 +20,18 @@ import {
   type Project,
   type SetupExecution,
 } from "../domain.ts";
-import { readFile, retainedEntry } from "../filesystem.ts";
 import { type Delivery } from "../git/delivery.ts";
 import { type Git } from "../git/repository.ts";
 import { type RepositorySources } from "../git/source.ts";
 import { type Workspaces } from "../git/workspaces.ts";
 import { completedProgress, progress } from "../opencode/progress.ts";
 import { type Runtime } from "../opencode/runtime.ts";
-import { DiscoverySchema } from "../openspec/adapter.ts";
-import { json } from "../process.ts";
 import { type Locks } from "../storage/lock.ts";
 import { type ExecutionOwnedField, type Records } from "../storage/store.ts";
 import { collectForm } from "../workflow/authorization.ts";
 import { consumesRetained, unknownCapacity } from "../workflow/capacity.ts";
 import { createConfiguredExecution } from "../workflow/execution.ts";
-import { observePreflight } from "../workflow/finishing/readiness.ts";
 import { inputFingerprint } from "../workflow/operations.ts";
-import { OpenSpecConfigSchema, parseYaml } from "./contracts.ts";
 
 interface SetupDependencies {
   readonly catalog: typeof Agents.Service;
@@ -50,12 +44,6 @@ interface SetupDependencies {
   config: Config;
   locks: Locks;
 }
-
-const allowedSetupFiles = new Set([
-  "openspec/config.yaml",
-  "openspec/changes/archive/.gitkeep",
-  "openspec/specs/.gitkeep",
-]);
 
 type SetupAction = "prepare" | "deliver" | "approve" | "finish";
 
@@ -79,21 +67,7 @@ export class ProjectSetup {
           );
         }
       }
-      const observation = yield* observePreflight(this.c.git, this.c.workspaces, p, e);
-      e = { ...e, finishing: { ...e.finishing, schema_version: 1, preflight: observation } };
-      e = yield* this.save(e, ["finishing"]);
-      if (observation.status !== "ready") {
-        return yield* new CrewError(
-          "CLEANUP_PREFLIGHT",
-          `Setup merge waits for retained-file disposition: ${JSON.stringify(observation.paths)}${observation.truncated ? " (incomplete sample)" : ""}`,
-        );
-      }
-      if (
-        !e.worktree_directory ||
-        e.archived_tree !== (yield* this.c.git.tree(e.worktree_directory))
-      ) {
-        return yield* new CrewError("SETUP_CHANGED", "Prepared setup tree changed before merge");
-      }
+      yield* this.verifyDeliveredObjects(p, e);
       return e;
     },
   );
@@ -250,7 +224,7 @@ export class ProjectSetup {
         e = yield* this.save(e, ["base_commit", "target_branch"]);
       }
       if (
-        !e.worktree_directory &&
+        !e.object_directory &&
         (yield* this.c.sources.inspect(p.path, e.base_commit!)).openspec_config !== null
       ) {
         yield* this.c.records.saveProject({
@@ -264,88 +238,31 @@ export class ProjectSetup {
         return yield* this.save(e, ["current_phase"]);
       }
       e = yield* this.c.workspaces.provision(p, e, this.save);
-      const path = e.worktree_directory;
-      const base = e.base_commit;
-      if (!path || !base)
-        return yield* new CrewError("WORKTREE", "Prepare the setup worktree and base commit first");
-      if (!(yield* retainedEntry(join(path, "openspec/config.yaml"), "file"))) {
-        yield* this.c.git.runner.run(
-          this.c.config.commands.openspec,
-          ["init", "--tools", "none", "--no-animation", path],
-          path,
-        );
-      }
-      const files = [
-        yield* this.c.git.run(path, ["diff", "--name-only", base, "--"]),
-        yield* this.c.git.run(path, ["ls-files", "--others", "--exclude-standard"]),
-      ].flatMap((output) => output.split("\n").filter(Boolean));
-      if (!(files.length > 0 && files.every((name) => allowedSetupFiles.has(name)))) {
-        return yield* new CrewError(
-          "SETUP_CONTENT",
-          `Setup may only initialize OpenSpec configuration and directory placeholders; preserve unexpected files for inspection: ${files.join(", ")}`,
-        );
-      }
-      // Inspect the generated configuration through the real repository-local CLI.
-      const config = yield* decode(
-        OpenSpecConfigSchema,
-        yield* parseYaml(
-          yield* readFile(join(path, "openspec/config.yaml"), "utf8"),
-          "Generated OpenSpec configuration",
-        ),
-        "Generated OpenSpec configuration",
+      if (!this.c.runtime.coding)
+        return yield* new CrewError("SANDBOX_UNAVAILABLE", "Missing sandbox setup transport");
+      e = yield* this.c.runtime.coding.initializeProject(e);
+      const archived_tree = GitTree.make(
+        yield* this.c.git.run(e.object_directory!, ["rev-parse", "refs/abra/setup^{tree}"]),
       );
-      if (!config || typeof config.schema !== "string") {
-        return yield* new CrewError(
-          "SETUP_CONFIG",
-          "Generated OpenSpec configuration must name a schema",
-        );
-      }
-      const schemas = yield* json(
-        this.c.git.runner,
-        DiscoverySchema,
-        this.c.config.commands.openspec,
-        ["schemas", "--json"],
-        path,
-      );
-      if (!schemas.some((s) => s.name === config.schema)) {
-        return yield* new CrewError(
-          "SETUP_SCHEMA",
-          "Generated configuration names an unavailable schema",
-        );
-      }
-      yield* this.c.git.run(path, ["add", "--", ...files]);
-      e = { ...e, archived_tree: yield* this.c.git.tree(path), current_phase: "planning" };
+      e = { ...e, archived_tree, current_phase: "planning" };
       return yield* this.save(e, ["archived_tree", "current_phase"]);
     });
   }
 
   private deliver(p: Project, e: SetupExecution) {
     return Effect.gen({ self: this }, function* () {
-      const worktree = e.worktree_directory;
-      if (!worktree) return yield* new CrewError("WORKTREE", "Prepare the setup worktree first");
+      const commit = e.setup_runtime?.head;
+      if (!e.object_directory || !commit || !e.archived_tree)
+        return yield* new CrewError(
+          "SETUP_CONTENT",
+          "Prepare the repository initialization candidate first",
+        );
       if (!["planning", "delivering"].includes(e.current_phase)) {
         return yield* new CrewError("SETUP_PHASE", "Setup is not ready for delivery");
       }
-      yield* this.c.git.validate(p, e);
-      if (
-        !e.archived_tree ||
-        (yield* this.c.git.tree(worktree)) !== e.archived_tree ||
-        (yield* this.c.git.run(worktree, ["diff", "--name-only"])) ||
-        (yield* this.c.git.run(worktree, ["ls-files", "--others", "--exclude-standard"]))
-      ) {
-        return yield* new CrewError(
-          "SETUP_CHANGED",
-          "Prepared setup content changed; preserve it for inspection",
-        );
-      }
-      e = { ...e, current_phase: "delivering" };
-      e = yield* this.save(e, ["current_phase"]);
-      const commit = yield* this.c.git.commit(
-        worktree,
-        e.issue_id,
-        `Initialize OpenSpec for ${p.id}`,
-      );
-      yield* this.c.git.assertCommitTree(worktree, commit, e.archived_tree!);
+      yield* this.c.git.validate(p);
+      yield* this.c.git.assertCommitTree(e.object_directory, commit, e.archived_tree);
+      e = yield* this.save({ ...e, current_phase: "delivering" }, ["current_phase"]);
       const result = yield* this.c.delivery.deliver(p, e, {
         commit,
         destination: { kind: "initial", pr: e.pull_request_reference },
@@ -366,30 +283,36 @@ export class ProjectSetup {
     });
   }
 
-  private verifyDeliveredWorktree(p: Project, e: SetupExecution) {
+  private verifyDeliveredObjects(p: Project, e: SetupExecution) {
     return Effect.gen({ self: this }, function* () {
-      const worktree = e.worktree_directory;
-      if (!worktree) return yield* new CrewError("WORKTREE", "Prepare the setup worktree first");
-      yield* this.c.git.validate(p, e);
+      yield* this.c.git.validate(p);
       if (
-        (yield* this.c.git.head(worktree)) !== e.delivered_commit ||
-        (yield* this.c.git.dirty(worktree))
-      ) {
-        return yield* new CrewError("SETUP_CHANGED", "Delivered setup worktree changed");
-      }
+        !e.object_directory ||
+        !e.delivered_commit ||
+        e.setup_runtime?.head !== e.delivered_commit ||
+        !e.archived_tree
+      )
+        return yield* new CrewError(
+          "SETUP_CHANGED",
+          "Delivered setup differs from the retained candidate",
+        );
+      yield* this.c.git.assertCommitTree(e.object_directory, e.delivered_commit, e.archived_tree);
     });
   }
 
   private approve(id: RepositoryId, p: Project, e: SetupExecution, supervisor: SessionId) {
     return Effect.gen({ self: this }, function* () {
-      if (!e.worktree_directory) {
-        return yield* new CrewError("WORKTREE", "Prepare the setup worktree first");
+      if (!e.object_directory) {
+        return yield* new CrewError(
+          "SETUP_CONTENT",
+          "Prepare the repository initialization candidate first",
+        );
       }
       if (!["awaiting_merge", "cleaning"].includes(e.current_phase)) {
         return yield* new CrewError("SETUP_PHASE", "Deliver setup before approval or cleanup");
       }
       if (e.current_phase !== "awaiting_merge") return { setup: e };
-      yield* this.verifyDeliveredWorktree(p, e);
+      yield* this.verifyDeliveredObjects(p, e);
       if (p.delivery !== "github-pr") {
         return yield* new CrewError(
           "DELIVERY_POLICY",
@@ -428,16 +351,19 @@ export class ProjectSetup {
     });
   }
 
-  private finish(registered: Project, p: Project, e: SetupExecution, worktreeVerified = false) {
+  private finish(registered: Project, p: Project, e: SetupExecution, candidateVerified = false) {
     return Effect.gen({ self: this }, function* () {
-      if (!e.worktree_directory) {
-        return yield* new CrewError("WORKTREE", "Prepare the setup worktree first");
+      if (!e.object_directory) {
+        return yield* new CrewError(
+          "SETUP_CONTENT",
+          "Prepare the repository initialization candidate first",
+        );
       }
       if (!["awaiting_merge", "cleaning"].includes(e.current_phase)) {
         return yield* new CrewError("SETUP_PHASE", "Deliver setup before approval or cleanup");
       }
       if (e.current_phase === "awaiting_merge") {
-        if (!worktreeVerified) yield* this.verifyDeliveredWorktree(p, e);
+        if (!candidateVerified) yield* this.verifyDeliveredObjects(p, e);
         if (
           p.delivery === "github-pr" &&
           (yield* this.c.delivery.inspect(p, e))?.state !== "MERGED"
@@ -473,16 +399,7 @@ export class ProjectSetup {
         };
         e = yield* this.save(e, ["delivery_receipt", "current_phase"]);
       }
-      const { execution, blocker } = yield* this.c.workspaces.retire(p, e, this.save);
-      e = execution;
-      if (blocker) {
-        return yield* new CrewError(
-          blocker.paths.some((path) => path.category === "untracked")
-            ? "DIRTY_WORKTREE"
-            : "IGNORED_WORK",
-          `Setup cleanup blocked; preserve retained paths ${JSON.stringify(blocker.paths).slice(0, 4096)}${blocker.truncated ? " (truncated sample)" : ""} before retrying setup finish`,
-        );
-      }
+      e = yield* this.c.workspaces.retire(p, e, this.save);
       // A preserved branch alone does not make the default branch ready for normal work.
       const base = yield* this.c.sources.fetch(
         p.path,

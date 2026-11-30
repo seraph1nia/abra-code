@@ -1,6 +1,6 @@
+import { priorReport, recordReport, type Delivery } from "../../sandbox/report-receipts.ts";
 import { sha256 } from "../../digest.ts";
 import { admittedSelection, captureCheck } from "./selected-requests.ts";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
 import { tryDomainValue } from "../../effect.ts";
 import { Effect } from "effect";
 import { CrewError, ensure, type Execution } from "../../domain.ts";
@@ -12,6 +12,7 @@ import { type Capacity } from "../capacity.ts";
 import { type Queries } from "../queries.ts";
 import { isActiveWorker, workerSessionID } from "../worker-assignment.ts";
 import {
+  CommunicationSchema,
   MessageIntentSchema,
   MessageSendSchema,
   WorkerReplySchema,
@@ -137,8 +138,7 @@ export class Messages {
             generation: prior.generation,
             role: prior.role,
           }) ||
-          prior.assignment_id !== e.prompt_id ||
-          externalOwns(e)
+          prior.assignment_id !== e.prompt_id
         )
           return e;
       } else {
@@ -234,7 +234,7 @@ export class Messages {
   /** Worker replies use only fresh short commits, including during native admission. */
   reply = Effect.fn("Messages.reply")(
     { self: this },
-    function* (session: SessionId, raw: typeof WorkerReplySchema.Type) {
+    function* (session: SessionId, raw: typeof WorkerReplySchema.Type, delivery?: Delivery) {
       const input = yield* decode(WorkerReplySchema, raw, "Worker message reply");
       const e = yield* this.queries.assignment(session);
       if (!(e && isActiveWorker(e, session, { generation: input.generation })))
@@ -258,6 +258,7 @@ export class Messages {
           "MESSAGE_SENDER",
           "Reply assignment was superseded",
         );
+        if (delivery && priorReport(current, delivery)) return;
         const old = current.messages?.find((m) => m.request_id === input.request_id);
         let result: Communication;
         if (input.action === "finding") {
@@ -317,11 +318,17 @@ export class Messages {
         }
         return {
           ...current,
+          ...recordReport(current, delivery, result),
           messages: old
             ? current.messages!.map((m) => (m === old ? result : m))
             : [...(current.messages ?? []), result],
         };
       });
+      if (delivery) {
+        const receipt = yield* tryDomainValue(priorReport, saved, delivery);
+        if (receipt)
+          return yield* decode(CommunicationSchema, receipt.result, "Retained reply result");
+      }
       return saved.messages!.find((m) => m.request_id === input.request_id)!;
     },
   );

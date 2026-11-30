@@ -5,7 +5,6 @@ import { Cause, Duration, Effect, Queue, Schedule, Stream } from "effect";
 import { identity } from "../config/identity.ts";
 import { type Controller } from "../workflow/controller.ts";
 import { type Scheduler } from "../scheduler/scheduler.ts";
-import { workerFor } from "../opencode/guards.ts";
 import { nativeEventSubscribe, nativeSession } from "../opencode/native-call.ts";
 
 const MONITORED_EVENTS = [
@@ -28,13 +27,13 @@ export function monitor(ctx: Context, c: Controller, scheduler: Scheduler) {
     const reports = yield* Effect.acquireRelease(Queue.dropping<void>(1), Queue.shutdown);
     yield* Stream.fromQueue(reports).pipe(
       Stream.runForEach(() =>
-        c
-          .reconcileReports()
-          .pipe(Effect.catch((error) => Effect.logError("AbraCode report recovery", error))),
+        c.reports.reconcile.pipe(
+          Effect.catch((error) => Effect.logError("AbraCode report recovery", error)),
+        ),
       ),
       Effect.forkScoped,
     );
-    const tick = c.reconcile().pipe(
+    const tick = c.execution.reconcile().pipe(
       Effect.andThen(scheduler.tick()),
       Effect.andThen(Queue.offer(reports, undefined)),
       Effect.catch((error) =>
@@ -93,7 +92,7 @@ export function monitor(ctx: Context, c: Controller, scheduler: Scheduler) {
             event.type === "session.tool.failed" ||
             event.type === "session.tool.progress"
           ) {
-            yield* c.observeWorker(event.data.sessionID).pipe(Effect.ignore);
+            yield* c.attention.observe(event.data.sessionID).pipe(Effect.ignore);
             if (
               event.type === "session.tool.success" &&
               event.data.sessionID === (yield* c.queries.supervisor())
@@ -105,9 +104,9 @@ export function monitor(ctx: Context, c: Controller, scheduler: Scheduler) {
             event.type === "session.execution.interrupted" ||
             event.type === "session.idle"
           ) {
-            if (yield* workerFor(c, event.data.sessionID)) {
+            if (yield* c.queries.assignment(event.data.sessionID)) {
               if (event.type === "session.execution.failed")
-                yield* c.recordWorkerFailure(event.data.sessionID, event.data.error);
+                yield* c.execution.recordWorkerFailure(event.data.sessionID, event.data.error);
               yield* Queue.offer(requests, undefined);
             }
           } else if (event.type === "form.replied") {

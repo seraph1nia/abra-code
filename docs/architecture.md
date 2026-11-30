@@ -6,23 +6,28 @@ Native-client acquisition is lazy and shared: concurrent initial requests use on
 
 Expected invariants inside Effect generators yield typed domain failures. Pure normalization, record compatibility checks and synchronous SQLite transactions retain explicit synchronous assertions; their adapter boundary maps failures without changing transaction atomicity. `domainEffect` retains a compatibility boundary for synchronous domain helpers, while unrelated programmer defects remain defects. Native tool-policy rejections use the recoverable native tool-error channel.
 
-Workflow evidence projections in `packages/runtime/src/workflow/evidence.ts` carry required provisioned, approved, verified and delivered fields into checks, finalization and native worktree operations. They establish schema validity for an observation; generation, operation ownership and exact-content checks still run before committing side effects. Full-spec, lightweight, research and setup policy distinctions remain in the controller.
+Workflow evidence projections in `packages/runtime/src/workflow/evidence.ts` carry required provisioned, approved, verified and delivered fields into checks, finalization and actor retirement. They establish schema validity for an observation; generation, operation ownership and exact-content checks still run before committing side effects. Full-spec, lightweight, research and setup policy distinctions remain in the controller. The mailbox adapter validates native origin and current assignment before dispatch and before releasing an answer; it does not hold controller coordination across report commands. `Obligations` owns each stateful question, wait and progress commit, including delivery replay evidence in the same record write. Progress checks replay again after external evidence capture, under the short commit lock shared by independent controllers. `Messages` applies the same rule to worker replies. Repeatable reads and research/visual publication keep their domain identities rather than acquiring a generic report-command log.
+
+`CodingChecks.prepareApply` owns the approved-content preparation shared by initial Apply entry, authorized-phase recovery and capacity retry: full-spec planning/schema readiness, then current fingerprint and configured approval checks. Callers still own phase and correction authority. `WorkerSessions` owns native admission and uncertain-prompt recovery; paused resume continues the retained prompt without passing through fresh-turn preparation.
+
+`Finishing.verifiedCandidate` freshly resolves the retained candidate ref and joins its head/fingerprint to complete successful captured command results, confirmed verifier retirement and the assigned independent Review session. This establishes content consistency only. Archive retains specification gates, delivery retains archive-tree and publication ownership, and merge retains publication bindings, human approval, feedback and forge gates. A producer from an earlier valid assignment remains valid; current operation ownership is checked separately before merge admission. No persisted readiness authorization is introduced.
 
 AbraCode’s SQLite work graph owns issues, priority, repository association, dependency edges and execution claims. Every issue has an explicit `repository_id`. One execution snapshots the workflow and approval/delivery policies before claiming the issue. Request identity and issue creation commit together; claims and guarded transitions run in database transactions.
 
 OpenSpec is the only artifact/task authority. Plans and implementation checklists are real files in the issue branch. AbraCode inspects the configured schema and JSON CLI results; it does not mirror tasks into the work graph.
 
-OpenCode is the only session and worktree authority. The plugin coordinates native APIs and stores relationships/checkpoints in native plugin storage. Registry metadata is not another dependency graph or session store.
+OpenCode owns native sessions and its worktree inventory. Abra uses actor-local sessions and checkouts for issue work; the controller retains bare Git objects and workflow relationships/checkpoints in native plugin storage. Substrate owns actor lifecycle and isolation. The SQLite work graph remains the issue authority.
 
 ```mermaid
 flowchart LR
-    S[Persistent OpenCode Supervisor] --> C[AbraCode plugin controller]
+    S[OpenCode Supervisor] --> C[Abra controller]
     C --> B[SQLite work graph]
-    C --> N[Native OpenCode sessions / worktree inventory]
-    C --> O[Repository-local OpenSpec CLI]
-    C --> G[Git / GitHub delivery evidence]
-    N --> W[One issue worktree]
-    O --> W
+    C --> G[Bare Git objects and delivery]
+    C --> A[Substrate actors]
+    A --> W[Writer: Explore then Apply]
+    A --> V[Independent command verifier]
+    A --> R[Independent Review]
+    W --> O[Actor-local OpenCode and OpenSpec]
 ```
 
 ## Modules
@@ -31,7 +36,7 @@ The [runtime refactor evidence and ownership inventory](verification/runtime-ref
 records the source baseline, field/caller boundaries and measurements for the
 workspace refactor. Its baseline passes are not final implementation evidence.
 
-`packages/runtime/src/config` inspects/registers explicit projects and runs authorized setup delivery. `packages/runtime/src/git/source.ts` owns managed clones, remote identity/discovery, fetching and inspection; `packages/runtime/src/git/workspaces.ts` owns native worktree provisioning and safe retirement shared by issue executions and setup. `packages/runtime/src/work` owns the work graph; `packages/runtime/src/openspec`, `packages/runtime/src/opencode` and `packages/runtime/src/git` adapt authoritative systems. `packages/runtime/src/workflow/controller.ts` enforces the lifecycle. `packages/runtime/src/storage` persists native records and applies OS locks. `packages/runtime/src/recovery` handles events and reconciliation; `packages/runtime/src/scheduler` filters/prioritizes native ready work. The plugin entrypoint only assembles these modules.
+`packages/runtime/src/config` inspects/registers explicit projects and runs authorized setup delivery. `packages/runtime/src/git/source.ts` owns managed clones, remote identity/discovery, fetching and inspection; `packages/runtime/src/git/workspaces.ts` owns controller bare object provisioning and receipt-gated actor retirement shared by issue executions and setup. `packages/runtime/src/work` owns the work graph; `packages/runtime/src/openspec`, `packages/runtime/src/opencode` and `packages/runtime/src/git` adapt authoritative systems. `packages/runtime/src/workflow/controller.ts` enforces the lifecycle. `packages/runtime/src/storage` persists native records and applies OS locks. `packages/runtime/src/recovery` handles events and reconciliation; `packages/runtime/src/scheduler` filters/prioritizes native ready work. The plugin entrypoint only assembles these modules.
 
 Batch intake reuses `WorkIntake` policy checks and `SqliteWorkGraph` transactions.
 `work/batch.ts` owns the bounded keyed definitions and deterministic local-reference
@@ -59,28 +64,36 @@ history. No message grants plan, scope, merge or delivery authority. See
 [steering operations](operations.md#tool-workflow) and
 [native evidence](verification/features/steering.md).
 
-| Transition                                    | Required evidence                                                                                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| claiming → provisioning                       | Atomic work graph claim with exact execution actor and in-progress status                                                                              |
-| provisioning → exploring                      | Fetched and retained base SHA/target, OpenSpec at that base, native inventory, Git common-dir/origin, issue branch, owned worktree, persistent session |
-| exploring → planning → awaiting_plan_approval | Explore outcome succeeded; only planning files changed; complete configured artifacts; strict validation; real task tracking; planning files staged    |
-| awaiting_plan_approval → applying             | Current plan fingerprint matches; authorization receipt required by execution policy                                                                   |
-| applying → verifying                          | Successful worker outcome, unchanged approved planning contents, all real OpenSpec tasks done                                                          |
-| verifying → archiving                         | Checks passed for current content; independent Review passed for the same fingerprint, with full-spec verification evidence when applicable            |
-| archiving → delivering                        | Exactly one archived change; canonical specs strictly valid; archived Git tree recorded                                                                |
-| delivering → awaiting_merge                   | Retain the verified commit and tree, push that SHA to the owned ref, confirm the remote SHA and the owned PR URL, base and head for PR delivery        |
-| awaiting_merge → cleaning                     | Authorized protected merge and verified target ancestry, or exact configured remote branch preservation                                                |
-| cleaning → completed                          | Exact owned worktree absent after non-force native retirement; issue closure re-read                                                                   |
+| Transition                                    | Required evidence                                                                                                                                   |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| claiming → provisioning                       | Atomic work graph claim with exact execution actor and in-progress status                                                                           |
+| provisioning → exploring                      | Retained bare Git base/target, captured native inventory, validated actor/source, setup and bound native role session                               |
+| exploring → planning → awaiting_plan_approval | Explore outcome succeeded; only planning files changed; complete configured artifacts; strict validation; real task tracking; planning files staged |
+| awaiting_plan_approval → applying             | Current plan fingerprint matches; authorization receipt required by execution policy                                                                |
+| applying → verifying                          | Successful worker outcome, unchanged approved planning contents, all real OpenSpec tasks done                                                       |
+| verifying → archiving                         | Checks passed for current content; independent Review passed for the same fingerprint, with full-spec verification evidence when applicable         |
+| archiving → delivering                        | Exactly one archived change; canonical specs strictly valid; archived Git tree recorded                                                             |
+| delivering → awaiting_merge                   | Retain the verified commit and tree, push that SHA to the owned ref, confirm the remote SHA and the owned PR URL, base and head for PR delivery     |
+| awaiting_merge → cleaning                     | Authorized protected merge and verified target ancestry, or exact configured remote branch preservation                                             |
+| cleaning → completed                          | Confirmed actor retirement after delivery/preservation receipts; issue closure re-read                                                              |
 
-Blocked/failed work is reflected in the work graph with guarded ownership updates. Interrupted/recovery-required executions retain their evidence and worktree. A paused worker is stopped without removing its session. An idle/succeeded model is never itself a completion gate.
+Blocked/failed work is reflected in the work graph with guarded ownership updates. Interrupted/recovery-required executions retain their evidence and actor assignment. A paused worker is stopped without removing its session. An idle/succeeded model is never itself a completion gate.
 
-The application entry point assembles controller dependencies. `Controller` receives
-named admission, execution/planning, publication, verification/correction, external
-validation, communication/obligation, report and lead ports from `public-api.ts`.
-Its signatures follow those public owners, without traversing `Advancement`'s
-private implementation. Queries remain a separate read-only owner; observers
+The application entry point assembles controller dependencies. `Controller` exposes
+the named admission, execution, publication, verification, attention, context, lead,
+communication, obligation, report and query ports from `public-api.ts` directly.
+Native tools, web handlers, scheduling and monitoring call those owners. Controller
+methods retain surface binding, combined supervision and resource closure. Queries
+remain a separate read-only owner; observers
 and assignment lookup have no access to command adapters. Setup receives the
 same workspace/delivery owners directly.
+
+Lifecycle snapshots preserve the phase evidence validated by storage. Preparation
+writes use explicit drafts, and shared evidence projections require their inner fields,
+including the retained object repository. Planning completion joins the plan-approval
+phase commit. New planning captures have one tree/pin; historical index/candidate pins
+remain authoritative at the compatibility seam. See the
+[owner/caller map and verification](verification/workflow-contract-quality.md).
 
 `workflow/authorization.ts` owns exact-content checkpoint evidence and durable
 approval form collection. Its read-only `CheckpointEvidence` module shares the
@@ -118,7 +131,7 @@ receipts; worker completion owns its capacity observations. Their commits cannot
 overwrite concurrent progress, questions, failure incidents or report evidence.
 The admission index captures active records before exclusive coordination. The commit rechecks the revision and retries the capture if a peer wrote in the meantime.
 
-Worker reservations and initial provisioning consume execution slots. Idle claims, worktrees and pending approvals can outlive their slots. Each new worker turn checks global, repository and role limits under the controller lock. A worker asking for input releases its reservation once the controller confirms that the assignment has stopped. An external writer or uncertain native admission continues to hold its slots. Omitted execution limits inherit the worker limit at the same scope.
+Worker reservations and initial provisioning consume execution slots. Idle claims, retained actor assignments and pending approvals can outlive their slots. Each new worker turn checks global, repository and role limits under the controller lock. A worker asking for input releases its reservation once the controller confirms that the assignment has stopped. An external writer or uncertain native admission continues to hold its slots. Omitted execution limits inherit the worker limit at the same scope.
 
 Native events trigger deterministic reconciliation. A 30-second fallback handles dropped events/crashes. Synthetic Supervisor messages do not trigger new model turns or recursively enter the worker event handler. Worker history remains after resource retirement.
 
@@ -126,15 +139,68 @@ Native events trigger deterministic reconciliation. A 30-second fallback handles
 
 Explore, Review and Research expose native shell only for agent-browser commands; they have no delegation tools. Explore writes only its change directory through native edit/write or GPT-family patch; Review is read-only. Workers cannot invoke management or approval tools. Session hooks remove non-role tools; execute hooks reject inactive sessions and escaping paths. Supervisor native write/shell tools are excluded. Apply receives shell execution for real development, while delivery and closure remain controller operations.
 
-This is a trusted personal automation system, **not an OS sandbox**. The browser CLI, Apply code and repository checks execute as the service user; arbitrary shell/code can access user files, modify SQLite or invoke Git directly, or forge API requests. Tool filters and native forms do not defend against a hostile same-user process. Protect the target branch with required CI/review, keep provider/server credentials private, and use a separate OS account or restricted environment if adversarial isolation is needed. No container or sandbox framework is introduced in the MVP.
+The supported trust model is one Abra installation per team or user. The host controller
+retains Git/forge access, Substrate controller credentials and provider configuration.
+Substrate isolates actor filesystems through gVisor. A writer gets committed source
+through a bounded Git bundle, no origin or controller Git credentials; a verifier
+gets no model provider configuration. Worker native permissions and mailbox bindings
+constrain roles inside the actor. They do not isolate trusted command harnesses from
+other code running as the same actor user. This cleanup adds no tenant boundary,
+cloud access broker, nonroot worker or separate harness identity.
+
+`workflow/coding-execution.ts` is the controller's coding capability contract;
+`workflow/sandbox-observation.ts` carries diff/history/preview/inventory reads.
+`Runtime` exposes those contracts without a concrete all-purpose worker service.
+`WorkerSessions` owns native admission and retained prompt identity. Missing managed
+routes fail at `sandbox/runtime.ts` dispatch and cannot select the central server.
+
+`sandbox/assignments.ts` derives and validates selections from existing records.
+A resource identity comprises environment, name, actor UID and template UID. Role,
+session, prompt and generation belong to its assignment; stopped/retired dispositions
+are retained observations, not live Substrate state. Explore and Apply share the
+writer with separate assignments. Verifier and setup have command-only mailbox
+bindings; their session-shaped IDs do not prove admission of a model session.
+
+`sandbox/coding-workspace.ts` orders provision, bind, source import, location reload
+and setup before native admission. `sandbox/connections.ts` owns pooled clients,
+in-flight calls and event scopes; every use revalidates current records.
+`sandbox/reports.ts` owns refresh scheduling and typed report transport.
+`sandbox/lifecycle.ts` rejects new calls, revokes previews, closes observers, drains
+owned calls, retains observations, suspends and records the stopped disposition.
+Adoption, verification, Review and publication retain their existing authorities.
+`sandbox/services.ts` composes those owners without another operation facade.
+
+`SandboxAccess` scopes credential material and local route acquisition to the
+application. Concurrent calls share refresh/acquisition, each new TLS connection
+reads renewed material, and scope close releases owned connections/forwards without
+changing actors. `ControllerRoute` leaves externally supplied forwards alone and
+registers no process-exit handlers. Native HTTP and previews share only authenticated
+CONNECT; native Basic auth, browser header filtering and WebSocket handling stay in
+their adapters. CLI payload decoding, immutable templates, provider checks and
+lifecycle deadlines stay in `Substrate`.
+
+`sandbox/evidence.ts` owns bounded diff and transcript observations, sharing native
+message projection with presentation adapters. Stopped/retired inspection reads
+retained evidence without contacting an actor. The retained transcript is the latest
+eight-message excerpt, not a complete archive. Candidate/delivered diffs read bare
+Git objects after retirement. Web, AG-UI/CopilotKit and A2UI keep their current wire
+shapes and native execution authority.
+
+Name-routed CONNECT still cannot atomically pin an actor UID across concurrent
+external administration. Pre/post checks and preview revocation detect drift but
+do not satisfy the stronger, already-unsatisfied
+[unsynced routing requirement](../openspec/changes/simplify-actor-session-routing/specs/execution-coordination/spec.md).
+See [pinned API evidence](supported-apis.md#substrate-application-previews-v101) and
+[cleanup ownership/verification](verification/sandbox-contract-cleanup.md). This
+refactor does not claim that gap is fixed.
 
 ## Deliberate MVP limits
 
-- Linux or macOS/single host; one orchestration home and native server. Full macOS acceptance remains unverified. No distributed scheduler, remote workers, custom dashboard or database server.
+- One controller home/native management server per team or user, with Substrate actors for coding. The supported local deployment is Linux; full macOS acceptance remains unverified. There is no distributed scheduler or shared-host tenant isolation.
 - `full-openspec` uses repository-local planning and CLI task tracking; task-checkbox approval normalization currently targets `tasks.md`. `lightweight-fix` uses an approved scope with configured checks and independent review. `research-only` retains an immutable scoped report without implementation or delivery.
 - GitHub PR delivery supports configured merge, squash and rebase with an exact-head guard. Required-only check policy and no-check delivery require explicit configuration; unavailable required policy stays unconfirmed. Merge queues and required-workflow identities without supported check evidence remain unsupported and waiting.
 - A configured `branch` delivery preserves the exact remote commit and can close without merging. Choose it only when that is the desired deliverable.
-- Ignored files also prevent cleanup. Build caches/dependencies need preservation or explicit manual removal; the controller never assumes they are disposable.
+- Actor retirement requires delivery or report preservation and confirmed stops. Ignored actor dependencies are not a durable artifact store; preserve required outputs explicitly before retirement.
 - PR discovery refuses multiple matches, changed identities or closed-unmerged PRs. Description updates replace only an unambiguous controller-owned summary section. Automatic repair remains disabled pending its explicit bounded policy.
 - Server restart recovery begins when the central location is activated. `pnpm start` and `pnpm service:restart` do this without a UI. A separately restarted raw server needs that bootstrap.
 - Reconciliation never steals claims or blindly recreates resources with ambiguous ownership. Human repair remains necessary for such states.
@@ -269,7 +335,7 @@ Canonical app-aware check/status observations supply both readiness and feedback
 
 ## Managed role policy
 
-`packages/agents/src/policy.ts` owns the five managed role boundaries. Worker tool visibility and execution use the captured profile, including historical Review permissions, read contributions and authored denials. Native session permissions, request tool filtering, execution checks and central profile transforms derive from it. Agent Markdown keeps discovery metadata and behavior guidance; injected frontmatter is not permission enforcement. Foreign worktrees retain their native project configuration and use `build` by default with an assigned role overlay. Native file guards protect control files and planning scope; Shell and CLI execution remain trusted same-user execution, not an OS sandbox. Native command permissions restrict Explore/Review/Research to `agent-browser` and `agent-browser *` under default deny; arbitrary CLI file arguments or shell redirections are not filesystem isolation. Plan/merge approvals and delivery stay in the controller.
+`packages/agents/src/policy.ts` owns the five managed role boundaries. Worker tool visibility and execution use the captured profile, including historical Review permissions, read contributions and authored denials. Native session permissions, request tool filtering, execution checks and central profile transforms derive from it. Agent Markdown keeps discovery metadata and behavior guidance; injected frontmatter is not permission enforcement. Actor-local sessions receive the captured native profile and permissions. Native file guards protect control files and planning scope; Shell and CLI code execute within the actor under its worker user; tool permissions do not isolate that code from its same-user harness. Native command permissions restrict Explore/Review/Research to `agent-browser` and `agent-browser *` under default deny; arbitrary CLI file arguments or shell redirections are not filesystem isolation. Plan/merge approvals and delivery stay in the controller.
 
 Apply may edit repository `AGENTS.md` files within its owned worktree and approved scope. Native file tools continue to reject `.git` and `.opencode` paths; Explore retains planning-only writes and protected instruction files. `worker-assignment.ts` supplies the shared current-session, role/phase, generation and stop checks used by prompt/tool hooks, context observations and worker report endpoints. Checks evaluate fresh retained state at their existing entry and commit points rather than caching authorization across asynchronous work.
 
@@ -354,7 +420,7 @@ ProcessRunner. OpenCode provides preview, not a report compiler. Existing Report
 Records, coordination/kernel locks, monitor, Mermaid compiler and Solid components
 provide the mechanics. Additional state is only the immutable request/snapshot,
 source/template/input/output identities, deadline/reservation and result-notice
-identity needed to reconcile crash windows. The Markdown receipt remains research
+identity needed to reconcile crash windows. Research Markdown uses the existing `ReportFile` physical protocol also used by structured and HTML reports: bounded no-follow reads, exclusive installation without replacement, digest/size validation and owner receipt commit before verified staging cleanup. `Reports` retains research identity, scope/base/session checks, acceptance and recovery of earlier retained intents. A refused receipt preserves installed bytes without granting acceptance. Existing receipt paths, digests and additive record fields keep their meaning. The Markdown receipt remains research
 acceptance evidence; HTML is an attachment, and local page state owns no workflow
 transition. Structured research input is retained alongside publication intent and
 must reproduce the verified Markdown before being used as report data.
@@ -481,3 +547,21 @@ checkpoint evaluation and correction. Recovery can request a checkpoint or an
 approved Apply handoff with its verified project. Finishing runs synchronization
 through the existing checks, specification and session owners. Leads submit
 batches to admission and send worker messages through the guarded message command.
+
+### Durable sandbox session evidence
+
+`SandboxHistory` owns complete native-message retention independently of bounded
+chat pages. Every manifest write compares its preceding checkpoint under commit
+coordination, including the final seal and resume invalidation; a capture cannot
+restore a superseded seal. The report observer checkpoints provisional captures;
+the lifecycle owner seals history only after native stop confirmation and terminal pagination.
+Pause captures remain provisional and preserve native continuation. Suspension
+remains possible when capture fails. Retirement requires validated
+final receipts for every session sharing an actor, and explicit cleanup retry
+recovers missing archives before deletion. Resume invalidates its prior seal.
+Stopped/retired history reads controller storage without waking actors. Worker
+session lookup caches owner hints only for a coherent retained inventory
+revision and rereads the selected record. Peer writes invalidate positive and
+negative results; a complete scan checks duplicate and unreadable claims before assigning a transport. See
+[history and native acceptance](verification/worker-history.md) for the protocol,
+compatibility boundaries and reproducible verification command.

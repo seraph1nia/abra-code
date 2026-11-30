@@ -1,7 +1,8 @@
 import { GitError } from "../errors.ts";
 import { Effect, Schema } from "effect";
-import { decodeJSON } from "../decode.ts";
-import { AbsolutePath, Commit, Executable, RelativePath } from "@abracode/contracts/identities";
+import type { CrewError } from "../domain.ts";
+import { decode } from "../decode.ts";
+import { AbsolutePath, Commit, RelativePath } from "@abracode/contracts/identities";
 import { Count } from "@abracode/contracts/primitives";
 import { type Git } from "./repository.ts";
 import { compareChanges } from "./compare-changes.ts";
@@ -38,14 +39,16 @@ export const ReviewChangesPage = Schema.Struct({
 /** OCR supplies selection and guidance. Git supplies the net patch against the retained base. */
 export const readReviewChanges = Effect.fn("Review.changes")(function* (
   git: Git,
-  executable: Executable,
   directory: AbsolutePath,
   base: Commit,
   offset: number,
-  selected?: RelativePath,
+  selected: RelativePath | undefined,
+  candidate: {
+    head: Commit;
+    guidance(paths?: readonly RelativePath[]): Effect.Effect<unknown, CrewError>;
+  },
 ) {
-  const head = yield* git.head(directory);
-  const comparison = yield* compareChanges(git, directory, base, head, false);
+  const comparison = yield* compareChanges(git, directory, base, candidate.head);
   const files = selected ? comparison.files.filter((f) => f.path === selected) : comparison.files;
   if (selected && !files.length)
     return yield* new GitError(
@@ -54,26 +57,13 @@ export const readReviewChanges = Effect.fn("Review.changes")(function* (
     );
   if (offset > files.length)
     return yield* new GitError("REVIEW_OFFSET", "Review page is outside the current comparison");
-  const run = (args: string[]) =>
-    git.runner.run(
-      executable,
-      ["delegate", ...args],
-      directory,
-      { GIT_OPTIONAL_LOCKS: "0", OCR_NO_UPDATE: "1" },
-      { deadline_ms: 30_000, max_output_bytes: 2 * 1024 * 1024 },
-    );
-  const preview = (refs: string[]) =>
-    run(["preview", "--format", "json", ...refs]).pipe(
-      Effect.flatMap((raw) => decodeJSON(previewSchema, raw, "OCR delegate preview")),
-    );
-  const inventories = yield* Effect.all(
-    [...(head === base ? [] : [preview(["--from", base, "--to", head])]), preview([])],
-    { concurrency: 2 },
+  const inventory = yield* decode(
+    previewSchema,
+    yield* candidate.guidance(),
+    "Candidate review inventory",
   );
-  const included = new Set(inventories.flatMap((p) => p.reviewable_files.map((f) => f.path)));
-  const excluded = new Map(
-    inventories.flatMap((p) => p.excluded_files.map((f) => [f.path, f.exclude_reason] as const)),
-  );
+  const included = new Set(inventory.reviewable_files.map((f) => f.path));
+  const excluded = new Map(inventory.excluded_files.map((f) => [f.path, f.exclude_reason]));
   const changes: (typeof change.Type)[] = [];
   let bytes = 0;
   for (const file of files.slice(offset, offset + 32)) {
@@ -102,11 +92,8 @@ export const readReviewChanges = Effect.fn("Review.changes")(function* (
     });
   }
   const paths = changes.filter((file) => file.patch).map((file) => file.path);
-  // Resolve against the final worktree, including pending changes to repository rules.
   const groups = paths.length
-    ? (yield* run(["rule", "--format", "json", "--", ...paths]).pipe(
-        Effect.flatMap((raw) => decodeJSON(ruleSchema, raw, "OCR delegate rule")),
-      )).groups
+    ? (yield* decode(ruleSchema, yield* candidate.guidance(paths), "Candidate review rules")).groups
     : [];
   const grouped = groups.flatMap((group) => group.files);
   if (grouped.length !== paths.length || paths.some((path) => !grouped.includes(path)))

@@ -171,6 +171,7 @@ function WorkspacePalette({
     );
   for (const [path, label] of [
     ["/settings", "Agents"],
+    ["/settings/workers", "Workers & actors"],
     ["/settings/repositories", "Repositories"],
     ["/settings/appearance", "Appearance"],
     ["/settings/about", "About and licenses"],

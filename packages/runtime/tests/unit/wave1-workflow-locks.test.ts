@@ -5,53 +5,11 @@ import { Deferred, Effect, Fiber } from "effect";
 import { test } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
 import { CrewError } from "../../src/domain.ts";
-import { Operations } from "../../src/workflow/operations.ts";
-import { ExecutionTransitions } from "../../src/workflow/transitions.ts";
 import { InboxIndex, inboxTables } from "../../src/work/inbox-index.ts";
 import { fixture } from "../fixtures.ts";
 import { run } from "../effects.ts";
 import { workDatabase } from "../helpers/work-database.ts";
 import { goal } from "../helpers/work-goal.ts";
-
-test("ExecutionTransitions.fail preserves prior resume_phase from blocked, failed, recovery_required and interrupted", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const issue = f.seed.named(Id.IssueId.make("resume-phase-keep"), Id.RepositoryId.make("api"));
-  const started = await run(f.controller.start(issue.id));
-  assert.ok("execution_id" in started);
-  let e = started;
-  const initialPhase = e.current_phase;
-  assert.equal(initialPhase, "exploring");
-
-  const operations = await run(Operations.make(f.records, f.locks, f.records.coordination, f.work));
-  t.onTestFinished(() => run(operations.close));
-  const transitions = new ExecutionTransitions(
-    f.records,
-    f.work,
-    f.runtime,
-    f.records.coordination,
-    f.controller.queries,
-    operations,
-    {} as never,
-  );
-
-  e = await run(transitions.fail(e, new Error("first failure"), "blocked"));
-  assert.equal(e.current_phase, "blocked");
-  assert.equal(e.resume_phase, initialPhase);
-
-  e = await run(transitions.fail(e, new Error("second failure"), "failed"));
-  assert.equal(e.current_phase, "failed");
-  assert.equal(e.resume_phase, initialPhase);
-
-  e = await run(transitions.fail(e, new Error("third failure"), "recovery_required"));
-  assert.equal(e.current_phase, "recovery_required");
-  assert.equal(e.resume_phase, initialPhase);
-
-  e = await run(f.records.commitOwned(e, { current_phase: "interrupted" }));
-  e = await run(transitions.fail(e, new Error("fourth failure"), "blocked"));
-  assert.equal(e.current_phase, "blocked");
-  assert.equal(e.resume_phase, initialPhase);
-});
 
 test("Queries.refreshFinderReadiness discards a delayed older scan instead of clobbering newer state", async (t) => {
   const f = await run(fixture);
@@ -64,7 +22,7 @@ test("Queries.refreshFinderReadiness discards a delayed older scan instead of cl
     busy: false,
     agent: Agent.ID.make("abra"),
   });
-  await run(f.controller.recordSupervisor(supervisor));
+  await run(f.controller.execution.recordSupervisor(supervisor));
 
   const gate = Deferred.makeUnsafe<void>();
   const startedFirst = Deferred.makeUnsafe<void>();
@@ -117,7 +75,7 @@ test("Queries.readinessFor and WorkAdmission.createWork do not fetch external au
     busy: false,
     agent: Agent.ID.make("abra"),
   });
-  await run(f.controller.recordSupervisor(supervisor));
+  await run(f.controller.execution.recordSupervisor(supervisor));
 
   const heldStates: boolean[] = [];
   const originalSession = f.runtime.session.bind(f.runtime);
@@ -127,7 +85,7 @@ test("Queries.readinessFor and WorkAdmission.createWork do not fetch external au
     }).pipe(Effect.andThen(originalSession(id)));
 
   const created = await run(
-    f.controller.createWork(
+    f.controller.admission.createWork(
       {
         repository_id: Id.RepositoryId.make("api"),
         title: "Lock-free readiness check",

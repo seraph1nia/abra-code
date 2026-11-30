@@ -1,12 +1,10 @@
-import type { AbsolutePath, MessageId, SessionId } from "@abracode/contracts/identities";
-import { externalOwns } from "@abracode/contracts/validation/contracts";
+import type { MessageId, SessionId } from "@abracode/contracts/identities";
 import { Effect } from "effect";
 import { CrewError } from "../domain.ts";
 import type { Records } from "../storage/store.ts";
 
 interface ExecutionAuthority {
   revision?: string;
-  worktrees: readonly AbsolutePath[];
   prompts: ReadonlyMap<SessionId, ReadonlySet<MessageId>>;
 }
 const indexes = new WeakMap<Records, ExecutionAuthority>();
@@ -26,11 +24,8 @@ export const executionAuthority = (records: Records) =>
             "EXECUTION_AUTHORITY",
             "Cannot verify authority from unreadable execution records",
           );
-        const worktrees: AbsolutePath[] = [];
         const prompts = new Map<SessionId, Set<MessageId>>();
         for (const execution of scan.values) {
-          if (externalOwns(execution) && execution.worktree_directory)
-            worktrees.push(execution.worktree_directory);
           for (const incident of execution.attention ?? []) {
             if (!incident.session_id || !incident.prompt_id) continue;
             let owned = prompts.get(incident.session_id);
@@ -38,7 +33,7 @@ export const executionAuthority = (records: Records) =>
             owned.add(incident.prompt_id);
           }
         }
-        const index = { revision, worktrees, prompts };
+        const index = { revision, prompts };
         indexes.set(records, index);
         return index;
       }),

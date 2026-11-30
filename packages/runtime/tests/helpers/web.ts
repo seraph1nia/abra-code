@@ -23,6 +23,8 @@ export const FixtureViewSchema = Schema.Struct({
 
 /** Deterministic transport fixture; native authority is covered separately by E2E. */
 export class WorkspaceFixture implements WebBackend {
+  preview: NonNullable<WebBackend["preview"]> = () =>
+    Effect.succeed({ state: "unconfigured", message: "Declare a preview port for new work." });
   memoryEnabled: WebBackend["memoryEnabled"] = Effect.succeed(false);
   memorySearch: WebBackend["memorySearch"] = () =>
     Effect.fail(new CrewError("MEMORY_DISABLED", "Memory disabled."));
@@ -31,6 +33,11 @@ export class WorkspaceFixture implements WebBackend {
   memoryPublish: WebBackend["memoryPublish"] = () =>
     Effect.fail(new CrewError("MEMORY_DISABLED", "Memory disabled."));
   repositories: WebBackend["repositories"] = Effect.sync(() => this.value.projects);
+  workerInventory: WebBackend["workerInventory"] = Effect.succeed({
+    observed_at: "2026-01-01T12:00:00Z",
+    assignments: [],
+    environments: [],
+  });
   agents: WebBackend["agents"] = Effect.succeed({ agents: [] });
   reviews?: NonNullable<WebBackend["reviews"]>;
   readonly sessionID = SessionId.make("ses_webfixture");

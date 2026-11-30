@@ -90,10 +90,20 @@ export function workspaceHandlers(backend: WebBackend, feed: WorkspaceFeed) {
   ) as { [K in WorkReadName]: ReturnType<typeof workRead<K>> };
   const operations = HttpApiBuilder.group(workspaceApi, "workspace", (handlers) =>
     handlers
+      .handle("preview", ({ query }) =>
+        handle(
+          backend.preview?.(query.issue_id) ??
+            Effect.succeed({
+              state: "unavailable" as const,
+              message: "Preview is unavailable in this controller.",
+            }),
+        ),
+      )
       .handle("memorySearch", ({ query }) => handle(backend.memorySearch(query)))
       .handle("memoryRead", ({ payload }) => handle(backend.memoryRead(payload)))
       .handle("memoryEnabled", () => handle(backend.memoryEnabled))
       .handle("memoryPublish", ({ payload }) => handle(backend.memoryPublish(payload)))
+      .handle("workerInventory", () => handle(backend.workerInventory))
       .handle("agents", () => handle(backend.agents))
       .handle("repositories", () => handle(backend.repositories))
       .handle("prepareDiagrams", ({ payload }) => handle(backend.prepareDiagrams(payload)))

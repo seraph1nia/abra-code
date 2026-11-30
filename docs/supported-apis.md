@@ -232,7 +232,7 @@ The installed `@opencode/plugin@2.0.28` public TUI declarations and [CLI plugin 
 
 Issue descriptions and OpenSpec proposals use the installed OpenTUI 0.5.17 `markdown` element with concealed formatting markers and completed (non-streaming) content. `generateSyntax(ctx.theme)` from the pinned `@opencode/theme/tui` supplies host Markdown and code styles. Each mounted document owns its syntax style and releases it on theme changes or unmount. Style changes explicitly request a render because Markdown applies them during its next render pass. The native renderer test checks headings, emphasis, links, lists, code, tables, narrow layouts and live theme updates; it awaits code-renderer highlighting because Tree-sitter runs outside the frame queue.
 
-The pinned OpenTUI `DiffRenderable` supports unified/split views, synchronized scrolling, line numbers, syntax styles and theme diff colors. AbraCode uses this native renderer for ticket-wide patches, with unified fallback below 100 columns. The observer derives comparison identity from the execution's recorded base/worktree or retained delivery commit, rather than a single worker session's diff. Git reads explicitly disable external diff/text conversion, optional locks and index refresh; `--literal-pathspecs` and NUL-delimited statistics preserve filenames. Per-file patches and planning documents are bounded at 64 KiB. Untracked patches use pinned `diff@9.0.0` with a bounded computation time, including files recreated after a staged deletion. Raw Git output preserves trailing whitespace and final newlines. Native renderer tests verify both layouts and narrow fallback; temporary Git fixtures verify committed/local/untracked changes, binary/deleted files, index immutability and retired comparisons.
+The pinned OpenCode 2.3.0 client exposes `vcs.diff` for the workspace and `session.diff` for a particular conversation. Abra requests branch mode with the issue base, context and untracked files. With Git initialized before server startup this comparison includes untracked, staged and shell-made edits, and compares committed plus working changes against the supplied base. In the deployed server-first boot sequence, an actor-local `location.reload()` after Git import and before session creation discovers the repository. The real actor regression in `packages/runtime/tests/extended/actor-connection.test.ts` checks patch contents and status across clean, untracked, staged, shell-edited and committed-plus-working states, then opens a second role session. Abra uses the native comparison for live workspace reads. Suspended and completed views read retained data. The [actor verification recipe](verification/README.md) exercises these boundaries.
 
 The read-only `abracode-visibility` RPC uses Effect codecs and normalizes responses to JSON before returning them because native RPC output rejects explicit `undefined` values. Session activity uses `session.text.delta` and `session.tool.input.started`; creation/execution events trigger snapshot refreshes. The native end-to-end test exercises observer reads in the central location and an owned worker worktree, pending approval, and archived/retired work after server restart.
 
@@ -350,7 +350,7 @@ The installed `SessionApi` and plugin session domain also expose `switchAgent({s
 
 The central dependency pins **agent-browser 0.39.1**. Its reviewed package postinstall prepares the platform-specific native executable; Chrome provisioning is separate. The installed `skills get core` provides version-matched command guidance. The service's existing `<home>/node_modules/.bin` PATH supplies the executable to foreign worker locations, without global installation or managed-repository dependencies.
 
-The pinned [native shell executor](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/shell.ts) scans command resources and checks each through native permissions before spawning. Browser-only roles allow `agent-browser` and `agent-browser *` under default deny; Apply retains development shell access. The [native skill tool](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/skill.ts) loads registered skills by ID. Skills do not grant authority. The [native read tool](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/read.ts) supports screenshot image content after external-directory authorization.
+The pinned [native shell executor](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/shell.ts) scans command resources and checks each through native permissions before spawning. Fresh sandbox worker admissions allow general shell command resources for Explore, Apply, Review and Research, subject to explicit authored denials. Retained browser-only admissions keep their captured permissions until explicit fresh-admission recovery. The [native skill tool](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/skill.ts) loads registered skills by ID. Skills do not grant authority. The [native read tool](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/read.ts) supports screenshot image content after external-directory authorization.
 
 Runtime acceptance on 2026-10-17 used OpenCode **2.0.28**, agent-browser **0.39.1** and Chrome for Testing **155.0.8059.84**. In the real native-server E2E, Explore, Apply, Review and Research each loaded `abra-browser`, fetched upstream core guidance, executed the pinned CLI against a loopback HTTP fixture, inspected a snapshot, clicked an element reference, observed the changed counter, captured and natively read a PNG, and closed their assigned browser. Explore/Review/Research were denied unrelated shell commands and an unrelated command chained after a browser invocation. Existing native edit, inactive-session and management guards remain independently covered.
 
@@ -370,7 +370,7 @@ Worker inspection uses the declared read-only `abracode-visibility.worker` RPC a
 
 ## Portable engineering guidance
 
-The five `abra-codebase-design`, `abra-domain-modeling`, `abra-diagnosing-bugs`, `abra-verification` and `abra-blast-radius` IDs use the existing pinned `ctx.skill.transform` registration and native `skill({id})` loading path. `packages/runtime/tests/unit/engineering-skills.test.ts` checks central/foreign registration without replacing local skills. The real-server engineering journey in `packages/runtime/tests/e2e/native.test.ts` lists the suite at both locations, loads each role's applicable IDs through native tool calls and observes their returned content. Post-loading source-edit, Review shell, management and delegation attempts retain their native refusals. No new registry API, permission, report endpoint or worker-location control file is introduced.
+The five `abra-codebase-design`, `abra-domain-modeling`, `abra-diagnosing-bugs`, `abra-verification` and `abra-blast-radius` IDs use the existing pinned `ctx.skill.transform` registration and native `skill({id})` loading path. `packages/runtime/tests/unit/engineering-skills.test.ts` checks central/foreign registration without replacing local skills. The real-server engineering journey in `packages/runtime/tests/e2e/native.test.ts` lists the suite at both locations, loads each role's applicable IDs through native tool calls and observes their returned content. That historical pre-sandbox acceptance retained source-edit, browser-only Review shell, management and delegation refusals; current sandbox shell policy is described above. No new registry API, permission, report endpoint or worker-location control file is introduced.
 
 `packages/runtime/tests/unit/engineering-recovery.test.ts` exercises the actual NativeRuntime adapter with missing new defaults in a retained inventory, preserving exact captured groups/provenance and original context/prompt identity. `packages/runtime/tests/e2e/engineering-recovery.ts` serializes a seeded pre-suite capture before the fixture service restarts, then validates it through NativeRuntime against the restarted server's actual inbox/context/plugin/agent/model/skill APIs. It does not submit a historical prompt; fresh preflight selects current defaults. Existing lost-response controller tests independently assert no duplicate admission, and incompatible current permission policy remains a blocker. Native availability still records digests and `loading: unobserved`; a scripted invocation test is separate evidence of loading, not behavioral quality or authorization.
 
@@ -767,3 +767,79 @@ On 2026-11-22 the local provider probe used `basic-memory==1.0.0` installed with
 **Indexing and offline operation.** With `BASIC_MEMORY_WATCH_PROJECT_RELOAD_INTERVAL=2`, replacing a distinctive word on disk made that word searchable and changed the read checksum. After restart a second note remained searchable by exact text with an empty model cache. Under the same conditions hybrid search returned a tool error with plain-text model-load failure. For an offline hybrid probe, stage the default FastEmbed `BAAI/bge-small-en-v1.5` model online into the installation's `fastembed_cache` (tested Hugging Face snapshot `aa8f8b060edb00e03bfdd08813a2949946c8ba55`). With networking isolated again, `bm reindex --embeddings --project repo-a` embedded two entities at 384 dimensions with zero errors. A fresh stdio process returned the expected note and a matched chunk for `search_type="hybrid"`. Reranking was disabled. Exact-text retrieval required no staged model.
 
 **Host prerequisites.** The package requires Python 3.12 or later. The tested Linux environment loaded sqlite-vec 0.1.10a4 in SQLite 3.53.1 and ran FastEmbed 0.9.1 with ONNX Runtime 1.32.0. On macOS, hybrid search requires a Python SQLite build that can load extensions, architecture-compatible sqlite-vec and ONNX Runtime, and the staged model. For this exact CPython 3.12 dependency set, the ONNX Runtime macOS wheel targets macOS 14+ on Apple Silicon. The upstream runtime probes SQLite extension loading and falls back to keyword-only on unsupported builds. macOS prerequisites were checked against source and wheel metadata; execution was verified on Linux. [Package metadata](https://pypi.org/project/basic-memory/1.0.0/) · [Runtime capability probe](https://github.com/basicmachines-co/basic-memory/blob/v1.0.0/src/basic_memory/repository/semantic_runtime.py) · [ONNX Runtime wheels](https://pypi.org/project/onnxruntime/1.32.0/#files)
+
+### Substrate application previews (v1.0.1)
+
+Abra's pinned Substrate ingress accepts authenticated CONNECT to `<actor>:<port>`
+with the controller-owned `ate-target-actor: <atespace>/<actor>` header. The inner
+request retains the public application Host and Origin. Infrastructure certificates
+and OpenCode authorization belong only to the controller connection, never the app.
+See the [pinned ingress](https://github.com/agent-substrate/substrate/blob/v1.0.1/cmd/atenet/internal/router/ingress/ingress.go)
+and [non-default ports](https://github.com/agent-substrate/substrate/blob/v1.0.1/demos/counter/README.md#reaching-a-non-default-port).
+
+On 2026-11-29, `tests/extended/preview-ingress.test.ts` ran a disposable pinned
+worker app on `0.0.0.0:3000`. HTTP preserved `preview-probe.localhost:3000`
+and its Origin; a delayed response arrived in two chunks; a WebSocket upgrade
+returned 101 and an application frame. Two HTTP requests reused one CONNECT.
+After explicit suspension, another request on that same CONNECT resumed the actor.
+The probe retired its actor and template and destroyed its owned connections.
+Retained evidence: `/tmp/abra-preview-evidence/preview-ingress.json`. The focused
+assignment-connection and workspace HTTP baseline passed (9 tests).
+
+CONNECT does **not** pin an actor UID: native ingress routes inner requests by name
+and may call ResumeActor for each request. Preview traffic must therefore be
+revoked and drained before Abra-managed suspension, replacement or retirement;
+checking only at connection establishment is insufficient. UID/state preflight
+detects drift but cannot atomically exclude an administrator concurrently
+suspending or recreating the actor outside Abra. Detected drift must fail closed;
+recover the assignment before acquiring a fresh preview. This external concurrency
+limitation applies even to retained connections.
+
+Reproduce with `ABRA_SANDBOX_STATE`, `ABRA_WORKER_TEMPLATE`,
+`ABRA_ROUTER_PORT` and `ABRACODE_TEST_EVIDENCE_DIR` set, using
+`pnpm test:one packages/runtime/tests/extended/preview-ingress.test.ts`.
+The router forward must target service port **8444**, not regular HTTPS port 443.
+An older local `controller-route` forward targeted 443 and returned CONNECT 404;
+a task-owned admin port forward to `service/atenet-router 28444:8444` was used for
+this probe without changing the existing controller route.
+
+### Substrate controller credential refresh (v1.0.1)
+
+The bootstrap-installed helper uses Kubernetes TokenRequest through `kubectl
+create token`, validates its service-account UID/principal/audience with native
+TokenReview, and copies the controller pod's projected identity/trust files.
+Generated runtime kubeconfigs retain only scoped token-file authentication.
+The combined client certificate/private-key file is replaced atomically and
+loaded for each newly established router TLS connection. Kubernetes forwarding
+uses the same current scoped credentials. No actor prompt, lifecycle mutation,
+CA operation or gateway credential protocol is added. See the
+[pinned authentication guide](https://github.com/agent-substrate/substrate/blob/v1.0.1/docs/guides/authentication.md)
+and [verification](verification/sandbox-credential-baseline.md).
+
+### Durable sandbox history (OpenCode 2.3.0)
+
+Controller archives use the supported paginated `message.list` API, preserving
+canonical `SessionMessage.Info` through its owning schema encoder. Native dates
+are encoded as milliseconds before private storage and decoded before visible
+projection. Display excerpts are a separate bounded contract. A final scan checks
+`session.active`, cancels pending `session.inbox` entries, and uses the established
+`interrupt({resume:false})`/`experimental.session.wait` stop confirmation when needed.
+Pause captures remain provisional and do not interrupt native continuation. A
+newest-page comparison detects changes during terminal capture; this is not an atomic
+native snapshot or protection against concurrent external administration.
+
+The native history fixture seeds a disposable actor through the pinned
+`experimental.session.import` interface with completed assistant messages. The
+installed 2.3.0 server's `SessionTransfer.import` filters out assistants lacking
+`time.completed` (and running shell/compaction records). This fixture creates no
+provider turn. Production capture uses `message.list`, which also observes
+provisional messages; it does not use transcript import/export as an archive store.
+See [the history protocol and acceptance command](verification/worker-history.md).
+
+## Sandbox guard policy and accepted output
+
+Current actors advertise `guard_version: 2` through the existing worker inventory RPC. New admission refuses an absent witness before granting the broader sandbox policy. The existing workspace RPC accepts `check_index: true` and returns `clean`; Review and Research validate actual actor HEAD, real index and tracked/unignored working content before accepting a new report. Git-ignored dependency caches remain usable. Actor unavailability is not replaced by a controller-object fingerprint. Review rechecks current assignment and candidate identity before saving its receipt; already accepted duplicate deliveries use their retained result without a fresh actor observation. Research likewise reads an identical retained report without republishing it.
+
+Native editing preflights every path, parsed patch hunk and move destination. Contained symlink chains and missing leaves under linked directories are permitted; lexical and resolved control paths, escaping targets and loops are refused. Screenshot/trace capture retains its stricter no-symlink rules. Shell remains trusted actor execution; output validation does not detect every transient filesystem write or authorize external effects. Worker tool and permission refusals distinguish role, ownership and path failures; report recovery instructions remain in native `metadata.action`.
+
+Historical captured profiles remain validated against their recognized original baseline; authored denials are extracted after that baseline rather than today's rule count. New worker policy identities require explicit new-turn recovery for incompatible captures. Prompt identity, native admission reconciliation and policy evidence remain immutable. See [guard verification](verification/sandbox-guards.md) for current test commands and observed limits.

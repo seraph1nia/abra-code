@@ -84,7 +84,6 @@ export function automation(value: typeof AutomationSchema.Type) {
       resolve_threads: "manual" as const,
     },
     ci_retry: value.ci_retry ?? { max_reruns: 0, workflows: [] },
-    validation: value.validation ?? { engine: "native" as const, max_runs: 1 },
   });
 }
 

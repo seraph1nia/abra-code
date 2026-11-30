@@ -20,7 +20,7 @@ import { CrewError, type WorkerError, type WorkerModel } from "../domain.ts";
 import { decode } from "../decode.ts";
 import type { Store } from "../storage/store.ts";
 import { originatingUserMessage } from "./tool-caller.ts";
-import { nativeSession, nativeDomain, nativeError } from "./native-call.ts";
+import { nativeDomain, nativeError } from "./native-call.ts";
 import {
   diagnosticText,
   messageCreatedAt,
@@ -74,28 +74,29 @@ const AvailableToolsSchema = Schema.UndefinedOr(
 );
 
 export const observeSession = (
-  ctx: Context,
+  sessions: Pick<Context["session"], "get" | "context">,
   store: Store,
   client: OpenCodeClient,
   id: SessionId,
   assignment?: MessageId,
 ): Effect.Effect<SessionState, CrewError> =>
   Effect.gen(function* () {
-    const sessions = nativeSession(ctx);
     const [s, active, pending, contextRead, available_tools] = yield* Effect.all(
       [
-        sessions.get({ sessionID: id }),
+        nativeDomain(sessions).get({ sessionID: id }),
         nativeDomain(client.session).active(),
         nativeDomain(client.session.inbox).list({ sessionID: id }),
-        sessions.context({ sessionID: id }).pipe(
-          Effect.map((messages) => ({ messages, error: undefined as string | undefined })),
-          Effect.catch((error) =>
-            Effect.succeed({
-              messages: [] as readonly SessionMessage.Info[],
-              error: diagnosticText(error.message),
-            }),
+        nativeDomain(sessions)
+          .context({ sessionID: id })
+          .pipe(
+            Effect.map((messages) => ({ messages, error: undefined as string | undefined })),
+            Effect.catch((error) =>
+              Effect.succeed({
+                messages: [] as readonly SessionMessage.Info[],
+                error: diagnosticText(error.message),
+              }),
+            ),
           ),
-        ),
         store
           .get(StorageKey.make(`worker-tools/${id}`))
           .pipe(
@@ -210,7 +211,7 @@ export const observeSession = (
   });
 
 export const observePromptAdmissions = (
-  ctx: Context,
+  sessions: Pick<Context["session"], "context">,
   client: OpenCodeClient,
   sessionID: SessionId,
   requests: readonly PromptIdentity[],
@@ -221,7 +222,7 @@ export const observePromptAdmissions = (
     const [inbox, context] = yield* Effect.all(
       [
         nativeDomain(client.session.inbox).list({ sessionID }),
-        nativeSession(ctx).context({ sessionID }),
+        nativeDomain(sessions).context({ sessionID }),
       ],
       { concurrency: "unbounded" },
     );

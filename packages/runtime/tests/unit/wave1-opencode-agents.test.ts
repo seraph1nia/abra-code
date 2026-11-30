@@ -9,19 +9,14 @@ import { customTool, Agents, makeAgent, makeCatalog } from "@abracode/agents";
 import { AgentsLive, bundledSkills, sourcesLayer } from "@abracode/agents/bundled";
 import { OpenCodeAgentsLive } from "@abracode/agents/native";
 import { monitor } from "../../src/recovery/monitor.ts";
-import { NoMistakes } from "../../src/validation/no-mistakes.ts";
 import { Onboarding } from "../../src/config/onboard.ts";
 import { findSupervisor } from "../../src/opencode/supervisor.ts";
-import { installGuards, requireOwnedPromptEffect } from "../../src/opencode/guards.ts";
-import { CrewError, type Execution } from "../../src/domain.ts";
+import { CrewError } from "../../src/domain.ts";
 import type { Controller } from "../../src/workflow/controller.ts";
 import type { Scheduler } from "../../src/scheduler/scheduler.ts";
-import type { Runner } from "../../src/process.ts";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import * as Id from "@abracode/contracts/identities";
 import { run } from "../effects.ts";
-import { fixture } from "../fixtures.ts";
-import { goal as workGoal } from "../helpers/work-goal.ts";
 
 const dependencies = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, sourcesLayer());
 
@@ -203,8 +198,8 @@ test("monitor scope interruption exits cleanly without logging event errors or h
       executions: () => Effect.succeed([]),
       supervisor: () => Effect.undefined,
     },
-    reconcile: () => Effect.void,
-    reconcileReports: () => Effect.void,
+    execution: { reconcile: () => Effect.void },
+    reports: { reconcile: Effect.void },
     supervise: () => Effect.void,
   } as unknown as Controller;
   const scheduler = {
@@ -222,34 +217,10 @@ test("monitor scope interruption exits cleanly without logging event errors or h
   assert.deepEqual(loggedErrors, []);
 });
 
-test("NoMistakes call and Onboarding inspect fail inside Effect instead of throwing synchronously", async () => {
-  const runner: Runner = {
-    run: () => Effect.succeed(""),
-  };
-  const nm = new NoMistakes(runner);
-  const executionWithoutWorktree = {
-    effective_policy: {},
-  } as unknown as Execution;
-
-  let effect: Effect.Effect<string, CrewError> | undefined;
-  assert.doesNotThrow(() => {
-    effect = nm.setup(executionWithoutWorktree);
+test("Onboarding inspection fails inside Effect instead of throwing synchronously", async () => {
+  const onboarding = new Onboarding({} as never, {} as never, undefined, {
+    with: (_key, action) => action(),
   });
-  assert.ok(effect);
-  const error = await run(Effect.flip(effect));
-  assert.ok(error instanceof CrewError);
-  assert.equal(error.code, "WORKTREE");
-
-  const onboarding = new Onboarding(
-    {} as never,
-    {} as never,
-    runner,
-    Id.Executable.make("openspec"),
-    undefined,
-    {
-      with: (_key, action) => action(),
-    },
-  );
   let inspectEffect: ReturnType<Onboarding["inspect"]> | undefined;
   assert.doesNotThrow(() => {
     inspectEffect = onboarding.inspect({ id: "../invalid" as Id.RepositoryId });
@@ -283,53 +254,4 @@ test("findSupervisor omits order when paginating with a cursor", async () => {
   assert.equal("cursor" in calls[0]!, false);
   assert.equal(calls[1]?.cursor, "page-2");
   assert.equal("order" in calls[1]!, false);
-});
-
-test("execute.before guard enforces memory_reads policy and requireOwnedPromptEffect returns typed CrewError", async (t) => {
-  const f = await run(fixture);
-  t.onTestFinished(() => run(f.close()));
-  const { id } = await run(f.work.create(workGoal("memory-guard-check")));
-  const execution = await run(f.controller.start(id));
-
-  const badPrompt = await run(
-    Effect.flip(
-      requireOwnedPromptEffect(
-        execution,
-        execution.explore_session_id!,
-        Id.MessageId.make("msg_unowned"),
-      ),
-    ),
-  );
-  assert.equal(badPrompt.code, "WORKER_PROMPT_ONLY");
-
-  let beforeHook: ((event: Record<string, unknown>) => Effect.Effect<void, Tool.Error>) | undefined;
-  const ctx = {
-    session: { hook: () => Effect.void },
-    permission: { hook: () => Effect.void },
-    shell: { hook: () => Effect.void },
-    tool: {
-      hook: (
-        name: string,
-        fn: (event: Record<string, unknown>) => Effect.Effect<void, Tool.Error>,
-      ) =>
-        Effect.sync(() => {
-          if (name === "execute.before") beforeHook = fn;
-        }),
-    },
-  } as unknown as PluginContext;
-  await run(installGuards(ctx, f.controller));
-  assert.ok(beforeHook);
-
-  const denied = await run(
-    Effect.flip(
-      beforeHook({
-        sessionID: execution.explore_session_id!,
-        agent: "explore",
-        tool: "memory_search",
-        input: {},
-      }),
-    ),
-  );
-  assert.ok(denied instanceof Tool.Error);
-  assert.match(denied.message, /explore cannot use memory_search/);
 });

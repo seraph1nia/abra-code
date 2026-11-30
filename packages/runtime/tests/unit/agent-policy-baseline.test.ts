@@ -34,19 +34,23 @@ const baseline = {
   ],
 } as const;
 
-test("historical policy bytes, permission order/resources and engineering prerequisites remain exact", () => {
+test("historical permission snapshots stay reproducible while sandbox policy requires fresh admission", () => {
   for (const role of Object.keys(baseline) as (keyof typeof baseline)[]) {
     if (role === "supervisor") {
       assert.equal(compatiblePolicy(role, baseline[role][0]), false);
       assert.ok(compatiblePolicy(role, policyIdentity(role)));
       continue;
     }
-    assert.equal(compatiblePolicy(role, baseline[role][0]), role !== "review");
-    if (role !== "review") assert.equal(policyIdentity(role), baseline[role][0]);
+    assert.equal(compatiblePolicy(role, baseline[role][0]), false);
+    assert.ok(compatiblePolicy(role, policyIdentity(role)));
     const payload = {
-      permissions: nativePermissions(role, "assigned", ["/read-root"]).filter(
-        (p) => p.action !== "abra_review_changes",
-      ),
+      permissions: nativePermissions(role, "assigned", ["/read-root"])
+        .flatMap((rule) =>
+          role !== "apply" && rule.action === "shell" && rule.effect === "allow"
+            ? ["agent-browser", "agent-browser *"].map((resource) => ({ ...rule, resource }))
+            : [rule],
+        )
+        .filter((p) => p.action !== "abra_review_changes"),
       requirements: capabilityRequirements(role, "full-openspec", {}, false),
     };
     assert.equal(

@@ -14,7 +14,7 @@ export class FakeDelivery implements Delivery {
   deliver = Effect.fn("FakeDelivery.deliver")(
     function* (this: FakeDelivery, _p: Project, e: ManagedExecution, { commit }: Publication) {
       this.calls++;
-      yield* this.git.run(e.worktree_directory!, [
+      yield* this.git.run(e.object_directory!, [
         "push",
         "origin",
         `${commit}:refs/heads/${e.branch}`,

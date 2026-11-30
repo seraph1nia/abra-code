@@ -144,21 +144,6 @@ const ATTENTION_DETECTORS: readonly AttentionDetector[] = [
       },
     };
   },
-  ({ e }) => {
-    const blocker = e.cleanup_blocker;
-    if (
-      blocker?.generation !== e.control_generation ||
-      e.error_or_recovery_reason ||
-      e.current_phase !== "cleaning"
-    )
-      return undefined;
-    return {
-      kind: "incident",
-      code: "cleanup_blocked",
-      key: `cleanup:${e.control_generation}:${blocker.preservation}:${blocker.fingerprint}`,
-      evidence: `Delivery preserved; cleanup requires file disposition in the owned worktree. ${JSON.stringify(blocker.paths).slice(0, 6000)}${blocker.truncated ? " (truncated sample)" : ""}. Inspect status for captured generated paths and next action; this is not deletion authority.`,
-    };
-  },
   ({ e, invalidWait }) => {
     if (!invalidWait) return undefined;
     const code = invalidWait.status === "invalid" ? "wait_invalid" : "wait_expired";
@@ -287,13 +272,6 @@ export function isObsoleteAttention(current: Execution, a: Attention): boolean {
         !current.error_or_recovery_reason &&
         ["awaiting_merge", "cleaning", "completed"].includes(current.current_phase) &&
         !!current.delivered_commit)
-    );
-  if (a.code === "cleanup_blocked")
-    return (
-      current.current_phase === "cleaning" &&
-      (!current.cleanup_blocker ||
-        a.key !==
-          `cleanup:${current.control_generation}:${current.cleanup_blocker.preservation}:${current.cleanup_blocker.fingerprint}`)
     );
   return (
     a.code === "operation_stall" &&
