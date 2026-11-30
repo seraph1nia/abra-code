@@ -271,6 +271,7 @@ test("native and mailbox research submissions wait outside global coordination a
   const home = Id.AbsolutePath.make(await mkdtemp(join(tmpdir(), "abra-report-contention-")));
   t.onTestFinished(() => rm(home, { recursive: true, force: true }));
   let reads = 0;
+  let retired = false;
   const reports = new Reports(
     home,
     f.records,
@@ -280,12 +281,14 @@ test("native and mailbox research submissions wait outside global coordination a
     () => Effect.void,
     {
       assertClean: () =>
-        Effect.promise(async () => {
-          if (++reads === 1) {
-            f.entered.resolve();
-            await f.release.promise;
-          }
-        }),
+        retired
+          ? Effect.fail(new CrewError("WORKSPACE_UNAVAILABLE", "Retired actor"))
+          : Effect.promise(async () => {
+              if (++reads === 1) {
+                f.entered.resolve();
+                await f.release.promise;
+              }
+            }),
     },
   );
   const input = {
@@ -331,6 +334,15 @@ test("native and mailbox research submissions wait outside global coordination a
     { ok: true, result: { report_id: receipt.report_id, hash: receipt.hash } },
   ]);
   assert.match(await readFile(receipt.path, "utf8"), /Explained/);
+  const before = (await run(f.records.execution(f.e.issue_id)))!;
+  retired = true;
+  const replay = await run(reports.submit(f.assignment.session_id, input));
+  assert.deepEqual(replay, receipt);
+  assert.equal((await run(f.records.execution(f.e.issue_id)))!.revision, before.revision);
+  await assert.rejects(
+    run(reports.submit(f.assignment.session_id, { ...input, conclusions: "Changed" })),
+    /immutable/,
+  );
 });
 
 test("mailbox preserves recoverable classifications and rejects foreign native provenance", async () => {

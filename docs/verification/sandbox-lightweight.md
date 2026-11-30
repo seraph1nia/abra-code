@@ -184,3 +184,9 @@ For direct private HTTPS reads, upstream Substrate can replace a placeholder aut
 The full OpenSpec parser journey on 2026-11-28 used three distinct native session IDs on actor `17ccb3c0-27fc-46de-96b2-3861243a4c5d`. Verifier `41af4bc4-0786-4f65-afb9-a374787cf254` ran `node parser.test.mjs` on candidate `39a9e2ee6becc0c3a11eb5e762e33b9ded65c5b0` with exit 0. Review passed against the verified fingerprint, the delivered branch contained that commit, and the fixture confirmed retirement of both actors. The evidence file is `native-engineering.json` in the requested evidence directory.
 
 [One-time reset of disposable Abra work](actor-work-reset.md)
+
+## Worker sandbox freedom
+
+Fresh Explore, Apply, Review and Research admissions can use native shell commands for in-scope investigation, documented workspace dependency preparation, tests and temporary fixtures. Explicit profile denials still apply. Keep source-changing non-Apply experiments in separate scratch copies; ignored dependency caches and build output may stay in the assigned checkout. Explore retains its source HEAD and assigned-change delta. Apply local commits must descend from the assigned base.
+
+Review and Research new-report acceptance validates actual actor HEAD, index and tracked/unignored content; restoring working bytes without clearing staged changes is still dirty. Dirty files remain preserved for deliberate repair. Local Review tests do not replace the clean verifier receipt. Current guards permit native edits through contained symlinks while keeping escaping/protected paths and strict evidence capture refused. Guard-version admission and policy compatibility prevent silent updates of older actors and captures. See [sandbox guard verification](sandbox-guards.md) for proof and recovery.

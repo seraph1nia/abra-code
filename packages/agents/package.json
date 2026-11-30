@@ -28,6 +28,7 @@
     "@abracode/contracts": "workspace:*",
     "@opencode/plugin": "2.3.0",
     "@opencode/schema": "2.3.0",
+    "@opencode/util": "2.3.0",
     "effect": "4.1.4",
     "yaml": "2.9.1"
   },

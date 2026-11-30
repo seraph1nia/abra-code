@@ -38,7 +38,10 @@ export class CodingChecks {
     private coordination: Coordination,
     private queries: Queries,
     private checkpoints: CheckpointEvidence,
-    private coding?: Pick<CodingExecution, "verify" | "reviewGuidance" | "reconcileVerification">,
+    private coding?: Pick<
+      CodingExecution,
+      "verify" | "reviewGuidance" | "reconcileVerification" | "assertClean"
+    >,
   ) {}
   reconcileVerification = (e: Execution) =>
     this.coding?.reconcileVerification(e) ?? Effect.succeed(e);
@@ -237,7 +240,14 @@ export class CodingChecks {
         return yield* new WorkflowError("REVIEW_ROLE", "Assigned Review session required");
       if (delivery && (yield* tryDomainValue(priorReport, assigned, delivery))) return assigned;
       const candidate = assigned.sandbox_actor.candidate;
+      const actor = assigned.sandbox_actor.current.assignment.actor_uid;
       const fingerprint = yield* contentFingerprint(this.git, assigned);
+      if (!this.coding)
+        return yield* new WorkflowError(
+          "WORKSPACE_UNAVAILABLE",
+          "Reconnect the current Review actor before submitting a new report.",
+        );
+      yield* this.coding.assertClean(assigned);
       return yield* this.coordination.with(() =>
         Effect.gen({ self: this }, function* () {
           let e = yield* this.get(assigned.issue_id);
@@ -250,6 +260,7 @@ export class CodingChecks {
             e.verification_receipt?.fingerprint !== fingerprint ||
             e.prompt_id !== assigned.prompt_id ||
             e.worker_context_id !== assigned.worker_context_id ||
+            e.sandbox_actor?.current.assignment.actor_uid !== actor ||
             e.sandbox_actor?.candidate?.head !== candidate.head
           )
             return yield* new WorkflowError(

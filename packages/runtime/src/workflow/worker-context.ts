@@ -656,7 +656,7 @@ ${engineeringGuidance(role, e.workflow_policy)}`;
   if (role === "research")
     return (
       common +
-      `Investigate read-only against the retained base. Contract: ${JSON.stringify(e.scope?.contract)}. Submit the structured research report through the existing controller tool.`
+      `Investigate the retained base under the unchanged-source boundary in your role guidance. Contract: ${JSON.stringify(e.scope?.contract)}. Submit the structured research report through the existing controller tool.`
     );
   if (e.workflow_policy === "lightweight-fix")
     return (
@@ -664,7 +664,7 @@ ${engineeringGuidance(role, e.workflow_policy)}`;
       verifiedChecks +
       reported +
       reviewGuide +
-      `Approved short scope: ${JSON.stringify(e.scope?.contract)}. ${role === "apply" ? "Implement this scope and run configured checks." : "Review implementation and proof read-only against this scope and submit the review report."}`
+      `Approved short scope: ${JSON.stringify(e.scope?.contract)}. ${role === "apply" ? "Implement this scope and run configured checks." : "Review the adopted implementation and proof against this scope, preserve assigned source and submit the review report."}`
     );
   const task = {
     explore:
@@ -672,7 +672,7 @@ ${engineeringGuidance(role, e.workflow_policy)}`;
     apply:
       "Implement this approved change completely. Use abra_spec apply. In the approved planning files, change only task checkbox markers from [ ] to [x]. Keep every other byte of the plan intact. Record verification commands, results and evidence through abra_worker_progress.",
     review:
-      "Review this approved change and current implementation/proof read-only. Submit abra_review_report with full-spec verification evidence.",
+      "Review this approved change and adopted implementation/proof, preserving assigned source. Submit abra_review_report with full-spec verification evidence.",
   };
   const preceding =
     role === "explore" && e.plan_brief

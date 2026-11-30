@@ -16,6 +16,7 @@ import uuid
 REPO = Path(__file__).resolve().parents[2]
 MARKER = "ABRACODE_ACCEPTANCE_RUN"
 CASES = [
+    ("sandbox-policy", "sandbox-policy.test.ts", None),
     ("actor-connection", "actor-connection.test.ts", None),
     ("sandbox-history", "sandbox-history.test.ts", None),
     ("verifier-custody", "verifier-custody.test.ts", None),

@@ -18,6 +18,8 @@ import {
 } from "../../src/index.ts";
 import { AgentsLive, sourcesLayer, bundledAssets, bundledSkills } from "../../src/bundled.ts";
 import { validProfile } from "../../src/contracts.ts";
+import { workerPermissions, definitionAllows } from "../../src/policy.ts";
+import { Agent as NativeAgent } from "@opencode/schema/agent";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -32,6 +34,39 @@ const input: PrepareAgentInput = {
   task: { id: "one", title: "Example", description: "private task facts" },
   repository: { id: "repo", directory: "/owned", base: "abc" },
 };
+test("captured browser-only profiles remain readable and authored denials survive the shorter shell baseline", async () => {
+  await run(
+    Effect.gen(function* () {
+      const catalog = Context.get(yield* Layer.build(AgentsLive), Agents);
+      for (const role of ["explore", "review", "research"] as const) {
+        const prepared = yield* catalog.prepare(role, { ...input, role });
+        const { id: _id, revision: _revision, ...material } = prepared.profile;
+        const permissions = material.permissions.flatMap((rule) =>
+          rule.action === "shell" && rule.effect === "allow"
+            ? ["agent-browser", "agent-browser *"].map((resource) => ({ ...rule, resource }))
+            : [rule],
+        );
+        permissions.push({ action: "shell", resource: "*", effect: "deny" });
+        const original = { ...material, permissions };
+        const revision = profileRevision(original);
+        const legacy = yield* Schema.decodeEffect(CapturedProfile)({
+          ...original,
+          revision,
+          id: NativeAgent.ID.make(`abra-${role}-${revision}`),
+        });
+        const before = JSON.stringify(legacy);
+        assert.ok(validProfile(legacy));
+        assert.equal(definitionAllows(legacy, "shell"), false);
+        assert.deepEqual(workerPermissions(role, legacy, "assigned", []).at(-1), {
+          action: "shell",
+          resource: "*",
+          effect: "deny",
+        });
+        assert.equal(JSON.stringify(legacy), before);
+      }
+    }),
+  );
+});
 test("public catalog constructs six separate common-tag contexts with owned guidance and native policy", async () => {
   await run(
     Effect.gen(function* () {

@@ -96,8 +96,12 @@ export const workerChannel = Rpc.define({
     ),
     initializeProject: method(Schema.Struct(scoped), Candidate),
     workspace: method(
-      Schema.Struct({ ...scoped, expected: Schema.optional(GitTree) }),
-      Schema.Struct({ tree: GitTree }),
+      Schema.Struct({
+        ...scoped,
+        expected: Schema.optional(GitTree),
+        check_index: Schema.optional(Schema.Literal(true)),
+      }),
+      Schema.Struct({ tree: GitTree, clean: Schema.optional(Schema.Boolean) }),
     ),
     plan: method(Schema.Struct({ assignment, before: GitTree, head: Commit }), PlanPatch),
     candidate: method(Schema.Struct(scoped), Candidate),
@@ -105,7 +109,13 @@ export const workerChannel = Rpc.define({
       WorkerReport,
       Schema.Struct({ data: Schema.String.check(Schema.isMaxLength(2796204)) }),
     ),
-    inventory: method(Schema.Struct({}), Schema.Struct({ tools: Schema.Array(Schema.String) })),
+    inventory: method(
+      Schema.Struct({}),
+      Schema.Struct({
+        tools: Schema.Array(Schema.String),
+        guard_version: Schema.optional(Schema.Literal(2)),
+      }),
+    ),
   },
   events: {
     pending: { schema: wire(Schema.Struct({ session_id: assignment.fields.session_id })) },

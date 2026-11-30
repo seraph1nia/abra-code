@@ -1,4 +1,5 @@
 import { WorkerReportRefusal } from "../errors.ts";
+import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { Effect } from "effect";
 import {
@@ -88,6 +89,25 @@ export class Reports {
         () =>
           Effect.gen({ self: this }, function* () {
             const e = (yield* this.records.execution(assigned.issue_id))!;
+            if (
+              e.report_receipt?.report_id === a.report_id &&
+              e.report_receipt.session_id === session &&
+              e.control_generation === a.generation
+            ) {
+              const evidence = yield* decode(ReportEvidenceSchema, a, "Research replay input");
+              if (digest(researchMarkdown(e, a.report_id, evidence)) !== e.report_receipt.hash)
+                return yield* new WorkerReportRefusal(
+                  "REPORT_IMMUTABLE",
+                  "Published report is immutable",
+                );
+              yield* this.readReceipt(e, e.report_receipt);
+              if (!a.render) return e.report_receipt;
+              const visual = e.visual_reports?.find(
+                (b) => b.request.request_id === a.render!.request_id,
+              );
+              if (visual && isDeepStrictEqual(visual.request, a.render))
+                return { ...e.report_receipt, visual };
+            }
             if (
               e.workflow_policy !== "research-only" ||
               !isActiveWorker(e, session, { role: "research", generation: a.generation }) ||

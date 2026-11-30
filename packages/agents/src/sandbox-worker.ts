@@ -1,19 +1,20 @@
 import { initializeProject } from "./sandbox-project.ts";
 import { reviewGuidance } from "./sandbox-review.ts";
-import { policyAllows, protectedControlPath } from "./policy.ts";
+import { policyAllows } from "./policy.ts";
+import { assertWorkerWrite, nativeWritePaths } from "./worker-write.ts";
+import { Tool } from "@opencode/schema/tool";
 import { verifierChecks } from "./sandbox-check.ts";
-import { checkoutSource, candidateBundle } from "./sandbox-git.ts";
-import { capturePlan, workingTree } from "./plan-transfer.ts";
+import { checkoutSource, candidateBundle, inspectWorkspace } from "./sandbox-git.ts";
+import { capturePlan } from "./plan-transfer.ts";
 import { git } from "./sandbox-git.ts";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { ArtifactId } from "@abracode/contracts/identities";
 import { Plugin } from "@opencode/plugin";
-import { readFile, lstat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { skillFromSource, skillNames } from "./skills.ts";
 import { Effect, Schema } from "effect";
-import { join, relative, resolve } from "node:path";
 import { WorkerMailbox } from "./worker-mailbox.ts";
 import { strictInput, toToolError } from "./tool-boundary.ts";
 import { readOwned } from "./worker-file.ts";
@@ -51,44 +52,67 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         await registration.events.emit("pending", { session_id });
       });
       await ctx.permission.hook("evaluate", async (event) => {
-        if (event.action !== "edit" || event.effect === "deny") return;
-        const assignment = await mailbox.assignment();
-        const root = ctx.location.directory;
-        const role = workerAssignmentRole(assignment);
-        const allowed =
-          role === "explore" ? join(root, "openspec/changes", assignment.change!) : root;
-        if (event.sessionID !== assignment.session_id || role === "review" || role === "research") {
-          event.effect = "deny";
-          return;
-        }
-        for (const resource of event.resources) {
-          const path = resolve(root, resource);
-          if (!path.startsWith(allowed + "/") || protectedControlPath(path, root, role)) {
-            event.effect = "deny";
+        try {
+          const assignment = await mailbox.assignment();
+          if (event.sessionID !== assignment.session_id)
+            throw toToolError(
+              "WORKER_ASSIGNMENT",
+              "This session no longer owns the actor assignment.",
+              "Ask Abra to reconcile the current assignment; do not retry from the replaced session.",
+            );
+          if (event.action !== "edit") {
+            if (event.effect === "deny")
+              event.message =
+                event.action === "external_directory"
+                  ? "[READ_SCOPE] This resource is outside the assigned native read roots. Use the assigned workspace or evidence directory and report missing access."
+                  : !policyAllows(workerAssignmentRole(assignment), event.action)
+                    ? "[ROLE_TOOL] This capability is outside the assigned worker role. Use the worker reporting tools to request the controller action."
+                    : "[PROFILE_DENIED] The captured permissions deny this action. Report the restriction through the assigned worker tools; loading a skill does not override it.";
             return;
           }
-          let component: string = root;
-          for (const segment of relative(root, path).split("/")) {
-            component = join(component, segment);
-            try {
-              if ((await lstat(component)).isSymbolicLink()) {
-                event.effect = "deny";
-                break;
-              }
-            } catch (error) {
-              if ((error as NodeJS.ErrnoException).code !== "ENOENT") event.effect = "deny";
-              break;
-            }
-          }
+          for (const resource of event.resources)
+            await assertWorkerWrite(ctx.location.directory, assignment, resource);
+          if (event.effect === "deny")
+            event.message =
+              "[PROFILE_DENIED] Native editing is denied by the captured permissions. Report the restriction through the assigned worker tools.";
+        } catch (error) {
+          event.effect = "deny";
+          const code =
+            error instanceof Tool.Error && typeof error.metadata?.code === "string"
+              ? error.metadata.code
+              : "WORKER_UNAVAILABLE";
+          const action =
+            error instanceof Tool.Error && typeof error.metadata?.action === "string"
+              ? error.metadata.action
+              : "";
+          event.message =
+            error instanceof Tool.Error
+              ? `[${code}] ${error.message} ${action}`
+              : "[WORKER_UNAVAILABLE] Cannot verify the current actor authority. Ask Abra to inspect the retained assignment before retrying.";
         }
       });
       await ctx.tool.hook("execute.before", async (event) => {
-        const assignment = await mailbox.assignment();
-        if (
-          event.sessionID !== assignment.session_id ||
-          !policyAllows(workerAssignmentRole(assignment), event.tool)
-        )
-          throw Error("Tool is outside the current worker assignment");
+        const assignment = await mailbox.assignment().catch(() => {
+          throw toToolError(
+            "WORKER_UNAVAILABLE",
+            "Cannot verify the current actor assignment.",
+            "Ask Abra to inspect the retained assignment before retrying.",
+          );
+        });
+        if (event.sessionID !== assignment.session_id)
+          throw toToolError(
+            "WORKER_ASSIGNMENT",
+            "This session no longer owns the actor assignment.",
+            "Ask Abra to reconcile the current assignment; do not retry from the replaced session.",
+          );
+        if (!policyAllows(workerAssignmentRole(assignment), event.tool))
+          throw toToolError(
+            "ROLE_TOOL",
+            "This tool is outside the assigned worker role.",
+            "Use the assigned worker reporting tools to request the controller action.",
+          );
+        for (const path of nativeWritePaths(event.tool, event.input))
+          await assertWorkerWrite(ctx.location.directory, assignment, path);
       });
       await ctx.tool.transform((editor) => {
         editor.namespace({
@@ -108,9 +132,17 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
           execute: async (input, call) => {
             const assignment = await mailbox.assignment();
             if (call.sessionID !== assignment.session_id || !assignment.change)
-              throw Error("No assigned OpenSpec change");
+              throw toToolError(
+                "WORKER_ASSIGNMENT",
+                "No current assigned OpenSpec change.",
+                "Use the assigned change or ask Abra to reconcile the current assignment.",
+              );
             if (input.action === "instructions" && !input.artifact)
-              throw Error("Instructions require an artifact");
+              throw toToolError(
+                "SPEC_INPUT",
+                "Instructions require an artifact.",
+                "Read status and provide its next artifact ID.",
+              );
             const args =
               input.action === "status"
                 ? ["status"]
@@ -137,9 +169,17 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
             execute: async (input, call) => {
               const assignment = await mailbox.assignment();
               if (call.sessionID !== assignment.session_id)
-                throw Error("Unassigned worker session");
-              if (name.startsWith("review_") && assignment.role !== "review")
-                throw Error("Assigned Review required");
+                throw toToolError(
+                  "WORKER_ASSIGNMENT",
+                  "This session no longer owns the actor assignment.",
+                  "Ask Abra to reconcile the current assignment.",
+                );
+              if (!policyAllows(workerAssignmentRole(assignment), "abra_" + name))
+                throw toToolError(
+                  "ROLE_TOOL",
+                  "This report is outside the assigned worker role.",
+                  "Use the role's assigned reporting tools; ask Abra to route other work.",
+                );
               const response = await mailbox.submit(
                 {
                   assignment,
@@ -167,7 +207,6 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
                 throw toToolError(
                   refusal.code,
                   refusal.message ?? "The controller refused this report.",
-                  undefined,
                   refusal.action,
                 );
               }
@@ -223,16 +262,10 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
           return { base: input.base };
         },
         initializeProject: (raw) => initializeProject(ctx.location.directory, mailbox, raw),
-        workspace: async ({ assignment, base, expected }) => {
+        workspace: async ({ assignment, base, expected, check_index }) => {
           await mailbox.assertBound(assignment);
           await assertLegacyScratch(assignment);
-          const root = ctx.location.directory;
-          if ((await git(root, "rev-parse", "HEAD")) !== base)
-            throw Error("Issue checkout differs from assigned revision");
-          const tree = await workingTree(root);
-          if (tree !== (expected ?? (await git(root, "rev-parse", "HEAD^{tree}"))))
-            throw Error("Unaccounted changes in the issue checkout");
-          return { tree };
+          return inspectWorkspace(ctx.location.directory, base, expected, check_index);
         },
         plan: async ({ assignment, before, head }) => {
           await mailbox.assertBound(assignment);
@@ -253,7 +286,10 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
             assignment: input.assignment,
           };
         },
-        inventory: async () => ({ tools: (await ctx.tool.list()).map((t) => t.id) }),
+        inventory: async () => ({
+          tools: (await ctx.tool.list()).map((t) => t.id),
+          guard_version: 2 as const,
+        }),
         capture: async (report) => {
           await mailbox.assertBound(report.assignment);
           const assignment = report.assignment;

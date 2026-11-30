@@ -6,6 +6,7 @@ type StorageDomain = Plugin.Context["storage"];
 import { canonicalJson } from "@abracode/contracts/canonical-json";
 import { WorkerAssignment, WorkerReport } from "@abracode/contracts/workflow/worker-report";
 import { Schema } from "effect";
+import { toToolError } from "./tool-boundary.ts";
 
 const decodeAssignment = Schema.decodeUnknownSync(WorkerAssignment, { onExcessProperty: "error" });
 const decodeReport = Schema.decodeUnknownSync(WorkerReport, { onExcessProperty: "error" });
@@ -96,7 +97,11 @@ export class WorkerMailbox {
   async assertBound(raw: unknown) {
     const supplied = decodeAssignment(raw);
     if (canonicalJson(supplied) !== canonicalJson(await this.assignment()))
-      throw Error("Stale assignment");
+      throw toToolError(
+        "WORKER_ASSIGNMENT",
+        "Stale assignment: this call no longer owns the actor.",
+        "Ask Abra to reconcile the current assignment; do not replay a replaced prompt.",
+      );
   }
   async submit(raw: unknown, signal: AbortSignal) {
     const report = decodeReport(raw);

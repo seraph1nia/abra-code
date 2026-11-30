@@ -27,6 +27,7 @@ import { checkWorkerInventory } from "../opencode/preflight.ts";
 import { resolveSkills, missingTools } from "../opencode/worker-environment.ts";
 
 import { canonicalJSON } from "../presentation/identity.ts";
+import { WorkerReportRefusal } from "../errors.ts";
 
 import { assignmentRoutes, assignmentRole, type Route } from "./assignments.ts";
 
@@ -365,21 +366,40 @@ export class CodingWorkspace {
     },
   );
   assertClean = Effect.fn("Sandbox.assertClean")({ self: this }, function* (e: Execution) {
-    const route = e.research_session_id && (yield* this.connections.route(e.research_session_id));
+    const role = e.active_role;
+    const session = role === "review" ? e.review_session_id : e.research_session_id;
+    const route = session && (yield* this.connections.route(session));
+    const base = role === "review" ? e.sandbox_actor?.candidate?.head : e.base_commit;
     if (
       !route ||
-      route.assignment.role !== "research" ||
+      (role !== "review" && role !== "research") ||
+      route.assignment.role !== role ||
       route.assignment.actor_uid !== e.sandbox_actor?.current.assignment.actor_uid ||
       route.assignment.execution_id !== e.execution_id ||
-      !e.base_commit
+      !base
     )
-      return yield* new CrewError("SANDBOX_IDENTITY", "Missing research workspace assignment");
-    yield* this.connections.withClient(route, (c) =>
+      return yield* new CrewError(
+        "SANDBOX_IDENTITY",
+        "Missing current report workspace assignment",
+      );
+    const observed = yield* this.connections.withClient(route, (c) =>
       rpc(c).workspace(
-        { assignment: route.assignment, base: e.base_commit! },
+        { assignment: route.assignment, base, check_index: true },
         { location: actorLocation },
       ),
     );
+    if (observed.clean === undefined)
+      return yield* new WorkerReportRefusal(
+        "WORKSPACE_POLICY",
+        "The actor cannot validate its index and source checkout.",
+        "Ask Abra to provision a current worker image through explicit assignment recovery; preserve the retained actor and prompt.",
+      );
+    if (!observed.clean)
+      return yield* new WorkerReportRefusal(
+        "WORKER_OUTPUT_CHANGED",
+        "The report actor's HEAD, index or source differs from its assigned revision.",
+        "Preserve the changed files, deliberately restore the assigned checkout, rerun invalidated proof and submit a new report call.",
+      );
     yield* this.records.ownedSnapshot(e);
   });
   reviewGuidance = Effect.fn("Sandbox.reviewGuidance")(
@@ -426,6 +446,11 @@ export class CodingWorkspace {
           { concurrency: "unbounded" },
         );
         const role = assignmentRole(route.assignment);
+        if (tools.guard_version !== 2)
+          return yield* new CrewError(
+            "WORKSPACE_POLICY",
+            "The assigned worker image lacks current source/index validation. Select a current worker template through explicit assignment recovery; preserve the retained actor and prompt.",
+          );
         const configured = e.configuration_snapshot!.workers[role];
         const profile = e.configuration_snapshot!.definitions?.[role];
         const selected = yield* checkWorkerInventory(

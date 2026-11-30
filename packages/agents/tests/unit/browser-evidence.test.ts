@@ -20,6 +20,8 @@ test("session screenshots stay readable outside planning and candidate content w
   await mkdir(screenshots, { recursive: true });
   await writeFile(join(screenshots, "screen.png"), "Fixture screenshot");
   assert.equal((await readOwned(screenshots, "screen.png", 1024)).toString(), "Fixture screenshot");
+  await symlink("screen.png", join(screenshots, "alias.png"));
+  await assert.rejects(readOwned(screenshots, "alias.png", 1024), /inside its assigned directory/);
   await assert.rejects(readOwned(screenshots, "../another/screen.png", 1024));
   await temporaryGit(async (root) => {
     await git(root, "init", "-q");

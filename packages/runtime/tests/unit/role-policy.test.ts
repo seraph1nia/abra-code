@@ -82,10 +82,7 @@ test("browser command permissions and evidence reads preserve role ceilings", ()
     const rules = nativePermissions(role, "assigned", ["/home/.abracode/browser/ses_one"]);
     assert.deepEqual(
       rules.filter((rule) => rule.action === "shell"),
-      [
-        { action: "shell", resource: "agent-browser", effect: "allow" },
-        { action: "shell", resource: "agent-browser *", effect: "allow" },
-      ],
+      [{ action: "shell", resource: "*", effect: "allow" }],
     );
     assert.deepEqual(
       rules.filter((rule) => rule.action === "external_directory"),

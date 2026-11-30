@@ -1,5 +1,7 @@
 # AbraCode verification recipe
 
+For sandbox shell permissions, contained native edits and unchanged-source report acceptance, see [sandbox guard verification](sandbox-guards.md).
+
 For retained-plan validation, issue/setup approvals, verifier pipe cleanup and named
 controller ports, see [workflow contract quality](workflow-contract-quality.md).
 

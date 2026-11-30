@@ -20,6 +20,9 @@ import { Corrections } from "../../src/workflow/corrections.ts";
 import { CodingChecks } from "../../src/workflow/checks.ts";
 import { reportDelivery } from "../../src/sandbox/report-receipts.ts";
 import { Agent } from "@opencode/schema/agent";
+import { CodingWorkspace } from "../../src/sandbox/coding-workspace.ts";
+import { inspectWorkspace } from "@abracode/agents/sandbox-git";
+import type { OpenCodeClient } from "@opencode/client/effect";
 
 function signal() {
   let resolve!: () => void;
@@ -534,6 +537,34 @@ test("independent Review commits its delivery receipt once and rejects a stale a
       worker_context_id: assignment.prompt_id,
     };
     await run(f.records.store.set(Id.StorageKey.make(`execution/${e.issue_id}`), e));
+    let unavailable = false;
+    let inspections = 0;
+    const workspace = new CodingWorkspace(
+      f.records,
+      {
+        route: () => Effect.succeed(e.sandbox_actor!.current),
+        withClient: (
+          _route: unknown,
+          use: (client: OpenCodeClient) => Effect.Effect<unknown, CrewError>,
+        ) =>
+          use({
+            rpc: () => ({
+              workspace: (input: { base: string; expected?: string; check_index?: true }) =>
+                Effect.suspend(() => {
+                  inspections++;
+                  return unavailable
+                    ? Effect.fail(new CrewError("WORKSPACE_UNAVAILABLE", "Actor unavailable"))
+                    : Effect.tryPromise({
+                        try: () =>
+                          inspectWorkspace(root, input.base, input.expected, input.check_index),
+                        catch: CrewError.from,
+                      });
+                }),
+            }),
+          } as unknown as OpenCodeClient),
+      } as never,
+      {} as never,
+    );
     const checks = new CodingChecks(
       f.records,
       f.nativeGit,
@@ -545,6 +576,7 @@ test("independent Review commits its delivery receipt once and rejects a stale a
         capturedWorkerPrompt: () => Effect.succeed({ environment: { tools: [] } }),
       } as never,
       {} as never,
+      { assertClean: workspace.assertClean } as never,
     );
     const delivery = reportDelivery({
       assignment,
@@ -554,6 +586,20 @@ test("independent Review commits its delivery receipt once and rejects a stale a
       tool: "review_report",
       input: { passed: true, findings: "Pass", scope_status: "in_scope" },
     });
+    await writeFile(join(root, "source.txt"), "Changed\n");
+    await assert.rejects(
+      run(checks.reviewReport(assignment.session_id, true, "Dirty", "in_scope")),
+      /HEAD, index or source/,
+    );
+    await git(root, "add", "source.txt");
+    await writeFile(join(root, "source.txt"), "Candidate\n");
+    await assert.rejects(
+      run(checks.reviewReport(assignment.session_id, false, "Staged only", "in_scope")),
+      /HEAD, index or source/,
+    );
+    assert.equal((await run(f.records.execution(e.issue_id)))!.revision, e.revision);
+    await git(root, "reset", "--", "source.txt");
+    inspections = 0;
     const first = await run(
       checks.reviewReport(
         assignment.session_id,
@@ -565,6 +611,7 @@ test("independent Review commits its delivery receipt once and rejects a stale a
         delivery,
       ),
     );
+    unavailable = true;
     const replay = await run(
       checks.reviewReport(
         assignment.session_id,
@@ -577,7 +624,14 @@ test("independent Review commits its delivery receipt once and rejects a stale a
       ),
     );
     assert.equal(replay.revision, first.revision);
+    assert.equal(inspections, 1);
     assert.equal(replay.sandbox_actor!.receipts!.length, 1);
+    await assert.rejects(
+      run(checks.reviewReport(assignment.session_id, false, "Unavailable", "in_scope")),
+      /Actor unavailable/,
+    );
+    assert.equal((await run(f.records.execution(e.issue_id)))!.review_receipt!.findings, "Pass");
+    unavailable = false;
     const entered = signal(),
       release = signal();
     const runGit = f.nativeGit.run.bind(f.nativeGit);

@@ -36,7 +36,21 @@ test("typed candidate adoption retains exact objects once and refuses foreign bi
     await git(objects, "fetch", "--no-tags", seed, base);
     await checkoutSource(writer, base, await sourceBundle(objects, base));
     assert.equal(await git(writer, "remote"), "");
+    await assert.rejects(candidateBundle(writer, base), /unchanged base/);
+    await writeFile(join(writer, "source.txt"), "locally committed\n");
+    await git(writer, "add", "source.txt");
+    await git(writer, "commit", "-qm", "Worker checkpoint");
+    const localCommit = await git(writer, "rev-parse", "HEAD");
     await writeFile(join(writer, "source.txt"), "after\n");
+    await writeFile(join(writer, "proof.txt"), "remaining untracked proof\n");
+    const unrelated = await git(
+      writer,
+      "commit-tree",
+      await git(writer, "rev-parse", "HEAD^{tree}"),
+      "-m",
+      "Unrelated root",
+    );
+    await assert.rejects(candidateBundle(writer, unrelated));
     const bundle = await candidateBundle(writer, base);
     const contract = { goal: "Change source", acceptance: ["Source changes"], constraints: [] };
     const scope = {
@@ -116,6 +130,12 @@ test("typed candidate adoption retains exact objects once and refuses foreign bi
     };
     const adopted = await Effect.runPromise(adoptCandidate(f.records, e, assignment, receive));
     assert.equal(adopted.sandbox_actor!.candidate!.head, bundle.head);
+    await git(objects, "merge-base", "--is-ancestor", localCommit, bundle.head);
+    assert.equal(await git(objects, "show", bundle.head + ":source.txt"), "after");
+    assert.equal(
+      await git(objects, "show", bundle.head + ":proof.txt"),
+      "remaining untracked proof",
+    );
     assert.equal(
       await git(objects, "rev-parse", "refs/abra/candidates/" + assignment.session_id),
       bundle.head,

@@ -1,7 +1,30 @@
 import { Commit } from "@abracode/contracts/identities";
 import { join } from "node:path";
 import { git, temporaryGit, checkedCommit, storeBundle, readBundle } from "./git-transfer.ts";
+import { workingTree } from "./plan-transfer.ts";
 export { git, temporaryGit, checkedCommit, storeBundle, sourceBundle } from "./git-transfer.ts";
+/** Read-only role acceptance includes the real index; a private working tree alone misses staged-only changes. */
+export async function inspectWorkspace(
+  cwd: string,
+  base: string,
+  expected?: string,
+  checkIndex = false,
+) {
+  const head = await git(cwd, "rev-parse", "HEAD");
+  const tree = await workingTree(cwd);
+  const target = expected ?? (await git(cwd, "rev-parse", checkedCommit(base) + "^{tree}"));
+  if (checkIndex)
+    return {
+      tree,
+      clean:
+        head === base &&
+        tree === target &&
+        !(await git(cwd, "status", "--porcelain=v1", "--untracked-files=all")),
+    };
+  if (head !== base) throw Error("Issue checkout differs from assigned revision");
+  if (tree !== target) throw Error("Unaccounted changes in the issue checkout");
+  return { tree };
+}
 export async function checkoutSource(cwd: string, base: string, data: string, previous?: string) {
   checkedCommit(base);
   await git(cwd, "init", "-q");
