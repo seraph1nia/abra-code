@@ -1,7 +1,9 @@
+import { decode } from "../../src/decode.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "vite-plus/test";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
+import { ExecutionRecordSchema } from "../../src/storage/contracts.ts";
 import * as Id from "@abracode/contracts/identities";
 import { CrewError, type Execution } from "../../src/domain.ts";
 import { CodingChecks } from "../../src/workflow/checks.ts";
@@ -124,7 +126,14 @@ async function fixture(
     },
     transitions: {
       move: (e: Execution, phase: Execution["current_phase"], patch: ExecutionPatch = {}) =>
-        Effect.sync(() => (current = applyExecutionPatch({ ...e, current_phase: phase }, patch))),
+        Effect.gen(function* () {
+          current = yield* decode(
+            ExecutionRecordSchema,
+            applyExecutionPatch({ ...e, current_phase: phase }, patch),
+            "Fixture phase",
+          );
+          return current;
+        }),
       fail: (_e: Execution, error: CrewError) => Effect.fail(error),
     },
   } as unknown as AdvancementDependencies;
@@ -140,7 +149,8 @@ async function fixture(
     reconciled,
     verified,
     advancement,
-    set: (patch: Partial<Execution>) => (current = { ...current, ...patch }),
+    set: (patch: Partial<Execution>) =>
+      (current = Schema.decodeSync(ExecutionRecordSchema)({ ...current, ...patch })),
     get: () => current,
     drift: () => {
       tree = "tree-changed";
@@ -165,7 +175,12 @@ for (const path of ["initial", "phase-recovery", "capacity-retry"] as const) {
         f.set({
           current_phase: "applying",
           ...(path === "capacity-retry" && {
-            capacity_wait: { role: "apply", reason: "capacity", next_check_at: 0 } as never,
+            capacity_wait: {
+              role: "apply",
+              reasons: ["capacity"],
+              consuming: [],
+              next_check_at: 0,
+            },
           }),
         });
       if (problem === "changed-plan") f.drift();
@@ -183,8 +198,8 @@ for (const path of ["initial", "phase-recovery", "capacity-retry"] as const) {
       await assert.rejects(
         run<Execution | Execution[], CrewError>(
           path === "initial"
-            ? f.c.advance(f.execution.issue_id)
-            : f.c.reconcile(f.execution.issue_id),
+            ? f.c.execution.advance(f.execution.issue_id)
+            : f.c.execution.reconcile(f.execution.issue_id),
         ),
         /Approved planning|Schema changed|prerequisite|approval|Approval/,
       );
@@ -198,12 +213,12 @@ for (const path of ["initial", "phase-recovery", "capacity-retry"] as const) {
       f.set({
         current_phase: "applying",
         ...(path === "capacity-retry" && {
-          capacity_wait: { role: "apply", next_check_at: 0 } as never,
+          capacity_wait: { role: "apply", reasons: ["capacity"], consuming: [], next_check_at: 0 },
         }),
       });
     await (path === "initial"
-      ? run(f.c.advance(f.execution.issue_id))
-      : run(f.c.reconcile(f.execution.issue_id)));
+      ? run(f.c.execution.advance(f.execution.issue_id))
+      : run(f.c.execution.reconcile(f.execution.issue_id)));
     assert.deepEqual(f.admitted, ["apply"]);
   });
 }
@@ -218,7 +233,7 @@ test("uncertain admission and paused continuation retain the original native pro
     apply_session_id: session,
     prompt_id: prompt,
   });
-  await run(f.c.reconcile(f.execution.issue_id));
+  await run(f.c.execution.reconcile(f.execution.issue_id));
   assert.deepEqual(f.reconciled, [prompt]);
   f.set({
     current_phase: "interrupted",
@@ -226,7 +241,7 @@ test("uncertain admission and paused continuation retain the original native pro
     paused_session_id: session,
     resume_phase: "applying",
   });
-  await run(f.c.control(f.execution.issue_id, "resume"));
+  await run(f.c.execution.control(f.execution.issue_id, "resume"));
   assert.equal(f.get().prompt_id, prompt);
   assert.equal(f.get().apply_session_id, session);
   assert.deepEqual(f.admitted, []);
@@ -234,14 +249,37 @@ test("uncertain admission and paused continuation retain the original native pro
 
 test("research entry preserves its own next action", async () => {
   const f = await fixture("research-only");
-  await run(f.c.advance(f.execution.issue_id));
+  await run(f.c.execution.advance(f.execution.issue_id));
   assert.deepEqual(f.admitted, ["research"]);
 });
 
 test("synchronization selects verification without an additional Apply admission", async () => {
   const f = await fixture();
-  f.set({ finishing: { schema_version: 1, synchronization: [{ stage: "verifying" } as never] } });
-  await run(f.c.advance(f.execution.issue_id));
+  f.set({
+    finishing: {
+      schema_version: 1,
+      synchronization: [
+        {
+          schema_version: 1,
+          generation: 0,
+          operation_id: Id.OperationId.make("sync"),
+          ordinal: 1,
+          input: Id.Fingerprint.make("input"),
+          input_tree: Id.GitTree.make("a".repeat(40)),
+          head: Id.Commit.make("a".repeat(40)),
+          published: Id.Commit.make("a".repeat(40)),
+          plan: f.execution.plan_fingerprint!,
+          attribution: "authorized_work",
+          stage: "verifying",
+          admitted_at: Id.timestampAt(0),
+          prior_change: f.execution.openspec_change,
+          prior_approvals: [],
+          worker_sessions: [],
+        },
+      ],
+    },
+  });
+  await run(f.c.execution.advance(f.execution.issue_id));
   assert.deepEqual(f.admitted, []);
   assert.deepEqual(f.verified, ["verifying"]);
 });

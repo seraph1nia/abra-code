@@ -38,7 +38,7 @@ export const assertActiveLead = (
   } = {},
 ): Effect.Effect<LeadRecord, CrewError> =>
   Effect.gen(function* () {
-    const lead = "lead" in options ? options.lead : yield* controller.lead().principal(sessionID);
+    const lead = "lead" in options ? options.lead : yield* controller.leads.principal(sessionID);
     if (
       (options.central !== undefined && !options.central) ||
       (options.allowed !== undefined && !options.allowed) ||
@@ -190,8 +190,8 @@ export const authorizeHybridPrincipal = (
         checkNotWorker: false,
         ...failure,
       });
-      yield* controller.guardAttention(call.sessionID, call.messageID, true);
-      yield* controller.recordSupervisor(call.sessionID);
+      yield* controller.attention.guard(call.sessionID, call.messageID, true);
+      yield* controller.execution.recordSupervisor(call.sessionID);
       return { kind: "supervisor" } as const;
     }
     const { role, profile } = yield* assertVerifiedWorker(
@@ -219,7 +219,7 @@ export const authorizePrincipal = (
   context: Tool.Context,
 ) =>
   Effect.gen(function* () {
-    const lead = yield* c.lead().principal(context.sessionID);
+    const lead = yield* c.leads.principal(context.sessionID);
     if (lead || context.agent === "project-lead") {
       yield* assertActiveLead(c, context.sessionID, context.agent, {
         lead,
@@ -241,6 +241,6 @@ export const authorizePrincipal = (
       central,
       agent: context.agent,
     });
-    yield* c.guardAttention(context.sessionID, context.messageID, access.diagnostic);
-    yield* c.recordSupervisor(context.sessionID);
+    yield* c.attention.guard(context.sessionID, context.messageID, access.diagnostic);
+    yield* c.execution.recordSupervisor(context.sessionID);
   });

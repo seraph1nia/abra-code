@@ -11,7 +11,7 @@ export function leadTools(c: Controller): DefinedTool[] {
         "Abra-only registration, revision, scoped requests and acceptance of project-lead proposals. Inspect status before changing a registration.",
       input: LeadControlSchema,
       output: toolOutputs.lead_control,
-      runJson: (a, s) => c.lead().control(s, a),
+      runJson: (a, s) => c.leads.control(s, a),
     }),
     define({
       name: "lead_action",
@@ -20,7 +20,7 @@ export function leadTools(c: Controller): DefinedTool[] {
       access: "lead",
       input: LeadActionSchema,
       output: toolOutputs.lead_action,
-      runJson: (a, s) => c.lead().action(s, a),
+      runJson: (a, s) => c.leads.action(s, a),
     }),
   ];
 }

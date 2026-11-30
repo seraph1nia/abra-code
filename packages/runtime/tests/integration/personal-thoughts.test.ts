@@ -331,7 +331,7 @@ test("ordinary intake keeps only the accepted excerpt and replays after an exter
   await run(
     Effect.scoped(
       Effect.gen(function* () {
-        const saving = yield* app.controller
+        const saving = yield* app.controller.admission
           .createWork(request, SessionId.make("ses_supervisor"))
           .pipe(Effect.forkScoped);
         yield* Deferred.await(entered);

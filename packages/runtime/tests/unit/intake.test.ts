@@ -21,7 +21,7 @@ test("creation validates repository, goal, priority and dependencies before muta
   t.onTestFinished(() => run(f.close()));
   await assert.rejects(
     run(
-      f.controller.createWork(
+      f.controller.admission.createWork(
         { ...goal, repository_id: Id.RepositoryId.make("unknown") },
         Id.SessionId.make("ses_supervisor"),
       ),
@@ -29,20 +29,35 @@ test("creation validates repository, goal, priority and dependencies before muta
     /Register/,
   );
   await assert.rejects(
-    run(f.controller.createWork({ ...goal, title: " " }, Id.SessionId.make("ses_supervisor"))),
+    run(
+      f.controller.admission.createWork(
+        { ...goal, title: " " },
+        Id.SessionId.make("ses_supervisor"),
+      ),
+    ),
     /title/,
   );
   await assert.rejects(
-    run(f.controller.createWork({ ...goal, description: "" }, Id.SessionId.make("ses_supervisor"))),
+    run(
+      f.controller.admission.createWork(
+        { ...goal, description: "" },
+        Id.SessionId.make("ses_supervisor"),
+      ),
+    ),
     /goal|description/,
   );
   await assert.rejects(
-    run(f.controller.createWork({ ...goal, priority: 5 }, Id.SessionId.make("ses_supervisor"))),
+    run(
+      f.controller.admission.createWork(
+        { ...goal, priority: 5 },
+        Id.SessionId.make("ses_supervisor"),
+      ),
+    ),
     /priority/i,
   );
   await assert.rejects(
     run(
-      f.controller.createWork(
+      f.controller.admission.createWork(
         { ...goal, dependencies: [Id.IssueId.make("missing")] },
         Id.SessionId.make("ses_supervisor"),
       ),
@@ -54,7 +69,7 @@ test("creation validates repository, goal, priority and dependencies before muta
     f.work.create({ ...workGoal("prerequisite"), repository_id: Id.RepositoryId.make("frontend") }),
   );
   const created = await run(
-    f.controller.createWork(
+    f.controller.admission.createWork(
       { ...goal, priority: 0, dependencies: [prerequisiteId] },
       Id.SessionId.make("ses_supervisor"),
     ),
@@ -62,7 +77,7 @@ test("creation validates repository, goal, priority and dependencies before muta
   assert.equal(created.issue.priority, 0);
   assert.equal(created.readiness?.eligible, false);
   assert.match(created.readiness!.blockers.join(), /dependency/i);
-  await assert.rejects(run(f.controller.start(created.issue.id)), /dependency/i);
+  await assert.rejects(run(f.controller.execution.start(created.issue.id)), /dependency/i);
   assert.equal(f.seed.countEvents("claimed"), 0);
 });
 test("missing project setup permits recording a goal and reports the start blocker", async (t) => {
@@ -76,7 +91,9 @@ test("missing project setup permits recording a goal and reports the start block
       verification: [],
     }),
   );
-  const created = await run(f.controller.createWork(goal, Id.SessionId.make("ses_supervisor")));
+  const created = await run(
+    f.controller.admission.createWork(goal, Id.SessionId.make("ses_supervisor")),
+  );
   assert.equal(created.readiness?.eligible, false);
   assert.match(created.readiness!.blockers.join(), /OpenSpec/);
   assert.match(created.readiness!.blockers.join(), /Verification/);
@@ -98,7 +115,7 @@ test("a lost creation response recovers the authoritative issue across controlle
       }),
     );
   await assert.rejects(
-    run(f.controller.createWork(goal, Id.SessionId.make("ses_supervisor"))),
+    run(f.controller.admission.createWork(goal, Id.SessionId.make("ses_supervisor"))),
     /response lost/,
   );
   const restarted = (
@@ -116,12 +133,14 @@ test("a lost creation response recovers the authoritative issue across controlle
       ),
     )
   ).controller;
-  const recovered = await run(restarted.createWork(goal, Id.SessionId.make("ses_supervisor")));
+  const recovered = await run(
+    restarted.admission.createWork(goal, Id.SessionId.make("ses_supervisor")),
+  );
   assert.equal(recovered.issue.id, (await run(f.work.list))[0]!.id);
   assert.equal((await run(f.work.list)).length, 1);
   await assert.rejects(
     run(
-      restarted.createWork(
+      restarted.admission.createWork(
         { ...goal, description: "A different goal" },
         Id.SessionId.make("ses_supervisor"),
       ),
@@ -135,11 +154,13 @@ test("a failed creation can safely retry the same request", async (t) => {
   const create = f.work.create.bind(f.work);
   f.work.create = () => Effect.fail(new CrewError("FIXTURE_FAILURE", "Creation failed"));
   await assert.rejects(
-    run(f.controller.createWork(goal, Id.SessionId.make("ses_supervisor"))),
+    run(f.controller.admission.createWork(goal, Id.SessionId.make("ses_supervisor"))),
     /Creation failed/,
   );
   f.work.create = create;
-  const created = await run(f.controller.createWork(goal, Id.SessionId.make("ses_supervisor")));
+  const created = await run(
+    f.controller.admission.createWork(goal, Id.SessionId.make("ses_supervisor")),
+  );
   assert.ok(created.issue.id);
   assert.equal((await run(f.work.list)).length, 1);
 });
@@ -147,13 +168,16 @@ test("implicit request identity deduplicates retries while explicit new requests
   const f = await run(fixture);
   t.onTestFinished(() => run(f.close()));
   const { request_id: _key, ...input } = goal;
-  const first = await run(f.controller.createWork(input, Id.SessionId.make("ses_supervisor")));
+  const first = await run(
+    f.controller.admission.createWork(input, Id.SessionId.make("ses_supervisor")),
+  );
   assert.equal(
-    (await run(f.controller.createWork(input, Id.SessionId.make("ses_supervisor")))).issue.id,
+    (await run(f.controller.admission.createWork(input, Id.SessionId.make("ses_supervisor")))).issue
+      .id,
     first.issue.id,
   );
   const next = await run(
-    f.controller.createWork(
+    f.controller.admission.createWork(
       { ...input, request_id: Id.RequestId.make("apm-refactor-2") },
       Id.SessionId.make("ses_supervisor"),
     ),
@@ -171,19 +195,25 @@ test("full-spec intake retains schema and an affirmative plan requirement withou
       openspec_schema: Id.SpecSchemaName.make("spec-driven"),
       require_plan_approval: true as const,
     };
-  const created = await run(f.controller.createWork(input, sender));
+  const created = await run(f.controller.admission.createWork(input, sender));
   assert.equal(created.issue.openspec_schema, "spec-driven");
   assert.equal(created.issue.require_plan_approval, true);
-  assert.equal((await run(f.controller.createWork(input, sender))).issue.id, created.issue.id);
+  assert.equal(
+    (await run(f.controller.admission.createWork(input, sender))).issue.id,
+    created.issue.id,
+  );
   for (const changed of [
     { ...input, openspec_schema: Id.SpecSchemaName.make("abra-compact-v1") },
     { ...input, require_plan_approval: undefined },
   ])
-    await assert.rejects(run(f.controller.createWork(changed, sender)), /different|rebind/);
+    await assert.rejects(
+      run(f.controller.admission.createWork(changed, sender)),
+      /different|rebind/,
+    );
   for (const workflow_policy of ["research-only", "lightweight-fix"] as const)
     await assert.rejects(
       run(
-        f.controller.createWork(
+        f.controller.admission.createWork(
           {
             ...input,
             request_id: Id.RequestId.make(`incompatible-${workflow_policy}`),
@@ -201,10 +231,10 @@ test("the controller fixture refuses a dependent claim and records a successful 
   const f = await run(fixture);
   t.onTestFinished(() => run(f.close()));
   const { issue: parent } = await run(
-    f.controller.createWork(goal, Id.SessionId.make("ses_supervisor")),
+    f.controller.admission.createWork(goal, Id.SessionId.make("ses_supervisor")),
   );
   const { issue: child } = await run(
-    f.controller.createWork(
+    f.controller.admission.createWork(
       { ...goal, request_id: Id.RequestId.make("child"), dependencies: [parent.id] },
       Id.SessionId.make("ses_supervisor"),
     ),

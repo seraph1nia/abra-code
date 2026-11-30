@@ -1,3 +1,4 @@
+import { sha256Json } from "../../digest.ts";
 import { PlanningAdoptionTargetSchema } from "../planning-contracts.ts";
 import { Schema } from "effect";
 import { Count, NonEmpty, Positive, ApprovalSchema } from "@abracode/contracts/primitives";
@@ -157,6 +158,7 @@ export const FinishingSchema = Schema.Struct({
   }),
 );
 export type FinishingTarget = typeof FinishingTargetSchema.Type;
+export const finishingTargetFingerprint = (target: FinishingTarget) => sha256Json(target);
 
 export const FinishingAnswerSchema = Schema.Struct({
   action: Schema.Literals(["authorize", "defer", "reject"]),

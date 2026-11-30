@@ -15,9 +15,12 @@ export function installGuards(
     yield* ctx.session.hook("prompt", (event) =>
       Effect.gen(function* () {
         if (
-          yield* controller
-            .lead()
-            .prompt(event.sessionID, event.messageID, event.prompt.text, event.delivery)
+          yield* controller.leads.prompt(
+            event.sessionID,
+            event.messageID,
+            event.prompt.text,
+            event.delivery,
+          )
         ) {
           if (
             event.prompt.files?.length ||
@@ -49,7 +52,7 @@ export function installGuards(
     );
     yield* ctx.session.hook("context", (event) =>
       Effect.gen(function* () {
-        const lead = yield* controller.lead().principal(event.sessionID);
+        const lead = yield* controller.leads.principal(event.sessionID);
         if (lead || event.agent === "project-lead") {
           const activeLead = yield* assertActiveLead(controller, event.sessionID, event.agent, {
             lead,
@@ -102,7 +105,7 @@ export function installGuards(
         if (event.agent === "abra" || event.agent === "project-lead") return deny();
         const assigned = yield* controller.queries.assignment(event.sessionID);
         if (!assigned) {
-          if (yield* controller.lead().principal(event.sessionID)) deny();
+          if (yield* controller.leads.principal(event.sessionID)) deny();
           return;
         }
         return deny();
@@ -118,7 +121,7 @@ export function installGuards(
     );
     yield* ctx.tool.hook("execute.before", (event) =>
       Effect.gen(function* () {
-        const lead = yield* controller.lead().principal(event.sessionID);
+        const lead = yield* controller.leads.principal(event.sessionID);
         if (lead || event.agent === "project-lead") {
           yield* assertActiveLead(controller, event.sessionID, event.agent, {
             lead,

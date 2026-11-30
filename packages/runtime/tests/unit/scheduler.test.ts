@@ -12,7 +12,7 @@ async function setup(t: TestContext) {
   t.onTestFinished(() => run(f.close()));
   const supervisor = Id.SessionId.make("ses_supervisor");
   f.config.auto_schedule = true;
-  await run(f.controller.recordSupervisor(supervisor));
+  await run(f.controller.execution.recordSupervisor(supervisor));
   f.runtime.sessions.set(supervisor, {
     id: supervisor,
     directory: f.config.home,
@@ -28,7 +28,7 @@ test("equal-priority repositories rotate fairly while failures do not block othe
   for (const repo of ["api", "frontend", "worker"])
     for (let index = 1; index <= 2; index++)
       f.seed.named(Id.IssueId.make(`${repo}-${index}`), Id.RepositoryId.make(repo));
-  f.controller.start = (id) =>
+  f.controller.execution.start = (id) =>
     Effect.sync(() => {
       order.push(id);
     }).pipe(
@@ -47,10 +47,12 @@ test("automatic admission requires native central Abra and does not spend a curs
   f.seed.named(Id.IssueId.make("no-authority"));
   assert.deepEqual(await run(f.scheduler.tick()), []);
   assert.ok(
-    (await run(f.controller.ready()))[0].blocker_details.some((b) => b.code === "authority"),
+    (await run(f.controller.queries.ready()))[0].blocker_details.some(
+      (b) => b.code === "authority",
+    ),
   );
   const supervisor = Id.SessionId.make("ses_missing");
-  await run(f.controller.recordSupervisor(supervisor));
+  await run(f.controller.execution.recordSupervisor(supervisor));
   assert.deepEqual(await run(f.scheduler.tick()), []);
   f.runtime.sessions.set(supervisor, {
     id: supervisor,

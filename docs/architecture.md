@@ -79,13 +79,21 @@ history. No message grants plan, scope, merge or delivery authority. See
 
 Blocked/failed work is reflected in the work graph with guarded ownership updates. Interrupted/recovery-required executions retain their evidence and actor assignment. A paused worker is stopped without removing its session. An idle/succeeded model is never itself a completion gate.
 
-The application entry point assembles controller dependencies. `Controller` receives
-named admission, execution/planning, publication, verification/correction, external
-validation, communication/obligation, report and lead ports from `public-api.ts`.
-Its signatures follow those public owners, without traversing `Advancement`'s
-private implementation. Queries remain a separate read-only owner; observers
+The application entry point assembles controller dependencies. `Controller` exposes
+the named admission, execution, publication, verification, attention, context, lead,
+communication, obligation, report and query ports from `public-api.ts` directly.
+Native tools, web handlers, scheduling and monitoring call those owners. Controller
+methods retain surface binding, combined supervision and resource closure. Queries
+remain a separate read-only owner; observers
 and assignment lookup have no access to command adapters. Setup receives the
 same workspace/delivery owners directly.
+
+Lifecycle snapshots preserve the phase evidence validated by storage. Preparation
+writes use explicit drafts, and shared evidence projections require their inner fields,
+including the retained object repository. Planning completion joins the plan-approval
+phase commit. New planning captures have one tree/pin; historical index/candidate pins
+remain authoritative at the compatibility seam. See the
+[owner/caller map and verification](verification/workflow-contract-quality.md).
 
 `workflow/authorization.ts` owns exact-content checkpoint evidence and durable
 approval form collection. Its read-only `CheckpointEvidence` module shares the

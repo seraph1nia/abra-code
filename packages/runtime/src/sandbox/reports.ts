@@ -42,7 +42,7 @@ export class SandboxReports {
     { self: this },
     function* (
       c: WorkerReportPort & {
-        observeWorker(session: SessionId): Effect.Effect<unknown, CrewError>;
+        attention: { observe(session: SessionId): Effect.Effect<unknown, CrewError> };
       },
     ) {
       const queue = yield* Queue.unbounded<SessionId>();
@@ -87,7 +87,7 @@ export class SandboxReports {
                     Effect.catch((error) => Effect.logDebug("Worker archive pending", error._tag)),
                   );
                 yield* this.collect(c, e);
-                if (native) yield* c.observeWorker(id);
+                if (native) yield* c.attention.observe(id);
               }
             }).pipe(
               Effect.catch((error) => Effect.logDebug("Sandbox report pending", error.code)),

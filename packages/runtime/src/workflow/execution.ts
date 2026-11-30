@@ -16,6 +16,7 @@ import { Skill } from "@opencode/schema/skill";
 import { workerRoles } from "../config/dispatch.ts";
 
 type NewExecution = {
+  current_phase: "queued" | "claiming" | "provisioning";
   quality_profile?: QualityProfile;
   dispatch?: Dispatch;
   privateReview?: boolean;
@@ -28,7 +29,6 @@ type NewExecution = {
   | "repository_id"
   | "execution_id"
   | "workflow_policy"
-  | "current_phase"
   | "branch"
   | "supervisor_session_id"
   | "intent"

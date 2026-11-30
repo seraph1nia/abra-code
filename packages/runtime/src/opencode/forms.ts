@@ -17,6 +17,7 @@ import { decode } from "../decode.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import {
   FinishingAnswerSchema,
+  finishingTargetFingerprint,
   type FinishingAnswer,
   type FinishingTarget,
 } from "../workflow/finishing/contracts.ts";
@@ -28,8 +29,6 @@ export type QuestionAnswer =
 export type DispositionAnswer =
   | { status: "pending" | "cancelled" }
   | { status: "answered"; answer: FinishingAnswer };
-
-const targetFingerprint = (target: FinishingTarget) => sha256(canonicalJSON(target));
 
 type NativeFormInput = Parameters<OpenCodeClient["session"]["form"]["create"]>[0];
 
@@ -72,7 +71,7 @@ export const requestDisposition = (
       metadata: {
         source: "abracode",
         decision_identity: identity,
-        finishing_target: targetFingerprint(target),
+        finishing_target: finishingTargetFingerprint(target),
       },
       fields: [
         {
@@ -106,7 +105,7 @@ export const readDisposition = (
 ): Effect.Effect<DispositionAnswer, CrewError> =>
   Effect.gen(function* () {
     const form = yield* nativeDomain(client.session.form).get({ sessionID, formID });
-    const fingerprint = targetFingerprint(target);
+    const fingerprint = finishingTargetFingerprint(target);
     if (
       form.metadata?.decision_identity !== identity ||
       form.metadata?.finishing_target !== fingerprint

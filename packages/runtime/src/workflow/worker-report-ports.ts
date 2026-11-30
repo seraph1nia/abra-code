@@ -34,8 +34,8 @@ export interface WorkerProgressPort {
 }
 /** Dispatch knows commands and provenance, never execution orchestration or storage. */
 export interface WorkerReportPort extends WorkerProgressPort {
-  get(issue: IssueId): Result<Execution>;
   readonly queries: WorkerEvidenceReader & {
+    get(issue: IssueId): Result<Execution>;
     capturedWorkerPrompt(execution: Execution): Result<WorkerContext>;
   };
   readonly reports: ResearchCommands;

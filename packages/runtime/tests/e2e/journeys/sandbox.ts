@@ -1,3 +1,4 @@
+import { answerCheckpoint } from "./approval-browser.ts";
 import { browserProtocol, retainBrowserProof } from "./browser-proof.ts";
 import { IssueId } from "@abracode/contracts/identities";
 import { CrewError } from "../../../src/domain.ts";
@@ -18,6 +19,8 @@ import type { NativeHarness } from "../native-harness.ts";
 import { webGateway } from "../../../src/web/protocol.ts";
 import { portableRpc } from "../../helpers/portable-rpc.ts";
 import { eventually } from "../native-timing.ts";
+import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
+import { actorLocation } from "../../../src/sandbox/workspace.ts";
 
 /** Exercise the repository bootstrap through the same controller and pinned actor image. */
 export async function sandboxSetupJourney(h: NativeHarness) {
@@ -31,11 +34,14 @@ export async function sandboxSetupJourney(h: NativeHarness) {
   await writeFile(join(h.home, ".abracode/worktrees"), "Host task checkout creation is disabled", {
     flag: "wx",
   });
+  const forge = JSON.parse(await readFile(h.forgeState, "utf8"));
+  await writeFile(h.forgeState, JSON.stringify({ ...forge, remote: path + ".git" }));
   await h.invoke("abra_project_onboard", {
     id: "setup-project",
     action: "register",
     path,
-    delivery: "branch",
+    delivery: "github-pr",
+    merge_approval: true,
     verification: [["node", "--version"]],
     coding_execution: {
       mode: "substrate",
@@ -60,8 +66,15 @@ export async function sandboxSetupJourney(h: NativeHarness) {
     ).stdout.trim(),
     head,
   );
-  await setup("deliver");
-  const finished = await setup("finish");
+  const delivered = await setup("deliver");
+  // The local forge emulates GitHub's server-side merge using this disposable clone.
+  await git("fetch", "origin", delivered.branch);
+  await git("merge-base", "--is-ancestor", base, head);
+  const approval = await setup("approve");
+  assert.equal(approval.approval_required, true);
+  await answerCheckpoint(h, approval.form_id, "approve", "setup-merge");
+  const result = await setup("approve");
+  const finished = typeof result.setup === "object" ? result.setup : result;
   assert.equal(finished.current_phase, "completed");
   assert.equal(finished.delivered_commit, head);
   assert.match(
@@ -142,7 +155,7 @@ export async function sandboxJourney(h: NativeHarness) {
     action: "register",
     path,
     coding_execution: mode,
-    plan_approval: false,
+    plan_approval: shared,
     merge_approval: browserProof,
     delivery: browserProof ? "github-pr" : "branch",
     verification: [
@@ -176,6 +189,7 @@ export async function sandboxJourney(h: NativeHarness) {
       ),
     }),
     workflow_policy: shared ? "full-openspec" : "lightweight-fix",
+    ...(shared && { proposal_review: "supervisor" }),
     ...(!shared && {
       scope: {
         goal: browserProof
@@ -211,9 +225,16 @@ export async function sandboxJourney(h: NativeHarness) {
     await h.invoke("abra_work_reconcile", { issue_id: issue.id });
   }
   const roleSessions = new Map<string, { actor_uid: string; session_id: string }>();
+  const exploreSessions = new Set<string>();
   let observedAt = 0;
   let candidateObserved = false;
   let priorSessionObserved = false;
+  let planningProof: "initial" | "rejected" | "offered" | "recovered" | "revised" | "approved" =
+    "initial";
+  const recoveryText =
+    "Make an editorial-only clarification in the proposal: record that the existing five parser cases define acceptance. Preserve implementation scope and do not edit source during Explore. " +
+    browserProtocol.replaceAll("browser-ROLE", "browser-recovery-ROLE");
+
   const e = await eventually(
     async () => {
       const work = await h.observeWork(issue.id);
@@ -221,11 +242,102 @@ export async function sandboxJourney(h: NativeHarness) {
         observedAt = Date.now();
         const { execution } = await h.invoke("abra_work_status", { issue_id: issue.id });
         const binding = execution.sandbox_actor?.current.assignment;
-        if (binding && execution[binding.role + "_session_id"] === binding.session_id)
+        if (binding && execution[binding.role + "_session_id"] === binding.session_id) {
+          if (binding.role === "explore") exploreSessions.add(binding.session_id);
           roleSessions.set(binding.role, {
             actor_uid: binding.actor_uid,
             session_id: binding.session_id,
           });
+        }
+      }
+      if (shared && (work.phase === "awaiting_plan_approval" || work.phase === "blocked")) {
+        const current = (await h.invoke("abra_work_status", { issue_id: issue.id })).execution;
+        if (planningProof === "initial" && work.phase === "awaiting_plan_approval") {
+          const receipt = current.approval_receipts.findLast(
+            (r: {
+              kind: string;
+              delivered_at?: string;
+              authorized_at?: string;
+              rejected_at?: string;
+            }) => r.kind === "plan" && r.delivered_at && !r.authorized_at && !r.rejected_at,
+          );
+          if (receipt) {
+            await answerCheckpoint(h, receipt.form_id, "reject", "initial-plan-revision");
+            planningProof = "rejected";
+          }
+          return;
+        }
+        if (
+          planningProof === "rejected" &&
+          work.phase === "blocked" &&
+          /rejected|Changes requested/i.test(current.error_or_recovery_reason ?? "")
+        ) {
+          await h.invoke("abra_work_control", {
+            issue_id: issue.id,
+            action: "recover_planning",
+            request_id: "native-recover-plan",
+            text: recoveryText,
+          });
+          planningProof = "offered";
+          return;
+        }
+        if (planningProof === "offered") {
+          const decision = current.decisions?.find(
+            (d: { status: string; finishing_target?: { kind: string } }) =>
+              d.status === "open" && d.finishing_target?.kind === "planning_baseline_adoption",
+          );
+          if (decision?.form_id) {
+            await answerCheckpoint(h, decision.form_id, "adopt", "planning-adoption");
+            await h.invoke("abra_work_control", {
+              issue_id: issue.id,
+              action: "recover_planning",
+              request_id: "native-recover-plan",
+              text: recoveryText,
+            });
+            planningProof = "recovered";
+          }
+          return;
+        }
+        if (
+          planningProof === "recovered" &&
+          work.phase === "awaiting_plan_approval" &&
+          current.planning?.attempts.at(-1)?.stage === "planned" &&
+          !current.capacity_reservation
+        ) {
+          await h.invoke("abra_work_control", {
+            issue_id: issue.id,
+            action: "replan",
+            request_id: "native-editorial-plan",
+            text:
+              "Append an Editorial revision note to the proposal clarifying that signed decimal inputs preserve their fraction. Keep the exact accepted parser scope and leave source unchanged during Explore. " +
+              browserProtocol.replaceAll("browser-ROLE", "browser-editorial-ROLE"),
+          });
+          planningProof = "revised";
+          return;
+        }
+        if (planningProof === "revised" && work.phase === "awaiting_plan_approval") {
+          assert.equal(current.planning.attempts.length, 2);
+          assert.equal(current.planning.attempts.at(-1).stage, "planned");
+          const receipt = current.approval_receipts.findLast(
+            (r: {
+              kind: string;
+              fingerprint: string;
+              delivered_at?: string;
+              authorized_at?: string;
+              rejected_at?: string;
+            }) =>
+              r.kind === "plan" &&
+              r.fingerprint === current.plan_fingerprint &&
+              r.delivered_at &&
+              !r.authorized_at &&
+              !r.rejected_at,
+          );
+          if (receipt) {
+            await answerCheckpoint(h, receipt.form_id, "approve", "revised-plan-approval");
+            planningProof = "approved";
+          }
+          return;
+        }
       }
       if (shared && !priorSessionObserved && work.phase === "applying") {
         const explore = roleSessions.get("explore")?.session_id;
@@ -239,9 +351,10 @@ export async function sandboxJourney(h: NativeHarness) {
             h.loc,
           );
           assert.equal(view.sessions?.selected, explore);
+          assert.equal(exploreSessions.size, 3);
           assert.deepEqual(
             view.sessions.options.map((s: { id: string }) => s.id),
-            [explore, apply],
+            [...exploreSessions, apply],
           );
           priorSessionObserved = true;
         }
@@ -282,6 +395,47 @@ export async function sandboxJourney(h: NativeHarness) {
         return (await h.invoke("abra_work_status", { issue_id: issue.id })).execution;
       if (["blocked", "failed", "recovery_required"].includes(work.phase ?? "")) {
         const status = (await h.invoke("abra_work_status", { issue_id: issue.id })).execution;
+        h.engineeringEvidence.push({ failed_execution: status });
+        const route = status.sandbox_actor?.current;
+        if (shared && status.resume_phase === "planning" && route?.source) {
+          const source = new Substrate(route.environment);
+          try {
+            // These two checkpoints only inspect the retained planning checkout.
+            // Capture transport errors before fixture teardown removes the actor.
+            const diagnostic = await Effect.runPromise(
+              source.withClient({ name: route.name, uid: route.assignment.actor_uid }, (client) =>
+                Effect.all({
+                  plan: Effect.result(
+                    client.rpc(workerChannel).plan(
+                      {
+                        assignment: route.assignment,
+                        before: route.source.tree,
+                        head: route.source.head,
+                      },
+                      { location: actorLocation },
+                    ),
+                  ),
+                  spec: Effect.result(
+                    client.rpc(workerChannel).specCheckpoint(
+                      {
+                        action: "plan",
+                        assignment: route.assignment,
+                        base: route.source.head,
+                        binding: status.actor_spec?.binding,
+                      },
+                      { location: actorLocation },
+                    ),
+                  ),
+                }),
+              ),
+            );
+            h.engineeringEvidence.push({ failed_planning_checkpoint: diagnostic });
+          } catch (error) {
+            h.engineeringEvidence.push({ failed_planning_diagnostic: String(error) });
+          } finally {
+            source.close();
+          }
+        }
         throw Object.assign(
           Error(
             JSON.stringify({
@@ -453,7 +607,11 @@ export async function sandboxJourney(h: NativeHarness) {
   h.engineeringEvidence.push({
     issue: issue.id,
     baseline_exit: 1,
-    ...(shared && { role_sessions: Object.fromEntries(roleSessions) }),
+    ...(shared && {
+      role_sessions: Object.fromEntries(roleSessions),
+      planning_proof: planningProof,
+      planning: e.planning,
+    }),
     recovered_native_prompt: accepted,
     candidate: e.sandbox_actor.candidate,
     check: e.sandbox_checks,

@@ -24,7 +24,7 @@ export const actorCommand = Effect.fn("Sandbox.actorCommand")(function* (
     if (reply.state === "uncertain")
       return yield* new CrewError(
         "SANDBOX_VERIFIER",
-        "Actor restarted during a command with no confirmed result. Inspect the assigned environment before retrying.",
+        "Actor command has no confirmed result or cleanup. Preserve its identity and reconcile the assigned environment before retrying.",
       );
     if (reply.result) return reply.result;
     yield* Effect.sleep("250 millis");

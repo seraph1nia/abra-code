@@ -413,6 +413,25 @@ export const ExecutionStateSchema = Schema.Struct({
   Schema.makeFilter(validMessageGenerations),
   Schema.makeFilter(validPlanningGenerations),
 );
+/** Evidence projections and phase contracts share their owning field definitions. */
+export const ProvisionedEvidenceSchema = Schema.Struct({
+  object_directory: Schema.required(ExecutionStateSchema.fields.object_directory),
+  base_commit: Schema.required(ExecutionStateSchema.fields.base_commit),
+  target_branch: Schema.required(ExecutionStateSchema.fields.target_branch),
+});
+export const ApprovedEvidenceSchema = Schema.Struct({
+  ...ProvisionedEvidenceSchema.fields,
+  plan_fingerprint: Schema.required(ExecutionStateSchema.fields.plan_fingerprint),
+});
+export const VerifiedEvidenceSchema = Schema.Struct({
+  ...ApprovedEvidenceSchema.fields,
+  verification_receipt: Schema.required(ExecutionStateSchema.fields.verification_receipt),
+  review_receipt: Schema.required(ExecutionStateSchema.fields.review_receipt),
+});
+export const DeliveredEvidenceSchema = Schema.Struct({
+  ...ProvisionedEvidenceSchema.fields,
+  delivered_commit: Schema.required(ExecutionStateSchema.fields.delivered_commit),
+});
 /** Decode fields once, then check the evidence required by the persisted phase. */
 const recordFields = Schema.Struct(fields);
 type RecordFields = typeof recordFields.Type;
@@ -420,9 +439,9 @@ type Evidence<
   P extends RecordFields["current_phase"],
   K extends keyof RecordFields = never,
 > = RecordFields & { readonly current_phase: P } & Required<Pick<RecordFields, K>>;
-type Provisioned = "base_commit" | "target_branch";
-type Approved = Provisioned | "plan_fingerprint";
-type Verified = Approved | "verification_receipt" | "review_receipt";
+type Provisioned = keyof typeof ProvisionedEvidenceSchema.fields;
+type Approved = keyof typeof ApprovedEvidenceSchema.fields;
+type Verified = keyof typeof VerifiedEvidenceSchema.fields;
 type PersistedExecution =
   | Evidence<
       | "queued"
@@ -456,8 +475,8 @@ function phaseEvidence(e: RecordFields): true | string {
     )
   )
     return "Resuming the issue requires an active execution phase";
-  const provisioned = !!(e.object_directory && e.base_commit && e.target_branch);
-  const approved = provisioned && !!e.plan_fingerprint;
+  const provisioned = Schema.is(ProvisionedEvidenceSchema)(e);
+  const approved = Schema.is(ApprovedEvidenceSchema)(e);
   switch (e.current_phase) {
     case "exploring":
     case "planning":

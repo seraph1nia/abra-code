@@ -196,7 +196,7 @@ test("monitor scope interrupts reconciliation and closes the event subscription"
   let reconciliations = 0;
   let stopped = false;
   let unsubscribed = false;
-  f.controller.reconcile = () =>
+  f.controller.execution.reconcile = () =>
     Effect.sync(() => {
       reconciliations++;
     }).pipe(
@@ -247,8 +247,8 @@ test("ticks during report recovery reserve one follow-up that reads current stat
   const seen: unknown[] = [];
   let active = 0;
   let peak = 0;
-  f.controller.reconcileReports = () =>
-    Effect.gen(function* () {
+  Object.defineProperty(f.controller.reports, "reconcile", {
+    value: Effect.gen(function* () {
       peak = Math.max(peak, ++active);
       seen.push(yield* f.records.store.get(key));
       if (seen.length === 1) yield* Deferred.await(release);
@@ -258,7 +258,8 @@ test("ticks during report recovery reserve one follow-up that reads current stat
           active--;
         }),
       ),
-    );
+    ),
+  });
   const ctx = { event: { subscribe: () => Stream.never } } as unknown as Context;
   await run(
     Effect.gen(function* () {
@@ -290,8 +291,8 @@ test("report recovery survives failure and a fresh monitor rediscovers interrupt
   const completed: unknown[] = [];
   let passes = 0;
   let interrupted = false;
-  f.controller.reconcileReports = () =>
-    Effect.gen(function* () {
+  Object.defineProperty(f.controller.reports, "reconcile", {
+    value: Effect.gen(function* () {
       passes++;
       if (passes === 1) return yield* new CrewError("TEST", "Report read failed");
       const pending = yield* f.records.store.get(key);
@@ -304,7 +305,8 @@ test("report recovery survives failure and a fresh monitor rediscovers interrupt
           ),
         );
       completed.push(pending);
-    });
+    }),
+  });
   const ctx = { event: { subscribe: () => Stream.never } } as unknown as Context;
   await run(
     Effect.gen(function* () {
@@ -394,7 +396,7 @@ test("native event bursts coalesce while a dropped stream retains periodic recon
   t.onTestFinished(() => run(f.close()));
   f.config.reconcile_interval_ms = 1000;
   const supervisor = Id.SessionId.make("ses_supervisor");
-  await run(f.controller.recordSupervisor(supervisor));
+  await run(f.controller.execution.recordSupervisor(supervisor));
   const entered = Deferred.makeUnsafe<void>(),
     drained = Deferred.makeUnsafe<void>(),
     released = Deferred.makeUnsafe<void>(),
@@ -403,7 +405,7 @@ test("native event bursts coalesce while a dropped stream retains periodic recon
     subscriptions = 0;
   const resubscribed = Deferred.makeUnsafe<void>();
   const prompts = f.runtime.prompts;
-  f.controller.reconcile = () =>
+  f.controller.execution.reconcile = () =>
     Effect.gen(function* () {
       calls++;
       if (calls === 1) {

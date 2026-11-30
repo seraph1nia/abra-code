@@ -99,12 +99,14 @@ test("registered memory tools bind all worker roles, captured policy, actual use
           metadata: { abracode_supervisor_home: f.config.home },
         }),
     },
-    lead: () => ({ principal: () => Effect.undefined }),
-    guardAttention: () =>
-      diagnostic
-        ? Effect.fail(new CrewError("ATTENTION_AUTHORITY", "diagnostic turn"))
-        : Effect.void,
-    recordSupervisor: () => Effect.void,
+    leads: { principal: () => Effect.undefined },
+    attention: {
+      guard: () =>
+        diagnostic
+          ? Effect.fail(new CrewError("ATTENTION_AUTHORITY", "diagnostic turn"))
+          : Effect.void,
+    },
+    execution: { recordSupervisor: () => Effect.void },
   } as unknown as Controller;
   await run(
     registerTools(

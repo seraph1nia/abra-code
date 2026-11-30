@@ -18,14 +18,14 @@ const id = Id.LeadId.make("observed-lead");
 const model = { providerID: Id.ProviderId.make("fixture"), id: Id.ModelId.make("fixture") };
 async function setup() {
   const f = await run(fixture);
-  const management = f.controller.lead();
+  const management = f.controller.leads;
   f.runtime.sessions.set(parent, {
     id: parent,
     directory: f.config.home,
     busy: false,
     agent: Agent.ID.make("abra"),
   });
-  await run(f.controller.recordSupervisor(parent));
+  await run(f.controller.execution.recordSupervisor(parent));
   f.seed.named(issue, repo);
   await run(
     management.control(parent, {
@@ -81,7 +81,7 @@ test("ticket lead reads hydrate only the selected issue as other repositories gr
 
 test("scoped lead observation retains paged requests, proposals and accepted work after disable/scope change without mutation", async (t) => {
   const f = await setup();
-  const management = f.controller.lead();
+  const management = f.controller.leads;
   t.onTestFinished(() => run(f.close()));
   const initial = (await run(readLeads(f.records)))[0]!;
   await assert.rejects(
@@ -270,7 +270,7 @@ test("lead index covers retained pages and isolates malformed rows without treat
 
 test("proposal attention remains discoverable and readable in a registered repository with no tasks", async (t) => {
   const f = await setup();
-  const management = f.controller.lead();
+  const management = f.controller.leads;
   t.onTestFinished(() => run(f.close()));
   const repository = Id.RepositoryId.make("worker"),
     lead = Id.LeadId.make("empty-repository-lead");

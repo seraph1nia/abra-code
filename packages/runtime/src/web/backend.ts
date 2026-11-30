@@ -217,7 +217,11 @@ export class NativeWebBackend implements WebBackend {
         form,
         checkpoint,
         active,
-        binding: fingerprint(form),
+        binding: fingerprint({
+          form,
+          owner: checkpoint?.owner,
+          generation: checkpoint?.generation,
+        }),
       } satisfies AttentionForm;
     });
   }
@@ -462,7 +466,7 @@ export class NativeWebBackend implements WebBackend {
         const checkpoint = current.checkpoint;
         if (
           (checkpoint?.kind === "plan" || checkpoint?.kind === "merge") &&
-          checkpoint.issue_id &&
+          (checkpoint.owner || checkpoint.issue_id) &&
           checkpoint.fingerprint
         ) {
           const { authorize, feedback } = answer;
@@ -481,7 +485,9 @@ export class NativeWebBackend implements WebBackend {
           yield* this.gateway(client).checkpointResponse(
             {
               session_id: this.sessionID,
-              issue_id: IssueId.make(checkpoint.issue_id),
+              ...(checkpoint.owner
+                ? { owner: checkpoint.owner }
+                : { issue_id: IssueId.make(checkpoint.issue_id ?? "") }),
               form_id: form.id,
               fingerprint: checkpoint.fingerprint,
               response: authorize

@@ -100,8 +100,8 @@ async function mailbox(role: "review" | "research" = "review") {
   const entered = signal(),
     release = signal();
   const c = {
-    get: () => f.records.execution(e.issue_id).pipe(Effect.map((e) => e!)),
     queries: {
+      get: () => f.records.execution(e.issue_id).pipe(Effect.map((e) => e!)),
       capturedWorkerPrompt: () =>
         Effect.succeed({
           schema_version: 2,

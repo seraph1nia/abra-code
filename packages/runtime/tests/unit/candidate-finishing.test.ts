@@ -1,3 +1,4 @@
+import { verifiedEvidence } from "../../src/workflow/evidence.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -106,6 +107,10 @@ async function fixture(root: string) {
   const e: Execution = {
     ...f.execution,
     current_phase: "archiving",
+    object_directory: Id.AbsolutePath.make(root),
+    base_commit: head,
+    target_branch: Id.BranchName.make("main"),
+    plan_fingerprint: scope.fingerprint,
     operation,
     intent: { title: "Fixture", description: "Fixture" },
     sandbox_actor: {
@@ -337,7 +342,13 @@ test("archive, publication and merge preflight refuse independently mismatching 
     for (const [name, change] of mismatches) {
       const e = change(f.e);
       for (const [stage, action] of [
-        ["archive", () => archive.archive(e, f.project)],
+        [
+          "archive",
+          () =>
+            verifiedEvidence(e).pipe(
+              Effect.flatMap((verified) => archive.archive(verified, f.project)),
+            ),
+        ],
         ["publish", () => f.finalization.deliver(e, f.project)],
         ["merge", () => f.finishing.preflight(e, f.project)],
       ] as const) {
@@ -418,7 +429,14 @@ test("consistent content retains specification, human merge and current operatio
       run(f.finalization.archive({ ...f.e, workflow_policy: "full-openspec" }, f.project)),
       /specification verification/,
     );
-    const delivered = { ...f.e, current_phase: "awaiting_merge" as const };
+    const delivered = {
+      ...f.e,
+      current_phase: "awaiting_merge" as const,
+      object_directory: Id.AbsolutePath.make(root),
+      base_commit: f.head,
+      target_branch: Id.BranchName.make("main"),
+      delivered_commit: f.head,
+    };
     await assert.rejects(run(f.finalization.finish(delivered, f.project)), /Human authorization/);
     assert.deepEqual(f.effects, []);
     const approved = {
@@ -456,6 +474,10 @@ test("correction retains separate scope authority and budget before a fresh turn
     const initial = {
       ...f.e,
       current_phase: "verifying" as const,
+      object_directory: Id.AbsolutePath.make(root),
+      base_commit: f.head,
+      target_branch: Id.BranchName.make("main"),
+      plan_fingerprint: f.e.scope!.fingerprint,
       effective_policy: { ...f.e.effective_policy, repair_rounds: 1 },
     };
     await run(f.records.store.set(Id.StorageKey.make(`execution/${initial.issue_id}`), initial));

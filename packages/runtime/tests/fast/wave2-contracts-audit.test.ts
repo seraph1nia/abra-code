@@ -114,7 +114,7 @@ test("createConfiguredExecution returns failing Effect on policy rejection witho
       execution_id: ExecutionId.make("exe-1"),
       workflow_policy: "lightweight-fix",
       quality_profile: "strict",
-      current_phase: "exploring",
+      current_phase: "provisioning",
       branch: BranchName.make("work/iss-1"),
       openspec_change: ChangeName.make("iss-1"),
       supervisor_session_id: SessionId.make("ses_1"),

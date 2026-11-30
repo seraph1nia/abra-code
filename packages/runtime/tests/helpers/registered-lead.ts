@@ -24,8 +24,8 @@ export async function prepare() {
     busy: false,
     agent: Agent.ID.make("abra"),
   });
-  await run(f.controller.recordSupervisor(parent));
+  await run(f.controller.execution.recordSupervisor(parent));
   f.seed.named(issue, repo);
-  await run(f.controller.lead().control(parent, declaration));
+  await run(f.controller.leads.control(parent, declaration));
   return { f, lead: (await run(readLeads(f.records)))[0]! };
 }

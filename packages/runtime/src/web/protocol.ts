@@ -50,6 +50,7 @@ import {
   SurfaceIndexEntrySchema,
   ProjectsSchema,
   CheckpointSchema,
+  CheckpointOwnerSchema,
   NativeHistorySchema,
   PresentationPageSchema,
 } from "@abracode/contracts/web/workspace-wire";
@@ -200,14 +201,24 @@ export const webGateway = Rpc.define({
     ),
     projects: method(Schema.Struct({ session_id: SessionId }), ProjectsSchema),
     checkpointResponse: method(
-      Schema.Struct({
-        session_id: SessionId,
-        issue_id: IssueId,
-        form_id: FormId,
-        fingerprint: Schema.String,
-        response: CheckpointResponseSchema,
-        answered: Schema.Boolean,
-      }),
+      Schema.Union([
+        Schema.Struct({
+          session_id: SessionId,
+          issue_id: IssueId,
+          form_id: FormId,
+          fingerprint: Schema.String,
+          response: CheckpointResponseSchema,
+          answered: Schema.Boolean,
+        }),
+        Schema.Struct({
+          session_id: SessionId,
+          owner: CheckpointOwnerSchema,
+          form_id: FormId,
+          fingerprint: Schema.String,
+          response: CheckpointResponseSchema,
+          answered: Schema.Boolean,
+        }),
+      ]),
       Schema.Boolean,
     ),
     checkpoint: method(

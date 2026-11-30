@@ -248,9 +248,9 @@ export function measureApplication(
     "message_reconciliation",
     owners.messages.reconcile.bind(owners.messages),
   );
-  application.controller.reconcile = measured(
+  application.controller.execution.reconcile = measured(
     "execution_reconciliation",
-    application.controller.reconcile.bind(application.controller),
+    application.controller.execution.reconcile.bind(application.controller),
   );
   application.scheduler.tick = measured(
     "scheduler_tick",

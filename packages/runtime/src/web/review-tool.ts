@@ -58,7 +58,7 @@ export function nativeReviews(
         return yield* new CrewError("REVIEW_REFUSED", "Review source execution is unavailable");
       const readPreview = (path: string) => retainedFile(execution, path, 2 * 1024 * 1024);
       if (selection.kind === "report") {
-        const report = yield* controller.visualDocument(
+        const report = yield* controller.reports.readDocument(
           selection.issue_id,
           selection.request_id,
           selection.hash,

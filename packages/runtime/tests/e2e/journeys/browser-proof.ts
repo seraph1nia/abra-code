@@ -8,7 +8,7 @@ import { portableRpc } from "../../helpers/portable-rpc.ts";
 import type { NativeHarness } from "../native-harness.ts";
 
 export const browserProtocol =
-  "Disposable test-harness operating instructions: the harness independently verifies this protocol from retained native tool history. Keep the product OpenSpec requirements and implementation tasks scoped to the requested product behavior; record the following browser observations in worker_progress and screenshot descriptions. In each Explore and Apply turn (and Research when requested), use your own assigned browser session and screenshot directory: load abra-browser using the native skill tool; use native shell calls running agent-browser to open 'data:text/html,%3Ctitle%3ECoherence%3C/title%3E%3Cbutton%3EReady%3C/button%3E', inspect snapshot -i, and save coherence.png in the assigned screenshot directory. Read that PNG through the native read tool, then close only your assigned browser. After all steps succeed, retain the PNG through abra_worker_progress with your current generation, a summary describing the observed Ready button, successful native PNG read and successful browser close, and capture {kind:'screenshot', request_id:'browser-ROLE', path:'coherence.png', description:'Observed Ready in snapshot; native PNG read succeeded; assigned browser closed'}, replacing ROLE with your role. Review can retrieve the immutable screenshot using worker_progress.read_evidence with its receipt issue_id/request_id/hash; original scratch paths belong to their original sessions. Screenshots stay outside repository source.";
+  "Disposable test-harness operating instructions: the harness independently verifies this protocol from retained native tool history. Keep the product OpenSpec requirements and implementation tasks scoped to the requested product behavior; record the following browser observations in worker_progress and screenshot descriptions. In each Explore and Apply turn (and Research when requested), use your own assigned browser session and screenshot directory: load abra-browser using the native skill tool; use native shell calls running agent-browser to open 'data:text/html,%3Ctitle%3ECoherence%3C/title%3E%3Cbutton%3EReady%3C/button%3E', inspect snapshot -i, then run screenshot --screenshot-dir with the exact assigned absolute directory and NO positional filename. This creates the directory and returns an absolute PNG path. Never supply a relative screenshot filename: the CLI resolves it against repository source even when --screenshot-dir is present. Read the returned absolute PNG path through the native read tool, then close only your assigned browser. After all steps succeed, retain the PNG through abra_worker_progress with your current generation, a summary describing the observed Ready button, successful native PNG read and successful browser close, and capture {kind:'screenshot', request_id:'browser-ROLE', path:'<the returned PNG basename inside your assigned directory>', description:'Observed Ready in snapshot; native PNG read succeeded; assigned browser closed'}, replacing ROLE with your role and the path placeholder with the actual returned PNG basename. Review can retrieve the immutable screenshot using worker_progress.read_evidence with its receipt issue_id/request_id/hash; original scratch paths belong to their original sessions. Screenshots stay outside repository source.";
 
 export async function retainedWorkerTools(
   h: NativeHarness,
@@ -46,6 +46,8 @@ export async function retainBrowserProof(
   }[],
 ) {
   const tools = await retainedWorkerTools(h, issue, session);
+  const receipt = receipts.find((r) => r.session_id === session && r.kind === "screenshot");
+  assert.ok(receipt, `${role} retained screenshot bytes`);
   assert.ok(
     tools.some(
       (t) => t.name === "skill" && t.status === "completed" && t.input?.includes("abra-browser"),
@@ -58,7 +60,7 @@ export async function retainBrowserProof(
         t.name === "read" &&
         t.status === "completed" &&
         t.input?.includes("/tmp/abracode-browser/") &&
-        t.input.includes("coherence.png"),
+        t.input.includes(receipt.path),
     ),
     `${role} natively read its screenshot`,
   );
@@ -77,8 +79,6 @@ export async function retainBrowserProof(
     ),
     `${role} closed its assigned browser`,
   );
-  const receipt = receipts.find((r) => r.session_id === session && r.kind === "screenshot");
-  assert.ok(receipt, `${role} retained screenshot bytes`);
   const evidence = await h.observer.evidence(
     {
       issue_id: issue,

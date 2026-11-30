@@ -133,7 +133,7 @@ function FormContent({
       <CardHeader>
         <div className="eyebrow">
           {item.checkpoint
-            ? `${item.checkpoint.kind === "decision" ? "Decision" : item.checkpoint.kind + " approval"} · ${item.checkpoint.issue_id}`
+            ? `${item.checkpoint.kind === "decision" ? "Decision" : item.checkpoint.kind + " approval"} · ${item.checkpoint.owner?.kind === "setup" ? "Repository setup · " + item.checkpoint.owner.repository_id : item.checkpoint.issue_id}`
             : "Abra needs your input"}
         </div>
         <CardTitle>

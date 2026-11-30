@@ -366,7 +366,7 @@ export function registerWebGateway(
               );
             return yield* prepareDiagrams(collectDiagrams(record.surface.createSurface.components));
           }
-          const artifact = yield* controller.visualDocument(
+          const artifact = yield* controller.reports.readDocument(
             selection.issue_id,
             selection.request_id,
             selection.hash,
@@ -418,7 +418,7 @@ export function registerWebGateway(
         ),
       ),
       artifactDocument: sessionHandler(({ issue_id, request_id, hash }) =>
-        controller.visualDocument(issue_id, request_id, hash),
+        controller.reports.readDocument(issue_id, request_id, hash),
       ),
       artifactSummary: sessionHandler(({ issue_id, request_id, hash }) =>
         Effect.gen(function* () {
@@ -434,10 +434,10 @@ export function registerWebGateway(
         }),
       ),
       exportDocument: sessionHandler(({ issue_id, request_id, hash }) =>
-        controller.exportVisualDocument(issue_id, request_id, hash),
+        controller.reports.exportDocument(issue_id, request_id, hash),
       ),
       readExport: sessionHandler(({ issue_id, request_id, hash, exporter_hash }) =>
-        controller.readVisualExport(issue_id, request_id, hash, exporter_hash),
+        controller.reports.readExport(issue_id, request_id, hash, exporter_hash),
       ),
       saveSurface: sessionHandler(
         ({ session_id, issue_id, request_id, surface_id, revision, title }) =>
@@ -450,9 +450,9 @@ export function registerWebGateway(
             .pipe(Effect.map(artifactSummary)),
       ),
       checkpointResponse: sessionHandler((i) =>
-        controller
+        controller.execution
           .reserveCheckpointResponse(
-            i.issue_id,
+            "owner" in i ? i.owner : i.issue_id,
             i.session_id,
             i.form_id,
             i.fingerprint,

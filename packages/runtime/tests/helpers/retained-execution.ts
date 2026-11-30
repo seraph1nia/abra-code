@@ -1,16 +1,16 @@
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { Effect, Schema } from "effect";
 import { ApprovalSchema } from "@abracode/contracts/primitives";
-import { CrewError, type Execution } from "../../src/domain.ts";
+import { CrewError, type ExecutionDraft } from "../../src/domain.ts";
 import * as Id from "@abracode/contracts/identities";
 import { Records } from "../../src/storage/store.ts";
 import { MemoryStore, TestLocks } from "../fixtures.ts";
 import { run } from "../effects.ts";
 
-export async function retainedExecution(fields: Partial<Execution> = {}) {
+export async function retainedExecution(fields: Partial<ExecutionDraft> = {}) {
   const locks = new TestLocks();
   const records = new Records(new MemoryStore(), new Coordination(locks));
-  const execution: Execution = {
+  const execution: ExecutionDraft = {
     schema_version: 1,
     revision: 1,
     control_generation: 0,
@@ -51,7 +51,7 @@ export function interruptApprovalWrite(records: Records, recordKey: string, form
     if (
       key === recordKey &&
       Schema.is(approvalRecord)(value) &&
-      value.approval_receipts.some((a) => a.form_id === form && a.authorized_at)
+      value.approval_receipts.some((a) => a.form_id === form && (a.authorized_at || a.rejected_at))
     ) {
       records.store.set = set;
       return Effect.fail(new CrewError("STORAGE", "Approval receipt interrupted"));

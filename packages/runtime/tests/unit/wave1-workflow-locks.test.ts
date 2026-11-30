@@ -22,7 +22,7 @@ test("Queries.refreshFinderReadiness discards a delayed older scan instead of cl
     busy: false,
     agent: Agent.ID.make("abra"),
   });
-  await run(f.controller.recordSupervisor(supervisor));
+  await run(f.controller.execution.recordSupervisor(supervisor));
 
   const gate = Deferred.makeUnsafe<void>();
   const startedFirst = Deferred.makeUnsafe<void>();
@@ -75,7 +75,7 @@ test("Queries.readinessFor and WorkAdmission.createWork do not fetch external au
     busy: false,
     agent: Agent.ID.make("abra"),
   });
-  await run(f.controller.recordSupervisor(supervisor));
+  await run(f.controller.execution.recordSupervisor(supervisor));
 
   const heldStates: boolean[] = [];
   const originalSession = f.runtime.session.bind(f.runtime);
@@ -85,7 +85,7 @@ test("Queries.readinessFor and WorkAdmission.createWork do not fetch external au
     }).pipe(Effect.andThen(originalSession(id)));
 
   const created = await run(
-    f.controller.createWork(
+    f.controller.admission.createWork(
       {
         repository_id: Id.RepositoryId.make("api"),
         title: "Lock-free readiness check",

@@ -1,3 +1,4 @@
+import { verifiedEvidence } from "./evidence.ts";
 import { contentFingerprint } from "../sandbox/objects.ts";
 import { reviewSatisfied } from "./proposal-review-contracts.ts";
 import { selectReview, type ProposalReviews } from "./proposal-reviews.ts";
@@ -256,7 +257,8 @@ export class Advancement {
       const fingerprint = yield* this.c.checkpoints.plan(e, (path, content) => {
         if (path === artifact?.outputPath) proposal = content;
       });
-      e = yield* this.c.transitions.move(e, "awaiting_plan_approval", {
+      e = yield* this.c.transitions.move(e, "awaiting_plan_approval", (current) => ({
+        ...this.c.planning.completionPatch(current, e),
         plan_fingerprint: fingerprint,
         ...(e.proposal_review &&
           fingerprint && {
@@ -270,7 +272,7 @@ export class Advancement {
             e.approval_receipts.some((r) => r.kind === "plan" && r.fingerprint !== fingerprint),
           ),
         }),
-      });
+      }));
       if (e.proposal_review) {
         e = yield* this.c.proposalReviews.reconcile(e, p);
         if (!reviewSatisfied(e)) return e;
@@ -371,7 +373,7 @@ export class Advancement {
             }
           : {},
       );
-      return yield* this.c.finalization.archive(e, p);
+      return yield* this.c.finalization.archive(yield* verifiedEvidence(e), p);
     },
   );
   checkpointExecution: (e: Execution) => Effect.Effect<Execution, CrewError> = Effect.fn(
@@ -413,7 +415,11 @@ export class Advancement {
       ),
       Match.when("applying", () => this.checkpointApplying(e)),
       Match.when("verifying", () => this.checkpointVerifying(e, p, completedRole)),
-      Match.when("archiving", () => this.c.finalization.archive(e, p)),
+      Match.when("archiving", () =>
+        verifiedEvidence(e).pipe(
+          Effect.flatMap((verified) => this.c.finalization.archive(verified, p)),
+        ),
+      ),
       Match.when("delivering", () => this.c.finalization.deliver(e, p)),
       Match.when("awaiting_merge", () => this.c.finalization.finish(e, p)),
       Match.when("cleaning", () => this.c.finalization.cleanup(e, p)),

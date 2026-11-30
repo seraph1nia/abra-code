@@ -198,8 +198,8 @@ test("monitor scope interruption exits cleanly without logging event errors or h
       executions: () => Effect.succeed([]),
       supervisor: () => Effect.undefined,
     },
-    reconcile: () => Effect.void,
-    reconcileReports: () => Effect.void,
+    execution: { reconcile: () => Effect.void },
+    reports: { reconcile: Effect.void },
     supervise: () => Effect.void,
   } as unknown as Controller;
   const scheduler = {

@@ -9,7 +9,7 @@ import { Effect } from "effect";
 import { decode } from "../decode.ts";
 import {
   CrewError,
-  type ManagedExecution,
+  type ManagedExecutionDraft,
   type Role,
   type SavedExecution,
   type SetupExecution,
@@ -56,7 +56,7 @@ function hasAppendOnlyPrefix<T>(prior: readonly T[], next: readonly T[] | undefi
 function validateControlAndRevision(
   key: StorageKey,
   prior: SavedManagedRecord,
-  next: ManagedExecution,
+  next: ManagedExecutionDraft,
   control: boolean,
 ): CrewError | undefined {
   const expectedGeneration = control ? prior.control_generation + 1 : prior.control_generation;
@@ -92,7 +92,7 @@ function validateControlAndRevision(
 function validateSchemaAndPolicy(
   key: StorageKey,
   prior: SavedManagedRecord,
-  next: ManagedExecution,
+  next: ManagedExecutionDraft,
   control: boolean,
 ): CrewError | undefined {
   if (prior.openspec_schema !== next.openspec_schema) {
@@ -133,7 +133,7 @@ function validateSchemaAndPolicy(
 
 function validateRetainedHistories(
   prior: SavedManagedRecord,
-  next: ManagedExecution,
+  next: ManagedExecutionDraft,
 ): CrewError | undefined {
   if (prior.rounds && !hasAppendOnlyPrefix(prior.rounds, next.rounds)) {
     return new StorageError("ROUND_HISTORY", "Correction history cannot be rewritten or removed");
@@ -157,7 +157,7 @@ function validateRetainedHistories(
 export function validateExecutionTransition(
   key: StorageKey,
   prior: SavedManagedRecord,
-  next: ManagedExecution,
+  next: ManagedExecutionDraft,
   control: boolean,
 ): Effect.Effect<void, CrewError> {
   return Effect.gen(function* () {

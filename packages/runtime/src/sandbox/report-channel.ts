@@ -40,7 +40,7 @@ export const collectWorkerReport = Effect.fn("Sandbox.collectWorkerReport")(func
   )
     return yield* new CrewError("WORKER_ASSIGNMENT", "Sandbox supplied a different assignment");
   const delivery = reportDelivery(report);
-  const current = () => c.get(assignment.issue_id);
+  const current = () => c.queries.get(assignment.issue_id);
   const initial = yield* current();
   const existing = yield* tryDomainValue(priorReport, initial, delivery);
   yield* verifiedWorkerCaller(

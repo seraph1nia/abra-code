@@ -3,7 +3,13 @@ import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
 import { isDeepStrictEqual } from "node:util";
 import { Effect } from "effect";
-import { CrewError, type Execution, type Project, type Role } from "../domain.ts";
+import {
+  CrewError,
+  type Execution,
+  type ManagedExecution,
+  type Project,
+  type Role,
+} from "../domain.ts";
 import {
   Fingerprint,
   GitTree,
@@ -24,6 +30,8 @@ import { activeSynchronization } from "./finishing/synchronization.ts";
 import { messageRequests } from "@abracode/contracts/workflow/message-contracts";
 import {
   currentPlanning,
+  planningTrees,
+  samePlanningSource,
   type PlanningAttempt,
   type PlanningSource,
 } from "./planning-contracts.ts";
@@ -184,7 +192,7 @@ export class PlanningBaselines {
         GitTree.make(
           yield* this.c.git.run(e.object_directory, ["rev-parse", "--verify", head + "^{tree}"]),
         );
-      return { head, index: candidate, candidate, fingerprint: digest([head, candidate]) };
+      return { head, tree: candidate, fingerprint: digest([head, candidate]) };
     },
   );
   private pins = Effect.fn("Planning.pins")(
@@ -197,11 +205,11 @@ export class PlanningBaselines {
         );
       const source = a.source;
       yield* Effect.forEach(
-        ["index", "candidate"] as const,
-        (view) =>
+        planningTrees(source),
+        ({ ref, tree }) =>
           check
-            ? this.c.git.assertPinnedTree(e.object_directory!, `${refs(a)}/${view}`, source[view])
-            : this.c.git.pinTree(e.object_directory!, `${refs(a)}/${view}`, source[view]),
+            ? this.c.git.assertPinnedTree(e.object_directory!, `${refs(a)}/${ref}`, tree)
+            : this.c.git.pinTree(e.object_directory!, `${refs(a)}/${ref}`, tree),
         { concurrency: 2 },
       );
     },
@@ -219,12 +227,12 @@ export class PlanningBaselines {
       if (observed.head !== source.head)
         return yield* new WorkflowError("EXPLORE_SOURCE_EDIT", "Explore changed the admitted HEAD");
       yield* Effect.forEach(
-        ["index", "candidate"] as const,
-        (view) =>
+        [...new Set(planningTrees(source).map((view) => view.tree))],
+        (tree) =>
           this.c.git.planningDelta(
             e.object_directory!,
-            source[view],
-            observed[view],
+            tree,
+            planningTrees(observed)[0]!.tree,
             e.openspec_change,
           ),
         { concurrency: 2 },
@@ -241,9 +249,8 @@ export class PlanningBaselines {
         return yield* new WorkflowError("EXPLORE_SOURCE_EDIT", "Explore changed its trusted HEAD");
       const base = sync?.planning_base_tree ?? commit;
       yield* Effect.forEach(
-        ["index", "candidate"] as const,
-        (view) =>
-          this.c.git.planningDelta(e.object_directory!, base, source[view], e.openspec_change),
+        [...new Set(planningTrees(source).map((view) => view.tree))],
+        (tree) => this.c.git.planningDelta(e.object_directory!, base, tree, e.openspec_change),
         { concurrency: 2 },
       );
       return commit;
@@ -479,7 +486,7 @@ export class PlanningBaselines {
       a = { ...a, pinned: true };
       const observed = yield* this.observe(e);
       if (a.provenance.kind === "historical") yield* this.delta(e, a, observed);
-      else if (!isDeepStrictEqual(observed, a.source))
+      else if (!samePlanningSource(observed, a.source!))
         return yield* new WorkflowError(
           a.stage === "offered" ? "PLANNING_OFFER_CHANGED" : "PLANNING_RACE",
           "Captured/offered source changed; no automatic recapture",
@@ -514,7 +521,7 @@ export class PlanningBaselines {
           return { execution: e, ready: false, admitted: false };
         yield* this.c.assertActor(decision.form_session);
         // The offer never changes. Collection alone cannot resume this execution.
-        if (!isDeepStrictEqual(yield* this.observe(e), a.source))
+        if (!samePlanningSource(yield* this.observe(e), a.source!))
           return yield* new WorkflowError(
             "PLANNING_OFFER_CHANGED",
             "Exact offered content changed",
@@ -571,10 +578,42 @@ export class PlanningBaselines {
       return yield* result.failure;
     }
   });
-  planned = (e: Execution) => {
+  /** Included in the phase commit, so an interrupted checkpoint cannot strand planning. */
+  completionPatch(e: ManagedExecution, expected: Execution) {
     const a = currentPlanning(e);
-    return a ? this.save(e, { ...a, stage: "planned" }) : Effect.succeed(e);
-  };
+    if (
+      a?.id !== currentPlanning(expected)?.id ||
+      e.approved_plan_tree !== expected.approved_plan_tree ||
+      !isDeepStrictEqual(e.openspec_schema_binding, expected.openspec_schema_binding)
+    )
+      throw new WorkflowError(
+        "STALE_CHECKPOINT",
+        "Controlled planning target changed before completion",
+      );
+    if (!a) return {};
+    if (a.stage === "planned") return {};
+    if (
+      a.stage !== "planning" ||
+      a.violations.length ||
+      !a.admissions.length ||
+      !a.admissions.some((v) => v.generation === e.control_generation) ||
+      e.session_intent ||
+      ["preparing", "uncertain"].includes(e.capacity_reservation?.status ?? "") ||
+      messageRequests(e.messages).some((m) => m.status === "admission_uncertain")
+    )
+      throw new WorkflowError(
+        "PLANNING_UNRESOLVED",
+        "Controlled planning completion lacks a resolved admission",
+      );
+    return {
+      planning: {
+        schema_version: 1 as const,
+        attempts: e.planning!.attempts.map((old) =>
+          old.id === a.id ? { ...old, stage: "planned" as const } : old,
+        ),
+      },
+    };
+  }
   private effectiveProject = Effect.fn("Planning.effectiveProject")(
     { self: this },
     function* (e: Execution) {

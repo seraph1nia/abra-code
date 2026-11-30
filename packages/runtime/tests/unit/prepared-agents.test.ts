@@ -71,7 +71,9 @@ test("catalog-dependent unknown/incompatible selections fail before native admis
     f.config.workers.apply = { definition };
     const { id: issue } = await run(f.work.create(workGoal(`selection-${definition}`)));
     const result = await run(
-      f.controller.start(issue).pipe(Effect.provideService(Agents, agents), Effect.result),
+      f.controller.execution
+        .start(issue)
+        .pipe(Effect.provideService(Agents, agents), Effect.result),
     );
     assert.equal(result._tag, "Failure", "Expected admission errors remain typed, not defects");
     if (result._tag !== "Failure") assert.fail("Expected typed admission failure");
@@ -103,7 +105,7 @@ test("unreadable captured instruction sources fail as typed admission diagnostic
   f.config.workers.explore = { definition: "unreadable" };
   const { id: issue } = await run(f.work.create(workGoal("unreadable-selection")));
   const result = await run(
-    f.controller.start(issue).pipe(Effect.provideService(Agents, agents), Effect.result),
+    f.controller.execution.start(issue).pipe(Effect.provideService(Agents, agents), Effect.result),
   );
   assert.equal(result._tag, "Failure");
   if (result._tag !== "Failure") assert.fail("Expected typed source failure");
@@ -147,7 +149,7 @@ test("configured admission resolves its catalog at assembly even without an ambi
   t.onTestFinished(() => run(f.close()));
   const { id } = await run(f.work.create(workGoal("assembled-catalog")));
   // Preparation needs an ambient catalog for its provider; selection was captured at admission.
-  await Effect.runPromiseExit(f.controller.start(id));
+  await Effect.runPromiseExit(f.controller.execution.start(id));
   const e = await run(f.records.execution(id));
   assert.ok(e?.configuration_snapshot?.definitions?.explore);
 });

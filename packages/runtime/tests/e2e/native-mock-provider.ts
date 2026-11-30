@@ -81,7 +81,7 @@ export async function startMockProvider(
       messages.findLast((m: any) => m.role === "user")?.content ??
       "";
     const independent =
-      journey === "proposal-review" &&
+      (journey === "proposal-review" || journey === "sandbox-issue") &&
       typeof user === "string" &&
       user.startsWith("What goal, boundaries and observable success");
     if (independent) {
@@ -90,8 +90,7 @@ export async function startMockProvider(
       const clean =
         users.length === 1 &&
         !JSON.stringify(messages).includes("AUTHOR_CONTEXT_ONLY") &&
-        tools.length === 1 &&
-        tools[0] === "read";
+        tools.length === 0;
       engineeringEvidence.push({
         reader_input: user,
         tools,
@@ -224,7 +223,10 @@ export async function startMockProvider(
       );
       return;
     }
-    if (!["gpt-fixture", "gpt-specialist"].includes(input.model)) {
+    if (
+      !["gpt-fixture", "gpt-specialist"].includes(input.model) &&
+      !(independent && journey === "sandbox-issue" && input.model === "abra-apply")
+    ) {
       res.writeHead(403, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify({
@@ -734,14 +736,20 @@ export async function startMockProvider(
               role: "assistant",
               content: independent
                 ? JSON.stringify({
-                    reading: "The proposal adds a sample response.",
-                    findings: [
-                      {
-                        owner: "human",
-                        question: "Should previews include the sample?",
-                        evidence: "The proposal describes only a sample response.",
-                      },
-                    ],
+                    reading:
+                      journey === "sandbox-issue"
+                        ? "The proposal preserves decimal fractions under the existing five parser cases and leaves source unchanged during planning."
+                        : "The proposal adds a sample response.",
+                    findings:
+                      journey === "sandbox-issue"
+                        ? []
+                        : [
+                            {
+                              owner: "human",
+                              question: "Should previews include the sample?",
+                              evidence: "The proposal describes only a sample response.",
+                            },
+                          ],
                   })
                 : briefing
                   ? briefingFixtureAnswer(user, scopedMessages)

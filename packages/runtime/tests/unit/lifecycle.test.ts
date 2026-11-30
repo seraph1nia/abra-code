@@ -32,11 +32,11 @@ test("cross-repository dependency readiness and deterministic priority", async (
     Id.IssueId.make("abra-2"),
   ]);
   assert.deepEqual(
-    (await run(f.controller.ready())).filter((x) => x.eligible).map((x) => x.issue.id),
+    (await run(f.controller.queries.ready())).filter((x) => x.eligible).map((x) => x.issue.id),
     ["abra-1"],
   );
   await assert.rejects(
-    run(f.controller.start(Id.IssueId.make("abra-2"))),
+    run(f.controller.execution.start(Id.IssueId.make("abra-2"))),
     (error) =>
       (
         error as {
@@ -45,7 +45,7 @@ test("cross-repository dependency readiness and deterministic priority", async (
       ).code === "NOT_READY",
   );
   assert.equal(
-    (await run(f.controller.ready()))
+    (await run(f.controller.queries.ready()))
       .find((x) => x.issue.id === "abra-2")!
       .dependencies.map(
         (d) =>

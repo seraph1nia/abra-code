@@ -1,5 +1,8 @@
 # AbraCode verification recipe
 
+For retained-plan validation, issue/setup approvals, verifier pipe cleanup and named
+controller ports, see [workflow contract quality](workflow-contract-quality.md).
+
 For current wait interpretation, verifier custody, worker refusal ports and session-owned browser evidence, see [runtime contract coherence](runtime-contract-coherence.md).
 
 For report concurrency/replay, immutable research publication, Apply preparation and finishing evidence, see [controller evidence verification](controller-evidence.md).
@@ -28,11 +31,11 @@ The pinned actor transport and VCS probes run with the same environment using `p
 
 The default product journey command runs both issue policies and retains their evidence in separate subdirectories. Set `ABRACODE_TEST_JOURNEY` to select one journey.
 
-| Journey           | Evidence                                                                                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sandbox-issue`   | Full OpenSpec plan, standing plan authorization and archive, shared writer actor, distinct Explore and Apply sessions, independent check and Review, delivery and retirement |
-| `sandbox-gateway` | Lightweight issue, live untracked edit, paused timestamp, resume, controller restart, one Apply assignment, immutable candidate and delivered diff                           |
-| `sandbox-setup`   | Isolated repository initialization, validated setup base, retained commit and delivered branch                                                                               |
+| Journey           | Evidence                                                                                                                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sandbox-issue`   | Full OpenSpec plan rejection, baseline adoption, two controlled planning attempts and browser approval; shared writer actor, distinct Explore and Apply sessions, independent check and Review, archive, delivery and retirement |
+| `sandbox-gateway` | Lightweight issue, live untracked edit, paused timestamp, resume, controller restart, one Apply assignment, immutable candidate and delivered diff                                                                               |
+| `sandbox-setup`   | Isolated repository initialization, validated setup base, retained commit, browser merge approval, delivered pull request and completed setup                                                                                    |
 
 Each journey blocks the host task-checkout path. Inspect `native-engineering.json` for the result, cleanup, check and Review identities, and delivered commit. The OpenSpec journey selects the earlier Explore session in the browser during Apply. The lightweight browser journey saves screenshots and accessibility snapshots of Diff and the independent receipts. History opens from retained Git objects after actor retirement.
 

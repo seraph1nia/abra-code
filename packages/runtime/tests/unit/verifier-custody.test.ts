@@ -369,3 +369,72 @@ test("restart blocks replacement on conflicting earlier custody without replayin
   assert.equal(retained.operation?.id, "new-operation");
   assert.equal(retained.verifier_custody?.command_error?.message, "Command outcome unconfirmed");
 });
+
+test("uncertain command replies retain exact custody through failed cleanup, restart and writer pause", async (t) => {
+  const f = await fixture(),
+    access = new SandboxAccess();
+  t.onTestFinished(() => {
+    vi.restoreAllMocks();
+    access.close();
+  });
+  const transfer = await import("@abracode/agents/git-transfer");
+  vi.spyOn(transfer, "sourceBundle").mockResolvedValue("fixture-bundle");
+  const provision = vi
+    .spyOn(Substrate.prototype, "provision")
+    .mockImplementation(async (identity) => ({
+      name: actorName(identity),
+      uid: randomUUID(),
+      template_uid: randomUUID(),
+      template: "worker-" + "a".repeat(48),
+    }));
+  vi.spyOn(Substrate.prototype, "resume").mockResolvedValue(undefined);
+  const retire = vi
+    .spyOn(Substrate.prototype, "retire")
+    .mockRejectedValue(new CrewError("SANDBOX_UNAVAILABLE", "Cleanup unconfirmed"));
+  const commands: number[] = [];
+  const client = {
+    rpc: () => ({
+      bind: () => Effect.succeed({}),
+      source: () => Effect.succeed({}),
+      check: (input: { index: number }) =>
+        Effect.sync(() => {
+          commands.push(input.index);
+          return { state: "uncertain", result: null };
+        }),
+    }),
+  };
+  vi.spyOn(Substrate.prototype, "withClient").mockImplementation((_actor, use) =>
+    use(client as never),
+  );
+  await assert.rejects(run(verifyRemote(f.records, f.e, access)), /no confirmed result/);
+  const uncertain = (await run(f.records.execution(f.e.issue_id)))!;
+  assert.deepEqual(commands, [0]);
+  assert.deepEqual(uncertain.sandbox_checks?.results, []);
+  assert.equal(uncertain.verification_receipt, undefined);
+  assert.equal(uncertain.verifier_custody?.state, "active");
+  assert.match(uncertain.verifier_custody?.command_error?.message ?? "", /no confirmed result/);
+  const { Records } = await import("../../src/storage/store.ts");
+  const reopened = new Records(f.records.store, f.records.coordination);
+  await assert.rejects(run(verifyRemote(reopened, uncertain, access)), /Cleanup unconfirmed/);
+  assert.equal(provision.mock.calls.length, 1);
+  assert.deepEqual(commands, [0]);
+  const latest = (await run(reopened.execution(f.e.issue_id)))!;
+  const paused = await run(
+    reopened.commitControl({
+      ...latest,
+      current_phase: "interrupted",
+      resume_phase: "verifying",
+      stop_status: "confirmed",
+      paused_session_id: latest.sandbox_actor!.current.assignment.session_id,
+    }),
+  );
+  retire.mockResolvedValue(undefined);
+  const recovered = await run(reconcileVerifier(reopened, paused, access));
+  assert.deepEqual(retire.mock.calls.at(-1), retire.mock.calls[0]);
+  assert.equal(recovered.verifier_custody?.state, "retired");
+  assert.equal(recovered.paused_session_id, paused.paused_session_id);
+  assert.equal(recovered.prompt_id, paused.prompt_id);
+  assert.equal(recovered.stop_status, "confirmed");
+  assert.equal(recovered.current_phase, "interrupted");
+  assert.equal(recovered.verification_receipt, undefined);
+});

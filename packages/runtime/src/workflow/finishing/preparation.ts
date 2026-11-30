@@ -1,3 +1,4 @@
+import { verifiedEvidence } from "../evidence.ts";
 import { Effect } from "effect";
 import { submittedContent } from "../../sandbox/objects.ts";
 import { WorkflowError } from "../../errors.ts";
@@ -43,7 +44,7 @@ export const verifiedCandidate = Effect.fn("Finishing.verifiedCandidate")(functi
     review.fingerprint !== candidate.fingerprint ||
     !review.passed ||
     review.session_id !== e.review_session_id ||
-    review.session_id === e.sandbox_actor!.candidate!.assignment.session_id
+    review.session_id === e.sandbox_actor?.candidate?.assignment.session_id
   )
     return yield* new WorkflowError(
       code,
@@ -64,6 +65,7 @@ export class Finishing {
     function* (e: Execution, p: Project) {
       yield* this.c.git.validate(p);
       const candidate = yield* verifiedCandidate(this.c.git, e, "DELIVERY_CHANGED");
+      const evidence = yield* verifiedEvidence(e);
       if (
         e.archived_tree !== candidate.tree ||
         e.delivered_commit !== candidate.head ||
@@ -71,7 +73,7 @@ export class Finishing {
         e.finishing.publication.archived_tree !== candidate.tree ||
         e.finishing.publication.verification !== candidate.fingerprint ||
         e.finishing.publication.review !== candidate.fingerprint ||
-        e.finishing.publication.review_session !== e.review_receipt!.session_id
+        e.finishing.publication.review_session !== evidence.review_receipt.session_id
       )
         return yield* new WorkflowError(
           "DELIVERY_CHANGED",

@@ -11,7 +11,7 @@ test("scoped lead proposals never create or start work until Abra accepts once; 
   t.onTestFinished(() => run(f.close()));
   const other = Id.IssueId.make("other-project");
   f.seed.named(other, Id.RepositoryId.make("backend"));
-  const act = f.controller.lead().action;
+  const act = f.controller.leads.action;
   await assert.rejects(
     run(act(lead.session_id, { action: "status", revision: 1, issue_id: other })),
     /outside/,
@@ -60,13 +60,16 @@ test("scoped lead proposals never create or start work until Abra accepts once; 
     /rebound/,
   );
   const accepted = await run(
-    f.controller
-      .lead()
-      .control(parent, { action: "accept", id: leadID, revision: 1, request_id: batch.request_id }),
+    f.controller.leads.control(parent, {
+      action: "accept",
+      id: leadID,
+      revision: 1,
+      request_id: batch.request_id,
+    }),
   );
   assert.deepEqual(
     await run(
-      f.controller.lead().control(parent, {
+      f.controller.leads.control(parent, {
         action: "accept",
         id: leadID,
         revision: 1,
@@ -95,7 +98,7 @@ test("proposal acceptance recovers a graph commit without a lead receipt and syn
       },
     ],
   };
-  await run(f.controller.lead().action(lead.session_id, { action: "propose", revision: 1, batch }));
+  await run(f.controller.leads.action(lead.session_id, { action: "propose", revision: 1, batch }));
   const set = f.records.store.set.bind(f.records.store);
   let fail = true;
   f.records.store.set = (key, value) => {
@@ -111,9 +114,9 @@ test("proposal acceptance recovers a graph commit without a lead receipt and syn
     revision: 1,
     request_id: batch.request_id,
   };
-  await assert.rejects(run(f.controller.lead().control(parent, acceptance)), /lost accepted/);
+  await assert.rejects(run(f.controller.leads.control(parent, acceptance)), /lost accepted/);
   assert.equal((await run(f.work.list)).length, 2);
-  await run(f.controller.lead().control(parent, acceptance));
+  await run(f.controller.leads.control(parent, acceptance));
   assert.equal((await run(f.work.list)).length, 2);
   const notices = new Map<Id.MessageId, string>();
   let calls = 0;
@@ -129,8 +132,8 @@ test("proposal acceptance recovers a graph commit without a lead receipt and syn
     key === `lead/${leadID}` && lose && JSON.stringify(value).includes('"notified":true')
       ? ((lose = false), Effect.fail(new CrewError("STORAGE", "lost notice receipt")))
       : set(key, value);
-  await run(f.controller.lead().scan());
-  await run(f.controller.lead().scan());
+  await run(f.controller.leads.scan());
+  await run(f.controller.leads.scan());
   assert.equal(notices.size, 1);
   assert.equal(calls, 2);
   assert.equal((await run(readLeads(f.records)))[0]!.proposals[0]!.notified, true);
@@ -155,23 +158,26 @@ test("lead recall checks the live registration and native location before memory
     repository_id: repo,
     query: "rotation",
   };
-  await run(f.controller.lead().action(lead.session_id, query));
+  await run(f.controller.leads.action(lead.session_id, query));
   await assert.rejects(
     run(
-      f.controller
-        .lead()
-        .action(lead.session_id, { ...query, repository_id: Id.RepositoryId.make("other") }),
+      f.controller.leads.action(lead.session_id, {
+        ...query,
+        repository_id: Id.RepositoryId.make("other"),
+      }),
     ),
     /assigned/,
   );
   f.runtime.sessions.get(lead.session_id)!.directory = Id.AbsolutePath.make("/elsewhere");
-  await assert.rejects(run(f.controller.lead().action(lead.session_id, query)), /moved/);
+  await assert.rejects(run(f.controller.leads.action(lead.session_id, query)), /moved/);
   f.runtime.sessions.get(lead.session_id)!.directory = f.config.home;
   await run(
-    f.controller
-      .lead()
-      .control(parent, { ...declaration, expected_revision: lead.revision, enabled: false }),
+    f.controller.leads.control(parent, {
+      ...declaration,
+      expected_revision: lead.revision,
+      enabled: false,
+    }),
   );
-  await assert.rejects(run(f.controller.lead().action(lead.session_id, query)), /current/);
+  await assert.rejects(run(f.controller.leads.action(lead.session_id, query)), /current/);
   assert.deepEqual(calls, [repo]);
 });

@@ -164,6 +164,31 @@ test.skipIf(!state || !template)(
       assert.equal(recovered.sandbox_checks?.retired, true);
       assert.deepEqual(recovered.sandbox_checks?.results, []);
       assert.ok(!(await substrate.listActorStates()).some((s) => s.uid === actor!.uid));
+      vi.restoreAllMocks();
+      const pipeRecords = new Records(
+        new FileStore(join(root, "pipe-store")),
+        records.coordination,
+      );
+      const pipeExecution = await run(
+        pipeRecords.create({
+          ...e,
+          configuration_snapshot: {
+            ...e.configuration_snapshot!,
+            sandbox_checks: [
+              [
+                Id.Executable.make("node"),
+                "-e",
+                "require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},20000)'],{stdio:'inherit'}).unref()",
+              ],
+            ],
+          },
+        }),
+      );
+      const pipes = await run(verifyRemote(pipeRecords, pipeExecution, access));
+      assert.equal(pipes.sandbox_checks?.results[0]?.exit, 0);
+      assert.equal(pipes.sandbox_checks?.results[0]?.timed_out, false);
+      assert.equal(pipes.verifier_custody?.state, "retired");
+      assert.equal(pipes.sandbox_checks?.retired, true);
       const evidence = process.env.ABRACODE_TEST_EVIDENCE_DIR;
       if (evidence) {
         await mkdir(evidence, { recursive: true });
@@ -179,6 +204,8 @@ test.skipIf(!state || !template)(
               writer_preserved: true,
               verification_accepted: false,
               cleanup_confirmed: true,
+              inherited_pipe_result: pipes.sandbox_checks,
+              inherited_pipe_cleanup: pipes.verifier_custody,
             },
             null,
             2,

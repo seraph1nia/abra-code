@@ -26,7 +26,7 @@ const assignment = Effect.fn("proposalReader.assignment")(function* (
     typeof binding.issue !== "string"
   )
     return yield* denied();
-  const e = yield* controller.get(IssueId.make(binding.issue));
+  const e = yield* controller.queries.get(IssueId.make(binding.issue));
   const review = currentReview(e);
   if (
     !review ||

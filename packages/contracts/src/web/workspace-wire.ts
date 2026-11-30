@@ -10,7 +10,15 @@ import { Schema } from "effect";
 import { Form } from "@opencode/schema/form";
 import { Permission } from "@opencode/schema/permission";
 import { SessionMessage } from "@opencode/schema/session-message";
-import { SessionId, MessageId, ContentHash, WebSubmissionId } from "../identities.ts";
+import {
+  SessionId,
+  MessageId,
+  ContentHash,
+  WebSubmissionId,
+  IssueId,
+  RepositoryId,
+  ExecutionId,
+} from "../identities.ts";
 import { exactParseOptions } from "../primitives.ts";
 import { WorkSnapshotSchema, DecisionSchema, DeclaredWaitSchema, ArtifactsSchema } from "./wire.ts";
 import { SurfaceSchema } from "./surfaces.ts";
@@ -87,7 +95,23 @@ export const TranscriptMessageSchema = Schema.Struct({
   tools: Schema.optional(Schema.Array(TranscriptToolSchema)),
   parts: Schema.optional(Schema.Array(TranscriptPartSchema)),
 });
+export const CheckpointOwnerSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("issue"),
+    issue_id: IssueId,
+    execution_id: ExecutionId,
+    generation: Schema.Int,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("setup"),
+    repository_id: RepositoryId,
+    execution_id: ExecutionId,
+    generation: Schema.Int,
+  }),
+]);
+export type CheckpointOwner = typeof CheckpointOwnerSchema.Type;
 export const CheckpointSchema = Schema.Struct({
+  owner: Schema.optionalKey(CheckpointOwnerSchema),
   active: Schema.Boolean,
   issue_id: Schema.optional(Schema.String),
   kind: Schema.optional(Schema.Literals(["plan", "merge", "decision"])),

@@ -38,7 +38,7 @@ test("OpenSpec preserves unreadable preflight and post-archive evidence", async 
           issue_id: Id.IssueId.make("archive-test"),
           repository_id: repository,
           execution_id: Id.ExecutionId.make("archive-execution"),
-          current_phase: "archiving",
+          current_phase: "provisioning",
           workflow_policy: "full-openspec",
           branch: Id.BranchName.make("main"),
           openspec_change: Id.ChangeName.make("test-change"),

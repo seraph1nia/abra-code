@@ -14,7 +14,7 @@ async function recoverableLead(t: TestContext, budget = 2) {
   await run(f.records.saveProject({ ...project, diagnostic_turns: budget }));
   const request = Id.RequestId.make("lead-required-response");
   await run(
-    f.controller.lead().control(parent, {
+    f.controller.leads.control(parent, {
       action: "message",
       id: leadID,
       revision: lead.revision,
@@ -54,7 +54,7 @@ test("lead missing replies consume one management diagnostic attempt and retain 
   const { f, lead, read, idle } = await recoverableLead(t);
   assert.equal(await run(f.records.execution(issue)), undefined);
   const prompts = f.runtime.prompts;
-  await run(f.controller.lead().scan());
+  await run(f.controller.leads.scan());
   const recovery = (await read()).response_recovery!;
   assert.equal(recovery.status, "admitted");
   assert.match(recovery.prompt, /ORIGINAL request_id lead-required-response/);
@@ -63,20 +63,20 @@ test("lead missing replies consume one management diagnostic attempt and retain 
   assert.equal((await run(leadAccounting(f.records))).turns(issue), 2);
   assert.equal(
     await run(
-      f.controller.lead().prompt(lead.session_id, recovery.prompt_id, recovery.prompt, "queue"),
+      f.controller.leads.prompt(lead.session_id, recovery.prompt_id, recovery.prompt, "queue"),
     ),
     true,
   );
   await assert.rejects(
-    run(f.controller.lead().prompt(lead.session_id, recovery.prompt_id, "Changed", "queue")),
+    run(f.controller.leads.prompt(lead.session_id, recovery.prompt_id, "Changed", "queue")),
     { code: "LEAD_PROMPT" },
   );
   await assert.rejects(
-    run(f.controller.lead().prompt(lead.session_id, recovery.prompt_id, recovery.prompt, "steer")),
+    run(f.controller.leads.prompt(lead.session_id, recovery.prompt_id, recovery.prompt, "steer")),
     { code: "LEAD_PROMPT" },
   );
   idle();
-  for (let tick = 0; tick < 3; tick++) await run(f.controller.lead().scan());
+  for (let tick = 0; tick < 3; tick++) await run(f.controller.leads.scan());
   const incident = (await read()).response_escalation!;
   assert.match(incident.body, /automatic attempt exhausted/);
   assert.equal(incident.notified, true);
@@ -87,10 +87,10 @@ test("lead missing replies consume one management diagnostic attempt and retain 
 
 test("lead recovery replies resolve the original identity and accepted evidence survives disable", async (t) => {
   const { f, lead, request, read, idle } = await recoverableLead(t);
-  await run(f.controller.lead().scan());
+  await run(f.controller.leads.scan());
   const prompts = f.runtime.prompts;
   await run(
-    f.controller.lead().action(lead.session_id, {
+    f.controller.leads.action(lead.session_id, {
       action: "reply",
       revision: lead.revision,
       request_id: request,
@@ -98,7 +98,7 @@ test("lead recovery replies resolve the original identity and accepted evidence 
     }),
   );
   idle();
-  await run(f.controller.lead().scan());
+  await run(f.controller.leads.scan());
   assert.equal((await read()).status, "answered");
   assert.equal((await read()).response_escalation, undefined);
   assert.equal(f.runtime.prompts, prompts);
@@ -109,13 +109,15 @@ test("lead recovery replies resolve the original identity and accepted evidence 
     return interrupt(session, prompt, additional);
   };
   await run(
-    f.controller
-      .lead()
-      .control(parent, { ...declaration, expected_revision: lead.revision, enabled: false }),
+    f.controller.leads.control(parent, {
+      ...declaration,
+      expected_revision: lead.revision,
+      enabled: false,
+    }),
   );
   assert.ok(owned.includes((await read()).response_recovery!.prompt_id));
   assert.equal((await read()).reply?.body, "Scoped evidence retained");
-  await run(f.controller.lead().scan());
+  await run(f.controller.leads.scan());
   assert.equal(f.runtime.prompts, prompts);
 });
 
@@ -127,7 +129,7 @@ test("manual posture, exhausted lead budgets, queued requests and busy sessions 
     if (condition === "busy")
       Object.assign(f.runtime.sessions.get(lead.session_id)!, { busy: true, executing: true });
     const prompts = f.runtime.prompts;
-    for (let tick = 0; tick < 3; tick++) await run(f.controller.lead().scan());
+    for (let tick = 0; tick < 3; tick++) await run(f.controller.leads.scan());
     assert.equal((await read()).response_recovery, undefined);
     assert.equal(f.runtime.prompts, prompts);
     assert.equal((await run(leadAccounting(f.records))).turns(issue), 1);
@@ -138,7 +140,7 @@ test("manual posture, exhausted lead budgets, queued requests and busy sessions 
 
 test("lead escalation notification loss retries one retained synthetic notice and cannot wake a model", async (t) => {
   const { f, read, idle } = await recoverableLead(t);
-  await run(f.controller.lead().scan());
+  await run(f.controller.leads.scan());
   idle();
   const notices = new Map<Id.MessageId, string>();
   let calls = 0;
@@ -156,10 +158,10 @@ test("lead escalation notification loss retries one retained synthetic notice an
       ? ((lose = false), Effect.fail(new CrewError("STORAGE", "Lost escalation receipt")))
       : set(key, value);
   const prompts = f.runtime.prompts;
-  await run(f.controller.lead().scan());
+  await run(f.controller.leads.scan());
   assert.equal((await read()).response_escalation?.notified, undefined);
-  await run(f.controller.lead().scan());
-  await run(f.controller.lead().scan());
+  await run(f.controller.leads.scan());
+  await run(f.controller.leads.scan());
   assert.equal((await read()).response_escalation?.notified, true);
   assert.equal(notices.size, 1);
   assert.equal(calls, 2);
@@ -191,19 +193,19 @@ test("shared native request recovery preserves correlation, budget, duplicate re
         }),
       ),
     );
-  await assert.rejects(run(f.controller.lead().control(parent, request)), /lost admission/);
+  await assert.rejects(run(f.controller.leads.control(parent, request)), /lost admission/);
   const pending = (await run(readLeads(f.records)))[0]!.requests[0]!.request;
   assert.equal(pending.status, "admission_uncertain");
   assert.equal(f.runtime.prompts, 1);
-  await run(f.controller.lead().control(parent, request));
+  await run(f.controller.leads.control(parent, request));
   assert.equal(f.runtime.prompts, 1);
   await assert.rejects(
-    run(f.controller.lead().control(parent, { ...request, body: "Changed" })),
+    run(f.controller.leads.control(parent, { ...request, body: "Changed" })),
     /rebound/,
   );
   await assert.rejects(
     run(
-      f.controller.lead().action(parent, {
+      f.controller.leads.action(parent, {
         action: "reply",
         revision: 1,
         request_id: request.request_id,
@@ -218,22 +220,23 @@ test("shared native request recovery preserves correlation, budget, duplicate re
     request_id: request.request_id,
     body: "Evidence retained",
   };
-  const first = await run(f.controller.lead().action(lead.session_id, reply));
-  assert.deepEqual(await run(f.controller.lead().action(lead.session_id, reply)), first);
+  const first = await run(f.controller.leads.action(lead.session_id, reply));
+  assert.deepEqual(await run(f.controller.leads.action(lead.session_id, reply)), first);
   await assert.rejects(
-    run(f.controller.lead().action(lead.session_id, { ...reply, body: "rebound" })),
+    run(f.controller.leads.action(lead.session_id, { ...reply, body: "rebound" })),
     /another answer/,
   );
   const session = f.runtime.sessions.get(lead.session_id)!;
   session.busy = false;
   session.executing = false;
   session.outcome = "interrupted";
-  await run(f.controller.lead().scan());
+  await run(f.controller.leads.scan());
   await assert.rejects(
     run(
-      f.controller
-        .lead()
-        .control(parent, { ...request, request_id: Id.RequestId.make("beyond-budget") }),
+      f.controller.leads.control(parent, {
+        ...request,
+        request_id: Id.RequestId.make("beyond-budget"),
+      }),
     ),
     /budget/,
   );
@@ -259,16 +262,16 @@ test("uncertain absent lead admission holds shared attention capacity and is nev
     attempts++;
     return Effect.fail(new CrewError("TRANSPORT", "unknown admission"));
   };
-  await assert.rejects(run(f.controller.lead().control(parent, request)), /unknown admission/);
-  await run(f.controller.lead().control(parent, request));
+  await assert.rejects(run(f.controller.leads.control(parent, request)), /unknown admission/);
+  await run(f.controller.leads.control(parent, request));
   assert.equal(attempts, 1);
   const otherID = Id.LeadId.make("second-lead");
-  await run(f.controller.lead().control(parent, { ...declaration, id: otherID }));
+  await run(f.controller.leads.control(parent, { ...declaration, id: otherID }));
   const otherIssue = Id.IssueId.make("second-source");
   f.seed.named(otherIssue, repo);
   await assert.rejects(
     run(
-      f.controller.lead().control(parent, {
+      f.controller.leads.control(parent, {
         ...request,
         id: otherID,
         issue_id: otherIssue,
@@ -281,7 +284,7 @@ test("uncertain absent lead admission holds shared attention capacity and is nev
   assert.equal(current.active, true);
   assert.equal(current.requests[0]!.request.status, "admission_uncertain");
   await run(
-    f.controller.lead().control(parent, { ...declaration, expected_revision: 1, enabled: false }),
+    f.controller.leads.control(parent, { ...declaration, expected_revision: 1, enabled: false }),
   );
   const stopped = (await run(readLeads(f.records))).find((r) => r.id === lead.id)!;
   assert.equal(stopped.active, false);

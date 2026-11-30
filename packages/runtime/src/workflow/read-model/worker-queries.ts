@@ -1,3 +1,5 @@
+import { checkpointClaim, checkpointOwner } from "../checkpoint-owner.ts";
+import { finishingTargetFingerprint } from "../finishing/contracts.ts";
 import { contentFingerprint } from "../../sandbox/objects.ts";
 import { workerDirectory } from "../worker-assignment.ts";
 import { canonicalJSON } from "../../presentation/identity.ts";
@@ -66,41 +68,35 @@ export function observeCheckpoint(
   form: string,
 ) {
   return Effect.gen(function* () {
-    const executions = yield* deps.records.executions;
-    const matches = yield* Effect.forEach(
-      executions,
-      (e) =>
-        Effect.gen(function* () {
-          const approval = yield* deps.checkpoints.observe(e, session, form);
-          if (approval) return approval;
-          const decision = e.decisions?.find(
-            (d) => d.form_session === session && d.form_id === form,
-          );
-          if (!decision) return undefined;
-          return {
-            active:
-              decision.status === "open" &&
-              decision.generation === e.control_generation &&
-              (!decision.proposal_fingerprint ||
-                (e.current_phase === "awaiting_plan_approval" &&
-                  decision.proposal_fingerprint === e.plan_fingerprint &&
-                  (yield* deps.checkpoints.plan(e).pipe(Effect.orElseSucceed(() => undefined))) ===
-                    e.plan_fingerprint)),
-            issue_id: e.issue_id,
-            kind: "decision" as const,
-            identity: `${e.issue_id}:${decision.generation}:${decision.key}`,
-            generation: e.control_generation,
-            ...(decision.choices && { design_choices: sha256(canonicalJSON(decision.choices)) }),
-            ...(decision.finishing_target
-              ? {
-                  finishing_target: sha256(JSON.stringify(decision.finishing_target)),
-                }
-              : {}),
-          };
-        }),
-      { concurrency: "unbounded" },
-    );
-    return matches.find((match) => match !== undefined) ?? { active: false };
+    const e = yield* checkpointClaim(deps.records, session, form);
+    if (!e) return { active: false };
+    const owner = checkpointOwner(e);
+    const approval = yield* deps.checkpoints.observe(e, session, form);
+    if (approval) return { ...approval, owner };
+    if (e.setup) return { active: false, owner };
+    const decision = e.decisions?.find((d) => d.form_session === session && d.form_id === form);
+    if (!decision) return { active: false, owner };
+    return {
+      active:
+        decision.status === "open" &&
+        decision.generation === e.control_generation &&
+        (!decision.proposal_fingerprint ||
+          (e.current_phase === "awaiting_plan_approval" &&
+            decision.proposal_fingerprint === e.plan_fingerprint &&
+            (yield* deps.checkpoints.plan(e).pipe(Effect.orElseSucceed(() => undefined))) ===
+              e.plan_fingerprint)),
+      owner,
+      issue_id: e.issue_id,
+      kind: "decision" as const,
+      identity: `${e.issue_id}:${decision.generation}:${decision.key}`,
+      generation: e.control_generation,
+      ...(decision.choices && { design_choices: sha256(canonicalJSON(decision.choices)) }),
+      ...(decision.finishing_target
+        ? {
+            finishing_target: finishingTargetFingerprint(decision.finishing_target),
+          }
+        : {}),
+    };
   });
 }
 

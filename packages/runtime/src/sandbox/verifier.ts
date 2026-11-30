@@ -4,7 +4,7 @@ import { Cause, Effect, Exit, Option, Schedule } from "effect";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { OperationId } from "@abracode/contracts/identities";
 import { sourceBundle } from "@abracode/agents/git-transfer";
-import { CrewError, ensure, type Execution } from "../domain.ts";
+import { CrewError, ensure, type Execution, type ExecutionDraft } from "../domain.ts";
 import { actorLocation } from "./workspace.ts";
 import { Substrate, sandboxIO, actorName } from "./substrate.ts";
 import { verificationCommand } from "../config/contracts.ts";
@@ -21,7 +21,7 @@ class VerifierCustody {
     private e: Execution,
     private substrate: Substrate,
   ) {}
-  update(expected: Custody, change: (current: Custody, e: Execution) => Partial<Execution>) {
+  update(expected: Custody, change: (current: Custody, e: Execution) => Partial<ExecutionDraft>) {
     return this.records.update(this.e.issue_id, (current) => {
       const retained = current.verifier_custody;
       ensure(

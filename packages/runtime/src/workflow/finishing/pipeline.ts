@@ -1,3 +1,4 @@
+import { verifiedEvidence, type VerifiedExecution } from "../evidence.ts";
 import { submittedContent } from "../../sandbox/objects.ts";
 import { WorkflowError } from "../../errors.ts";
 import { removeOwnedField } from "../../storage/store.ts";
@@ -201,24 +202,35 @@ export class Finalization {
       return yield* this.c.records.saveFinishing(e, ["completion_notice"]);
     },
   );
-  archive = Effect.fn("Finalization.archive")({ self: this }, function* (e: Execution, p: Project) {
-    if (
-      e.workflow_policy === "full-openspec" &&
-      !specVerificationPassed(e.review_receipt?.spec_verification)
-    )
-      return yield* new WorkflowError(
-        "SPEC_VERIFICATION_REQUIRED",
-        "Full-spec archival requires independent specification verification",
-      );
-    const candidate = yield* verifiedCandidate(this.c.git, e);
-    const committed = yield* this.c.transitions.move(e, "delivering", {
-      archived_tree: candidate.tree,
-    });
-    return yield* this.deliver(committed, p);
-  });
+  archive = Effect.fn("Finalization.archive")(
+    { self: this },
+    function* (e: VerifiedExecution<Execution>, p: Project) {
+      if (
+        e.workflow_policy === "full-openspec" &&
+        !specVerificationPassed(e.review_receipt?.spec_verification)
+      )
+        return yield* new WorkflowError(
+          "SPEC_VERIFICATION_REQUIRED",
+          "Full-spec archival requires independent specification verification",
+        );
+      const candidate = yield* verifiedCandidate(this.c.git, e);
+      const committed = yield* this.c.transitions.move(e, "delivering", {
+        archived_tree: candidate.tree,
+      });
+      return yield* this.deliver(committed, p);
+    },
+  );
   deliver = Effect.fn("Finalization.deliver")({ self: this }, function* (e: Execution, p: Project) {
     const submitted = yield* verifiedCandidate(this.c.git, e);
-    const directory = e.object_directory!;
+    const evidence = yield* verifiedEvidence(e);
+    const directory = evidence.object_directory;
+    const archivedTree = e.archived_tree;
+    if (!archivedTree || !e.operation)
+      return yield* new WorkflowError(
+        "ARCHIVE_REQUIRED",
+        "Publication needs its archived tree and owned operation",
+      );
+    const operation = e.operation;
     if (submitted.tree !== e.archived_tree)
       return yield* new WorkflowError(
         "VERIFICATION_STALE",
@@ -234,9 +246,9 @@ export class Finalization {
       prior &&
       prior.generation === e.control_generation &&
       prior.archived_tree === e.archived_tree &&
-      prior.verification === e.verification_receipt!.fingerprint &&
-      prior.review === e.review_receipt!.fingerprint &&
-      prior.review_session === e.review_receipt.session_id
+      prior.verification === evidence.verification_receipt.fingerprint &&
+      prior.review === evidence.review_receipt.fingerprint &&
+      prior.review_session === evidence.review_receipt.session_id
         ? prior
         : undefined;
     if (bound && bound.commit !== submitted.head)
@@ -256,9 +268,9 @@ export class Finalization {
         finishing: {
           ...e.finishing,
           schema_version: 1,
-          synchronization: e.finishing!.synchronization!.map((a) =>
+          synchronization: e.finishing?.synchronization?.map((a) =>
             a.ordinal === synchronization.ordinal
-              ? { ...a, stage: "publishing", publication_tree: e.archived_tree! }
+              ? { ...a, stage: "publishing", publication_tree: archivedTree }
               : a,
           ),
         },
@@ -266,7 +278,7 @@ export class Finalization {
       e = yield* this.c.records.saveFinishing(e, ["synchronization"]);
     }
     const commit = submitted.head;
-    yield* this.c.git.assertCommitTree(directory, commit, e.archived_tree!);
+    yield* this.c.git.assertCommitTree(directory, commit, archivedTree);
     const destination = bound?.destination ?? publicationDestination(e);
     e = {
       ...e,
@@ -279,11 +291,11 @@ export class Finalization {
               destination,
               schema_version: 1,
               generation: e.control_generation,
-              operation_id: e.operation!.id,
-              verification: e.verification_receipt!.fingerprint,
-              review: e.review_receipt!.fingerprint,
-              review_session: e.review_receipt!.session_id,
-              archived_tree: e.archived_tree!,
+              operation_id: operation.id,
+              verification: evidence.verification_receipt.fingerprint,
+              review: evidence.review_receipt.fingerprint,
+              review_session: evidence.review_receipt.session_id,
+              archived_tree: archivedTree,
               commit,
               at: yield* timestamp,
             },
