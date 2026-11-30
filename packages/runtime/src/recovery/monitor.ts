@@ -5,7 +5,6 @@ import { Cause, Duration, Effect, Queue, Schedule, Stream } from "effect";
 import { identity } from "../config/identity.ts";
 import { type Controller } from "../workflow/controller.ts";
 import { type Scheduler } from "../scheduler/scheduler.ts";
-import { workerFor } from "../opencode/guards.ts";
 import { nativeEventSubscribe, nativeSession } from "../opencode/native-call.ts";
 
 const MONITORED_EVENTS = [
@@ -105,7 +104,7 @@ export function monitor(ctx: Context, c: Controller, scheduler: Scheduler) {
             event.type === "session.execution.interrupted" ||
             event.type === "session.idle"
           ) {
-            if (yield* workerFor(c, event.data.sessionID)) {
+            if (yield* c.queries.assignment(event.data.sessionID)) {
               if (event.type === "session.execution.failed")
                 yield* c.recordWorkerFailure(event.data.sessionID, event.data.error);
               yield* Queue.offer(requests, undefined);

@@ -124,10 +124,10 @@ test("fallback, receipt-only and empty refreshes bound supervisor discovery to r
   );
   t.onTestFinished(() => reader.mockRestore());
   const backend = new NativeWebBackend(AbsolutePath.make(f.config.home), id, Effect.undefined);
-  for (const [scope, count] of [
-    [{ all: true }, 1],
-    [{ admissions: true }, 1],
-    [{}, 0],
+  for (const [scope, count, inventoryScans] of [
+    [{ all: true }, 1, 1],
+    [{ admissions: true }, 1, 0],
+    [{}, 0, 0],
   ] as const) {
     sessions.mockClear();
     assignments.mockClear();
@@ -137,7 +137,7 @@ test("fallback, receipt-only and empty refreshes bound supervisor discovery to r
     assert.equal(value.session_id, id);
     assert.deepEqual(
       [sessions.mock.calls.length, assignments.mock.calls.length, scans.mock.calls.length],
-      [count, count, count],
+      [count, count, inventoryScans],
     );
     if (!("all" in scope)) assert.deepEqual(reads, count ? [`web/receipt/${id}/`] : []);
   }

@@ -67,12 +67,11 @@ function normalizeJsonValue(value: unknown, key: StorageKey, seen: Set<object>):
       }
       return result;
     }
-    const result: Record<string, Schema.Json> = {};
-    for (const [prop, propValue] of Object.entries(value)) {
-      if (isOmittedPropertyValue(propValue)) continue;
-      result[prop] = normalizeJsonValue(propValue, key, seen);
-    }
-    return result;
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, propValue]) => !isOmittedPropertyValue(propValue))
+        .map(([prop, propValue]) => [prop, normalizeJsonValue(propValue, key, seen)]),
+    );
   } finally {
     seen.delete(value);
   }

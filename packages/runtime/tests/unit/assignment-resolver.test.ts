@@ -9,6 +9,7 @@ import {
   assignmentRole,
   type Route,
 } from "../../src/sandbox/assignments.ts";
+import { Records } from "../../src/storage/store.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 
 async function assigned() {
@@ -174,10 +175,11 @@ test("a session retained by two issues remains ambiguous after warm lookup", asy
     (await Effect.runPromise(resolver.select(route.assignment.session_id))).kind,
     "worker",
   );
+  const peer = new Records(records.store, records.coordination);
   const issue = Id.IssueId.make("second");
   const id = Id.ExecutionId.make("second");
   await Effect.runPromise(
-    records.create({
+    peer.create({
       ...execution,
       issue_id: issue,
       execution_id: id,
@@ -295,4 +297,36 @@ test("retained preparation can provision its absent route but never admits a cen
   );
   assert.equal((await Effect.runPromise(resolver.select(intent.id))).kind, "unavailable");
   await assert.rejects(Effect.runPromise(resolver.route(intent.id)), /actor route/);
+});
+
+test("warm assignment lookup refuses a peer's unreadable conflicting claim", async () => {
+  const { records, execution, route } = await assigned();
+  await Effect.runPromise(
+    records.commitOwned(execution, { sandbox_actor: { current: route, earlier: [] } }),
+  );
+  const resolver = new AssignmentResolver(records);
+  assert.equal(
+    (await Effect.runPromise(resolver.select(route.assignment.session_id))).kind,
+    "worker",
+  );
+  const peer = new Records(records.store, records.coordination);
+  const issue = Id.IssueId.make("unreadable-peer");
+  const conflicting = await Effect.runPromise(
+    peer.create({
+      ...execution,
+      issue_id: issue,
+      execution_id: Id.ExecutionId.make("unreadable-peer"),
+      apply_session_id: route.assignment.session_id,
+    }),
+  );
+  await Effect.runPromise(
+    records.store.set(Id.StorageKey.make(`execution/${issue}`), {
+      ...conflicting,
+      schema_version: 99,
+    }),
+  );
+  await assert.rejects(
+    Effect.runPromise(resolver.select(route.assignment.session_id)),
+    /unreadable retained record/,
+  );
 });

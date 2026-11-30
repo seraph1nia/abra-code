@@ -1,8 +1,8 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { IssueId, SessionId } from "@abracode/contracts/identities";
 import type { Execution } from "../domain.ts";
 import { CrewError } from "../errors.ts";
-import { hasWorkerSession, workerSessionIDs } from "../workflow/worker-assignment.ts";
+import { hasWorkerSession } from "../workflow/worker-assignment.ts";
 import type { Records } from "./store.ts";
 
 /** Claims from unreadable records are used only to refuse mutation, never to grant ownership. */
@@ -30,64 +30,76 @@ function claimsSession(raw: unknown, session: SessionId) {
 
 const maxWorkerTickets = 2048;
 
-/** A bounded lookup hint. Every hit reads current records; collisions never select the last writer. */
+/** Bounded owner hints from a coherent inventory revision, including negative lookups.
+ * Local hints cannot establish uniqueness: another controller may add a claim. */
 export class WorkerTickets {
-  private tickets = new Map<SessionId, Set<IssueId>>();
-  remember(execution: Execution) {
-    for (const [session, owners] of this.tickets) {
-      owners.delete(execution.issue_id);
-      if (!owners.size) this.tickets.delete(session);
+  private readonly tickets = new Map<
+    SessionId,
+    {
+      revision: string | undefined;
+      issue: IssueId | undefined;
     }
-    for (const session of workerSessionIDs(execution)) {
-      if (!session) continue;
-      const owners = this.tickets.get(session) ?? new Set<IssueId>();
-      owners.add(execution.issue_id);
-      this.tickets.delete(session);
-      this.tickets.set(session, owners);
-      if (this.tickets.size > maxWorkerTickets)
-        this.tickets.delete(this.tickets.keys().next().value!);
-    }
-  }
+  >();
 
   lookup = Effect.fn("Records.workerAssignment")(
     { self: this },
     function* (records: Records, session: SessionId) {
-      const scan = () =>
-        Effect.gen({ self: this }, function* () {
-          const { values, diagnostics } = yield* records.executionScan;
-          for (const diagnostic of diagnostics) {
-            const raw = yield* records.store.get(diagnostic.key);
-            if (claimsSession(raw, session))
-              return yield* new CrewError(
-                "SANDBOX_IDENTITY",
-                "Worker session belongs to an unreadable retained record; preserve it and use a compatible runtime",
-              );
-          }
-          for (const e of values) this.remember(e);
-          return values.filter((e) => hasWorkerSession(e, session));
-        });
-      let matches: Execution[];
-      const tickets = this.tickets.get(session);
-      if (!tickets) matches = yield* scan();
-      else {
-        matches = [];
-        for (const issue of tickets) {
-          const current = yield* records.execution(issue).pipe(Effect.result);
-          if (current._tag === "Failure") return yield* current.failure;
-          if (current.success && hasWorkerSession(current.success, session))
-            matches.push(current.success);
-        }
-        if (!matches.length) {
-          this.tickets.delete(session);
-          matches = yield* scan();
-        }
-      }
-      if (matches.length > 1)
-        return yield* new CrewError(
-          "SANDBOX_IDENTITY",
-          "Worker session is retained by multiple executions",
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const snapshot = yield* records.coordination.with(
+          () =>
+            Effect.gen({ self: this }, function* () {
+              const revision = yield* records.observationRevision;
+              const cached = this.tickets.get(session);
+              if (cached && cached.revision === revision) {
+                const execution = cached.issue ? yield* records.execution(cached.issue) : undefined;
+                return { kind: "cached" as const, execution };
+              }
+              return { kind: "scan" as const, revision };
+            }),
+          { shared: true },
         );
-      return matches[0];
+        if (snapshot.kind === "cached") return snapshot.execution;
+
+        // Scan outside coordination, then reject a mixed capture before caching it.
+        const { values, diagnostics } = yield* records.executionScan;
+        let unreadable = false;
+        for (const diagnostic of diagnostics) {
+          if (claimsSession(yield* records.store.get(diagnostic.key), session)) unreadable = true;
+        }
+        const matches = values.filter((e) => hasWorkerSession(e, session));
+        const result = yield* records.coordination.with(
+          () =>
+            Effect.gen({ self: this }, function* () {
+              if ((yield* records.observationRevision) !== snapshot.revision)
+                return Option.none<Execution | undefined>();
+              if (unreadable)
+                return yield* new CrewError(
+                  "SANDBOX_IDENTITY",
+                  "Worker session belongs to an unreadable retained record; preserve it and use a compatible runtime",
+                );
+              if (matches.length > 1)
+                return yield* new CrewError(
+                  "SANDBOX_IDENTITY",
+                  "Worker session is retained by multiple executions",
+                );
+              const execution = matches[0];
+              this.tickets.delete(session);
+              this.tickets.set(session, {
+                revision: snapshot.revision,
+                issue: execution?.issue_id,
+              });
+              if (this.tickets.size > maxWorkerTickets)
+                this.tickets.delete(this.tickets.keys().next().value!);
+              return Option.some(execution);
+            }),
+          { shared: true },
+        );
+        if (Option.isSome(result)) return result.value;
+      }
+      return yield* new CrewError(
+        "LOCKED",
+        "Worker assignment inventory is changing; retry lookup",
+      );
     },
   );
 }

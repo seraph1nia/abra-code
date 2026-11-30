@@ -183,10 +183,6 @@ export class Records {
     return capacityRecords(this, selected);
   }
 
-  rememberWorkers(execution: Execution) {
-    this.workerTickets.remember(execution);
-  }
-
   workerAssignment(session: SessionId) {
     return this.workerTickets.lookup(this, session);
   }
@@ -271,7 +267,6 @@ export class Records {
         const failureRole = newWorkerFailureRole(prior, decoded);
         if (failureRole) yield* providerFailure(failureRole);
         yield* updateActiveIndex(this, decoded);
-        if (!decoded.setup) this.rememberWorkers(decoded);
         return decoded;
       }),
     );

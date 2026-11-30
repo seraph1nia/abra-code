@@ -543,12 +543,17 @@ batches to admission and send worker messages through the guarded message comman
 ### Durable sandbox session evidence
 
 `SandboxHistory` owns complete native-message retention independently of bounded
-chat pages. The report observer checkpoints provisional captures; the lifecycle
-owner seals history only after native stop confirmation and terminal pagination.
+chat pages. Every manifest write compares its preceding checkpoint under commit
+coordination, including the final seal and resume invalidation; a capture cannot
+restore a superseded seal. The report observer checkpoints provisional captures;
+the lifecycle owner seals history only after native stop confirmation and terminal pagination.
 Pause captures remain provisional and preserve native continuation. Suspension
 remains possible when capture fails. Retirement requires validated
 final receipts for every session sharing an actor, and explicit cleanup retry
 recovers missing archives before deletion. Resume invalidates its prior seal.
-Stopped/retired history reads controller storage without waking actors. See
+Stopped/retired history reads controller storage without waking actors. Worker
+session lookup caches owner hints only for a coherent retained inventory
+revision and rereads the selected record. Peer writes invalidate positive and
+negative results; a complete scan checks duplicate and unreadable claims before assigning a transport. See
 [history and native acceptance](verification/worker-history.md) for the protocol,
 compatibility boundaries and reproducible verification command.

@@ -427,16 +427,10 @@ function createConfigurationServices(
   };
 }
 
-const resolveAgentProfiles = (
-  catalog: Context.Service.Shape<typeof Agents>,
-  records: Records,
-  central: boolean,
-) =>
+const resolveAgentProfiles = (catalog: Context.Service.Shape<typeof Agents>) =>
   Effect.gen(function* () {
-    const executions = yield* records.executions;
-    for (const execution of executions) records.rememberWorkers(execution);
     const profiles: StaticProfile[] = [];
-    for (const definition of central ? yield* catalog.list : []) {
+    for (const definition of yield* catalog.list) {
       const resolved = yield* catalog.get(definition.id).pipe(Effect.result);
       if (resolved._tag === "Failure") {
         yield* Effect.logWarning(
@@ -448,7 +442,6 @@ const resolveAgentProfiles = (
       }
       const agent = resolved.success;
       for (const role of definition.roles) {
-        if (!central && (role === "supervisor" || role === "project-lead")) continue;
         const profile = yield* agent.resolve(role).pipe(Effect.result);
         if (profile._tag === "Success") profiles.push(profile.success);
         else
@@ -591,7 +584,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
       yield* Effect.addFinalizer(() => application.controller.inbox.close);
       const location = yield* realpath(ctx.location.directory);
       const central = location === config.home;
-      const profiles = yield* resolveAgentProfiles(catalog, records, central);
+      const profiles = central ? yield* resolveAgentProfiles(catalog) : [];
       yield* Layer.build(
         OpenCodeAgentsLive(ctx, {
           central,

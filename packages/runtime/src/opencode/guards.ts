@@ -1,74 +1,11 @@
 import { NativeAccessError } from "../errors.ts";
 import { toToolError } from "@abracode/agents/tool-boundary";
 import { policyAllows, leadAllows } from "./role-policy.ts";
-import { SessionId } from "@abracode/contracts/identities";
 import { Effect } from "effect";
 import type { Context } from "@opencode/plugin/effect/plugin";
-import { CrewError, type Execution, type Role } from "../domain.ts";
 import type { Controller } from "../workflow/controller.ts";
-import { isActiveWorker, historicalWorkers } from "../workflow/worker-assignment.ts";
-import { messageRequests, requiresResponse } from "@abracode/contracts/workflow/message-contracts";
 import { nativeSession } from "./native-call.ts";
 import { assertActiveLead } from "./session-authority.ts";
-export function workerFor(controller: Controller, sessionID: SessionId) {
-  return controller.queries.assignment(sessionID);
-}
-export function roleFor(e: Execution, id: SessionId): Role {
-  const retained = historicalWorkers(e).find((s) => s.id === id);
-  if (retained) return retained.role;
-  return e.research_session_id === id
-    ? "research"
-    : e.review_session_id === id
-      ? "review"
-      : e.apply_session_id === id
-        ? "apply"
-        : e.session_intent?.id === id
-          ? e.session_intent.role
-          : "explore";
-}
-export { permittedTools } from "./role-policy.ts";
-/** A native queue flag or client metadata is not controller ownership. */
-export function requireOwnedPrompt(
-  e: Execution,
-  session: SessionId,
-  message: import("@abracode/contracts/identities").MessageId,
-) {
-  const role = roleFor(e, session);
-  const retained = messageRequests(e.messages).find(
-    (m) => m.prompt_id === message || m.response_recovery?.prompt_id === message,
-  );
-  const recovery =
-    retained?.response_recovery?.prompt_id === message ? retained.response_recovery : undefined;
-  const intent =
-    retained && recovery
-      ? {
-          ...retained,
-          prompt_id: recovery.prompt_id,
-          prompt: recovery.prompt,
-          delivery: "queue" as const,
-        }
-      : retained;
-  if (
-    (intent
-      ? intent.generation !== e.control_generation ||
-        intent.assignment_id !== e.prompt_id ||
-        intent.recipient_session_id !== session ||
-        intent.role !== role ||
-        (recovery &&
-          (!["admission_uncertain", "admitted"].includes(recovery.status) ||
-            (recovery.status === "admission_uncertain" && !requiresResponse(intent)))) ||
-        !["admission_uncertain", "admitted", "acknowledged", "answered"].includes(intent.status)
-      : e.prompt_id !== message || e.worker_context_id !== message) ||
-    !isActiveWorker(e, session, { role })
-  )
-    throw new NativeAccessError(
-      "WORKER_PROMPT_ONLY",
-      "Managed workers accept only controller-owned prompts. Talk to Abra.",
-    );
-  return intent;
-}
-export const requireOwnedPromptEffect = (...args: Parameters<typeof requireOwnedPrompt>) =>
-  Effect.try({ try: () => requireOwnedPrompt(...args), catch: CrewError.from });
 export function installGuards(
   ctx: Context,
   controller: Controller,
@@ -102,7 +39,7 @@ export function installGuards(
             );
           return;
         }
-        const assignment = yield* workerFor(controller, event.sessionID);
+        const assignment = yield* controller.queries.assignment(event.sessionID);
         if (assignment)
           return yield* new NativeAccessError(
             "WORKER_ACTOR_ONLY",
@@ -132,7 +69,7 @@ export function installGuards(
             if (!leadAllows(name)) delete event.tools[name];
           return;
         }
-        const e = yield* workerFor(controller, event.sessionID);
+        const e = yield* controller.queries.assignment(event.sessionID);
         if (e)
           return yield* new NativeAccessError(
             "WORKER_ACTOR_ONLY",
@@ -163,7 +100,7 @@ export function installGuards(
           event.message = "Managed session cannot edit this resource";
         };
         if (event.agent === "abra" || event.agent === "project-lead") return deny();
-        const assigned = yield* workerFor(controller, event.sessionID);
+        const assigned = yield* controller.queries.assignment(event.sessionID);
         if (!assigned) {
           if (yield* controller.lead().principal(event.sessionID)) deny();
           return;
@@ -191,7 +128,7 @@ export function installGuards(
           });
           return;
         }
-        const e = yield* workerFor(controller, event.sessionID);
+        const e = yield* controller.queries.assignment(event.sessionID);
         if (!e) {
           if (event.agent === "abra" && !policyAllows("supervisor", event.tool))
             return yield* new NativeAccessError(

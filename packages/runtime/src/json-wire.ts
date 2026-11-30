@@ -6,10 +6,11 @@ export function stripUndefined<T>(value: T): T {
     typeof value === "object" &&
     Object.getPrototypeOf(value) === Object.prototype
   ) {
-    const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value))
-      if (entry !== undefined) out[key] = stripUndefined(entry);
-    return out as T;
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, entry]) => entry !== undefined)
+        .map(([key, entry]) => [key, stripUndefined(entry)]),
+    ) as T;
   }
   return value;
 }

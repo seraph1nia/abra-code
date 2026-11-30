@@ -471,3 +471,23 @@ test("an evidence storage failure after ownership validation still permits suspe
     /Complete worker history/,
   );
 });
+
+test("a final capture cannot restore a seal invalidated during native confirmation", async (t) => {
+  const f = await fixture(t);
+  const list = f.list.getMockImplementation()!;
+  let reads = 0;
+  f.list.mockImplementation((query) => {
+    const result = list(query);
+    return ++reads === 4
+      ? f.services.evidence.archive.invalidate(f.route).pipe(Effect.orDie, Effect.andThen(result))
+      : result;
+  });
+  await assert.rejects(
+    run(f.services.evidence.archive.capture(f.route, f.client, true)),
+    /capture was superseded/,
+  );
+  await assert.rejects(
+    run(f.services.evidence.archive.assertComplete(f.route)),
+    /Complete worker history/,
+  );
+});

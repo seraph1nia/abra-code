@@ -1,5 +1,4 @@
-import { DiffSessions } from "../visibility/document-contracts.ts";
-import { DiffSource } from "../visibility/document-contracts.ts";
+import { WorkDiffSchema as DomainWorkDiffSchema } from "../visibility/document-contracts.ts";
 import { ProposalReviewView } from "../visibility/proposal-review.ts";
 import {
   PlanBriefSchema,
@@ -7,7 +6,6 @@ import {
   TaskIntentSchema,
 } from "../visibility/document-contracts.ts";
 import { ThoughtSource } from "../visibility/thoughts.ts";
-import { FilePatchId } from "./resources.ts";
 import { Count } from "../primitives.ts";
 import { LeadAttentionSchema } from "../visibility/lead-observation.ts";
 import { PlanningObservationSchema } from "../visibility/document-contracts.ts";
@@ -67,28 +65,11 @@ export const WorkDetailSchema = Schema.Struct({
   planning: Schema.optional(PlanningObservationSchema),
   progress: Schema.optional(Schema.Struct({ total: Count, complete: Count, remaining: Count })),
 });
+/** Preserve the browser's string revision fields while sharing the diff shape. */
 export const WorkDiffSchema = Schema.Struct({
-  source: Schema.optional(DiffSource),
-  sessions: Schema.optional(DiffSessions),
+  ...DomainWorkDiffSchema.fields,
   base: Schema.optional(Schema.String),
   head: Schema.optional(Schema.String),
-  at: Timestamp,
-  historical: Schema.Boolean,
-  files: Schema.Array(
-    Schema.Struct({
-      patch_id: FilePatchId,
-      path: RelativePath,
-      status: Schema.Literals(["added", "modified", "deleted"]),
-      additions: Count,
-      deletions: Count,
-      binary: Schema.Boolean,
-      limited: Schema.Boolean,
-    }),
-  ),
-  file: Schema.optional(RelativePath),
-  patch: Schema.optional(Schema.String),
-  message: Schema.optional(Schema.String),
-  limited: Schema.Boolean,
 });
 export const WorkDocumentSchema = Schema.Struct({
   path: Schema.String,

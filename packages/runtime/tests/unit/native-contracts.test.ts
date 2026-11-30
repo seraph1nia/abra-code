@@ -13,6 +13,9 @@ import { ProvisionedEvidenceSchema, DeliveredEvidenceSchema } from "../../src/wo
 import { expectTypeOf } from "vite-plus/test";
 import { AbsolutePath, Commit } from "@abracode/contracts/identities";
 import { memoSuccessful } from "../../src/opencode/client.ts";
+import { NativeStore } from "../../src/storage/native-store.ts";
+import { stripUndefined } from "../../src/json-wire.ts";
+import { StorageKey } from "@abracode/contracts/identities";
 import { readFile } from "../../src/filesystem.ts";
 
 test("native model and diagnostic projections retain host contracts without response bodies", () => {
@@ -172,4 +175,23 @@ test("worker inventory preserves explicit model variants and rejects missing/nat
     ),
     /does not support tools/,
   );
+});
+
+test("JSON normalization preserves prototype-named properties as ordinary data", async () => {
+  const input = JSON.parse(
+    '{"__proto__":{"retained":true},"nested":{"__proto__":null,"constructor":"data"}}',
+  );
+  const normalized = stripUndefined({ ...input, absent: undefined });
+  assert.deepEqual(normalized, input);
+  assert.equal(Object.getPrototypeOf(normalized), Object.prototype);
+  let stored: unknown;
+  const native = new NativeStore({
+    set: (_key, value) =>
+      Effect.sync(() => {
+        stored = value;
+      }),
+  } as ConstructorParameters<typeof NativeStore>[0]);
+  await run(native.set(StorageKey.make("fixture/json"), input));
+  assert.deepEqual(stored, input);
+  assert.equal(Object.getPrototypeOf(stored), Object.prototype);
 });

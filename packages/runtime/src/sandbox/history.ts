@@ -74,15 +74,26 @@ export class SandboxHistory {
       );
     return manifest;
   });
-  private save = (route: Route, manifest: Manifest) =>
+  /** Every manifest write compares the whole checkpoint under commit coordination.
+   * This also fences completion against invalidation and overlapping captures. */
+  private save = (
+    route: Route,
+    expected: Manifest | undefined,
+    manifest: Manifest,
+    page?: { hash: string; raw: typeof Page.Encoded },
+  ) =>
     this.records.coordinateCommit(() =>
-      this.connections.resolver
-        .assertOwned(route)
-        .pipe(Effect.andThen(this.records.store.set(historyKey(route), manifest))),
+      Effect.gen({ self: this }, function* () {
+        yield* this.connections.resolver.assertOwned(route);
+        if (canonicalJSON(yield* this.load(route)) !== canonicalJSON(expected))
+          return yield* new CrewError("SANDBOX_IDENTITY", "Worker history capture was superseded");
+        if (page) yield* this.records.store.set(historyPageKey(route, page.hash), page.raw);
+        yield* this.records.store.set(historyKey(route), manifest);
+      }),
     );
   invalidate = Effect.fn("SandboxHistory.invalidate")({ self: this }, function* (route: Route) {
     const prior = yield* this.load(route);
-    if (prior) yield* this.save(route, { ...prior, final: false, complete: false });
+    if (prior) yield* this.save(route, prior, { ...prior, final: false, complete: false });
   });
   private page = Effect.fn("SandboxHistory.page")(
     { self: this },
@@ -150,7 +161,7 @@ export class SandboxHistory {
           const execution = yield* this.records.execution(route.assignment.issue_id);
           const prior = yield* this.load(route);
           if (!unadmitted(route, execution) || prior?.pages.length) return yield* incomplete();
-          yield* this.save(route, {
+          yield* this.save(route, prior, {
             version: 1,
             identity: identity(route),
             capture: randomUUID(),
@@ -212,7 +223,7 @@ export class SandboxHistory {
               final,
               absent: false,
             };
-      yield* this.save(route, m);
+      yield* this.save(route, prior, m);
       let budget = final ? Infinity : 4;
       while (!m.terminal && budget-- > 0) {
         const page = m.pages.length ? yield* list(m.next) : first;
@@ -229,19 +240,7 @@ export class SandboxHistory {
           terminal: !page.cursor.next,
           observed_at: yield* timestamp,
         };
-        yield* this.records.coordinateCommit(() =>
-          Effect.gen({ self: this }, function* () {
-            yield* this.connections.resolver.assertOwned(route);
-            const current = yield* this.load(route);
-            if (current?.capture !== m.capture || current.pages.length !== m.pages.length)
-              return yield* new CrewError(
-                "SANDBOX_IDENTITY",
-                "Worker history capture was superseded",
-              );
-            yield* this.records.store.set(historyPageKey(route, hash), raw);
-            yield* this.records.store.set(historyKey(route), next);
-          }),
-        );
+        yield* this.save(route, m, next, { hash, raw });
         m = next;
       }
       if (!m.terminal) return;
@@ -251,7 +250,7 @@ export class SandboxHistory {
         if (digest(yield* encode((yield* list()).data)) !== head)
           return yield* new CrewError("WRITER_BUSY", "Native history changed during final capture");
       }
-      yield* this.save(route, { ...m, complete: true });
+      yield* this.save(route, m, { ...m, complete: true });
     },
   );
   read = Effect.fn("SandboxHistory.read")(

@@ -1,7 +1,7 @@
 import * as Id from "@abracode/contracts/identities";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
-import { permittedTools } from "../../src/opencode/guards.ts";
+import { permittedTools } from "../../src/opencode/role-policy.ts";
 test("worker tool allowlists deny management, arbitrary delegation and Explore shell", () => {
   for (const role of ["explore", "apply", "review"] as const) {
     const allow = permittedTools(role);

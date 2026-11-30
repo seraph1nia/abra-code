@@ -7,7 +7,6 @@ import type { Controller } from "../workflow/controller.ts";
 import type { LeadRecord } from "../workflow/leads/contracts.ts";
 import { isActiveWorker } from "../workflow/worker-assignment.ts";
 import type { WorkerContext } from "../workflow/worker-context-contracts.ts";
-import { roleFor } from "./guards.ts";
 import type { SessionIdentity } from "./runtime.ts";
 import type { SessionState } from "./session-observer.ts";
 import { workerToolAllowed } from "./role-policy.ts";
@@ -132,8 +131,9 @@ export const assertActiveWorker = (
         options.code ?? "WORKER_REQUIRED",
         options.message ?? "Assigned worker session required",
       );
-    const role = options.role ?? roleFor(execution, sessionID);
+    const role = execution.active_role;
     if (
+      !role ||
       !isActiveWorker(execution, sessionID, {
         role: options.role,
         generation: options.generation,
