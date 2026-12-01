@@ -11,11 +11,18 @@ import { nativeProtocolMarker } from "../../src/sandbox/task.ts";
 import { sha256Json } from "../../src/digest.ts";
 import { axFixtureEnvironment } from "../helpers/ax-fixture.ts";
 
+import { axRelease, captureAx } from "../../src/sandbox/ax-contract.ts";
+
 const uid = (n: number) => "00000000-0000-4000-8000-" + n.toString().padStart(12, "0");
 async function fixture(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "abra-ax-api-"));
   t.onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const environment = { ...axFixtureEnvironment, state_directory: AbsolutePath.make(root) };
+  const environment: {
+    -readonly [K in keyof typeof axFixtureEnvironment]: (typeof axFixtureEnvironment)[K];
+  } & { verification_gateway?: string } = {
+    ...axFixtureEnvironment,
+    state_directory: AbsolutePath.make(root),
+  };
   const workspace = {
     metadata: { name: environment.workspace, uid: uid(5), atespace: "abra" },
     spec: { profile: { ateTemplate: { name: "shared" } }, setup: { commands: ["git init -q"] } },
@@ -24,13 +31,24 @@ async function fixture(t: TestContext) {
     metadata: { name: environment.gateway, uid: uid(6), atespace: "abra" },
     spec: { egress: [] },
   };
+  const inputs = {
+    principal: "controller@" + uid(10),
+    declarations: Array.from({ length: 7 }, (_, i) => ({
+      key: i === 0 ? "profile" : "policy-" + i,
+      uid: i === 0 ? uid(2) : uid(10 + i),
+      hash: "captured",
+    })),
+  };
   const qualification = {
-    version: 2,
-    ax_revision: "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+    version: axRelease.qualification_version,
+    ax_revision: axRelease.ax_revision,
+    substrate_revision: axRelease.substrate_revision,
     installation_uid: environment.installation_uid,
     atespace: "abra",
-    workspace_uid: uid(5),
-    workspace_hash: sha256Json(workspace.spec),
+    workspace: captureAx(workspace, sha256Json),
+    gateway: captureAx(gateway, sha256Json),
+    verification_gateway: null,
+    inputs,
     profile_uid: uid(2),
     profile: "memory",
     providers: {
@@ -62,11 +80,13 @@ async function fixture(t: TestContext) {
     error: undefined as Code | undefined,
     workspace,
     gateway,
+    inputs: structuredClone(inputs),
     calls: [] as string[],
   };
   const access = new SandboxAccess();
   access.axReady = async () => {};
   access.actorExists = async () => state.actor;
+  access.qualificationInputs = async () => state.inputs;
   t.onTestFinished(() => access.close());
   const call = async (method: string, input: any) => {
     state.calls.push(method);
@@ -109,7 +129,7 @@ async function fixture(t: TestContext) {
     return {};
   };
   const client = () => new Ax(environment, access, { call });
-  return { root, environment, client, state, qualify };
+  return { root, environment, client, state, qualify, access, call };
 }
 
 test("AX Tasks inherit one Workspace and contain placeholders with no private template or platform credentials", async (t) => {
@@ -238,7 +258,7 @@ test("AX refuses unqualified edits and credential-bearing provider metadata befo
 test("captured Task remains attachable when a later default Workspace becomes available", async (t) => {
   const f = await fixture(t);
   const actor = await f.client().provision({ issue: "one" }, {});
-  await f.qualify({ workspace_uid: uid(9) });
+  await f.qualify({ workspace: { ...captureAx(f.state.workspace, sha256Json), uid: uid(9) } });
   assert.deepEqual(await f.client().provision({ issue: "one" }, {}, false, actor), actor);
   assert.equal(f.state.creates, 1);
 });
@@ -270,20 +290,6 @@ test("AX separates capacity and enrollment waits without exposing server details
   }
   assert.equal(f.state.mutations, 0);
 });
-test("legacy live owners require prior-version drain before AX calls", async (t) => {
-  const f = await fixture(t);
-  assert.throws(
-    () => new Ax({ ...f.environment, template: "legacy" } as any),
-    /prior runtime version/,
-  );
-  const actor = await f.client().provision({ issue: "one" }, {});
-  await assert.rejects(
-    f.client().retire({ ...actor, template_uid: uid(9) }),
-    /prior runtime version/,
-  );
-  assert.equal(f.state.mutations, 0);
-});
-
 test("AX repeats bounded reads after transport failures without replaying lifecycle mutations", async (t) => {
   for (const code of [Code.Unavailable, Code.Canceled, Code.Aborted]) {
     const f = await fixture(t);
@@ -313,4 +319,47 @@ test("a lost Resume reply is reconciled by observing the original Task without r
   assert.equal(f.state.calls.filter((call) => call === "ResumeTask").length, 1);
   await f.client().resume(actor);
   assert.equal(f.state.mutations, 1);
+});
+
+test("qualification binds Gateway selection, incarnation, enrollment and access declarations before allocation", async (t) => {
+  for (const change of [
+    (f: Awaited<ReturnType<typeof fixture>>) => {
+      f.state.gateway.spec.egress.push({ changed: true } as never);
+    },
+    (f: Awaited<ReturnType<typeof fixture>>) => {
+      f.state.gateway.metadata.uid = uid(99);
+    },
+    (f: Awaited<ReturnType<typeof fixture>>) => {
+      f.environment.gateway = "gateway-v2";
+      f.state.gateway.metadata.name = "gateway-v2";
+    },
+    (f: Awaited<ReturnType<typeof fixture>>) => {
+      f.environment.verification_gateway = "gateway-v1";
+    },
+    (f: Awaited<ReturnType<typeof fixture>>) => {
+      f.state.inputs.principal = "successor";
+    },
+    (f: Awaited<ReturnType<typeof fixture>>) => {
+      f.state.inputs.declarations[1].hash = "changed";
+    },
+    (f: Awaited<ReturnType<typeof fixture>>) => {
+      f.state.inputs.declarations[1].uid = uid(99);
+    },
+    (f: Awaited<ReturnType<typeof fixture>>) => {
+      f.access.qualificationInputs = async () => {
+        throw Error("denied");
+      };
+    },
+  ]) {
+    const f = await fixture(t);
+    change(f);
+    await assert.rejects(f.client().provision({ issue: "drift" }, {}));
+    assert.equal(f.state.creates, 0);
+  }
+});
+test("qualification version mismatches refuse before Task allocation", async (t) => {
+  const f = await fixture(t);
+  await f.qualify({ version: 2 });
+  await assert.rejects(f.client().provision({ issue: "version" }, {}), /qualification/);
+  assert.equal(f.state.creates, 0);
 });

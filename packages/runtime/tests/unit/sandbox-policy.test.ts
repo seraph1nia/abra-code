@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "vite-plus/test";
@@ -27,12 +28,9 @@ test("old actor inventories cannot admit broader shell access or validate a new 
   });
   const route: Route = {
     name: "old-worker",
-    template_uid: randomUUID(),
-    environment: {
-      mode: "substrate",
-      state_directory: Id.AbsolutePath.make("/fixture"),
-      template: "worker-" + "a".repeat(48),
-    },
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
+    environment: axFixtureEnvironment,
     assignment: {
       actor_uid: randomUUID(),
       role: "research" as const,

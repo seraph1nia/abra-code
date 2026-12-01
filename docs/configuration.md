@@ -6,6 +6,23 @@
 
 `pnpm config:validate` validates offline; `pnpm config:show` displays effective safe settings and per-role provenance. Both support `--json`. Neither starts services, opens/creates databases, registers repositories, provisions tools, executes checks or calls providers. Live readiness remains unverified. `pnpm doctor` is a separate read-only environment check and uses an existing service for live observations when available.
 
+## AX execution configuration
+
+Managed work requires each repository's `coding_execution` declaration. Use the
+persistent [AX setup and qualification workflow](verification/ax-native-execution.md)
+to generate its installation UID, atespace, Workspace, Gateway and private state path.
+`verification_gateway` is optional; its absence is qualified explicitly and gives
+command Tasks no model grant. `setup` commands run only after exact source import.
+`preview_port` exposes only the current writer's application through the authenticated
+iframe gateway. It cannot be an AX native/control port.
+
+Offline validation rejects direct Substrate declarations, private-template/profile
+overrides and unknown fields. Missing setup blocks managed admission; startup does
+not install or enroll infrastructure. This greenfield version does not migrate old
+execution-platform formats: use fresh state and explicit administrator retirement of
+unsupported resources. Current AX custody, history, approvals and recovery evidence
+remain durable. Doctor reports AX blockers independently without allocating work.
+
 ## Defaults and file ownership
 
 The shipped workflow is full-openspec, scheduling is manual, active and retained execution limits are 2, Explore/Review capacities are 2, research capacity follows Explore, reconciliation is 30 seconds, attention capacity is 1, both approvals are required, and automatic repair is off. Existing verification/delivery policies remain enforced. Explicit state paths are absolute; otherwise database, repository sources and bare Git objects live beneath `.abracode/`. Local OpenSpec defaults to `<home>/node_modules/.bin/openspec`; the configured forge executable defaults to `gh`.

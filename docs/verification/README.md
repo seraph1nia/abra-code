@@ -11,14 +11,14 @@ For report concurrency/replay, immutable research publication, Apply preparation
 
 For the interface ownership map and cleanup results, see [sandbox contract cleanup](sandbox-contract-cleanup.md).
 
-For the opt-in k3d deployment, worker image watch and lost-reply probe, see [local Substrate verification](sandbox-lightweight.md).
+For historical direct-platform deployment evidence, see [local Substrate verification](sandbox-lightweight.md); use the AX workflow below for current operation.
 
 For the responsive shell, search, shared reader width and notebook handoffs, see [workspace layout verification](workspace-layout.md).
 
 For complete worker archives, retirement gates and the one-command disposable
 runner, see [durable worker history and native acceptance](worker-history.md).
 
-For current AX worker installation, qualification, restore and legacy drain, see
+For current persistent AX setup, qualification, diagnostics and recovery, see
 [AX-native execution](ax-native-execution.md). The [earlier adapter evidence](ax-coding-execution.md) is historical.
 
 ## Actor acceptance

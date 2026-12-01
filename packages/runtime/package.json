@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/workflow/public-api.ts",
     "./plugin": "./src/plugin/index.ts",
-    "./cli": "./src/cli/main.ts"
+    "./cli": "./src/cli/main.ts",
+    "./ax-operator": "./src/cli/ax-operator.ts"
   },
   "scripts": {
     "check": "tsc --noEmit"

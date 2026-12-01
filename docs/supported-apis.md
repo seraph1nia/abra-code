@@ -836,6 +836,19 @@ protects ambiguous creation/deletion and partial metadata restores; it has no
 resource mutation authority. See [current operating evidence](verification/ax-native-execution.md)
 and [historical adapter evidence](verification/ax-coding-execution.md).
 
+The permanent operator path uses upstream `ax install`, labelled versioned AX
+Workspace/Gateway definitions and an administrator-owned shared memory template.
+The pinned AX ObjectMeta supports **labels**, not annotations; Substrate template
+metadata has no owner labels, so publication retains a separate owned UID receipt.
+The upstream CLI lists resource names through `ax get workspaces/gateways` and
+prints an individual definition as YAML. Routine enrollment uses Kubernetes
+SelfSubjectReview (`kubectl auth whoami`), only its own namespaced TokenRequest
+and projected native identity. Qualification/admission observes a finite named set
+of nonsecret declarations; no effective-RBAC solver or Secret read is involved.
+[AX metadata](https://github.com/google/ax/blob/v0.4.0-rc.2/pkg/apis/v1alpha1/common.proto) ·
+[AX installer](https://github.com/google/ax/blob/v0.4.0-rc.2/cmd/ax/install_cmd.go) ·
+[Substrate resource metadata](https://github.com/agent-substrate/substrate/blob/v1.0.1/api/ateapi/v1/ateapi.pb.go)
+
 ### Durable sandbox history (OpenCode 2.3.0)
 
 Controller archives use the supported paginated `message.list` API, preserving

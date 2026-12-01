@@ -41,7 +41,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       (
         await execute(
           "kubectl",
-          ["--kubeconfig", join(e.state_directory, "admin/kubeconfig"), ...args],
+          ["--kubeconfig", join(process.env.ABRA_SANDBOX_STATE!, "admin/kubeconfig"), ...args],
           { timeout: 120000, maxBuffer: 4 * 1024 * 1024 },
         )
       ).stdout;
@@ -49,7 +49,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       await access.axReady(e);
       return (
         await execute(
-          join(e.state_directory, "bin/ax"),
+          join(process.env.ABRA_SANDBOX_STATE!, "bin/ax"),
           ["--server", `127.0.0.1:${e.ax_port}`, "-a", e.atespace, ...args],
           { timeout: 120000 },
         )

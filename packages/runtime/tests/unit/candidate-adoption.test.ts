@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -82,13 +83,10 @@ test("typed candidate adoption retains exact objects once and refuses foreign bi
     };
     const route: Route = {
       name: "writer",
-      template_uid: randomUUID(),
+      profile_uid: randomUUID(),
+      ax: axFixtureTask().ax,
       assignment,
-      environment: {
-        mode: "substrate",
-        template: "worker-" + "a".repeat(48),
-        state_directory: Id.AbsolutePath.make("/fixture"),
-      },
+      environment: axFixtureEnvironment,
     };
     const e = await Effect.runPromise(
       f.records.commitOwned(f.execution, { sandbox_actor: { current: route, earlier: [] } }),

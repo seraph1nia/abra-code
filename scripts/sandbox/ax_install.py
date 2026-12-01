@@ -2,15 +2,15 @@
 import json
 from pathlib import Path
 import re
-import hashlib
 
-REVISION = "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868"
+from ax_setup import Setup, RELEASE
+REVISION = RELEASE["ax_revision"]
 
 
 def install(run, worker_image):
     repo = Path(__file__).resolve().parents[2]
     source = run.root / "ax-source"
-    run.command("ax-source", ["git", "clone", "--quiet", "--depth=1", "--branch", "v0.4.0-rc.2", "https://github.com/google/ax.git", source])
+    run.command("ax-source", ["git", "clone", "--quiet", "--depth=1", "--branch", RELEASE["ax_tag"], "https://github.com/google/ax.git", source])
     revision = run.command("ax-revision", ["git", "rev-parse", "HEAD"], cwd=source).strip()
     if revision != REVISION:
         raise RuntimeError("AX checkout differs from the accepted source revision")
@@ -48,24 +48,6 @@ def install(run, worker_image):
     node = "k3d-" + run.cluster + "-server-0"
     run.command("registry-hosts-directory", ["docker", "exec", node, "mkdir", "-p", target])
     run.command("registry-hosts", ["docker", "cp", hosts, node + ":" + target + "/hosts.toml"])
-    cli = run.state / "bin/ax"
-    run.command("install-ax", [cli, "install", "--context", "k3d-" + run.cluster, "--server-image", references["ax-server"]], timeout=600)
-    port = run.forward("ax-api-forward", "ax-system", "service/ax-server", 8080)
-    namespace_uid = run.command("ax-installation-uid", run.kubectl("get", "namespace", "ax-system", "-o", "jsonpath={.metadata.uid}")).strip()
-    # Host clients use authenticated Kubernetes forwards. No pod receives AX API access.
-    resources = [
-        {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role", "metadata": {"name": "abra-ax-client", "namespace": "ax-system"}, "rules": [
-            {"apiGroups": [""], "resources": ["pods", "services"], "verbs": ["get", "list"]},
-            {"apiGroups": [""], "resources": ["pods/portforward"], "verbs": ["get", "create"]},
-        ]},
-        {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding", "metadata": {"name": "abra-ax-client", "namespace": "ax-system"}, "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": "abra-ax-client"}, "subjects": [{"kind": "ServiceAccount", "name": "controller", "namespace": "abra-client"}]},
-        {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRole", "metadata": {"name": "abra-ax-installation"}, "rules": [{"apiGroups": [""], "resources": ["namespaces"], "resourceNames": ["ax-system"], "verbs": ["get"]}]},
-        {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding", "metadata": {"name": "abra-ax-installation"}, "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "abra-ax-installation"}, "subjects": [{"kind": "ServiceAccount", "name": "controller", "namespace": "abra-client"}]},
-        {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ax-server", "namespace": "ax-system"}, "spec": {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "ax-server"}}, "policyTypes": ["Ingress"], "ingress": []}},
-    ]
-    path = run.state / "admin/ax-client.json"
-    path.write_text(json.dumps({"apiVersion": "v1", "kind": "List", "items": resources}))
-    run.command("ax-routine-access", run.kubectl("apply", "-f", path))
     template = "worker-" + worker_digest[7:55]
     profile = {
         "metadata": {"name": template, "atespace": "abra-lightweight"},
@@ -75,13 +57,6 @@ def install(run, worker_image):
         "volumes": [{"name": "workspace", "durableDir": {}}, {"name": "egress-trust-bundle", "systemInfo": {"dataSources": [{"trustBundle": {"names": ["egress-mitm.ate.dev", "system-roots.ate.dev"], "path": "trust-bundle.pem"}}]}}],
         "snapshotConfig": {"preferredFidelity": "SNAPSHOT_FIDELITY_MEMORY", "goldenSnapshotConfig": {"mode": "GOLDEN_SNAPSHOT_MODE_DISABLED"}},
     }
-    path = run.state / "admin/ax-worker-template.json"
-    path.write_text(json.dumps(profile))
-    ate = [run.state / "bin/kubectl-ate", "--kubeconfig", run.state / "admin/kubeconfig", "--endpoint", "127.0.0.1:" + run.env["ABRA_API_PORT"]]
-    run.command("ax-worker-template", [*ate, "create", "actor-template", "-f", path])
-    raw_receipt = run.command("ax-worker-template-receipt", [*ate, "get", "actor-template", template, "-a", "abra-lightweight", "-o", "json"])
-    # The administrator CLI prepends its shared-identity warning to merged output.
-    receipt = json.loads(raw_receipt[raw_receipt.index("{"):])
     provider = json.loads((run.state / "client/provider.json").read_text())
     # Install actual keys in the standard platform provider, never Task metadata.
     public = json.loads(json.dumps(provider["providers"]))
@@ -120,24 +95,73 @@ def install(run, worker_image):
         }}}}
         run.command("ax-origin-trust", run.kubectl("-n", "ate-system", "patch", "deployment/atenet-egress", "--type=strategic", "--patch", json.dumps(patch)))
         run.command("ax-egress-ready", run.kubectl("-n", "ate-system", "rollout", "status", "deployment/atenet-egress", "--timeout=120s"))
-    declarations = [
-        {"apiVersion": "ax.io/v1alpha1", "kind": "Gateway", "metadata": {"name": "abra-model-v1", "atespace": "abra-lightweight"}, "spec": {"egress": egress}},
-        {"apiVersion": "ax.io/v1alpha1", "kind": "Workspace", "metadata": {"name": "abra-workspace-v1", "atespace": "abra-lightweight"}, "spec": {"profile": {"ateTemplate": {"name": template, "atespace": "abra-lightweight"}}, "setup": {"commands": ["git init -q", "date +%s%N > /opt/abra-workspace-prepared"]}}},
-    ]
-    for resource in declarations:
-        path = run.state / ("admin/" + resource["kind"].lower() + ".json")
-        path.write_text(json.dumps(resource))
-        run.command("ax-" + resource["kind"].lower(), [cli, "--server", f"127.0.0.1:{port}", "-a", "abra-lightweight", "apply", "-f", path], timeout=360)
-    import subprocess
-    def decode_yaml(value):
-        return json.loads(subprocess.check_output(["pnpm", "exec", "node", "--input-type=module", "-e", "import {parse} from 'yaml'; let s=''; for await (const c of process.stdin) s+=c; console.log(JSON.stringify(parse(s)))"], input=value, text=True, cwd=repo))
-    workspace = decode_yaml(run.command("ax-workspace-receipt", [cli, "--server", f"127.0.0.1:{port}", "-a", "abra-lightweight", "get", "workspace", "abra-workspace-v1"]))
-    # This receipt authorizes only this runner's disposable qualification fixtures.
-    qualification = {"version": 2, "ax_revision": REVISION, "installation_uid": namespace_uid, "atespace": "abra-lightweight", "workspace_uid": workspace["metadata"]["uid"], "workspace_hash": hashlib.sha256(json.dumps(workspace["spec"], sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest(), "profile_uid": receipt["metadata"]["uid"], "profile": "memory", "providers": public, "workloads": {"writer": True, "commands": True}, "scope": "disposable-acceptance"}
-    versions = run.state / "ax/native"
-    versions.mkdir(parents=True, exist_ok=True)
-    (versions / (workspace["metadata"]["uid"] + ".json")).write_text(json.dumps(qualification))
-    environment = {"mode": "ax", "state_directory": str(run.state), "installation_uid": namespace_uid, "atespace": "abra-lightweight", "workspace": "abra-workspace-v1", "gateway": "abra-model-v1", "access_boundary": "isolated-installation", "ax_port": port, "api_port": int(run.env["ABRA_API_PORT"]), "router_port": int(run.env["ABRA_ROUTER_PORT"])}
+    # Disposable cluster preparation above may create fixture keys and trust.
+    # The supported publisher below only verifies those prerequisites.
+    plan = {
+        "release": RELEASE, "owner": run.marker,
+        "admin_kubeconfig": str(run.state / "admin/kubeconfig"),
+        "ax_cli": str(run.state / "bin/ax"), "ate_cli": str(run.state / "bin/kubectl-ate"),
+        "api_endpoint": "127.0.0.1:" + run.env["ABRA_API_PORT"], "ax_endpoint": "pending",
+        "server_image": references["ax-server"], "atespace": "abra-lightweight", "profile": profile,
+        "workspace": {"apiVersion": "ax.io/v1alpha1", "kind": "Workspace", "metadata": {"name": "abra-workspace-v1", "atespace": "abra-lightweight"}, "spec": {"profile": {"ateTemplate": {"name": template, "atespace": "abra-lightweight"}}, "setup": {"commands": ["git init -q", "date +%s%N > /opt/abra-workspace-prepared"]}}},
+        "gateway": {"apiVersion": "ax.io/v1alpha1", "kind": "Gateway", "metadata": {"name": "abra-model-v1", "atespace": "abra-lightweight"}, "spec": {"egress": egress}},
+        "providers": public, "trust_configmaps": ["abra-model-origin"] if provider.get("tls_ca_pem") else [],
+        "ports": {"ax_port": 18446, "api_port": int(run.env["ABRA_API_PORT"]), "router_port": int(run.env["ABRA_ROUTER_PORT"])},
+        "plan_directory": str(run.state / "admin")
+    }
+    class FixtureSetup(Setup):
+        def ax(self, *args):
+            if self.p["ax_endpoint"] == "pending":
+                port = run.forward("ax-api-forward", "ax-system", "service/ax-server", 8080)
+                self.p["ax_endpoint"] = "127.0.0.1:" + str(port)
+                self.p["ports"]["ax_port"] = port
+            return super().ax(*args)
+    setup = FixtureSetup(plan)
+    sentinel = "ax-sentinel-" + run.marker[:8]
+    path = run.state / "admin/ax-sentinel.json"
+    path.write_text(json.dumps({"apiVersion": "v1", "kind": "List", "items": [
+        {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": sentinel, "namespace": "abra-client"}, "data": {"sentinel": run.marker}},
+        {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": sentinel, "namespace": "abra-client"}, "stringData": {"key": run.marker}},
+    ]}))
+    run.command("persistent-sentinels", run.kubectl("create", "-f", path))
+    def sentinels():
+        return [run.command("sentinel-" + kind, run.kubectl("-n", "abra-client", "get", kind, sentinel, "-o", "jsonpath={.metadata.uid}:{.metadata.resourceVersion}" )).strip() for kind in ["configmap", "secret"]]
+    before = sentinels()
+    setup.install()
+    setup.install()  # Persistent repetition must preserve every published identity.
+    from copy import deepcopy
+    conflict = deepcopy(plan)
+    conflict["gateway"]["spec"]["egress"].append({"http": {"hostnames": ["conflict.invalid"]}})
+    try:
+        FixtureSetup(conflict).install()
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("Conflicting persistent publication was accepted")
+    if sentinels() != before: raise RuntimeError("Persistent publication changed unrelated sentinels")
+    routine = run.root / "routine"
+    environment = setup.enroll(routine)
+    setup.enroll(routine)
+    probes = {"providers": public, "preparation_marker": "/opt/abra-workspace-prepared", "requests": [{"url": p["settings"]["baseURL"].rstrip("/") + "/models", "status": 200} for p in public.values()]}
+    path = run.state / "admin/qualification-probes.json"
+    path.write_text(json.dumps(probes))
+    run.command("qualify-ax", ["pnpm", "ax:qualify", routine / "coding-execution.json", path, run.evidence / "qualification"], timeout=600)
+    qualified = next((routine / "ax/native").glob("*.json"))
+    retained = qualified.read_bytes()
+    failing = deepcopy(probes)
+    failing["requests"][0]["status"] = 418
+    failed_path = run.state / "admin/failing-probes.json"
+    failed_path.write_text(json.dumps(failing))
+    try:
+        run.command("qualification-negative", ["pnpm", "ax:qualify", routine / "coding-execution.json", failed_path, run.evidence / "qualification-negative"], timeout=600)
+    except RuntimeError:
+        pass
+    else:
+        raise RuntimeError("Failed qualification unexpectedly issued authority")
+    if qualified.read_bytes() != retained or sentinels() != before:
+        raise RuntimeError("Failed qualification changed prior authority or unrelated resources")
+    from acceptance import write_json
+    write_json(run.evidence / "persistent-setup.json", {"repeat_publication": True, "conflict_refused": True, "failed_probe_no_receipt": True, "sentinel_uids_versions": before, "sentinels_unchanged": True})
     run.env.update(ABRA_CODING_ENVIRONMENT=json.dumps(environment))
     from acceptance import write_json
-    write_json(run.evidence / "ax-installation.json", {"environment": environment, "qualification": qualification, "images": references, "worker_image_digest": worker_digest})
+    write_json(run.evidence / "ax-installation.json", {"environment": environment, "images": references, "worker_image_digest": worker_digest, "persistent_enrollment": True, "repeat_publication": True, "no_routine_admin_or_publisher": not (routine / "admin").exists() and not (routine / "publisher").exists()})

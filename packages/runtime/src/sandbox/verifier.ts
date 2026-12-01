@@ -4,7 +4,6 @@ import type { SandboxAccess } from "./access.ts";
 import { actorCommand, assertCommandPassed, repositorySetup } from "./commands.ts";
 import { Cause, Effect, Exit, Option, Schedule } from "effect";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
-import { OperationId } from "@abracode/contracts/identities";
 import { sourceBundle } from "@abracode/agents/git-transfer";
 import { CrewError, ensure, type Execution, type ExecutionDraft } from "../domain.ts";
 import { actorLocation } from "./workspace.ts";
@@ -38,7 +37,6 @@ class VerifierCustody {
             !retained.actor ||
             (retained.actor.uid === expected.actor.uid &&
               retained.actor.profile_uid === expected.actor.profile_uid &&
-              retained.actor.template_uid === expected.actor.template_uid &&
               canonicalJSON(retained.actor.ax) === canonicalJSON(expected.actor.ax))),
         "SANDBOX_IDENTITY",
         "Verifier custody changed; preserve the original resource",
@@ -54,7 +52,7 @@ class VerifierCustody {
           "VERIFIER_PROVISIONING_UNCERTAIN",
           "Provisioning receipt unavailable for " +
             custody.name +
-            ". Preserve this actor/template and inspect the original creation outcome; automatic activation or reprovisioning is refused.",
+            ". Preserve this AX Task and inspect the original creation outcome; automatic activation or reprovisioning is refused.",
         );
       // Validate retained custody before any native deletion, including recovery.
       yield* this.update({ ...custody, actor }, () => ({}));
@@ -91,37 +89,6 @@ export const reconcileVerifier = Effect.fn("Sandbox.reconcileVerifier")(function
     return yield* new CrewError("SANDBOX_IDENTITY", "Verifier execution identity changed");
   const env = e.configuration_snapshot?.sandbox;
   if (!env) return e;
-  // Existing result receipts already contain the exact resource identity. Give
-  // unresolved older receipts the same cleanup protocol without rewriting results.
-  const previous = e.sandbox_checks;
-  if (!e.verifier_custody && previous && !previous.retired) {
-    if (!previous.actor)
-      return yield* new CrewError(
-        "VERIFIER_CLEANUP_UNCONFIRMED",
-        "Retained verifier lacks its actor receipt; inspect and preserve the original resource",
-      );
-    const legacy = previous.actor;
-    e = yield* records.update(e.issue_id, (current) => {
-      ensure(
-        current.execution_id === e.execution_id &&
-          current.sandbox_checks?.actor_uid === previous.actor_uid,
-        "SANDBOX_IDENTITY",
-        "Earlier verifier evidence changed",
-      );
-      if (current.verifier_custody) return;
-      return {
-        ...current,
-        verifier_custody: {
-          operation_id: previous.operation_id ?? OperationId.make("legacy-" + legacy.uid),
-          generation: current.control_generation,
-          head: previous.head,
-          name: legacy.name,
-          state: "active",
-          actor: legacy,
-        },
-      };
-    });
-  }
   if (!e.verifier_custody || e.verifier_custody.state === "retired") return e;
   const tasks = yield* tryDomainValue(() => new Ax(env, access));
   yield* new VerifierCustody(records, e, tasks).cleanup(e.verifier_custody);

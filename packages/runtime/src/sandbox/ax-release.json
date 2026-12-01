@@ -1,0 +1,10 @@
+{
+  "ax_tag": "v0.4.0-rc.2",
+  "ax_revision": "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+  "substrate_tag": "v1.0.1",
+  "substrate_revision": "20778a6dbb01f13024642851bb592bf67c9fec05",
+  "qualification_version": 3,
+  "intent_version": 2,
+  "protocol_substrate_tag": "v1.0.0",
+  "descriptor_sha256": "cb678e7edc41e0f3222b6af5f9b3a724fe3ac72da38666e0d1844f0a2657e6c2"
+}

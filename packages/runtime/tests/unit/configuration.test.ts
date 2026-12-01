@@ -320,10 +320,9 @@ test("Memos credentials stay out of offline settings and process environments wi
   }
 });
 
-test("retained AX and Substrate declarations preserve legacy custody without selecting a live backend", async () => {
+test("removed execution declarations are rejected by both authored and saved contracts", async () => {
   const { Schema } = await import("effect");
-  const { RetainedCodingEnvironment, CodingEnvironment } =
-    await import("../../src/config/contracts.ts");
+  const { CodingEnvironment } = await import("../../src/config/contracts.ts");
   const { Ax } = await import("../../src/sandbox/ax.ts");
   const old = {
     mode: "substrate",
@@ -344,11 +343,9 @@ test("retained AX and Substrate declarations preserve legacy custody without sel
       ax_port: 18446,
     },
   ]) {
-    const retained = Schema.decodeUnknownSync(RetainedCodingEnvironment)(value);
-    assert.deepEqual(retained, value);
     assert.throws(() =>
       Schema.decodeUnknownSync(CodingEnvironment, { onExcessProperty: "error" })(value),
     );
-    assert.throws(() => new Ax(retained), /prior runtime version/);
+    assert.throws(() => new Ax(value as never));
   }
 });

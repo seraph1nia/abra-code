@@ -1,0 +1,159 @@
+{
+  "release": {
+    "ax_tag": "v0.4.0-rc.2",
+    "ax_revision": "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+    "substrate_tag": "v1.0.1",
+    "substrate_revision": "20778a6dbb01f13024642851bb592bf67c9fec05",
+    "qualification_version": 3,
+    "intent_version": 2,
+    "protocol_substrate_tag": "v1.0.0",
+    "descriptor_sha256": "cb678e7edc41e0f3222b6af5f9b3a724fe3ac72da38666e0d1844f0a2657e6c2"
+  },
+  "owner": "replace-with-your-stable-owner-id",
+  "admin_kubeconfig": "/private/operator/kubeconfig",
+  "ax_cli": "/private/operator/bin/ax",
+  "ate_cli": "/private/operator/bin/kubectl-ate",
+  "api_endpoint": "127.0.0.1:18443",
+  "ax_endpoint": "127.0.0.1:18446",
+  "server_image": "registry.example/ax-server@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "atespace": "abra",
+  "profile": {
+    "metadata": {
+      "name": "abra-worker-v1",
+      "atespace": "abra"
+    },
+    "resources": {
+      "limits": {
+        "cpuMillicores": "2000",
+        "memoryBytes": "1610612736"
+      }
+    },
+    "workerSelector": {
+      "matchLabels": {
+        "workload": "abra-lightweight"
+      }
+    },
+    "containers": [
+      {
+        "name": "guest",
+        "image": "registry.example/abra-worker@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "command": ["/usr/local/bin/ax-runner"],
+        "securityContext": {
+          "capabilities": {
+            "add": ["SETUID", "SETGID", "CHOWN"]
+          }
+        },
+        "wakeupProbe": {
+          "httpGet": {
+            "path": "/readyz",
+            "port": 80
+          },
+          "timeoutSeconds": 30
+        },
+        "volumeMounts": [
+          {
+            "name": "workspace",
+            "mountPath": "/workspace"
+          },
+          {
+            "name": "egress-trust-bundle",
+            "mountPath": "/run/ate/egress-trust-bundle"
+          }
+        ]
+      }
+    ],
+    "volumes": [
+      {
+        "name": "workspace",
+        "durableDir": {}
+      },
+      {
+        "name": "egress-trust-bundle",
+        "systemInfo": {
+          "dataSources": [
+            {
+              "trustBundle": {
+                "names": ["egress-mitm.ate.dev", "system-roots.ate.dev"],
+                "path": "trust-bundle.pem"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "snapshotConfig": {
+      "preferredFidelity": "SNAPSHOT_FIDELITY_MEMORY",
+      "goldenSnapshotConfig": {
+        "mode": "GOLDEN_SNAPSHOT_MODE_DISABLED"
+      }
+    }
+  },
+  "workspace": {
+    "apiVersion": "ax.io/v1alpha1",
+    "kind": "Workspace",
+    "metadata": {
+      "name": "abra-workspace-v1",
+      "atespace": "abra"
+    },
+    "spec": {
+      "profile": {
+        "ateTemplate": {
+          "name": "abra-worker-v1",
+          "atespace": "abra"
+        }
+      },
+      "setup": {
+        "commands": ["git init -q", "date +%s%N > /opt/abra-workspace-prepared"]
+      }
+    }
+  },
+  "gateway": {
+    "apiVersion": "ax.io/v1alpha1",
+    "kind": "Gateway",
+    "metadata": {
+      "name": "abra-model-v1",
+      "atespace": "abra"
+    },
+    "spec": {
+      "egress": [
+        {
+          "https": {
+            "hostnames": ["models.example"],
+            "effects": {
+              "replaceHeaders": [
+                {
+                  "header": "Authorization",
+                  "prefix": "Bearer ",
+                  "credentialUri": "ate-secret://k8s.io/default/models/provider/key"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "providers": {
+    "model": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://models.example/v1",
+        "apiKey": "ax-placeholder"
+      },
+      "models": {
+        "your-model": {
+          "capabilities": {
+            "tools": true
+          }
+        }
+      }
+    }
+  },
+  "trust_configmaps": [],
+  "ports": {
+    "ax_port": 18446,
+    "api_port": 18443,
+    "router_port": 18444,
+    "preview_port": 3000
+  }
+}

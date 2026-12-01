@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -53,12 +54,9 @@ async function fixture() {
         earlier: [],
         current: {
           name: "writer",
-          template_uid: randomUUID(),
-          environment: {
-            mode: "substrate",
-            template: "worker-" + "a".repeat(48),
-            state_directory: Id.AbsolutePath.make("/fixture"),
-          },
+          profile_uid: randomUUID(),
+          ax: axFixtureTask().ax,
+          environment: axFixtureEnvironment,
           assignment: {
             issue_id: f.execution.issue_id,
             execution_id: f.execution.execution_id,

@@ -736,6 +736,26 @@
                   {
                     "type": "object",
                     "properties": {
+                      "template": {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "profile": {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "setup": {
                         "anyOf": [
                           {

@@ -31,12 +31,10 @@ export type WorkerConfiguration = {
 export type ActorIdentity = {
   readonly name: string;
   readonly uid: string;
-  readonly ax?: typeof AxCustody.Type;
-  readonly profile_uid?: string;
+  readonly ax: typeof AxCustody.Type;
+  readonly profile_uid: string;
 };
-export type RetainedActor = ActorIdentity & {
-  readonly template_uid?: string;
-};
+export type RetainedActor = ActorIdentity;
 // Public compatibility value required by OpenCode's stock Basic-auth protocol.
 // This is not a secret or an authorization source. The qualified mTLS route
 // authenticates the controller; workers cannot reach another Task's native port.

@@ -9,10 +9,7 @@ import { canonicalJSON } from "../presentation/identity.ts";
 
 /** Retained wire shape. It is never normalized or rewritten by a read. */
 export type Route = typeof ActorRoute.Type;
-export type SandboxIdentity = Pick<
-  Route,
-  "environment" | "name" | "profile_uid" | "template_uid" | "ax"
-> & {
+export type SandboxIdentity = Pick<Route, "environment" | "name" | "profile_uid" | "ax"> & {
   uid: Route["assignment"]["actor_uid"];
 };
 export type AssignmentDisposition =
@@ -37,10 +34,9 @@ export { workerAssignmentRole as assignmentRole } from "@abracode/contracts/work
 export const sandboxIdentity = (route: Route): SandboxIdentity => ({
   environment: route.environment,
   name: route.name,
-  ...(route.profile_uid && { profile_uid: route.profile_uid }),
-  ...(route.template_uid && { template_uid: route.template_uid }),
+  profile_uid: route.profile_uid,
   uid: route.assignment.actor_uid,
-  ...(route.ax && { ax: route.ax }),
+  ax: route.ax,
 });
 export const assignmentRoutes = (e: Execution): readonly Route[] =>
   e.sandbox_actor ? [...e.sandbox_actor.earlier, e.sandbox_actor.current] : [];
@@ -68,10 +64,8 @@ export function selectAssignment(e: Execution | undefined, session: SessionId): 
   const route = selected[0],
     a = route.assignment;
   if (
-    route.environment.mode === "ax" &&
-    (!route.ax ||
-      route.ax.installation_uid !== route.environment.installation_uid ||
-      route.ax.atespace !== route.environment.atespace)
+    route.ax.installation_uid !== route.environment.installation_uid ||
+    route.ax.atespace !== route.environment.atespace
   )
     return unavailable("AX assignment lacks its original installation and Task custody");
   if (
@@ -87,12 +81,11 @@ export function selectAssignment(e: Execution | undefined, session: SessionId): 
         (r.name !== route.name ||
           r.assignment.actor_uid !== a.actor_uid ||
           r.profile_uid !== route.profile_uid ||
-          r.template_uid !== route.template_uid ||
           canonicalJSON(r.ax) !== canonicalJSON(route.ax) ||
           canonicalJSON(r.environment) !== canonicalJSON(route.environment)),
     )
   )
-    return unavailable("Retained sandbox name, UID, template or environment conflicts");
+    return unavailable("Retained sandbox name, UID, profile or environment conflicts");
   const current = e.sandbox_actor?.current === route;
   if (current && !route.stopped && !route.retired && a.generation !== e.control_generation)
     return unavailable("Current worker generation differs from its execution");

@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
@@ -16,12 +17,9 @@ async function assigned() {
   const f = await retainedExecution();
   const route: Route = {
     name: "writer",
-    template_uid: randomUUID(),
-    environment: {
-      mode: "substrate",
-      state_directory: Id.AbsolutePath.make("/fixture"),
-      template: "worker-" + "b".repeat(48),
-    },
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
+    environment: axFixtureEnvironment,
     assignment: {
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
@@ -53,7 +51,8 @@ test("selection separates central, missing worker, shared writer history and ind
   const review: Route = {
     ...route,
     name: "review",
-    template_uid: randomUUID(),
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
     assignment: {
       ...route.assignment,
       role: "review",
@@ -84,61 +83,25 @@ test("selection separates central, missing worker, shared writer history and ind
   assert.equal(assignmentRole({ ...apply.assignment, role: undefined }), "apply");
 });
 
-test("AX retained routes require their captured Task custody while old direct history remains selectable", async () => {
+test("AX retained routes preserve captured custody across restart and refuse installation mismatch", async () => {
   const { records, execution, route } = await assigned();
-  const installation = randomUUID();
-  const ax: Route = {
-    ...route,
-    environment: {
-      ...route.environment,
-      mode: "ax",
-      installation_uid: installation,
-      atespace: "abra",
-      workspace: "workspace-v1",
-      gateway: "gateway-v1",
-      access_boundary: "isolated-installation",
-      profile: "memory",
-      ax_port: 18446,
-    },
-    ax: { installation_uid: installation, atespace: "abra", task_uid: randomUUID() },
-  };
   const saved = await Effect.runPromise(
-    records.commitOwned(execution, { sandbox_actor: { current: ax, earlier: [] } }),
+    records.commitOwned(execution, { sandbox_actor: { current: route, earlier: [] } }),
   );
   const resolver = new AssignmentResolver(records);
-  const recovered = await Effect.runPromise(resolver.route(ax.assignment.session_id));
-  assert.deepEqual(recovered, ax);
-  assert.equal(
-    selectAssignment(
-      { ...saved, sandbox_actor: { current: { ...ax, ax: undefined }, earlier: [] } },
-      ax.assignment.session_id,
-    ).kind,
-    "unavailable",
-  );
+  assert.deepEqual(await Effect.runPromise(resolver.route(route.assignment.session_id)), route);
   assert.equal(
     selectAssignment(
       {
         ...saved,
         sandbox_actor: {
-          current: { ...ax, ax: { ...ax.ax!, installation_uid: randomUUID() } },
+          current: { ...route, ax: { ...route.ax, installation_uid: randomUUID() } },
           earlier: [],
         },
       },
-      ax.assignment.session_id,
-    ).kind,
-    "unavailable",
-  );
-  assert.equal(
-    selectAssignment(
-      { ...saved, sandbox_actor: { current: route, earlier: [] } },
       route.assignment.session_id,
     ).kind,
-    "worker",
-  );
-  assert.deepEqual(
-    await Effect.runPromise(resolver.route(ax.assignment.session_id)),
-    ax,
-    "A legacy direct read cannot retarget or rewrite the AX execution",
+    "unavailable",
   );
 });
 test("ambiguous sessions, UID conflicts and generation mismatch cannot select a resource", async () => {

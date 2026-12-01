@@ -10,7 +10,7 @@ mkdir -p "$state"/{admin,client,publisher,bin}
 exec 9>"$state/admin/bootstrap.lock"
 flock -x 9
 export KUBECONFIG="$state/admin/kubeconfig"
-pin=20778a6dbb01f13024642851bb592bf67c9fec05
+pin=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["substrate_revision"])' "$dir/../../packages/runtime/src/sandbox/ax-release.json")
 if [[ ! -d "$state/admin/substrate" ]]; then
   git clone --quiet --depth=1 --branch v1.0.1 https://github.com/agent-substrate/substrate.git "$state/admin/substrate"
 fi

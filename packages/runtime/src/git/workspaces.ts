@@ -1,4 +1,3 @@
-import { isNativeAxEnvironment } from "../config/contracts.ts";
 import { AbsolutePath } from "@abracode/contracts/identities";
 import { CrewError, type ManagedExecution, type Project } from "../domain.ts";
 import { Effect } from "effect";
@@ -42,11 +41,6 @@ export class Workspaces {
         return yield* new CrewError(
           "SANDBOX_UNAVAILABLE",
           "Managed workers require qualified AX coding_execution configuration and its authenticated controller route; configure the repository and retry provisioning",
-        );
-      if (!isNativeAxEnvironment(e.configuration_snapshot.sandbox))
-        return yield* new CrewError(
-          "LEGACY_RUNTIME_DRAIN",
-          "Use the prior runtime version to drain live legacy owners. This version cannot manage their resources; retained evidence remains readable.",
         );
       yield* this.git.validate(p);
       const directory = AbsolutePath.make(join(this.objectsRoot, e.execution_id + ".git"));

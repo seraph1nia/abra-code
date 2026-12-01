@@ -13,6 +13,8 @@ import { ProcessRunner } from "../process.ts";
 import { FileLocks } from "../storage/lock.ts";
 import { visibility } from "../visibility/protocol.ts";
 
+import { diagnoseAx } from "../sandbox/ax-doctor.ts";
+
 export const runDoctor = Effect.gen(function* () {
   const config = yield* loadConfig(yield* resolveInstallationHome);
   const runner = new ProcessRunner();
@@ -20,6 +22,22 @@ export const runDoctor = Effect.gen(function* () {
   const recordFailure = Effect.sync(() => {
     failed = true;
   });
+  for (const repository of config.repositories) {
+    if (!repository.coding_execution) {
+      yield* Console.error(
+        `${repository.id}: AX setup missing; configure coding_execution before managed work.`,
+      );
+      failed = true;
+      continue;
+    }
+    const results = yield* Effect.promise(() => diagnoseAx(repository.coding_execution!));
+    for (const result of results) {
+      yield* Console.log(
+        `${repository.id} AX ${result.check}: ${result.ready ? "ready" : "blocked"}; ${result.message}`,
+      );
+      if (!result.ready) failed = true;
+    }
+  }
   if (config.memory?.enabled) {
     const executable = config.memory.executable;
     yield* Effect.scoped(

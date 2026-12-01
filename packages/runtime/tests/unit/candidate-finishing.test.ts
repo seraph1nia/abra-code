@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import { verifiedEvidence } from "../../src/workflow/evidence.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -89,12 +90,9 @@ async function fixture(root: string) {
   const route = {
     assignment: review,
     name: "review",
-    template_uid: randomUUID(),
-    environment: {
-      mode: "substrate" as const,
-      template: "worker-" + "a".repeat(48),
-      state_directory: Id.AbsolutePath.make(root),
-    },
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
+    environment: axFixtureEnvironment,
   };
   await git(root, "update-ref", candidateRef(writer), head);
   const commands = [[Id.Executable.make("node"), "--check", "source.js"]];
@@ -123,7 +121,8 @@ async function fixture(root: string) {
     },
     sandbox_checks: {
       head,
-      actor_uid: randomUUID(),
+      actor_uid: assignment.actor_uid,
+      actor: { ...axFixtureTask("verifier"), uid: assignment.actor_uid },
       retired: true,
       results: [
         {
@@ -204,7 +203,7 @@ async function fixture(root: string) {
   const finalization = new Finalization(c as never);
   return {
     ...f,
-    e,
+    e: await run(verifiedEvidence(e)),
     head,
     tree,
     nativeGit,

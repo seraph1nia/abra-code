@@ -6,6 +6,8 @@ import { Ax } from "../sandbox/ax.ts";
 import type { RetainedActor } from "../sandbox/task.ts";
 import type { Route } from "../sandbox/assignments.ts";
 import type { Execution } from "../domain.ts";
+import { Schema } from "effect";
+import { ExecutionRecordSchema } from "../storage/contracts.ts";
 
 const { values } = parseArgs({
   options: {
@@ -45,7 +47,9 @@ try {
   for (const row of rows) {
     const key = String(row.key).slice(namespace.length);
     if (!key.startsWith("execution/") || !issues.has(key.slice(10))) continue;
-    const e: Execution = JSON.parse(String(row.value));
+    const e = Schema.decodeUnknownSync(ExecutionRecordSchema, { reportInput: false })(
+      JSON.parse(String(row.value)),
+    );
     if (e.issue_id !== key.slice(10) || !/^abra-[0-9a-f-]{36}$/.test(e.execution_id))
       throw Error("Execution identity differs from the work graph.");
     executions.set(e.execution_id, e);
@@ -73,6 +77,18 @@ try {
         objects.add(expected);
       }
     }
+    const verifier = e.verifier_custody;
+    if (verifier && verifier.state !== "retired") {
+      if (!verifier.actor && verifier.state !== "prepared")
+        throw Error(
+          "Verifier provisioning is uncertain. Reconcile its original AX Task before resetting.",
+        );
+      if (verifier.actor && e.configuration_snapshot?.sandbox)
+        actors.set(verifier.actor.uid, {
+          env: e.configuration_snapshot.sandbox,
+          actor: verifier.actor,
+        });
+    }
     const actor = e.sandbox_checks?.actor;
     if (actor && !e.sandbox_checks?.retired && e.configuration_snapshot?.sandbox)
       actors.set(actor.uid, { env: e.configuration_snapshot.sandbox, actor });
@@ -92,9 +108,8 @@ try {
           actor: {
             name: route.name,
             uid: route.assignment.actor_uid,
-            template_uid: route.template_uid,
             profile_uid: route.profile_uid,
-            ...(route.ax && { ax: route.ax }),
+            ax: route.ax,
           },
         });
     }

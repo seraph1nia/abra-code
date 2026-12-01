@@ -6,11 +6,7 @@ import { Schema, Effect, type Scope } from "effect";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import { ActorUid } from "@abracode/contracts/workflow/worker-report";
-import {
-  isNativeAxEnvironment,
-  type AxEnvironment,
-  type RetainedCodingEnvironment,
-} from "../config/contracts.ts";
+import { AxEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../domain.ts";
 import { sha256Json } from "../digest.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
@@ -28,11 +24,15 @@ import {
 } from "./task.ts";
 import type { AxApi } from "./ax-api.ts";
 
-const revision = "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868";
-const Resource = Schema.Struct({
-  metadata: Schema.Struct({ name: Schema.String, uid: ActorUid, atespace: Schema.String }),
-  spec: Schema.Record(Schema.String, Schema.Json),
-});
+import {
+  axRelease,
+  AxResource as Resource,
+  AxShared as Shared,
+  AxQualification as Qualification,
+  captureAx,
+  publicAxProviders,
+} from "./ax-contract.ts";
+const revision = axRelease.ax_revision;
 const Task = Schema.Struct({
   ...Resource.fields,
   status: Schema.Struct({
@@ -50,9 +50,8 @@ const Task = Schema.Struct({
     ),
   }),
 });
-const Shared = Schema.Struct({ name: Schema.String, uid: ActorUid, spec_hash: Schema.String });
 const Intent = Schema.Struct({
-  version: Schema.Literal(2),
+  version: Schema.Literal(axRelease.intent_version),
   revision: Schema.Literal(revision),
   operation: Schema.String,
   configuration: Schema.String,
@@ -61,34 +60,13 @@ const Intent = Schema.Struct({
   workspace: Shared,
   gateway: Schema.optional(Shared),
 });
-const Qualification = Schema.Struct({
-  version: Schema.Literal(2),
-  ax_revision: Schema.Literal(revision),
-  installation_uid: Schema.String,
-  atespace: Schema.String,
-  workspace_uid: ActorUid,
-  workspace_hash: Schema.String,
-  profile_uid: ActorUid,
-  profile: Schema.Literal("memory"),
-  providers: Schema.Record(Schema.String, Schema.Json),
-  workloads: Schema.Struct({ writer: Schema.Boolean, commands: Schema.Boolean }),
-});
 type TaskValue = typeof Task.Type;
 const identityError = (detail: string) =>
   new CrewError(
     "SANDBOX_IDENTITY",
     detail + ". Preserve the captured AX Task and reconcile ownership.",
   );
-const legacy = () =>
-  new CrewError(
-    "LEGACY_RUNTIME_DRAIN",
-    "This resource requires the prior runtime version. Drain its live owners with that version; retained evidence remains readable. No resource was retargeted.",
-  );
-const capture = (r: typeof Resource.Type) => ({
-  name: r.metadata.name,
-  uid: r.metadata.uid,
-  spec_hash: sha256Json(r.spec),
-});
+const capture = (resource: typeof Resource.Type) => captureAx(resource, sha256Json);
 const launch = (task: TaskValue) => {
   const { config: _config, sessionId: _session, ...spec } = task.spec;
   return spec;
@@ -100,12 +78,14 @@ export class Ax {
   readonly access: SandboxAccess;
   private readonly ownsAccess: boolean;
   constructor(
-    environment: typeof RetainedCodingEnvironment.Type,
+    environment: typeof AxEnvironment.Type,
     access?: SandboxAccess,
     private readonly api?: Pick<AxApi, "call">,
   ) {
-    if (!isNativeAxEnvironment(environment)) throw legacy();
-    this.environment = environment;
+    this.environment = Schema.decodeSync(AxEnvironment, {
+      onExcessProperty: "error",
+      reportInput: false,
+    })(environment);
     this.access = access ?? new SandboxAccess();
     this.ownsAccess = !access;
   }
@@ -186,26 +166,18 @@ export class Ax {
     try {
       return Schema.decodeUnknownSync(Schema.Struct({ abra: Intent }))(task.spec.config).abra;
     } catch {
-      throw legacy();
+      throw identityError("The Task has no supported AX launch receipt");
     }
   }
   private async custody(actor: RetainedActor) {
     const e = this.environment;
-    if (actor.template_uid) throw legacy();
-    if (
-      !actor.ax ||
-      actor.ax.installation_uid !== e.installation_uid ||
-      actor.ax.atespace !== e.atespace
-    )
-      throw legacy();
+    if (actor.ax.installation_uid !== e.installation_uid || actor.ax.atespace !== e.atespace)
+      throw identityError("The captured AX installation differs");
     const task = await this.get(actor.name);
     if (task.metadata.uid !== actor.ax.task_uid || task.status.actorUid !== actor.uid)
       throw identityError("The AX Task or actor incarnation changed");
     const intent = this.intent(task);
-    if (
-      sha256Json(launch(task)) !== intent.launch ||
-      (actor.profile_uid && actor.profile_uid !== intent.profile_uid)
-    )
+    if (sha256Json(launch(task)) !== intent.launch || actor.profile_uid !== intent.profile_uid)
       throw identityError("The captured Task launch configuration changed");
     return { task, intent };
   }
@@ -247,6 +219,62 @@ export class Ax {
         "AX has not confirmed Workspace and runner readiness. Preserve the reservation and inspect the original Task.",
       );
   }
+  async qualification(commands = false, workspace?: typeof Resource.Type) {
+    const e = this.environment;
+    workspace ??= await this.resource("Workspace", e.workspace);
+    let q: typeof Qualification.Type;
+    try {
+      q = Schema.decodeUnknownSync(Qualification)(
+        JSON.parse(
+          await readFile(
+            join(e.state_directory, "ax/native", workspace.metadata.uid + ".json"),
+            "utf8",
+          ),
+        ),
+      );
+    } catch {
+      throw new CrewError(
+        "AX_PROFILE_UNQUALIFIED",
+        "Run AX qualification for this installation and versioned Workspace before admitting work.",
+      );
+    }
+    const gateway = await this.resource("Gateway", e.gateway);
+    const verification = e.verification_gateway
+      ? await this.resource("Gateway", e.verification_gateway)
+      : null;
+    const inputs = await this.access.qualificationInputs(e);
+    if (
+      q.installation_uid !== e.installation_uid ||
+      q.atespace !== e.atespace ||
+      canonicalJSON(q.workspace) !== canonicalJSON(capture(workspace)) ||
+      canonicalJSON(q.gateway) !== canonicalJSON(capture(gateway)) ||
+      canonicalJSON(q.verification_gateway) !==
+        canonicalJSON(verification && capture(verification)) ||
+      canonicalJSON(q.inputs) !== canonicalJSON(inputs) ||
+      !inputs.declarations.some((d) => d.key === "profile" && d.uid === q.profile_uid) ||
+      !(commands ? q.workloads.commands : q.workloads.writer)
+    )
+      throw new CrewError(
+        "AX_PROFILE_UNQUALIFIED",
+        "The Workspace, Gateway, profile, enrollment or access declarations are not qualified for this workload; qualify the intended inputs.",
+      );
+    if (!publicAxProviders(q.providers))
+      throw new CrewError(
+        "AX_PROFILE_UNQUALIFIED",
+        "Qualified provider credentials must use the ax-placeholder marker; publish actual credentials through the platform provider.",
+      );
+    return q;
+  }
+  async inspectResources() {
+    const e = this.environment;
+    return {
+      workspace: await this.resource("Workspace", e.workspace),
+      gateway: await this.resource("Gateway", e.gateway),
+      verification_gateway: e.verification_gateway
+        ? await this.resource("Gateway", e.verification_gateway)
+        : null,
+    };
+  }
   async provision(
     identity: ProvisionIdentity,
     config: WorkerConfiguration,
@@ -266,43 +294,7 @@ export class Ax {
       if (await this.access.actorExists(e, name))
         throw identityError("An actor exists without its original AX Task receipt");
       const workspace = await this.resource("Workspace", e.workspace);
-      let q: typeof Qualification.Type;
-      try {
-        q = Schema.decodeUnknownSync(Qualification)(
-          JSON.parse(
-            await readFile(
-              join(e.state_directory, "ax/native", workspace.metadata.uid + ".json"),
-              "utf8",
-            ),
-          ),
-        );
-      } catch {
-        throw new CrewError(
-          "AX_PROFILE_UNQUALIFIED",
-          "Run AX-native qualification for this installation and versioned Workspace before admitting work.",
-        );
-      }
-      if (
-        q.installation_uid !== e.installation_uid ||
-        q.atespace !== e.atespace ||
-        q.workspace_uid !== workspace.metadata.uid ||
-        q.workspace_hash !== sha256Json(workspace.spec) ||
-        !(commands ? q.workloads.commands : q.workloads.writer)
-      )
-        throw new CrewError(
-          "AX_PROFILE_UNQUALIFIED",
-          "The captured Workspace is not qualified for this workload; preserve its declaration and qualify the intended version.",
-        );
-      if (
-        !commands &&
-        /"(?:apiKey|token|password|authorization)"\s*:\s*"(?!ax-placeholder")/i.test(
-          JSON.stringify(q.providers),
-        )
-      )
-        throw new CrewError(
-          "AX_PROFILE_UNQUALIFIED",
-          "Qualified provider credentials must use the ax-placeholder marker; publish actual credentials through the platform provider.",
-        );
+      const q = await this.qualification(commands, workspace);
       const gatewayName = commands ? e.verification_gateway : e.gateway;
       const gateway = gatewayName ? await this.resource("Gateway", gatewayName) : undefined;
       const spec = {
@@ -335,7 +327,7 @@ export class Ax {
           ...spec,
           config: {
             abra: {
-              version: 2,
+              version: axRelease.intent_version,
               revision,
               operation: sha256Json(identity),
               configuration: sha256Json(config),

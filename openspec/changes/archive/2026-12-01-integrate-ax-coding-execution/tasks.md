@@ -7,7 +7,7 @@
 - [x] 1.3 Run identical lost-reply and mid-turn pause cases on both backends. Pause inside a controlled tool call with an independently counted dispatch and a process-local continuity witness. After controller restart and explicit resume, require that the original invocation finishes, the same native prompt is admitted once and only one candidate results.
 - [x] 1.4 Record which profiles qualify for each workload. If the stock AX profile fails the writer case, repeat against an AX-compatible memory template with the required runner available. Record command-only outcomes separately. Withhold writer-dependent rollout and keep its acceptance tasks open if neither profile passes.
 
-  Optional hint: The [runner contract](https://github.com/google/ax/blob/v0.4.0-rc.2/docs/runner.md) describes process shutdown and durable files. [Abra’s worker image](../../../scripts/sandbox/worker/Dockerfile) currently gives OpenCode port 80. The [AX installation matrix](https://github.com/google/ax/blob/v0.4.0-rc.2/docs/installation.md) explains why the tested version pair matters.
+  Optional hint: The [runner contract](https://github.com/google/ax/blob/v0.4.0-rc.2/docs/runner.md) describes process shutdown and durable files. [Abra’s worker image](../../../../scripts/sandbox/worker/Dockerfile) currently gives OpenCode port 80. The [AX installation matrix](https://github.com/google/ax/blob/v0.4.0-rc.2/docs/installation.md) explains why the tested version pair matters.
 
 ## 2. Select the backend and recover the original resource
 
@@ -16,7 +16,7 @@
 - [x] 2.3 Exercise the pinned AX lifecycle API through the existing execution and observation interfaces. Cover concurrent calls, a lost create reply, a failure between actor creation and Task receipt, an empty or changed UID, and a delayed result from an earlier generation. Recover only the proven original operation; otherwise retain custody and expose uncertainty.
 - [x] 2.4 Demonstrate correct inventory and bounded waits for suspended, queued, initializing, ready, crashed, deleting and unreachable resources. AX readiness alone must never admit a prompt or release a capacity reservation.
 
-  Optional hint: [Sandbox composition](../../../packages/runtime/src/sandbox/services.ts) identifies the setup, verifier, writer and observation paths. [Storage contracts](../../../packages/runtime/src/storage/contracts.ts) include several distinct retained actor receipts. The [AX API](https://github.com/google/ax/blob/v0.4.0-rc.2/pkg/apis/v1alpha1/ax.proto) lists the available lifecycle calls.
+  Optional hint: [Sandbox composition](../../../../packages/runtime/src/sandbox/services.ts) identifies the setup, verifier, writer and observation paths. [Storage contracts](../../../../packages/runtime/src/storage/contracts.ts) include several distinct retained actor receipts. The [AX API](https://github.com/google/ax/blob/v0.4.0-rc.2/pkg/apis/v1alpha1/ax.proto) lists the available lifecycle calls.
 
 ## 3. Carry source and evidence through all roles
 
@@ -32,7 +32,7 @@
 - [x] 4.3 Exercise operator debug attachment separately from preview and native control. Record its authorization, audience and revocation behavior. Keep the feature disabled wherever a user can retain input or attach to a successor after handoff.
 - [x] 4.4 Verify who can create, replace, address and delete resources in the pilot atespace, including access from a neighboring principal or worker. Demonstrate stale-request refusal under the supported trust model. Keep shared-space operation unavailable wherever incarnation binding cannot be enforced.
 
-  Optional hint: The [Gateway API](https://github.com/google/ax/blob/v0.4.0-rc.2/pkg/apis/v1alpha1/gateway.proto) copies policy at creation. [AX networking](https://github.com/google/ax/blob/v0.4.0-rc.2/docs/networking.md) and [existing ingress evidence](../../../docs/supported-apis.md#substrate-application-previews-v101) explain why checking a name before routing is insufficient on a shared installation.
+  Optional hint: The [Gateway API](https://github.com/google/ax/blob/v0.4.0-rc.2/pkg/apis/v1alpha1/gateway.proto) copies policy at creation. [AX networking](https://github.com/google/ax/blob/v0.4.0-rc.2/docs/networking.md) and [existing ingress evidence](../../../../docs/supported-apis.md#substrate-application-previews-v101) explain why checking a name before routing is insufficient on a shared installation.
 
 ## 5. Retire safely and surface failures
 

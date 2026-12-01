@@ -16,9 +16,8 @@ export async function retireFixtureActors(root: string) {
         actor: {
           uid: string;
           name: string;
-          profile_uid?: string;
-          template_uid?: string;
-          ax?: typeof AxCustody.Type;
+          profile_uid: string;
+          ax: typeof AxCustody.Type;
         };
         environment: Route["environment"];
       }
@@ -35,9 +34,8 @@ export async function retireFixtureActors(root: string) {
             actor: {
               uid: route.assignment.actor_uid,
               name: route.name,
-              template_uid: route.template_uid,
               profile_uid: route.profile_uid,
-              ...(route.ax && { ax: route.ax }),
+              ax: route.ax,
             },
             environment: route.environment,
           });

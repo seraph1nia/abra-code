@@ -211,7 +211,7 @@ test("worker settings shows assignments, pod readiness and actor placement and r
         repository: "api",
         role: "review",
         status: "active",
-        runtime: "Substrate" as const,
+        runtime: "AX" as const,
         session: "ses_review",
       },
     ],
@@ -224,7 +224,7 @@ test("worker settings shows assignments, pod readiness and actor placement and r
   await page
     .getByRole("listitem")
     .filter({ hasText: "ses_review" })
-    .getByText("api · review · Substrate")
+    .getByText("api · review · AX")
     .waitFor();
   await page.getByRole("listitem").filter({ hasText: "lightweight" }).getByText("ready").waitFor();
   const placement = page.getByRole("listitem").filter({ hasText: actor });

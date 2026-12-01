@@ -1,158 +1,153 @@
-# AX-native execution
+# AX execution and persistent setup
 
-Managed workers use AX Tasks bound to a versioned Workspace and Gateway. AX owns
-actor creation, shared preparation snapshots, lifecycle and egress grants. The
-controller uses AX's pinned public gRPC API through the standard Connect Node
-transport and a generated protobuf descriptor. There is one execution implementation.
-
-Substrate remains AX's underlying platform. Abra retains its authenticated CONNECT
-transport for the OpenCode service and previews, worker-pool observations, and a
-read-only actor-absence check when creation or deletion is ambiguous. The last
-check prevents a missing AX database row from hiding a surviving actor after a
-partial failure or restore. It cannot create, change or delete resources.
-
-Abra continues to own assignment custody, prompt admission, exact Git source,
-repository setup after source import, verification, Review, evidence and delivery.
-These are product contracts that AX does not supply.
+AX is Abra's only supported execution layer. AX owns Tasks, lifecycle, shared
+Workspace preparation and Gateway binding. Abra owns source import, assignments,
+prompt admission, checks, independent Review, approval and delivery evidence.
+The supported boundary is one trusted controller on an isolated installation.
 
 ## Installation and trust boundary
 
-The supported deployment is an isolated AX installation with one trusted
-controller. AX lifecycle RPCs address names and have no atomic expected-UID
-precondition. Abra checks captured Task and actor UIDs before operations; external
-administrators must quiesce managed work before changing resources or restoring
-metadata. This does not claim arbitrary multi-controller safety.
+The checked [release contract](../../packages/runtime/src/sandbox/ax-release.json)
+pins AX v0.4.0-rc.2 and Substrate v1.0.1, the protobuf dependency ABI and descriptor
+checksum. No version upgrade accompanies this cleanup. Build the upstream AX CLI,
+server and runner from that exact revision. Use the existing
+[worker image pipeline](../../scripts/sandbox/worker/Dockerfile) and add the pinned
+runner using [worker.Dockerfile](../../scripts/sandbox/ax/worker.Dockerfile).
+Publish immutable image digests to a registry reachable by the prepared workers.
+The [disposable harness](../../scripts/sandbox/ax_install.py) shows these build
+commands; its cluster, key and trust preparation is exclusive to its own fixture.
 
-The disposable installer is `scripts/sandbox/ax_install.py`, invoked by the
-acceptance runner. It pins AX CLI/server/runner to
-`f4fe6429d4c07442cfefda27ce0d1d9f9aed5868` (v0.4.0-rc.2), publishes one memory
-profile, and creates a Workspace and HTTPS Gateway. Tasks omit `spec.profile`, so
-AX can reuse the Workspace's prepared snapshot. The stock ROOTFS profile cannot
-preserve a running tool across suspension; memory qualification is required.
+Persistent setup starts with an **already prepared isolated Kubernetes/Substrate
+cluster**. The operator supplies its worker pool, atespace, controller ServiceAccount
+and [native tunnel](../../scripts/sandbox/client.yaml). The controller's Substrate
+access policy must be exactly the viewer binding in
+[access-policy.yaml](../../scripts/sandbox/access-policy.yaml), with the intended
+atespace substituted. The upstream AX installer grants AX its own platform access.
 
-Install Substrate's standard Kubernetes credential provider (`name: k8s.io`).
-Publish model keys to a namespace allowed by that provider, then declare HTTPS
-Gateway `replaceHeaders` effects with `ate-secret://k8s.io/default/NAMESPACE/SECRET/KEY`.
-The host's routine identity must not read Kubernetes Secrets or publishing
-credentials. It has read-only Substrate access for observations and mTLS ingress,
-and scoped Kubernetes forwards to the isolated AX API. Shared profile publishing
-uses the administrator identity. No per-worker template is published or retired.
+The platform credential provider must already allow the Gateway's referenced
+Secret namespaces. Existing real keys stay there; the setup command never creates,
+reads or rotates them. Origin certificates must already be trusted by the shared
+HTTPS egress deployment. List custom public-root ConfigMaps in `trust_configmaps`;
+they must exist and be mounted by that deployment. Setup reports missing prerequisites
+without patching shared trust, replacing the namespace policy or restarting the
+credential provider. Public system roots need no additional ConfigMap.
 
-For private HTTPS origins, add their public CA to the owned egress proxy's trust
-roots using upstream's init-container pattern. Keep TLS origin validation enabled.
-Do not put real model keys into Tasks, Workspaces, profiles or guest configuration.
-OpenCode provider settings contain only `apiKey: ax-placeholder`. The installer
-copies the selected existing provider profile into its disposable private state;
-it never changes the source profile, existing gateway or upstream keys.
+## Publish and enroll
 
-The stock OpenCode CLI requires a nonempty Basic-auth value. Its public marker
-`ax-native-platform` is protocol compatibility, not caller authentication. The
-qualified mTLS CONNECT route authenticates callers; native qualification proves
-neighboring Pods and the cleartext route cannot bypass it. Routine worker control
-has no per-worker password provisioning or private credential template.
+1. Copy [plan.example.json](../../scripts/sandbox/ax/plan.example.json) into a private
+   operator directory. Replace paths, immutable images, stable owner ID, atespace,
+   profile selector, versioned resource names, public provider settings and Secret
+   **references**. Keep the release block unchanged. Keep real keys out of this file.
+2. Provide administrator access to the prepared native API and an authenticated
+   Kubernetes forward to `service/ax-server:8080` at `ax_endpoint`. On first install,
+   start that forward as the AX service becomes available; it is needed before
+   Workspace/Gateway publication. Do not expose AX directly to pods or a public port.
+3. Run publication, then enroll the routine state directory:
 
-## Configuration and immutable preparation
+   ```sh
+   pnpm ax:setup install /private/operator/ax-plan.json
+   mkdir -m 700 /private/abra-ax
+   pnpm ax:setup enroll /private/operator/ax-plan.json --state /private/abra-ax
+   ```
 
-```yaml
-coding_execution:
-  mode: ax
-  state_directory: /private/qualified-ax-installation
-  installation_uid: 00000000-0000-4000-8000-000000000001
-  atespace: abra-lightweight
-  workspace: abra-workspace-v1
-  gateway: abra-model-v1
-  access_boundary: isolated-installation
-  ax_port: 18446
-  preview_port: 3000
+Publication checks available ownership/definition conflicts before writes, uses
+upstream `ax install` for an absent owned deployment, and creates absent versioned
+definitions. Repetition reuses matching identities. Foreign ownership or different
+recipes under the same name are errors; choose new versioned names and inspect
+existing work. An interrupted profile creation without its ownership receipt is an
+explicit conflict to investigate. Setup never deletes or adopts arbitrary resources.
+
+Enrollment writes private persistent `coding-execution.json`, public placeholder
+`providers.json`, scoped Kubernetes/token-file configuration, native TLS material
+and the routine helper. It copies no administrator or publisher credential and
+provides no model Secret reads. Renewal uses only this controller's own TokenRequest
+and projected tunnel identity; expired or revoked delegation needs operator renewal.
+Use a separate operator directory and routine directory. Enrollment can be repeated
+for the same ownership; conflicting enrollment is refused. No startup or offline
+configuration command performs these operations implicitly.
+
+## Qualify the actual installation
+
+Copy [probes.example.json](../../scripts/sandbox/ax/probes.example.json), using the
+same public provider settings as the intended worker. Each request must target an
+approved HTTPS origin with a harmless authenticated endpoint and expected status.
+For an OpenAI-compatible provider this can be `/v1/models`. The Workspace setup
+must write the declared preparation marker under `/opt`; it must exclude native
+sessions and credentials from reusable preparation.
+
+```sh
+pnpm ax:qualify /private/abra-ax/coding-execution.json /private/operator/probes.json /private/evidence/ax
 ```
 
-Offline validation accepts only this authored execution shape. Direct Substrate
-configuration and private-template/profile overrides are rejected. Missing worker
-configuration cannot launch a controller-host worker. OpenCode's controller-host
-session remains the supervisor.
+This explicit operator action allocates three owned temporary Tasks against the
+actual Workspace/profile and intended writer/verification Gateway selections. It
+checks shared preparation with independent writes, authenticated native control,
+running-process memory across suspend/resume, approved writer provider requests,
+command-worker denial and unauthenticated native route denial. It makes no model
+prompt and rotates no provider key. Cleanup is registered before allocation and
+runs on handled interruption. Sanitized evidence retains exact probe names and
+custody for administrator reconciliation after forced termination or unconfirmed
+cleanup. Never delete an unrelated Task to resolve a probe failure.
 
-Publish a new Workspace name for a new recipe or shared image. Qualify it, then
-change project configuration for future admissions. Existing executions retain
-their original declaration and Task/Workspace/Gateway identities and hashes.
-Resume refuses edited definitions; it does not silently adopt new defaults.
+Only passing probes with confirmed cleanup publish an atomic versioned receipt in
+`STATE/ax/native/WORKSPACE_UID.json`. Do not hand-author receipts or reuse a receipt
+from another environment. It binds the actual Workspace/profile, both Gateway
+specifications and UIDs (including absent verification Gateway), enrolled principal
+and named access declarations. Those are controller and renewal Roles/Bindings,
+AX API isolation NetworkPolicy, Substrate viewer policy, credential-provider
+namespace policy/deployment and applicable public HTTPS trust declarations.
+Routine admission compares identities/content using named nonsecret reads. Changed,
+recreated or unreadable inputs block new Task allocation. Secret **value** rotation
+behind the same approved reference does not invalidate qualification.
 
-Workspace setup owns reusable image/tool preparation. Exact local source and
-unpublished candidate commits are transferred through the existing Git bundle
-RPC, then repository-specific setup runs against that source. This preserves the
-source/setup order for writer, command verifier and fresh Review, without a new
-source server or premature remote pushes. Workspace preparation never includes
-native sessions, user source state or real credentials. Command Tasks receive no
-model providers or Gateway unless an explicit verification Gateway is configured.
+Copy `coding-execution.json` as the repository's `coding_execution` YAML declaration,
+then run `pnpm config:validate`, `pnpm config:apply` and `pnpm doctor` using the intended
+Abra installation. The files survive process restart. Doctor checks setup, authenticated
+installation identity, declared resources/access and writer/command qualification
+independently. Blockers cause an unsuccessful exit. It allocates no Task, admits no
+prompt, resumes nothing and reads no model Secret. Readiness observations are distinct
+from provider-request success, which doctor does not test.
 
-Qualification receipts live at `STATE/ax/native/WORKSPACE_UID.json` and contain:
+## Recovery and compatibility
 
-```json
-{
-  "version": 2,
-  "ax_revision": "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
-  "installation_uid": "OBSERVED_AX_NAMESPACE_UUID",
-  "atespace": "abra-lightweight",
-  "workspace_uid": "OBSERVED_WORKSPACE_UUID",
-  "workspace_hash": "SHA256_CANONICAL_WORKSPACE_SPEC",
-  "profile_uid": "OBSERVED_SHARED_MEMORY_PROFILE_UUID",
-  "profile": "memory",
-  "providers": {},
-  "workloads": { "writer": true, "commands": true }
-}
-```
+This greenfield cleanup deliberately rejects old direct-Substrate/private-template
+execution records and resources missing AX custody. Ordinary reads preserve their
+bytes and report unavailable records; they do not migrate, retarget, read legacy
+history or drain old resources. Start with fresh Abra state for the supported
+transition. Retiring unsupported external resources remains an explicit administrator
+operation. Unrelated supported product record compatibility is unchanged.
 
-`providers` holds public SDK configuration with placeholders only. Hashes use
-canonical JSON with sorted object keys. Qualification belongs to the observed
-installation and Workspace version. The bundled installer grants receipts only
-to its disposable acceptance fixtures; an operator must qualify its actual image,
-setup and access boundary before authorizing a persistent deployment.
+Current records retain installation, atespace, Task UID, native actor UID and profile
+identity. Same-name replacements, changed launches and inconsistent restores refuse
+worker input and lifecycle mutation. Lost create/delete replies are reconciled against
+the original Task and physical-absence observations; mutations are never blindly replayed.
+Do not discard uncertain custody or preserved evidence to force new work through.
+
+## Native transport and previews
+
+Substrate remains beneath AX. Its authenticated CONNECT route carries OpenCode and
+the current writer's declared iframe application port. HTTP, streaming and WebSockets
+remain supported. Pause, role handoff and retirement revoke/drain existing preview
+traffic before lifecycle transition. Verifiers receive no preview authority, and
+opening a stopped preview does not resume a Task. The public Basic-auth protocol
+marker is not an authorization secret; platform TLS authenticates the controller.
+
+Ingress addresses actor names rather than atomically fencing UIDs. External
+administrators must quiesce work before replacement/suspension. This is a deliberate
+single-controller deployment boundary, not multi-controller safety.
 
 ## Verification
 
 ```sh
-pnpm sandbox:acceptance \
-  --provider-profile /absolute/private/client/provider.json \
-  --evidence /tmp/abra-ax-native-evidence
+pnpm sandbox:acceptance --provider-profile /absolute/private/client/provider.json --check
+pnpm sandbox:acceptance --provider-profile /absolute/private/client/provider.json --evidence /tmp/abra-ax-proof
 ```
 
-The runner is AX-only. It allocates its own cluster, namespaces, private state,
-registry tags, disposable Git repositories and recording forge. It checks final
-Task and underlying actor absence, scans retained text for actual credentials,
-and removes only resources owned by its marker. Failure evidence remains outside
-private state. Never run these journeys against a user remote.
-
-`ax-native-qualification` covers shared Workspace inheritance, independent writes,
-HTTPS injection, real upstream-key rotation, verifier egress denial, authenticated
-native control, neighboring/direct-route denial and same-name Task replacement.
-Gateway grants are copied at Task creation: editing a Gateway does not revoke a
-live Task. Confirmed suspension withdraws effective access; other Tasks continue.
-The standard provider's cache contributes roughly ten seconds to key refresh.
-
-`ax-operations` covers shared preparation reuse, independent source and writes,
-readiness, stock debug denial, neighbor API isolation, command-only execution,
-metadata backup/restore and mismatched restored custody. The common native cases
-cover prompt continuity, scoped policy, transport, full archives, verifier cleanup,
-setup, research, previews, lightweight/full workflows and repair. Sanitized receipts
-and the comparison are linked from [the architecture comparison](../design/ax-native-comparison.md).
-
-## Existing installations, recovery and teardown
-
-Old Substrate and dual-backend AX snapshots remain recognized historical formats.
-Retained diffs, transcripts, reports and delivery evidence remain readable without
-waking workers. Live legacy resources must be drained using their prior runtime
-revision (`49066c9` for raw Substrate, `16eeb6b` for the dual adapter). This version
-refuses legacy lifecycle management with `LEGACY_RUNTIME_DRAIN`; it never relabels
-an old actor as a native Task or supplies a removed backend.
-
-For a lost Create reply, reconcile the original Task name. For a surviving actor
-without a Task receipt, preserve custody and repair the partial operation with
-administrator evidence. Do not allocate a replacement blindly. A lost Delete
-reply is reconciled by observing both original Task and physical actor absence.
-Capacity, enrollment and readiness waits retain the original reservation.
-
-Before restore, quiesce writers and preserve AX metadata together with its
-underlying platform state, versioned definitions and qualification records. A
-metadata-only restore cannot recover missing snapshots. Mismatched Task or actor
-UIDs are refused before mutation. After work has been archived and retired,
-remove shared Workspaces/Gateways/profile and the owned installation using its
-operator tools. Per-worker credential-template cleanup is no longer an Abra step.
+The harness owns and cleans its disposable cluster. It uses the same persistent
+publisher/enrollment/qualification paths before existing native workflow journeys,
+with disposable Git repositories and a recording forge. It never pushes to user
+remotes. Source-bound evidence and final owned Task/actor inventory belong outside
+private credentials. See the [verification recipe](README.md) for case coverage.
+The [earlier comparison](../design/ax-native-comparison.md) and
+[adapter evidence](ax-coding-execution.md) describe historical experiments, not
+current setup or compatibility promises.

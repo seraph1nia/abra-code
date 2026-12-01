@@ -9,10 +9,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import { test } from "vite-plus/test";
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 
+import { continuityOrigin } from "../helpers/continuity-origin.ts";
+import { qualifyAx } from "../../src/sandbox/ax-qualification.ts";
+
 const run = promisify(execFile);
 test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
   "lost prompt reply and controlled tool survive pause and fresh controllers on the captured backend",
-  { timeout: 300000 },
+  { timeout: 600000 },
   async (t) => {
     const root = await mkdtemp(join(tmpdir(), "abra-continuity-"));
     const environment = nativeEnvironment();
@@ -21,16 +24,20 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
     const host = `provider.${namespace}.svc.cluster.local`;
     const kubectl = async (...args: string[]) =>
       (
-        await run("kubectl", ["--kubeconfig", join(state, "admin/kubeconfig"), ...args], {
-          timeout: 120000,
-        })
+        await run(
+          "kubectl",
+          ["--kubeconfig", join(process.env.ABRA_SANDBOX_STATE!, "admin/kubeconfig"), ...args],
+          {
+            timeout: 120000,
+          },
+        )
       ).stdout;
     const ax = async (...args: string[]) => {
       assert.equal(environment.mode, "ax");
       if (environment.mode !== "ax") throw Error("AX fixture required");
       return (
         await run(
-          join(state, "bin/ax"),
+          join(process.env.ABRA_SANDBOX_STATE!, "bin/ax"),
           ["--server", `127.0.0.1:${environment.ax_port}`, "-a", environment.atespace, ...args],
           { timeout: 120000 },
         )
@@ -42,6 +49,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
     const original = await readFile(providerPath);
     const controllers: object[] = [];
     let taskExists = false;
+    const cleanup: (() => Promise<void>)[] = [];
     const env = { ...process.env };
     const phase = async (value: string) => {
       const { stdout } = await run(
@@ -57,6 +65,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
       try {
         if (taskExists) await phase("retire");
       } finally {
+        for (const action of cleanup.reverse()) await action();
         await writeFile(providerPath, original, { mode: 0o600 });
         if (environment.mode === "ax") await ax("delete", "gateway", namespace);
         await kubectl("delete", "namespace", namespace, "--ignore-not-found", "--wait=false");
@@ -64,6 +73,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
       }
     }, 120000);
     await kubectl("create", "namespace", namespace);
+    const credential = await continuityOrigin(root, state, namespace, host, kubectl, cleanup);
     await kubectl(
       "-n",
       namespace,
@@ -91,18 +101,36 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
                   image:
                     "node:26.13.0-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68",
                   command: ["node", "/fixture/provider.mjs"],
-                  env: [{ name: "FIXTURE_HOST", value: "http://" + host }],
-                  volumeMounts: [{ name: "fixture", mountPath: "/fixture", readOnly: true }],
+                  env: [
+                    { name: "FIXTURE_HOST", value: "http://" + host },
+                    {
+                      name: "AX_PROBE_TOKEN",
+                      valueFrom: { secretKeyRef: { name: credential, key: "key" } },
+                    },
+                  ],
+                  volumeMounts: [
+                    { name: "fixture", mountPath: "/fixture", readOnly: true },
+                    { name: "tls", mountPath: "/tls", readOnly: true },
+                  ],
                 },
               ],
-              volumes: [{ name: "fixture", configMap: { name: "fixture" } }],
+              volumes: [
+                { name: "fixture", configMap: { name: "fixture" } },
+                { name: "tls", secret: { secretName: "origin-tls" } },
+              ],
             },
           },
           {
             apiVersion: "v1",
             kind: "Service",
             metadata: { name: "provider", namespace },
-            spec: { selector: { app: "provider" }, ports: [{ port: 80, targetPort: 8080 }] },
+            spec: {
+              selector: { app: "provider" },
+              ports: [
+                { port: 80, targetPort: 8080 },
+                { port: 443, targetPort: 8443 },
+              ],
+            },
           },
         ],
       }),
@@ -116,35 +144,53 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
       "pod/provider",
       "--timeout=90s",
     );
+    const gateway = join(root, "gateway.json");
     await writeFile(
-      providerPath,
+      gateway,
       JSON.stringify({
-        ...JSON.parse(original.toString()),
+        apiVersion: "ax.io/v1alpha1",
+        kind: "Gateway",
+        metadata: { name: namespace, atespace: environment.atespace },
+        spec: {
+          egress: [
+            { http: { hostnames: [host], ports: { numbers: [80] } } },
+            {
+              https: {
+                hostnames: [host],
+                effects: {
+                  replaceHeaders: [
+                    {
+                      header: "Authorization",
+                      prefix: "Bearer ",
+                      credentialUri: `ate-secret://k8s.io/default/abra-client/${credential}/key`,
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await ax("apply", "-f", gateway);
+    const intended = { ...environment, gateway: namespace };
+    await qualifyAx(
+      intended,
+      {
         providers: {
           fixture: {
             package: "@opencode/ai/providers/openai-compatible",
-            settings: { baseURL: `http://${host}/v1`, apiKey: "ax-placeholder" },
+            settings: { baseURL: `https://${host}/v1`, apiKey: "ax-placeholder" },
             models: { continuity: { capabilities: { tools: true } } },
           },
         },
-        hostnames: [host],
-      }),
-      { mode: 0o600 },
+        preparation_marker: "/opt/abra-workspace-prepared",
+        requests: [{ url: `https://${host}/health`, status: 200 }],
+      },
+      process.env.ABRACODE_TEST_EVIDENCE_DIR ?? root,
+      new AbortController().signal,
     );
-    if (environment.mode === "ax") {
-      const gateway = join(root, "gateway.json");
-      await writeFile(
-        gateway,
-        JSON.stringify({
-          apiVersion: "ax.io/v1alpha1",
-          kind: "Gateway",
-          metadata: { name: namespace, atespace: environment.atespace },
-          spec: { egress: [{ http: { hostnames: [host], ports: { numbers: [80] } } }] },
-        }),
-      );
-      await ax("apply", "-f", gateway);
-      env.ABRA_CODING_ENVIRONMENT = JSON.stringify({ ...environment, gateway: namespace });
-    }
+    env.ABRA_CODING_ENVIRONMENT = JSON.stringify(intended);
     const provider = async (path: string, method = "GET") =>
       JSON.parse(
         await kubectl(

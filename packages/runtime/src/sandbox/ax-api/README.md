@@ -18,3 +18,6 @@ The runtime uses the standard Connect Node gRPC transport and Protobuf-ES
 reflection/JSON conversion. Installation and operator commands continue to use
 the upstream AX CLI. Keep generated protocol data separate from authored-source
 counts in the architecture comparison.
+
+The shared [release contract](../ax-release.json) records these versions and the
+descriptor SHA-256. Runtime loading verifies that checksum before API use.

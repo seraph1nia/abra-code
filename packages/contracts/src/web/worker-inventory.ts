@@ -21,7 +21,7 @@ export const WorkerInventorySchema = Schema.Struct({
       repository: Schema.String,
       role: Schema.String,
       status: Schema.String,
-      runtime: Schema.Literals(["Local", "Substrate", "AX"]),
+      runtime: Schema.Literals(["Local", "AX"]),
       session: Schema.optional(Schema.String),
     }),
   ),

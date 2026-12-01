@@ -1,5 +1,7 @@
 # AX-native architecture comparison
 
+Historical comparison of the experimental migration at `968868e`. Current setup and compatibility are described in [AX execution](../verification/ax-native-execution.md).
+
 The AX-native refactor makes AX the sole execution layer. It removes the direct
 Substrate backend, inheritance, backend selector, per-worker private-template
 management and application-owned egress CRUD. Substrate remains underneath AX.

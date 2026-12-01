@@ -60,12 +60,8 @@ test("verifier custody identifies an actor even when no check receipt was commit
   assert.equal(observed.purpose, "Verification");
 });
 
-test("legacy projects are retained without using their removed backend or moving live AX executions", async () => {
-  const direct = {
-    mode: "substrate" as const,
-    state_directory: Id.AbsolutePath.make("/fixture/direct"),
-    template: "worker-" + "a".repeat(48),
-  };
+test("configured projects and captured execution installations keep independent inventory", async () => {
+  const other = { ...axFixtureEnvironment, installation_uid: randomUUID() };
   const ax = { ...axFixtureEnvironment, installation_uid: randomUUID() };
   const { execution } = await retainedExecution({
     active_role: "apply",
@@ -78,8 +74,8 @@ test("legacy projects are retained without using their removed backend or moving
   });
   const seen: string[] = [];
   const projects = [
-    { id: execution.repository_id, coding_execution: direct },
-    { id: Id.RepositoryId.make("unrelated"), coding_execution: direct },
+    { id: execution.repository_id, coding_execution: other },
+    { id: Id.RepositoryId.make("unrelated"), coding_execution: other },
   ];
   const result = await run(
     readWorkerInventory(projects, [execution], (environment) => {
@@ -87,12 +83,12 @@ test("legacy projects are retained without using their removed backend or moving
       return { listWorkerPods: async () => [], listActorStates: async () => [] };
     }),
   );
-  assert.deepEqual(seen, ["ax"]);
+  assert.deepEqual(seen, ["ax", "ax"]);
   assert.equal(result.assignments[0].runtime, "AX");
   assert.deepEqual(
     result.environments.map((pool) => pool.repositories),
-    [["api"]],
+    [["api"], ["api", "unrelated"]],
   );
   assert.deepEqual(execution.configuration_snapshot?.sandbox, ax);
-  assert.equal(projects[1].coding_execution, direct);
+  assert.equal(projects[1].coding_execution, other);
 });

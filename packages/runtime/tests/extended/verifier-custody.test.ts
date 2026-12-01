@@ -46,9 +46,8 @@ test.skipIf(!state || !template)(
       | {
           name: string;
           uid: string;
-          profile_uid?: string;
-          template_uid?: string;
-          ax?: typeof import("../../src/storage/contracts.ts").AxCustody.Type;
+          profile_uid: string;
+          ax: typeof import("../../src/storage/contracts.ts").AxCustody.Type;
         }
       | undefined;
     t.onTestFinished(async () => {
@@ -115,7 +114,12 @@ test.skipIf(!state || !template)(
             earlier: [],
             current: {
               name: "preserved-writer",
-              template_uid: randomUUID(),
+              profile_uid: randomUUID(),
+              ax: {
+                installation_uid: environment.installation_uid,
+                atespace: environment.atespace,
+                task_uid: randomUUID(),
+              },
               assignment,
               environment,
               stopped: "paused",

@@ -48,67 +48,11 @@ export function verificationCommand(command: VerificationCommand) {
 }
 import { AutomationFields, QualityProfile } from "./policy.ts";
 
-const LegacySubstrateEnvironment = Schema.Struct({
-  setup: Schema.optional(VerificationSchema.check(Schema.isMaxLength(32))),
-  mode: Schema.Literal("substrate"),
-  state_directory: AbsolutePath,
-  template: Schema.String.check(Schema.isPattern(/^worker-[0-9a-f]{48}$/)),
-  api_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
-  router_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
-  preview_port: Schema.optional(
-    Positive.check(
-      Schema.isLessThanOrEqualTo(65535),
-      Schema.makeFilter((port) => port !== 80 || "Port 80 is reserved for native control"),
-    ),
-  ),
-}).annotate(exactParseOptions);
-
 const axResourceName = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,62}$/));
-const LegacyAxEnvironment = Schema.Struct({
-  setup: Schema.optional(VerificationSchema.check(Schema.isMaxLength(32))),
-  mode: Schema.Literal("ax"),
-  state_directory: AbsolutePath,
-  template: Schema.String.check(Schema.isPattern(/^worker-[0-9a-f]{48}$/)),
-  installation_uid: Schema.String.check(Schema.isUUID()),
-  namespace: Schema.optional(axResourceName),
-  atespace: axResourceName,
-  workspace: axResourceName,
-  gateway: axResourceName,
-  verification_gateway: Schema.optional(axResourceName),
-  access_boundary: Schema.Literal("isolated-installation"),
-  profile: Schema.Literals(["memory", "rootfs"]),
-  ax_port: Positive.check(Schema.isLessThanOrEqualTo(65535)),
-  api_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
-  router_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
-  preview_port: Schema.optional(
-    Positive.check(
-      Schema.isLessThanOrEqualTo(65535),
-      Schema.makeFilter(
-        (port) =>
-          ![80, 4096, 8099].includes(port) ||
-          "AX reserves ports 80, 4096 and 8099 for runner, native control and metadata",
-      ),
-    ),
-  ),
-})
-  .check(
-    Schema.makeFilter((environment) => {
-      const ports = [
-        environment.ax_port,
-        environment.api_port ?? 18443,
-        environment.router_port ?? 18444,
-      ];
-      return (
-        new Set(ports).size === ports.length ||
-        "AX, Substrate API and router forwarding ports must differ"
-      );
-    }),
-  )
-  .annotate(exactParseOptions);
-
-// AX is the only authored execution declaration. Old shapes are retained only
-// to decode immutable historical records; they do not select an implementation.
 export const AxEnvironment = Schema.Struct({
+  // Reject removed experiment fields even in extension-preserving saved records.
+  template: Schema.optional(Schema.Never),
+  profile: Schema.optional(Schema.Never),
   setup: Schema.optional(VerificationSchema.check(Schema.isMaxLength(32))),
   mode: Schema.Literal("ax"),
   state_directory: AbsolutePath,
@@ -145,16 +89,6 @@ export const AxEnvironment = Schema.Struct({
   )
   .annotate(exactParseOptions);
 export const CodingEnvironment = AxEnvironment;
-export const RetainedCodingEnvironment = Schema.Union([
-  LegacySubstrateEnvironment,
-  LegacyAxEnvironment,
-  AxEnvironment,
-]);
-export const isNativeAxEnvironment = (
-  environment: typeof RetainedCodingEnvironment.Type,
-): environment is typeof AxEnvironment.Type =>
-  environment.mode === "ax" && !("template" in environment);
-
 export const ProjectInputFields = {
   coding_execution: Schema.optional(CodingEnvironment),
   dispatch: Schema.optional(ProjectDispatchSchema),

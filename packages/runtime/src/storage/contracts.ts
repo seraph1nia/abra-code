@@ -101,7 +101,7 @@ import { FinishingSchema, validFinishingGenerations } from "../workflow/finishin
 
 import { ForgeObservationSchema } from "../git/readiness-contracts.ts";
 
-import { RetainedCodingEnvironment, VerificationSchema } from "../config/contracts.ts";
+import { CodingEnvironment, VerificationSchema } from "../config/contracts.ts";
 
 export { PhaseSchema } from "@abracode/contracts/primitives";
 import {
@@ -128,7 +128,7 @@ export const PolicySnapshotSchema = Schema.Struct({
 });
 const metadata = { schema_version: Schema.Literal(1), revision: Positive };
 export const ProjectRecordSchema = Schema.Struct({
-  coding_execution: Schema.optional(RetainedCodingEnvironment),
+  coding_execution: Schema.optional(CodingEnvironment),
   dispatch: Schema.optional(ProjectDispatchSchema),
   declaration_digest: Schema.optional(NonEmpty),
   ...AutomationFields,
@@ -157,24 +157,24 @@ export const ProjectRecordSchema = Schema.Struct({
   delivery: DeliveryPolicySchema,
 });
 export const AxCustody = Schema.Struct({
-  installation_uid: NonEmpty,
+  installation_uid: Schema.String.check(Schema.isUUID()),
   atespace: NonEmpty,
-  task_uid: NonEmpty,
+  task_uid: ActorUid,
 });
 const resourceActor = Schema.Struct({
   name: NonEmpty,
   uid: ActorUid,
-  profile_uid: Schema.optional(ActorUid),
-  template_uid: Schema.optional(ActorUid),
-  ax: Schema.optional(AxCustody),
+  profile_uid: ActorUid,
+  template_uid: Schema.optional(Schema.Never),
+  ax: AxCustody,
 });
 export const ActorRoute = Schema.Struct({
   location_ready: Schema.optional(Schema.Literal(true)),
-  environment: RetainedCodingEnvironment,
+  environment: CodingEnvironment,
   name: Schema.String,
-  profile_uid: Schema.optional(ActorUid),
-  template_uid: Schema.optional(Schema.String),
-  ax: Schema.optional(AxCustody),
+  profile_uid: ActorUid,
+  template_uid: Schema.optional(Schema.Never),
+  ax: AxCustody,
   retired: Schema.optional(Schema.Boolean),
   assignment: WorkerAssignment,
   previous: Schema.optional(WorkerAssignment),
@@ -212,13 +212,20 @@ const fields = {
       command_error: Schema.optional(
         Schema.Struct({ code: Schema.String, message: Schema.String }),
       ),
-    }),
+    }).check(
+      Schema.makeFilter(
+        (resource) =>
+          resource.state !== "active" ||
+          !!resource.actor ||
+          "Active verifier requires captured AX custody",
+      ),
+    ),
   ),
   sandbox_checks: Schema.optional(
     Schema.Struct({
       head: Commit,
       actor_uid: ActorUid,
-      actor: Schema.optional(resourceActor),
+      actor: resourceActor,
       operation_id: Schema.optional(OperationId),
       retired: Schema.optional(Schema.Boolean),
       results: Schema.Array(

@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "vite-plus/test";
@@ -107,14 +108,10 @@ test("a role handoff preserves its retained actor layout and the previous assign
           digest: "fixture",
           workers: {},
           supervisor: { providerID: Provider.ID.make("fixture"), id: Model.ID.make("fixture") },
-          sandbox: {
-            mode: "substrate",
-            state_directory: Id.AbsolutePath.make("/fixture"),
-            template: "worker-" + "a".repeat(48),
-          },
+          sandbox: axFixtureEnvironment,
         },
       });
-      const actor = { name: "writer", uid: randomUUID(), profile_uid: randomUUID() };
+      const actor = axFixtureTask("writer");
       const assignment = {
         actor_uid: actor.uid,
         role: "explore" as const,
@@ -129,6 +126,7 @@ test("a role handoff preserves its retained actor layout and the previous assign
         assignment,
         name: actor.name,
         profile_uid: actor.profile_uid,
+        ax: actor.ax,
         environment: f.execution.configuration_snapshot!.sandbox!,
         stopped: "completed" as const,
         completed_head: base,

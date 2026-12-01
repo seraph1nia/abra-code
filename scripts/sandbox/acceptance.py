@@ -15,6 +15,21 @@ import uuid
 import re
 
 REPO = Path(__file__).resolve().parents[2]
+def source_manifest():
+    import hashlib
+    paths = subprocess.check_output(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=REPO).decode().split("\0")
+    result = {}
+    for name in sorted(set(paths)):
+        if not name or not (name.split("/")[0] in ("packages", "apps", "scripts") or ("/" not in name and Path(name).suffix in (".json", ".yaml", ".ts", ".mts"))):
+            continue
+        path = REPO / name
+        if path.is_symlink(): value = ("link:" + os.readlink(path)).encode()
+        elif path.is_file(): value = path.read_bytes()
+        else: value = b"absent"
+        result[name] = hashlib.sha256(value).hexdigest()
+    return result
+
+
 MARKER = "ABRACODE_ACCEPTANCE_RUN"
 CASES = [
     ("ax-operations", "ax-operations.test.ts", None),
@@ -150,6 +165,8 @@ class Acceptance:
         self.results = []
         self.cases = cases if cases is not None else CASES
         self.steps = 0
+        self.source = source_manifest()
+        write_json(evidence / "source-manifest.json", self.source)
         write_json(evidence / "run.json", {"cluster": self.cluster, "private_root": str(self.root), "marker": self.marker, "source_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()})
 
     def command(self, name, args, *, timeout=600, background=False, env=None, cwd=REPO):
@@ -230,6 +247,8 @@ class Acceptance:
             raise RuntimeError("Image push did not report its immutable digest")
         from ax_install import install
         install(self, self.tag + "@" + match[1])
+        if source_manifest() != self.source:
+            raise RuntimeError("Source changed during installation; retain this development evidence and rerun against the finished source")
         for name, file, journey in self.cases:
             directory = self.evidence / name
             directory.mkdir()
@@ -250,6 +269,8 @@ class Acceptance:
             except Exception as error:
                 result["error"] = str(error)
             self.results.append(result)
+        if source_manifest() != self.source:
+            raise RuntimeError("Source changed during native cases; rerun the affected verification")
         remaining = self.command("remaining-actors", [self.state / "bin/kubectl-ate", "--kubeconfig", self.state / "client/kubeconfig", "--token-file", self.state / "client/api.token", "--endpoint", "127.0.0.1:" + str(api), "get", "actors", "-a", "abra-lightweight", "-o", "json"])
 
         if json.loads(remaining).get("actors"):

@@ -44,10 +44,9 @@ const message = (n: number) =>
 async function fixture(
   t: { onTestFinished: (fn: () => void | Promise<void>) => void },
   count = 19,
-  legacy = false,
 ) {
   const f = await retainedExecution();
-  let route: Route = {
+  const route: Route = {
     name: "history",
     profile_uid: randomUUID(),
     ax: axFixtureTask().ax,
@@ -62,18 +61,6 @@ async function fixture(
       role: "apply",
     },
   };
-  if (legacy)
-    route = {
-      ...route,
-      environment: {
-        mode: "substrate",
-        state_directory: Id.AbsolutePath.make("/fixture"),
-        template: "worker-" + "a".repeat(48),
-      },
-      profile_uid: undefined,
-      ax: undefined,
-      template_uid: randomUUID(),
-    };
   const e = await run(
     f.records.commitOwned(f.execution, { sandbox_actor: { current: route, earlier: [] } }),
   );
@@ -114,8 +101,8 @@ async function fixture(
   return { ...f, e, route, services, client, list, messages };
 }
 
-test("legacy history checkpoints survive restart, preserve full content, and page after retirement without native access", async (t) => {
-  const f = await fixture(t, 19, true);
+test("AX history checkpoints survive restart, preserve full content, and page after retirement without native access", async (t) => {
+  const f = await fixture(t, 19);
   const set = f.records.store.set.bind(f.records.store);
   let writes = 0;
   vi.spyOn(f.records.store, "set").mockImplementation((key, value) => {
@@ -500,25 +487,5 @@ test("a final capture cannot restore a seal invalidated during native confirmati
   await assert.rejects(
     run(f.services.evidence.archive.assertComplete(f.route)),
     /Complete worker history/,
-  );
-});
-
-test("legacy resume returns a typed drain action and preserves its complete archive", async (t) => {
-  const f = await fixture(t, 3, true);
-  await run(f.services.evidence.archive.capture(f.route, f.client, true));
-  const paused = { ...f.route, stopped: "paused" as const };
-  await run(f.services.resolver.replace(f.route, paused));
-  const result = await run(
-    f.services.lifecycle
-      .resume({ ...f.e, prompt_id: f.route.assignment.prompt_id }, f.route.assignment.session_id)
-      .pipe(Effect.result),
-  );
-  assert.equal(result._tag, "Failure");
-  if (result._tag !== "Failure") assert.fail("Legacy management must be refused");
-  assert.equal(result.failure.code, "LEGACY_RUNTIME_DRAIN");
-  assert.equal(await run(f.services.evidence.archive.assertComplete(paused)), 3);
-  assert.deepEqual(
-    (await run(f.services.resolver.route(paused.assignment.session_id)))?.environment,
-    paused.environment,
   );
 });

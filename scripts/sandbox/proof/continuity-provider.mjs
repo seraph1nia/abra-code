@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
+import { readFileSync } from "node:fs";
 
 const host = process.env.FIXTURE_HOST;
 if (!/^http:\/\/provider\.[a-z0-9-]+\.svc\.cluster\.local$/.test(host ?? ""))
@@ -17,7 +19,19 @@ await fetch('${host}/finished',{method:'POST',body:token});
 console.log('continuity-token='+token);`;
 const command = "node --input-type=module -e '" + program.replaceAll("'", "'\\''") + "'";
 
-createServer(async (req, res) => {
+const handler = async (req, res) => {
+  if (
+    (req.url === "/health" || req.url === "/v1/chat/completions") &&
+    process.env.AX_PROBE_TOKEN &&
+    req.headers.authorization !== "Bearer " + process.env.AX_PROBE_TOKEN
+  ) {
+    res.writeHead(401).end();
+    return;
+  }
+  if (req.url === "/health") {
+    res.writeHead(200).end();
+    return;
+  }
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   const body = Buffer.concat(chunks).toString();
@@ -84,4 +98,10 @@ createServer(async (req, res) => {
         "\n\n",
     );
   res.end("data: [DONE]\n\n");
-}).listen(8080);
+};
+createServer(handler).listen(8080);
+if (process.env.AX_PROBE_TOKEN)
+  createHttpsServer(
+    { key: readFileSync("/tls/tls.key"), cert: readFileSync("/tls/tls.crt") },
+    handler,
+  ).listen(8443);

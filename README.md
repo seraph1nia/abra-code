@@ -6,7 +6,7 @@ OpenSpec workflows use one shared skill tree; see [instruction ownership and ref
 
 Each issue gets an AX Task with an independent workspace with one checkout at `/workspace` and one OpenCode server. Explore and Apply use separate sessions on that server. Independent checks and Review each start on a fresh AX Task at the submitted commit. Abra retains Git objects, approvals and delivery receipts on the controller. The central Abra session survives suspension and retirement of task actors.
 
-Configure the repository’s qualified AX Workspace and authenticated controller route before starting an issue. The Diff tab shows live workspace edits, the last observation while paused, the submitted candidate during review and the delivered revision after publication. [AX setup and acceptance](docs/verification/ax-native-execution.md) · [Reset disposable task state](docs/verification/actor-work-reset.md)
+Use `pnpm ax:setup` and `pnpm ax:qualify` to prepare persistent access. Configure the repository’s qualified AX Workspace and authenticated controller route before starting an issue. The Diff tab shows live workspace edits, the last observation while paused, the submitted candidate during review and the delivered revision after publication. [AX setup and acceptance](docs/verification/ax-native-execution.md) · [Reset disposable task state](docs/verification/actor-work-reset.md)
 
 ## Requirements
 

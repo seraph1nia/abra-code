@@ -118,8 +118,8 @@ export function WorkerSettings() {
                 </SectionCard>
               ))
             ) : (
-              <SectionCard title="Substrate">
-                <p className="settings-empty">No Substrate environments are configured.</p>
+              <SectionCard title="AX">
+                <p className="settings-empty">No AX environments are configured.</p>
               </SectionCard>
             )}
           </div>

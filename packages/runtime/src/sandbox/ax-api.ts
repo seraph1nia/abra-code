@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { axRelease } from "./ax-contract.ts";
 import { readFileSync } from "node:fs";
 import {
   createFileRegistry,
@@ -12,9 +14,10 @@ import { createGrpcTransport, Http2SessionManager } from "@connectrpc/connect-no
 import type { Transport } from "@connectrpc/connect";
 
 // The checked-in descriptor is generated from AX's pinned public protobufs.
-const registry = createFileRegistry(
-  fromBinary(FileDescriptorSetSchema, readFileSync(new URL("./ax-api/ax.pb", import.meta.url))),
-);
+const descriptor = readFileSync(new URL("./ax-api/ax.pb", import.meta.url));
+if (createHash("sha256").update(descriptor).digest("hex") !== axRelease.descriptor_sha256)
+  throw Error("AX protocol descriptor differs from the qualified release");
+const registry = createFileRegistry(fromBinary(FileDescriptorSetSchema, descriptor));
 const service = registry.getService("ax.v1alpha1.AX");
 if (!service) throw Error("Pinned AX service descriptor is missing");
 

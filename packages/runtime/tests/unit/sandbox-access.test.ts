@@ -1,10 +1,10 @@
+import { axFixtureEnvironment } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test, vi } from "vite-plus/test";
-import { AbsolutePath } from "@abracode/contracts/identities";
 import { SandboxAccess } from "../../src/sandbox/access.ts";
 import { ControllerRoute } from "../../src/sandbox/controller-route.ts";
 import type { RouterIdentity } from "../../src/sandbox/credentials.ts";
@@ -15,11 +15,7 @@ const identity: RouterIdentity = {
   ca: Buffer.alloc(0),
   servername: "fixture",
 };
-const environment = {
-  mode: "substrate" as const,
-  state_directory: AbsolutePath.make("/fixture"),
-  template: "fixture",
-};
+const environment = axFixtureEnvironment;
 
 test("access ownership scopes shared material and route acquisition to one application", async () => {
   const owner = new SandboxAccess(),

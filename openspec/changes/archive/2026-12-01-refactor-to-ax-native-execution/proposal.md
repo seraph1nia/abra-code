@@ -2,7 +2,7 @@
 
 ## Outcome
 
-Build an AX-native Abra and compare it with raw Substrate commit `49066c9`, retaining dual-backend commit `16eeb6b` as a separate reference. Establish whether AX actually removes Abra-owned execution responsibilities. Functional compatibility of an added adapter is already proven; architectural simplification is not. [Prior qualification](../../../docs/verification/ax-coding-execution.md) · [Research](../../../docs/design/abra-v2-architecture.html#stacks)
+Build an AX-native Abra and compare it with raw Substrate commit `49066c9`, retaining dual-backend commit `16eeb6b` as a separate reference. Establish whether AX actually removes Abra-owned execution responsibilities. Functional compatibility of an added adapter is already proven; architectural simplification is not. [Prior qualification](../../../../docs/verification/ax-coding-execution.md) · [Research](../../../../docs/design/abra-v2-architecture.html#stacks)
 
 ## Scope and choices
 

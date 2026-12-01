@@ -1,6 +1,6 @@
 import { SandboxAccess } from "./access.ts";
 import { Clock, Effect } from "effect";
-import { isNativeAxEnvironment, type CodingEnvironment } from "../config/contracts.ts";
+import { type CodingEnvironment } from "../config/contracts.ts";
 import type { ManagedExecution, Project } from "../domain.ts";
 import type { WorkerInventory } from "@abracode/contracts/web/worker-inventory";
 import { sha256Json } from "../digest.ts";
@@ -35,11 +35,7 @@ function workerAssignment(e: ManagedExecution): WorkerInventory["assignments"][n
     repository: e.repository_id,
     role,
     status: assignmentStatus(e),
-    runtime: sandboxRole(e, role)
-      ? e.configuration_snapshot?.sandbox?.mode === "ax"
-        ? "AX"
-        : "Substrate"
-      : "Local",
+    runtime: sandboxRole(e, role) ? "AX" : "Local",
     ...(session && { session }),
   };
 }
@@ -67,13 +63,13 @@ const readInventory = Effect.fn("Sandbox.readWorkerInventory")(function* (
   }
   for (const project of projects) {
     const environment = project.coding_execution;
-    if (environment && isNativeAxEnvironment(environment)) register(environment, project.id);
+    if (environment) register(environment, project.id);
   }
   const assignments: Array<WorkerInventory["assignments"][number]> = [];
   for (const e of executions) {
     if (e.current_phase === "completed") continue;
     const env = e.configuration_snapshot?.sandbox;
-    if (env && isNativeAxEnvironment(env)) {
+    if (env) {
       const pool = register(env, e.repository_id);
       if (e.sandbox_actor) {
         for (const route of [...e.sandbox_actor.earlier, e.sandbox_actor.current]) {

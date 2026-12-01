@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { Schema } from "effect";
+import { observeAxInputs } from "./ax-observations.ts";
 const run = promisify(execFile);
 
 type Environment = Pick<typeof AxEnvironment.Type, "state_directory" | "api_port" | "router_port">;
@@ -70,6 +71,30 @@ export class SandboxAccess {
       this.apis.set(key, api);
     }
     return api;
+  }
+  async qualificationInputs(environment: typeof AxEnvironment.Type) {
+    await this.ready(environment);
+    const command = async (bin: string, args: string[]) =>
+      (await run(bin, args, { timeout: 6000, maxBuffer: 1024 * 1024 })).stdout;
+    const kube = [
+      "--kubeconfig",
+      join(environment.state_directory, "client/kubeconfig"),
+      "--request-timeout=5s",
+    ];
+    return observeAxInputs(
+      environment,
+      (args) => command("kubectl", [...kube, ...args]),
+      (args) =>
+        command(join(environment.state_directory, "bin/kubectl-ate"), [
+          "--kubeconfig",
+          join(environment.state_directory, "client/kubeconfig"),
+          "--token-file",
+          join(environment.state_directory, "client/api.token"),
+          "--endpoint",
+          "127.0.0.1:" + (environment.api_port ?? 18443),
+          ...args,
+        ]),
+    );
   }
   /** Exceptional physical-absence observation, never resource management. */
   async actorExists(environment: typeof AxEnvironment.Type, name: string) {

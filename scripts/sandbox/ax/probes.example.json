@@ -1,0 +1,25 @@
+{
+  "providers": {
+    "model": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://models.example/v1",
+        "apiKey": "ax-placeholder"
+      },
+      "models": {
+        "your-model": {
+          "capabilities": {
+            "tools": true
+          }
+        }
+      }
+    }
+  },
+  "preparation_marker": "/opt/abra-workspace-prepared",
+  "requests": [
+    {
+      "url": "https://models.example/v1/models",
+      "status": 200
+    }
+  ]
+}

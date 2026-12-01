@@ -296,3 +296,59 @@ test("durable authority cannot contradict its policy snapshot", async () => {
   await assert.rejects(run(f.records.save(e)), /policy snapshot/);
   assert.equal((await run(f.records.execution(e.issue_id)))!.merge_approval_required, true);
 });
+
+test("unsupported execution resources remain unavailable and byte-identical while pending preparation is valid", async () => {
+  const { axFixtureEnvironment, axFixtureTask } = await import("../helpers/ax-fixture.ts");
+  const f = await retainedExecution();
+  const key = Id.StorageKey.make(`execution/${f.execution.issue_id}`);
+  const actor = axFixtureTask();
+  const assignment = {
+    actor_uid: actor.uid,
+    issue_id: f.execution.issue_id,
+    execution_id: f.execution.execution_id,
+    generation: 0,
+    session_id: Id.SessionId.make("ses_ax"),
+    prompt_id: Id.MessageId.make("msg_ax"),
+    role: "apply",
+  };
+  const route = {
+    environment: axFixtureEnvironment,
+    name: actor.name,
+    profile_uid: actor.profile_uid,
+    ax: actor.ax,
+    assignment,
+  };
+  for (const resource of [
+    { ...route, ax: undefined },
+    { ...route, profile_uid: undefined },
+    { ...route, template_uid: actor.uid },
+    { ...route, environment: { ...axFixtureEnvironment, template: "worker-" + "a".repeat(48) } },
+    { ...route, environment: { mode: "substrate", state_directory: "/fixture", template: "old" } },
+  ]) {
+    const raw = { ...f.execution, sandbox_actor: { current: resource, earlier: [] } };
+    await run(f.records.store.set(key, raw));
+    const before = JSON.stringify(await run(f.records.store.get(key)));
+    const scan = await run(f.records.executionScan);
+    assert.equal(scan.values.length, 0);
+    assert.equal(scan.diagnostics[0].code, "invalid_record");
+    assert.ok(scan.diagnostics[0].message.length < 2200);
+    assert.equal(JSON.stringify(await run(f.records.store.get(key))), before);
+  }
+  await run(f.records.store.set(key, f.execution));
+  const pending = {
+    operation_id: Id.OperationId.make("pending"),
+    generation: 0,
+    head: Id.Commit.make("a".repeat(40)),
+    name: "pending",
+    state: "provisioning" as const,
+  };
+  await run(f.records.commitOwned(f.execution, { verifier_custody: pending }));
+  await assert.rejects(
+    run(
+      f.records.update(f.execution.issue_id, (e) => ({
+        ...e,
+        verifier_custody: { ...pending, state: "active" },
+      })),
+    ),
+  );
+});

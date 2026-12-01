@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
@@ -68,12 +69,9 @@ async function mailbox(role: "review" | "research" = "review") {
         current: {
           assignment,
           name: "review",
-          template_uid: randomUUID(),
-          environment: {
-            mode: "substrate",
-            state_directory: Id.AbsolutePath.make("/fixture"),
-            template: "worker-" + "a".repeat(48),
-          },
+          profile_uid: randomUUID(),
+          ax: axFixtureTask().ax,
+          environment: axFixtureEnvironment,
         },
         earlier: [],
       },
