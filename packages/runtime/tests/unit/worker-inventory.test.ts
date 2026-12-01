@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
@@ -29,17 +30,13 @@ import { Provider } from "@opencode/schema/provider";
 import { Model } from "@opencode/schema/model";
 
 test("verifier custody identifies an actor even when no check receipt was committed", async () => {
-  const actor = { name: "verifier-pending", uid: randomUUID(), template_uid: randomUUID() };
+  const actor = axFixtureTask("verifier-pending");
   const { execution } = await retainedExecution({
     configuration_snapshot: {
       digest: "fixture",
       workers: {},
       supervisor: { providerID: Provider.ID.make("fixture"), id: Model.ID.make("fixture") },
-      sandbox: {
-        mode: "substrate",
-        state_directory: Id.AbsolutePath.make("/fixture"),
-        template: "worker-" + "a".repeat(48),
-      },
+      sandbox: axFixtureEnvironment,
     },
     verifier_custody: {
       operation_id: Id.OperationId.make("verify-pending"),
@@ -63,24 +60,13 @@ test("verifier custody identifies an actor even when no check receipt was commit
   assert.equal(observed.purpose, "Verification");
 });
 
-test("project rollback selects new admissions without moving live AX executions or another project", async () => {
+test("legacy projects are retained without using their removed backend or moving live AX executions", async () => {
   const direct = {
     mode: "substrate" as const,
     state_directory: Id.AbsolutePath.make("/fixture/direct"),
     template: "worker-" + "a".repeat(48),
   };
-  const ax = {
-    ...direct,
-    mode: "ax" as const,
-    state_directory: Id.AbsolutePath.make("/fixture/ax"),
-    installation_uid: randomUUID(),
-    atespace: "abra",
-    workspace: "workspace-v1",
-    gateway: "gateway-v1",
-    access_boundary: "isolated-installation" as const,
-    profile: "memory" as const,
-    ax_port: 18446,
-  };
+  const ax = { ...axFixtureEnvironment, installation_uid: randomUUID() };
   const { execution } = await retainedExecution({
     active_role: "apply",
     configuration_snapshot: {
@@ -101,11 +87,11 @@ test("project rollback selects new admissions without moving live AX executions 
       return { listWorkerPods: async () => [], listActorStates: async () => [] };
     }),
   );
-  assert.deepEqual(seen.sort(), ["ax", "substrate"]);
+  assert.deepEqual(seen, ["ax"]);
   assert.equal(result.assignments[0].runtime, "AX");
   assert.deepEqual(
     result.environments.map((pool) => pool.repositories),
-    [["api"], ["api", "unrelated"]],
+    [["api"]],
   );
   assert.deepEqual(execution.configuration_snapshot?.sandbox, ax);
   assert.equal(projects[1].coding_execution, direct);

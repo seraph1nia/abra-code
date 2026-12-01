@@ -1,3 +1,4 @@
+import { tryDomainValue } from "../effect.ts";
 import { checkpoint } from "./worker-rpc.ts";
 import { repositorySetup } from "./commands.ts";
 
@@ -21,7 +22,7 @@ import { git, sourceBundle } from "@abracode/agents/git-transfer";
 import { CrewError, ensure, type Execution } from "../domain.ts";
 import type { Records } from "../storage/store.ts";
 
-import { sandboxIO } from "./substrate.ts";
+import { sandboxIO } from "./task.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
 import { checkWorkerInventory } from "../opencode/preflight.ts";
 import { resolveSkills, missingTools } from "../opencode/worker-environment.ts";
@@ -157,17 +158,16 @@ export class CodingWorkspace {
         session_id: intent.id,
         prompt_id: intent.prompt,
       };
-      const substrate = this.connections.substrate(sandbox);
+      const tasks = yield* tryDomainValue(() => this.connections.tasks(sandbox));
       // 2. Provision or recover the same actor; save its assignment before resuming it.
       const actor = yield* sandboxIO(() =>
-        substrate.provision(
+        tasks.provision(
           {
             ...(role === "review"
               ? { kind: "review", candidate: head, session: intent.id }
               : { kind: "issue" }),
             issue: e.issue_id,
             execution: e.execution_id,
-            template: sandbox.template,
           },
           config,
           false,
@@ -175,14 +175,14 @@ export class CodingWorkspace {
             ? {
                 name: existing.name,
                 uid: existing.assignment.actor_uid,
-                template_uid: existing.template_uid,
+                profile_uid: existing.profile_uid,
                 ...(existing.ax && { ax: existing.ax }),
               }
             : workspace && role !== "review"
               ? {
                   name: workspace.name,
                   uid: workspace.assignment.actor_uid,
-                  template_uid: workspace.template_uid,
+                  profile_uid: workspace.profile_uid,
                   ...(workspace.ax && { ax: workspace.ax }),
                 }
               : undefined,
@@ -199,7 +199,7 @@ export class CodingWorkspace {
         ...(previous && previous.session_id !== intent.id && { previous }),
         environment: sandbox,
         name: actor.name,
-        template_uid: actor.template_uid,
+        profile_uid: actor.profile_uid,
         ...(actor.ax && { ax: actor.ax }),
         assignment: { ...assignment, actor_uid: actor.uid },
       };
@@ -226,7 +226,7 @@ export class CodingWorkspace {
           },
         };
       });
-      yield* sandboxIO(() => substrate.resume(actor));
+      yield* sandboxIO(() => tasks.resume(actor));
       // 3. Bind the mailbox before importing source; handoff retains the writer checkout.
       const binding = route.previous
         ? { assignment: route.assignment, previous: route.previous }
@@ -452,7 +452,7 @@ export class CodingWorkspace {
         if (tools.guard_version !== 2)
           return yield* new CrewError(
             "WORKSPACE_POLICY",
-            "The assigned worker image lacks current source/index validation. Select a current worker template through explicit assignment recovery; preserve the retained actor and prompt.",
+            "The assigned worker image lacks current source/index validation. Select a qualified AX Workspace through explicit assignment recovery; preserve the retained actor and prompt.",
           );
         const configured = e.configuration_snapshot!.workers[role];
         const profile = e.configuration_snapshot!.definitions?.[role];

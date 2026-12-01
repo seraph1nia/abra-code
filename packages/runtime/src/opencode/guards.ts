@@ -46,7 +46,7 @@ export function installGuards(
         if (assignment)
           return yield* new NativeAccessError(
             "WORKER_ACTOR_ONLY",
-            "Task prompts belong to the assigned Substrate actor.",
+            "Task prompts belong to the assigned AX Task.",
           );
       }).pipe(Effect.orDie, provide),
     );
@@ -76,7 +76,7 @@ export function installGuards(
         if (e)
           return yield* new NativeAccessError(
             "WORKER_ACTOR_ONLY",
-            "Task sessions belong to the assigned Substrate actor.",
+            "Task sessions belong to the assigned AX Task.",
           );
         if (event.agent === "abra") {
           for (const key of Object.keys(event.tools))
@@ -142,7 +142,7 @@ export function installGuards(
         }
         return yield* new NativeAccessError(
           "WORKER_ACTOR_ONLY",
-          "Task tools belong to the assigned Substrate actor.",
+          "Task tools belong to the assigned AX Task.",
         );
       }).pipe(
         Effect.mapError((error) => toToolError(error.code, error.message)),

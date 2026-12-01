@@ -1,3 +1,4 @@
+import { tryDomainValue } from "../effect.ts";
 import {
   WorkerHistoryPageSchema,
   type WorkerHistoryQuery,
@@ -17,7 +18,13 @@ import { CrewError, type Execution } from "../domain.ts";
 import type { Records } from "../storage/store.ts";
 import { decode } from "../decode.ts";
 
-import { assignmentRoutes, assignmentRole, selectAssignment, type Route } from "./assignments.ts";
+import {
+  sandboxIdentity,
+  assignmentRoutes,
+  assignmentRole,
+  selectAssignment,
+  type Route,
+} from "./assignments.ts";
 
 import { SandboxHistory } from "./history.ts";
 
@@ -198,34 +205,28 @@ export class SandboxEvidence {
     function* (route: Route, final = true) {
       const session_id = route.assignment.session_id;
       const execution = yield* this.records.execution(route.assignment.issue_id);
+      const tasks = yield* tryDomainValue(() => this.connections.tasks(route.environment));
       const base = execution?.base_commit;
       if (
         base &&
         execution.execution_id === route.assignment.execution_id &&
         route.assignment.role !== "review"
       ) {
-        yield* this.connections
-          .substrate(route.environment)
-          .withClient(
-            {
-              name: route.name,
-              uid: route.assignment.actor_uid,
-              ...(route.ax && { ax: route.ax }),
-            },
-            (client) =>
-              observeDiff(client, route.assignment, base, "all").pipe(
-                Effect.flatMap((observed) =>
-                  this.records.coordinateCommit(() =>
-                    this.connections.resolver
-                      .assertOwned(route)
-                      .pipe(
-                        Effect.andThen(
-                          this.records.store.set(diffKey(route.assignment, "all"), observed),
-                        ),
+        yield* tasks
+          .withClient(sandboxIdentity(route), (client) =>
+            observeDiff(client, route.assignment, base, "all").pipe(
+              Effect.flatMap((observed) =>
+                this.records.coordinateCommit(() =>
+                  this.connections.resolver
+                    .assertOwned(route)
+                    .pipe(
+                      Effect.andThen(
+                        this.records.store.set(diffKey(route.assignment, "all"), observed),
                       ),
-                  ),
+                    ),
                 ),
               ),
+            ),
           )
           .pipe(
             Effect.timeout("10 seconds"),
@@ -235,12 +236,8 @@ export class SandboxEvidence {
           );
       }
       // Stop must remain available even when durable capture fails. Retirement checks the receipt.
-      yield* this.connections
-        .substrate(route.environment)
-        .withClient(
-          { name: route.name, uid: route.assignment.actor_uid, ...(route.ax && { ax: route.ax }) },
-          (client) => this.archive.capture(route, client, final),
-        )
+      yield* tasks
+        .withClient(sandboxIdentity(route), (client) => this.archive.capture(route, client, final))
         .pipe(
           Effect.timeout(final ? "30 seconds" : "5 seconds"),
           Effect.catch((error) =>

@@ -124,7 +124,7 @@ export function deliveryOutcome(
                 ? "Finishing is deferred. Reconsider the current decision in Abra when ready; retained files remain preserved."
                 : "The finishing answer is recorded. Preserve selected items outside the worktree when requested; automatic inspection resumes eligible work. Follow-on work requires separate authorization."
           : blocked
-            ? "Restore the authenticated Substrate connection and retry actor retirement."
+            ? "Restore the authenticated AX connection and retry Task retirement."
             : retired && status === "closed"
               ? "No action required."
               : "Observe abra_work_status again; automatic reconciliation continues eligible authorized work. Pending human forms must still be answered.",

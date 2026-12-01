@@ -1,11 +1,11 @@
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
+import assert from "node:assert/strict";
 import { Effect, Schema } from "effect";
 import { test, vi } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
 import { SandboxPreviews } from "../../src/sandbox/previews.ts";
-import { codingInfrastructure } from "../../src/sandbox/ax.ts";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import { ConfigurationSnapshotSchema } from "../../src/config/snapshot.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
@@ -16,16 +16,14 @@ test("preview observations require a current writer and never wake or retarget u
   const previews = new SandboxPreviews(
     f.records,
     () => stopping,
-    (env) => codingInfrastructure(env),
+    (env) => new Ax(env),
   );
   t.onTestFinished(() => previews.close());
-  const identity = vi.spyOn(Substrate.prototype, "assertRunning").mockResolvedValue();
+  const identity = vi.spyOn(Ax.prototype, "assertRunning").mockResolvedValue();
   const connect = vi
-    .spyOn(Substrate.prototype, "previewTunnel")
+    .spyOn(Ax.prototype, "previewTunnel")
     .mockRejectedValue(new Error("No dev server"));
-  const resume = vi
-    .spyOn(Substrate.prototype, "resume")
-    .mockRejectedValue(new Error("must not resume"));
+  const resume = vi.spyOn(Ax.prototype, "resume").mockRejectedValue(new Error("must not resume"));
   t.onTestFinished(() => {
     identity.mockRestore();
     connect.mockRestore();
@@ -37,15 +35,12 @@ test("preview observations require a current writer and never wake or retarget u
   );
   assert.equal(identity.mock.calls.length, 0);
   const environment = {
-    mode: "substrate" as const,
-    state_directory: Id.AbsolutePath.make("/fixture"),
-    template: "worker-" + "a".repeat(48),
+    ...axFixtureEnvironment,
     preview_port: 3000,
   };
   const route: Route = {
     environment,
-    name: "fixture",
-    template_uid: randomUUID(),
+    ...axFixtureTask("fixture"),
     assignment: {
       issue_id: Id.IssueId.make("configured"),
       execution_id: Id.ExecutionId.make("preview-execution"),

@@ -13,11 +13,30 @@ test("onboards three independent repositories, preserving instructions and stabl
   assert.equal((await run(f.records.projects)).length, 3);
   const p = (await run(f.records.project(Id.RepositoryId.make("api"))))!;
   await writeFile(join(p.path, "AGENTS.md"), "Existing instructions");
-  const r = await run(f.onboarding.inspect(p));
+  await assert.rejects(
+    run(
+      f.onboarding.inspect({
+        ...p,
+        coding_execution: {
+          mode: "substrate",
+          state_directory: "/fixture",
+          template: "worker-" + "a".repeat(48),
+        },
+      } as never),
+    ),
+    /AX execution configuration/,
+  );
+  const r = await run(f.onboarding.inspect({ ...p, coding_execution: undefined }));
   assert.equal(r.inspection.agents_md, true);
   assert.equal(r.project.path, p.path);
   await assert.rejects(
-    run(f.onboarding.register({ ...p, id: Id.RepositoryId.make("duplicate") })),
+    run(
+      f.onboarding.register({
+        ...p,
+        coding_execution: undefined,
+        id: Id.RepositoryId.make("duplicate"),
+      }),
+    ),
     /already registered/,
   );
 });

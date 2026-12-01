@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -36,7 +36,9 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
         )
       ).stdout;
     };
-    const providerPath = join(state, "client/provider.json");
+    const receipts = await readdir(join(state, "ax/native"));
+    assert.equal(receipts.length, 1, "This fixture owns one qualified Workspace");
+    const providerPath = join(state, "ax/native", receipts[0]);
     const original = await readFile(providerPath);
     const controllers: object[] = [];
     let taskExists = false;
@@ -117,10 +119,11 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
     await writeFile(
       providerPath,
       JSON.stringify({
+        ...JSON.parse(original.toString()),
         providers: {
           fixture: {
             package: "@opencode/ai/providers/openai-compatible",
-            settings: { baseURL: `http://${host}/v1`, apiKey: "fixture" },
+            settings: { baseURL: `http://${host}/v1`, apiKey: "ax-placeholder" },
             models: { continuity: { capabilities: { tools: true } } },
           },
         },

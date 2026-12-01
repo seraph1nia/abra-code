@@ -1,12 +1,12 @@
 import { DispatchSourcesSchema, resolveDispatch, workerRoles, type Dispatch } from "./dispatch.ts";
 import { Schema } from "effect";
 import { WorkerModelSchema, NonEmpty } from "@abracode/contracts/primitives";
-import { ConfigSchema, CodingEnvironment, VerificationSchema } from "./contracts.ts";
+import { ConfigSchema, RetainedCodingEnvironment, VerificationSchema } from "./contracts.ts";
 import { type Config, type ManagedExecution, type Role } from "../domain.ts";
 import { CapturedProfile } from "@abracode/agents/contracts";
 
 export const ConfigurationSnapshotSchema = Schema.Struct({
-  sandbox: Schema.optional(CodingEnvironment),
+  sandbox: Schema.optional(RetainedCodingEnvironment),
   sandbox_checks: Schema.optional(VerificationSchema),
   memory_reads: Schema.optional(Schema.Literal(true)),
   digest: NonEmpty,

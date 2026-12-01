@@ -1,10 +1,11 @@
+import { tryDomainValue } from "../effect.ts";
 import { Effect, Schedule } from "effect";
 import type { SessionId } from "@abracode/contracts/identities";
 import type { Records } from "../storage/store.ts";
 import { CrewError, type Execution } from "../domain.ts";
-import type { Route } from "./assignments.ts";
+import { sandboxIdentity, type Route } from "./assignments.ts";
 import { actorLocation } from "./workspace.ts";
-import { sandboxIO } from "./substrate.ts";
+import { sandboxIO } from "./task.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
 import type { AssignmentConnections } from "./connections.ts";
 import type { SandboxPreviews } from "./previews.ts";
@@ -48,7 +49,7 @@ export class AssignmentLifecycle {
       if (route.stopped || (yield* this.connections.route(route.assignment.session_id))?.stopped)
         return;
       yield* this.connections.resolver.assertOwned(route);
-      const connection = this.connections.connection(route);
+      const connection = yield* tryDomainValue(() => this.connections.connection(route));
       connection.stopping = true;
       this.previews.revoke(route.assignment.session_id);
       yield* connection.close;
@@ -68,11 +69,7 @@ export class AssignmentLifecycle {
               ),
             );
           yield* sandboxIO(() =>
-            this.connections.substrate(route.environment).suspend({
-              name: route.name,
-              uid: route.assignment.actor_uid,
-              ...(route.ax && { ax: route.ax }),
-            }),
+            this.connections.tasks(route.environment).suspend(sandboxIdentity(route)),
           );
           yield* this.connections.resolver.replace(route, { ...route, stopped: reason });
           this.connections.forget(session_id);
@@ -97,15 +94,11 @@ export class AssignmentLifecycle {
           "SANDBOX_IDENTITY",
           "Resume requires the original suspended assignment",
         );
-      const substrate = this.connections.substrate(route.environment);
-      const actor = {
-        name: route.name,
-        uid: route.assignment.actor_uid,
-        ...(route.ax && { ax: route.ax }),
-      };
+      const tasks = yield* tryDomainValue(() => this.connections.tasks(route.environment));
+      const actor = sandboxIdentity(route);
       yield* this.evidence.archive.invalidate(route);
-      yield* sandboxIO(() => substrate.resume(actor));
-      yield* substrate
+      yield* sandboxIO(() => tasks.resume(actor));
+      yield* tasks
         .withClient(actor, (client) =>
           nativeDomain(client.session)
             .get({ sessionID: session })
@@ -149,24 +142,20 @@ export class AssignmentLifecycle {
       if (retained._tag === "Success") continue;
       yield* this.records.ownedSnapshot(e);
       yield* this.connections.resolver.assertOwned(route);
-      const substrate = this.connections.substrate(route.environment);
-      const resource = {
-        name: route.name,
-        uid: route.assignment.actor_uid,
-        ...(route.ax && { ax: route.ax }),
-      };
-      yield* sandboxIO(() => substrate.resume(resource));
-      yield* substrate
+      const tasks = yield* tryDomainValue(() => this.connections.tasks(route.environment));
+      const resource = sandboxIdentity(route);
+      yield* sandboxIO(() => tasks.resume(resource));
+      yield* tasks
         .withClient(resource, (client) => this.evidence.archive.capture(route, client, true))
         .pipe(
           Effect.timeout("30 seconds"),
           Effect.mapError(CrewError.from),
           Effect.matchEffect({
             onFailure: (error) =>
-              sandboxIO(() => substrate.suspend(resource)).pipe(Effect.andThen(Effect.fail(error))),
-            onSuccess: () => sandboxIO(() => substrate.suspend(resource)),
+              sandboxIO(() => tasks.suspend(resource)).pipe(Effect.andThen(Effect.fail(error))),
+            onSuccess: () => sandboxIO(() => tasks.suspend(resource)),
           }),
-          Effect.onInterrupt(() => sandboxIO(() => substrate.suspend(resource)).pipe(Effect.orDie)),
+          Effect.onInterrupt(() => sandboxIO(() => tasks.suspend(resource)).pipe(Effect.orDie)),
         );
       yield* this.evidence.archive.assertComplete(route);
     }
@@ -178,12 +167,7 @@ export class AssignmentLifecycle {
       yield* this.evidence.archive.assertComplete(route);
       if (!retired.has(route.assignment.actor_uid)) {
         yield* sandboxIO(() =>
-          this.connections.substrate(route.environment).retire({
-            name: route.name,
-            uid: route.assignment.actor_uid,
-            ...(route.ax && { ax: route.ax }),
-            template_uid: route.template_uid,
-          }),
+          this.connections.tasks(route.environment).retire(sandboxIdentity(route)),
         );
         retired.add(route.assignment.actor_uid);
       }

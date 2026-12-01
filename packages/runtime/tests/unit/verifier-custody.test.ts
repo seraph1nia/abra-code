@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test, vi } from "vite-plus/test";
@@ -5,7 +6,8 @@ import { Effect, Fiber } from "effect";
 import * as Id from "@abracode/contracts/identities";
 import { Provider } from "@opencode/schema/provider";
 import { Model } from "@opencode/schema/model";
-import { Substrate, actorName } from "../../src/sandbox/substrate.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
+import { actorName } from "../../src/sandbox/task.ts";
 import { SandboxAccess } from "../../src/sandbox/access.ts";
 import { verifyRemote, reconcileVerifier } from "../../src/sandbox/verifier.ts";
 import { CrewError } from "../../src/domain.ts";
@@ -33,11 +35,7 @@ async function fixture() {
       digest: "fixture",
       supervisor: model,
       workers: {},
-      sandbox: {
-        mode: "substrate",
-        state_directory: Id.AbsolutePath.make("/fixture"),
-        template: "worker-" + "a".repeat(48),
-      },
+      sandbox: axFixtureEnvironment,
       sandbox_checks: [[Id.Executable.make("check")]],
     },
     operation: {
@@ -72,7 +70,8 @@ async function fixture() {
         candidate,
         current: {
           name: "writer",
-          template_uid: randomUUID(),
+          profile_uid: randomUUID(),
+          ax: axFixtureTask().ax,
           assignment,
           environment: f.execution.configuration_snapshot!.sandbox!,
         },
@@ -88,16 +87,16 @@ test("interrupted verification retains confirmed cleanup after operation superse
   const actor = {
     name: "verifier",
     uid: randomUUID(),
-    template_uid: randomUUID(),
-    template: "worker-" + "a".repeat(48),
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
   };
-  vi.spyOn(Substrate.prototype, "provision").mockImplementation(async (identity) => ({
+  vi.spyOn(Ax.prototype, "provision").mockImplementation(async (identity) => ({
     ...actor,
     name: actorName(identity),
   }));
-  vi.spyOn(Substrate.prototype, "resume").mockResolvedValue(undefined);
-  const retire = vi.spyOn(Substrate.prototype, "retire").mockResolvedValue(undefined);
-  vi.spyOn(Substrate.prototype, "withClient").mockImplementation(() =>
+  vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
+  const retire = vi.spyOn(Ax.prototype, "retire").mockResolvedValue(undefined);
+  vi.spyOn(Ax.prototype, "withClient").mockImplementation(() =>
     Effect.sync(entered.resolve).pipe(Effect.andThen(Effect.never)),
   );
   t.onTestFinished(() => {
@@ -133,7 +132,7 @@ test("cancellation during creation waits for the receipt and cleans up even if i
     vi.restoreAllMocks();
     access.close();
   });
-  vi.spyOn(Substrate.prototype, "provision").mockImplementation(async (identity) => {
+  vi.spyOn(Ax.prototype, "provision").mockImplementation(async (identity) => {
     const current = (await run(f.records.execution(f.e.issue_id)))!;
     assert.equal(current.verifier_custody?.state, "provisioning");
     created.resolve();
@@ -141,12 +140,12 @@ test("cancellation during creation waits for the receipt and cleans up even if i
     return {
       name: actorName(identity),
       uid: randomUUID(),
-      template_uid: randomUUID(),
-      template: "worker-" + "a".repeat(48),
+      profile_uid: randomUUID(),
+      ax: axFixtureTask().ax,
     };
   });
-  const retire = vi.spyOn(Substrate.prototype, "retire").mockResolvedValue(undefined);
-  const resume = vi.spyOn(Substrate.prototype, "resume").mockResolvedValue(undefined);
+  const retire = vi.spyOn(Ax.prototype, "retire").mockResolvedValue(undefined);
+  const resume = vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
   const write = f.records.store.set.bind(f.records.store);
   let dropped = false;
   f.records.store.set = (key, value) => {
@@ -183,9 +182,9 @@ test("uncertain creation is retained across restart without blind reprovisioning
     access.close();
   });
   const provision = vi
-    .spyOn(Substrate.prototype, "provision")
+    .spyOn(Ax.prototype, "provision")
     .mockRejectedValue(new CrewError("SANDBOX_UNAVAILABLE", "Creation response lost"));
-  const retire = vi.spyOn(Substrate.prototype, "retire").mockResolvedValue(undefined);
+  const retire = vi.spyOn(Ax.prototype, "retire").mockResolvedValue(undefined);
   await assert.rejects(run(verifyRemote(f.records, f.e, access)), /Creation response lost/);
   const unresolved = (await run(f.records.execution(f.e.issue_id)))!;
   assert.equal(unresolved.verifier_custody?.state, "provisioning");
@@ -210,17 +209,17 @@ test("lost cleanup acknowledgement preserves verification failure and reconciles
     vi.restoreAllMocks();
     access.close();
   });
-  vi.spyOn(Substrate.prototype, "provision").mockImplementation(async (identity) => ({
+  vi.spyOn(Ax.prototype, "provision").mockImplementation(async (identity) => ({
     name: actorName(identity),
     uid: randomUUID(),
-    template_uid: randomUUID(),
-    template: "worker-" + "a".repeat(48),
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
   }));
-  vi.spyOn(Substrate.prototype, "resume").mockRejectedValue(
+  vi.spyOn(Ax.prototype, "resume").mockRejectedValue(
     new CrewError("SANDBOX_UNAVAILABLE", "Command environment failed"),
   );
   const retire = vi
-    .spyOn(Substrate.prototype, "retire")
+    .spyOn(Ax.prototype, "retire")
     .mockRejectedValueOnce(new CrewError("SANDBOX_UNAVAILABLE", "Retirement response lost"))
     .mockResolvedValue(undefined);
   await assert.rejects(run(verifyRemote(f.records, f.e, access)), /Command environment failed/);
@@ -242,14 +241,14 @@ test("a conflicting creation receipt is never activated or deleted", async (t) =
     vi.restoreAllMocks();
     access.close();
   });
-  vi.spyOn(Substrate.prototype, "provision").mockResolvedValue({
+  vi.spyOn(Ax.prototype, "provision").mockResolvedValue({
     name: "foreign-actor",
     uid: randomUUID(),
-    template_uid: randomUUID(),
-    template: "worker-" + "a".repeat(48),
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
   });
-  const resume = vi.spyOn(Substrate.prototype, "resume").mockResolvedValue(undefined);
-  const retire = vi.spyOn(Substrate.prototype, "retire").mockResolvedValue(undefined);
+  const resume = vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
+  const retire = vi.spyOn(Ax.prototype, "retire").mockResolvedValue(undefined);
   await assert.rejects(
     run(verifyRemote(f.records, f.e, access)),
     /differs from its retained creation intent/,
@@ -272,14 +271,14 @@ test("a command returning after control changes cannot publish old results but c
   });
   const transfer = await import("@abracode/agents/git-transfer");
   vi.spyOn(transfer, "sourceBundle").mockResolvedValue("fixture-bundle");
-  vi.spyOn(Substrate.prototype, "provision").mockImplementation(async (identity) => ({
+  vi.spyOn(Ax.prototype, "provision").mockImplementation(async (identity) => ({
     name: actorName(identity),
     uid: randomUUID(),
-    template_uid: randomUUID(),
-    template: "worker-" + "a".repeat(48),
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
   }));
-  vi.spyOn(Substrate.prototype, "resume").mockResolvedValue(undefined);
-  const retire = vi.spyOn(Substrate.prototype, "retire").mockResolvedValue(undefined);
+  vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
+  const retire = vi.spyOn(Ax.prototype, "retire").mockResolvedValue(undefined);
   const client = {
     rpc: () => ({
       bind: () => Effect.succeed({}),
@@ -301,9 +300,7 @@ test("a command returning after control changes cannot publish old results but c
         }),
     }),
   };
-  vi.spyOn(Substrate.prototype, "withClient").mockImplementation((_actor, use) =>
-    use(client as never),
-  );
+  vi.spyOn(Ax.prototype, "withClient").mockImplementation((_actor, use) => use(client as never));
   const pending = run(verifyRemote(f.records, f.e, access));
   await entered.promise;
   const current = (await run(f.records.execution(f.e.issue_id)))!;
@@ -331,7 +328,12 @@ test("restart blocks replacement on conflicting earlier custody without replayin
     vi.restoreAllMocks();
     access.close();
   });
-  const actor = { name: "original-verifier", uid: randomUUID(), template_uid: randomUUID() };
+  const actor = {
+    name: "original-verifier",
+    uid: randomUUID(),
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
+  };
   let pending = await run(
     f.records.commitOwned(f.e, {
       verifier_custody: {
@@ -355,10 +357,10 @@ test("restart blocks replacement on conflicting earlier custody without replayin
   const { Records } = await import("../../src/storage/store.ts");
   const reopened = new Records(f.records.store, f.records.coordination);
   const retire = vi
-    .spyOn(Substrate.prototype, "retire")
+    .spyOn(Ax.prototype, "retire")
     .mockRejectedValue(new CrewError("SANDBOX_IDENTITY", "Actor name belongs to a different UID"));
-  const provision = vi.spyOn(Substrate.prototype, "provision");
-  const command = vi.spyOn(Substrate.prototype, "withClient");
+  const provision = vi.spyOn(Ax.prototype, "provision");
+  const command = vi.spyOn(Ax.prototype, "withClient");
   await assert.rejects(run(verifyRemote(reopened, pending, access)), /different UID/);
   assert.deepEqual(retire.mock.calls[0], [actor]);
   assert.equal(provision.mock.calls.length, 0);
@@ -379,17 +381,15 @@ test("uncertain command replies retain exact custody through failed cleanup, res
   });
   const transfer = await import("@abracode/agents/git-transfer");
   vi.spyOn(transfer, "sourceBundle").mockResolvedValue("fixture-bundle");
-  const provision = vi
-    .spyOn(Substrate.prototype, "provision")
-    .mockImplementation(async (identity) => ({
-      name: actorName(identity),
-      uid: randomUUID(),
-      template_uid: randomUUID(),
-      template: "worker-" + "a".repeat(48),
-    }));
-  vi.spyOn(Substrate.prototype, "resume").mockResolvedValue(undefined);
+  const provision = vi.spyOn(Ax.prototype, "provision").mockImplementation(async (identity) => ({
+    name: actorName(identity),
+    uid: randomUUID(),
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
+  }));
+  vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
   const retire = vi
-    .spyOn(Substrate.prototype, "retire")
+    .spyOn(Ax.prototype, "retire")
     .mockRejectedValue(new CrewError("SANDBOX_UNAVAILABLE", "Cleanup unconfirmed"));
   const commands: number[] = [];
   const client = {
@@ -403,9 +403,7 @@ test("uncertain command replies retain exact custody through failed cleanup, res
         }),
     }),
   };
-  vi.spyOn(Substrate.prototype, "withClient").mockImplementation((_actor, use) =>
-    use(client as never),
-  );
+  vi.spyOn(Ax.prototype, "withClient").mockImplementation((_actor, use) => use(client as never));
   await assert.rejects(run(verifyRemote(f.records, f.e, access)), /no confirmed result/);
   const uncertain = (await run(f.records.execution(f.e.issue_id)))!;
   assert.deepEqual(commands, [0]);

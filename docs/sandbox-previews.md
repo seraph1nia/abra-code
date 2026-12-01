@@ -4,14 +4,19 @@ Add one optional port to the repository's personal configuration:
 
 ```yaml
 coding_execution:
-  mode: substrate
-  state_directory: /private/abra-sandbox
-  template: worker-<48-character-image-digest-prefix>
+  mode: ax
+  state_directory: /private/qualified-ax-installation
+  installation_uid: 00000000-0000-4000-8000-000000000001
+  atespace: abra-lightweight
+  workspace: abra-workspace-v1
+  gateway: abra-model-v1
+  access_boundary: isolated-installation
+  ax_port: 18446
   preview_port: 3000
 ```
 
-Ports must be integers from 1 through 65535. Port 80 is reserved for the actor's
-OpenCode control service. Arrays and additional port declarations are rejected.
+Ports must be integers from 1 through 65535. Ports 80, 4096 and 8099 are reserved for the AX runner,
+OpenCode control service and Task metadata. Arrays and additional port declarations are rejected.
 Missing configuration preserves existing work behavior and allocates no route.
 New executions capture this configuration; changing it to 4000 affects subsequent
 work while an execution that captured 3000 retains 3000.

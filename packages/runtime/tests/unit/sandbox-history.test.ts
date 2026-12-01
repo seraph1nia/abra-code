@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Data, Effect, Schema } from "effect";
@@ -12,7 +13,7 @@ import { CrewError } from "../../src/errors.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
 import { historyKey, historyPageKey } from "../../src/sandbox/history.ts";
 import { transcriptKey } from "../../src/opencode/worker-history.ts";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 
@@ -43,16 +44,14 @@ const message = (n: number) =>
 async function fixture(
   t: { onTestFinished: (fn: () => void | Promise<void>) => void },
   count = 19,
+  legacy = false,
 ) {
   const f = await retainedExecution();
-  const route: Route = {
+  let route: Route = {
     name: "history",
-    template_uid: randomUUID(),
-    environment: {
-      mode: "substrate",
-      state_directory: Id.AbsolutePath.make("/fixture"),
-      template: "worker-" + "a".repeat(48),
-    },
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
+    environment: axFixtureEnvironment,
     assignment: {
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
@@ -63,6 +62,18 @@ async function fixture(
       role: "apply",
     },
   };
+  if (legacy)
+    route = {
+      ...route,
+      environment: {
+        mode: "substrate",
+        state_directory: Id.AbsolutePath.make("/fixture"),
+        template: "worker-" + "a".repeat(48),
+      },
+      profile_uid: undefined,
+      ax: undefined,
+      template_uid: randomUUID(),
+    };
   const e = await run(
     f.records.commitOwned(f.execution, { sandbox_actor: { current: route, earlier: [] } }),
   );
@@ -103,8 +114,8 @@ async function fixture(
   return { ...f, e, route, services, client, list, messages };
 }
 
-test("native history checkpoints survive restart, preserve full content, and page after retirement without native access", async (t) => {
-  const f = await fixture(t);
+test("legacy history checkpoints survive restart, preserve full content, and page after retirement without native access", async (t) => {
+  const f = await fixture(t, 19, true);
   const set = f.records.store.set.bind(f.records.store);
   let writes = 0;
   vi.spyOn(f.records.store, "set").mockImplementation((key, value) => {
@@ -258,11 +269,11 @@ test("failed capture still suspends; shared-actor retirement recovers every sess
     f.records.commitOwned(f.e, { sandbox_actor: { earlier: [earlier], current: f.route } }),
   );
   const native = vi
-    .spyOn(Substrate.prototype, "withClient")
+    .spyOn(Ax.prototype, "withClient")
     .mockImplementation(() => Effect.fail(new CrewError("OFFLINE", "archive unavailable")));
-  const suspend = vi.spyOn(Substrate.prototype, "suspend").mockResolvedValue(undefined);
-  const resume = vi.spyOn(Substrate.prototype, "resume").mockResolvedValue(undefined);
-  const retire = vi.spyOn(Substrate.prototype, "retire").mockResolvedValue(undefined);
+  const suspend = vi.spyOn(Ax.prototype, "suspend").mockResolvedValue(undefined);
+  const resume = vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
+  const retire = vi.spyOn(Ax.prototype, "retire").mockResolvedValue(undefined);
   await run(f.services.lifecycle.stop(f.route, "completed"));
   assert.equal(suspend.mock.calls.length, 1);
   const e = (await run(f.records.execution(f.e.issue_id)))!;
@@ -358,7 +369,7 @@ test("resume invalidates the receipt before requesting native continuation", asy
   await run(f.services.evidence.archive.capture(f.route, f.client, true));
   const paused = { ...f.route, stopped: "paused" as const };
   await run(f.services.resolver.replace(f.route, paused));
-  vi.spyOn(Substrate.prototype, "resume").mockImplementation(async () => {
+  vi.spyOn(Ax.prototype, "resume").mockImplementation(async () => {
     await assert.rejects(
       run(f.services.evidence.archive.assertComplete(paused)),
       /Complete worker history/,
@@ -432,8 +443,8 @@ test("pause preserves an in-flight native prompt and cannot mint a final receipt
     .spyOn(f.client.session, "interrupt")
     .mockReturnValue(Effect.succeed({ interrupted: true }));
   const cancel = vi.spyOn(f.client.session.inbox, "cancel").mockReturnValue(Effect.void);
-  vi.spyOn(Substrate.prototype, "withClient").mockImplementation((_resource, use) => use(f.client));
-  const suspend = vi.spyOn(Substrate.prototype, "suspend").mockResolvedValue(undefined);
+  vi.spyOn(Ax.prototype, "withClient").mockImplementation((_resource, use) => use(f.client));
+  const suspend = vi.spyOn(Ax.prototype, "suspend").mockResolvedValue(undefined);
   await run(f.services.lifecycle.stop(f.route, "paused"));
   assert.equal(suspend.mock.calls.length, 1);
   assert.equal(interrupt.mock.calls.length, 0);
@@ -458,7 +469,7 @@ test("an evidence storage failure after ownership validation still permits suspe
   vi.spyOn(f.services.evidence, "retain").mockReturnValue(
     Effect.fail(new CrewError("STORAGE", "Evidence store unavailable")),
   );
-  const suspend = vi.spyOn(Substrate.prototype, "suspend").mockResolvedValue(undefined);
+  const suspend = vi.spyOn(Ax.prototype, "suspend").mockResolvedValue(undefined);
   await run(f.services.lifecycle.stop(f.route, "completed"));
   assert.equal(suspend.mock.calls.length, 1);
   const stopped = { ...f.route, stopped: "completed" as const };
@@ -489,5 +500,25 @@ test("a final capture cannot restore a seal invalidated during native confirmati
   await assert.rejects(
     run(f.services.evidence.archive.assertComplete(f.route)),
     /Complete worker history/,
+  );
+});
+
+test("legacy resume returns a typed drain action and preserves its complete archive", async (t) => {
+  const f = await fixture(t, 3, true);
+  await run(f.services.evidence.archive.capture(f.route, f.client, true));
+  const paused = { ...f.route, stopped: "paused" as const };
+  await run(f.services.resolver.replace(f.route, paused));
+  const result = await run(
+    f.services.lifecycle
+      .resume({ ...f.e, prompt_id: f.route.assignment.prompt_id }, f.route.assignment.session_id)
+      .pipe(Effect.result),
+  );
+  assert.equal(result._tag, "Failure");
+  if (result._tag !== "Failure") assert.fail("Legacy management must be refused");
+  assert.equal(result.failure.code, "LEGACY_RUNTIME_DRAIN");
+  assert.equal(await run(f.services.evidence.archive.assertComplete(paused)), 3);
+  assert.deepEqual(
+    (await run(f.services.resolver.route(paused.assignment.session_id)))?.environment,
+    paused.environment,
   );
 });

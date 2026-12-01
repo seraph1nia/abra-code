@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { randomUUID, createHash, createHmac } from "node:crypto";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { randomUUID, createHash } from "node:crypto";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -12,10 +12,11 @@ import * as Id from "@abracode/contracts/identities";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { git, sourceBundle } from "@abracode/agents/git-transfer";
 import { Ax } from "../../src/sandbox/ax.ts";
+import { CrewError } from "../../src/domain.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 import { actorLocation } from "../../src/sandbox/workspace.ts";
 import { nativeEnvironment } from "../helpers/native-environment.ts";
-import { qualifyAxAccess } from "../helpers/native-ax-access.ts";
+import { nativeProtocolMarker } from "../../src/sandbox/task.ts";
 
 const execute = promisify(execFile);
 test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENVIRONMENT)(
@@ -152,13 +153,8 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
         ),
       );
       const task = await ax("get", "task", actor.name);
-      const password: string = createHmac(
-        "sha256",
-        await readFile(join(environment.state_directory, "client/actor.key")),
-      )
-        .update(actor.name)
-        .digest("hex");
-      assert.ok(!task.includes(password) && !task.includes("OPENCODE_SERVER_PASSWORD"));
+      assert.equal(parse(task).spec.profile, undefined);
+      assert.ok(task.includes(nativeProtocolMarker));
       assert.notEqual(parse(task).spec.debug, true);
       await assert.rejects(ax("ssh", actor.name, "--", "true"), /debug|disabled|not enabled/i);
     }
@@ -184,6 +180,15 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
           }),
         ),
       );
+    const preparations = await Promise.all(
+      [0, 1].map((index) => shell(index, "cat /opt/abra-workspace-prepared")),
+    );
+    assert.equal(
+      preparations[0],
+      preparations[1],
+      "Both Tasks inherit the prepared Workspace snapshot",
+    );
+    proof.shared_preparation = { stamps: preparations.map((stamp) => stamp.trim()), reused: true };
     await shell(0, "echo first > private-marker; test $(git rev-parse HEAD) = " + base);
     await shell(1, "test ! -e private-marker; echo second > private-marker");
     assert.match(await shell(0, "cat private-marker"), /first/);
@@ -238,6 +243,33 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       throw error;
     });
     assert.match(outsider, /no/);
+    const canReadSecrets = await execute(
+      "kubectl",
+      [
+        "--kubeconfig",
+        join(environment.state_directory, "client/kubeconfig"),
+        "auth",
+        "can-i",
+        "get",
+        "secrets",
+        "-n",
+        "abra-client",
+      ],
+      { timeout: 10000 },
+    )
+      .then(({ stdout }) => stdout.trim())
+      .catch((error: unknown) => {
+        if (
+          error &&
+          typeof error === "object" &&
+          "stdout" in error &&
+          String(error.stdout).trim() === "no"
+        )
+          return "no";
+        throw error;
+      });
+    assert.equal(canReadSecrets, "no");
+    proof.routine_model_secrets_denied = true;
     proof.neighbor_api_denied = true;
     proof.neighbor_forward_denied = true;
     // Both command-only Tasks have no model configuration or Gateway. No model is admitted.
@@ -262,6 +294,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
     assert.deepEqual(modelAdmissions, [0, 0]);
     proof.command_only_model_admissions = modelAdmissions;
     await retain("before-restore");
+    const restoreStarted = Date.now();
     for (const actor of actors) await infrastructure.suspend(actor);
     // Back up AX metadata while writers are quiescent; snapshots stay in Substrate custody.
     await server(0);
@@ -317,7 +350,13 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       );
       await server(1);
       proof.restore_same_task_and_snapshot = true;
+      proof.restore_and_mismatch_ms = Date.now() - restoreStarted;
       await retain("restored-and-fenced");
+    } catch (error) {
+      if (error instanceof CrewError)
+        proof.restore_error = { code: error.code, details: error.details };
+      await retain("restore-failed");
+      throw error;
     } finally {
       fresh.close();
     }
@@ -339,8 +378,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
           image_id: status.imageID,
         })) ?? [],
     );
-    await qualifyAxAccess(t);
-    proof.network_access = "ax-access.json";
+    proof.network_access = "../ax-native-qualification/ax-native-qualification.json";
     proof.complete = true;
     proof.proof_sha256 = createHash("sha256").update(JSON.stringify(proof)).digest("hex");
     if (evidence) {

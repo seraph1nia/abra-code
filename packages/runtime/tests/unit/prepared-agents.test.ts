@@ -155,13 +155,11 @@ test("AX preparation retains capacity when its original Task receipt may have be
     sandbox: {
       mode: "ax",
       state_directory: "/fixture",
-      template: "worker-" + "a".repeat(48),
       installation_uid: "00000000-0000-4000-8000-000000000001",
       atespace: "abra",
       workspace: "workspace-v1",
       gateway: "gateway-v1",
       access_boundary: "isolated-installation",
-      profile: "memory",
       ax_port: 18446,
     },
   });
@@ -200,4 +198,17 @@ test("configured admission resolves its catalog at assembly even without an ambi
   await Effect.runPromiseExit(f.controller.execution.start(id));
   const e = await run(f.records.execution(id));
   assert.ok(e?.configuration_snapshot?.definitions?.explore);
+});
+
+test("managed admission without AX configuration creates no host worker or prompt", async (t) => {
+  const f = await run(fixture);
+  t.onTestFinished(() => run(f.close()));
+  const { id } = await run(f.work.create(workGoal("ax-required")));
+  await assert.rejects(
+    run(f.controller.execution.start(id)),
+    /require qualified AX coding_execution configuration/,
+  );
+  assert.equal(f.runtime.creates, 0);
+  assert.equal(f.runtime.prompts, 0);
+  assert.equal((await run(f.records.execution(id)))?.capacity_reservation, undefined);
 });

@@ -1,6 +1,6 @@
 metadata:
   name: default
 bindings:
-  - role: editor
+  - role: viewer
     members:
       - user:system:serviceaccount:abra-client:controller

@@ -1,3 +1,4 @@
+import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import { Event } from "@opencode/schema/event";
 import { run } from "../effects.ts";
 import assert from "node:assert/strict";
@@ -8,7 +9,7 @@ import { OpenCode } from "@opencode/client/effect";
 import { test, vi } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
 import { CrewError } from "../../src/errors.ts";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
@@ -25,13 +26,10 @@ test("active reads reuse their client, reject late results, and drain independen
       prompt_id: Id.MessageId.make("msg_first"),
       role: "apply",
     },
-    environment: {
-      mode: "substrate",
-      state_directory: Id.AbsolutePath.make("/fixture"),
-      template: "worker-" + "a".repeat(48),
-    },
+    environment: axFixtureEnvironment,
     name: "first",
-    template_uid: randomUUID(),
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
   };
   const other = {
     ...route,
@@ -47,16 +45,16 @@ test("active reads reuse their client, reject late results, and drain independen
   const service = sandboxServices(f.records);
   t.onTestFinished(() => Effect.runPromise(service.close));
   const allocate = vi
-    .spyOn(Substrate.prototype, "client")
+    .spyOn(Ax.prototype, "client")
     .mockImplementation(() =>
       OpenCode.make({ baseUrl: "http://fixture.invalid" }).pipe(
         Effect.provide(NodeHttpClient.layerNodeHttp),
       ),
     );
   const closeRead = vi
-    .spyOn(Substrate.prototype, "withClient")
+    .spyOn(Ax.prototype, "withClient")
     .mockImplementation(() => Effect.fail(new CrewError("OFFLINE", "No final observation")));
-  const suspend = vi.spyOn(Substrate.prototype, "suspend").mockResolvedValue(undefined);
+  const suspend = vi.spyOn(Ax.prototype, "suspend").mockResolvedValue(undefined);
   try {
     await Effect.runPromise(
       Effect.gen(function* () {
@@ -72,6 +70,7 @@ test("active reads reuse their client, reject late results, and drain independen
         const a = yield* service.connections.withClient(route, (c) => Effect.succeed(c));
         assert.equal(yield* service.connections.withClient(route, (c) => Effect.succeed(c)), a);
         assert.equal(allocate.mock.calls.length, 1);
+        assert.equal(allocate.mock.calls[0][0].profile_uid, route.profile_uid);
         const entered = yield* Deferred.make<void>();
         const release = yield* Deferred.make<void>();
         const read = yield* service.connections
@@ -143,12 +142,9 @@ test("a quiet observer reconciles a missed event and reconnects without rebuildi
     const { records, execution } = await retainedExecution();
     const route: Route = {
       name: "writer",
-      template_uid: randomUUID(),
-      environment: {
-        mode: "substrate",
-        template: "worker-" + "b".repeat(48),
-        state_directory: Id.AbsolutePath.make("/fixture"),
-      },
+      profile_uid: randomUUID(),
+      ax: axFixtureTask().ax,
+      environment: axFixtureEnvironment,
       assignment: {
         issue_id: execution.issue_id,
         execution_id: execution.execution_id,
@@ -180,10 +176,10 @@ test("a quiet observer reconciles a missed event and reconnects without rebuildi
       }),
     );
     const retain = vi
-      .spyOn(Substrate.prototype, "withClient")
+      .spyOn(Ax.prototype, "withClient")
       .mockImplementation(() => Effect.fail(new CrewError("OFFLINE", "No final observation")));
-    const suspend = vi.spyOn(Substrate.prototype, "suspend").mockResolvedValue(undefined);
-    const allocate = vi.spyOn(Substrate.prototype, "client").mockImplementation(() =>
+    const suspend = vi.spyOn(Ax.prototype, "suspend").mockResolvedValue(undefined);
+    const allocate = vi.spyOn(Ax.prototype, "client").mockImplementation(() =>
       OpenCode.make({ baseUrl: "http://fixture.invalid" }).pipe(
         Effect.provide(NodeHttpClient.layerNodeHttp),
         Effect.tap((c) =>
@@ -250,12 +246,9 @@ test("the issue retains its last workspace diff across a role change and disconn
   });
   const first: Route = {
     name: "writer",
-    template_uid: randomUUID(),
-    environment: {
-      mode: "substrate",
-      template: "worker-" + "b".repeat(48),
-      state_directory: Id.AbsolutePath.make("/fixture"),
-    },
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
+    environment: axFixtureEnvironment,
     assignment: {
       issue_id: execution.issue_id,
       execution_id: execution.execution_id,
@@ -278,7 +271,7 @@ test("the issue retains its last workspace diff across a role change and disconn
   const file = Id.RelativePath.make("new.txt");
   const service = sandboxServices(records);
   t.onTestFinished(() => Effect.runPromise(service.close));
-  const allocate = vi.spyOn(Substrate.prototype, "client").mockImplementation(() =>
+  const allocate = vi.spyOn(Ax.prototype, "client").mockImplementation(() =>
     OpenCode.make({ baseUrl: "http://fixture.invalid" }).pipe(
       Effect.provide(NodeHttpClient.layerNodeHttp),
       Effect.tap((c) =>
@@ -335,12 +328,9 @@ test("a late observation cannot cross a role change even when the actor and gene
   const f = await retainedExecution();
   const route: Route = {
     name: "writer",
-    template_uid: randomUUID(),
-    environment: {
-      mode: "substrate",
-      template: "worker-" + "a".repeat(48),
-      state_directory: Id.AbsolutePath.make("/fixture"),
-    },
+    profile_uid: randomUUID(),
+    ax: axFixtureTask().ax,
+    environment: axFixtureEnvironment,
     assignment: {
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
@@ -360,7 +350,7 @@ test("a late observation cannot cross a role change even when the actor and gene
   const service = sandboxServices(f.records);
   t.onTestFinished(() => Effect.runPromise(service.close));
   const allocate = vi
-    .spyOn(Substrate.prototype, "client")
+    .spyOn(Ax.prototype, "client")
     .mockImplementation(() =>
       OpenCode.make({ baseUrl: "http://fixture.invalid" }).pipe(
         Effect.provide(NodeHttpClient.layerNodeHttp),

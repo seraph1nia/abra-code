@@ -12,7 +12,7 @@ import * as Id from "@abracode/contracts/identities";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { nativePermissions } from "@abracode/agents/policy";
 import { git, sourceBundle, temporaryGit } from "@abracode/agents/sandbox-git";
-import { codingInfrastructure } from "../../src/sandbox/ax.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 import { actorLocation } from "../../src/sandbox/workspace.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
@@ -28,13 +28,13 @@ import { retainedExecution } from "../helpers/retained-execution.ts";
 import { run } from "../effects.ts";
 
 const state = process.env.ABRA_SANDBOX_STATE;
-const template = process.env.ABRA_WORKER_TEMPLATE;
+const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "sandbox workers investigate freely while native edits and accepted reports stay scoped",
   { timeout: 420000 },
   async (t) => {
     const environment = nativeEnvironment();
-    const substrate = codingInfrastructure(environment);
+    const substrate = new Ax(environment);
     t.onTestFinished(() => substrate.close());
     const proof: object[] = [];
     const activeActors = new Set<string>();
@@ -167,7 +167,7 @@ test.skipIf(!state || !template)(
                 const route = {
                   assignment,
                   name: actor.name,
-                  template_uid: actor.template_uid,
+                  profile_uid: actor.profile_uid,
                   ...(actor.ax && { ax: actor.ax }),
                   environment,
                 };

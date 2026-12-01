@@ -1,11 +1,12 @@
-import { selectAssignment, assignmentRole, type Route } from "./assignments.ts";
+import { tryDomainValue } from "../effect.ts";
+import { sandboxIdentity, selectAssignment, assignmentRole, type Route } from "./assignments.ts";
 import { Effect } from "effect";
 import type { IssueId, SessionId } from "@abracode/contracts/identities";
 import type { PreviewStatus } from "@abracode/contracts/web/preview";
 import type { Execution, CrewError } from "../domain.ts";
 import type { Records } from "../storage/store.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
-import { Substrate } from "./substrate.ts";
+import { Ax } from "./ax.ts";
 import { PreviewGateway } from "./preview-gateway.ts";
 
 /** Observes current writers; owns no process or native lifecycle authority. */
@@ -14,7 +15,7 @@ export class SandboxPreviews {
   constructor(
     private readonly records: Records,
     private readonly stopping: (session: SessionId) => boolean,
-    private readonly substrate: (environment: Route["environment"]) => Substrate,
+    private readonly tasks: (environment: Route["environment"]) => Ax,
   ) {}
   close() {
     return this.gateway.close();
@@ -61,25 +62,21 @@ export class SandboxPreviews {
           message:
             "Preview requires the current running writer. Resume work explicitly before previewing; Review and verification actors are not exposed.",
         };
-      const substrate = this.substrate(route.environment);
-      const actor = {
-        name: route.name,
-        uid: route.assignment.actor_uid,
-        ...(route.ax && { ax: route.ax }),
-      };
+      const tasks = yield* tryDomainValue(() => this.tasks(route.environment));
+      const actor = sandboxIdentity(route);
       const validate = async () => {
         const current = await Effect.runPromiseWith(context)(this.records.execution(issue));
         if (!eligible(current)) throw new Error("Writer assignment no longer eligible");
       };
       const result = yield* Effect.tryPromise(async (signal) => {
         await validate();
-        await substrate.assertRunning(actor);
+        await tasks.assertRunning(actor);
         await validate();
         signal.throwIfAborted();
         const url = await this.gateway.address({
           key: route.assignment.session_id,
           validate,
-          connect: (signal) => substrate.previewTunnel(actor, port, signal),
+          connect: (signal) => tasks.previewTunnel(actor, port, signal),
         });
         try {
           signal.throwIfAborted();
@@ -96,7 +93,7 @@ export class SandboxPreviews {
         return {
           state: "unavailable" as const,
           message:
-            "Writer identity or Substrate transport unavailable. Check the actor and controller CONNECT route, reconcile external changes, then retry. Preview never resumes work.",
+            "AX Task identity or native transport unavailable. Check the actor and controller CONNECT route, reconcile external changes, then retry. Preview never resumes work.",
         };
       }
       return result.success.reachable

@@ -795,8 +795,8 @@ suspending or recreating the actor outside Abra. Detected drift must fail closed
 recover the assignment before acquiring a fresh preview. This external concurrency
 limitation applies even to retained connections.
 
-Reproduce with `ABRA_SANDBOX_STATE`, `ABRA_WORKER_TEMPLATE`,
-`ABRA_ROUTER_PORT` and `ABRACODE_TEST_EVIDENCE_DIR` set, using
+Reproduce with qualified `ABRA_CODING_ENVIRONMENT`, `ABRA_ROUTER_PORT`
+and `ABRACODE_TEST_EVIDENCE_DIR` set, using
 `pnpm test:one packages/runtime/tests/extended/preview-ingress.test.ts`.
 The router forward must target service port **8444**, not regular HTTPS port 443.
 An older local `controller-route` forward targeted 443 and returned CONNECT 404;
@@ -819,23 +819,22 @@ and [verification](verification/sandbox-credential-baseline.md).
 ### AX coding execution (v0.4.0-rc.2)
 
 AX CLI, server and runner are pinned to `f4fe6429d4c07442cfefda27ce0d1d9f9aed5868`.
-The Task API documents non-secret environment variables and plaintext runner
-configuration. Abra retains native and model credentials in the existing
-authenticated Substrate template API and references that per-actor template
-through `Task.spec.profile.ateTemplate`. Task metadata carries resource identities
-and hashes. Substrate's `EnvVar.value` has debug redaction. Its API still requires
-an authorized controller, and credentials must stay out of public manifests,
-application responses and logs.
+The sole execution implementation uses the public AX gRPC Task, Workspace and
+Gateway APIs through Connect Node and a generated upstream protobuf descriptor.
+Tasks inherit their Workspace profile and hold non-secret role configuration.
+Real keys stay in the standard Kubernetes credential provider, injected by HTTPS
+Gateway `replaceHeaders`. Native OpenCode control and previews use authenticated
+Substrate CONNECT; its public Basic-auth marker carries no authority.
 [Task API](https://github.com/google/ax/blob/v0.4.0-rc.2/pkg/apis/v1alpha1/task.proto) ·
-[Template and environment API](https://github.com/agent-substrate/substrate/blob/v1.0.1/api/ateapi/v1/ateapi.proto)
+[Credential injection](https://github.com/google/ax/blob/v0.4.0-rc.2/docs/manifests.md#injecting-credentials)
 
-The stock managed AX profile selected ROOTFS snapshots in native qualification.
-It retained files and the prompt but lost the original running tool invocation.
-A custom memory template with the matching stock runner preserved that invocation.
-Task readiness remains an infrastructure observation. Native source, mailbox,
-inventory, admission and evidence gates stay in Abra. AX lifecycle RPCs address
-names without an expected UID. The supported pilot requires exclusive controller
-access to its installation. See [native evidence](verification/ax-coding-execution.md).
+Memory Workspace qualification is required for running-tool continuity. Abra
+retains source, mailbox, admission and evidence gates. AX lifecycle RPCs address
+names without an expected UID, so the supported boundary is an isolated
+installation with one trusted controller. A read-only native actor-absence check
+protects ambiguous creation/deletion and partial metadata restores; it has no
+resource mutation authority. See [current operating evidence](verification/ax-native-execution.md)
+and [historical adapter evidence](verification/ax-coding-execution.md).
 
 ### Durable sandbox history (OpenCode 2.3.0)
 

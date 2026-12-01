@@ -32,6 +32,15 @@ export async function retainedWorkerTools(
   return tools;
 }
 
+export const observedBrowserSnapshot = (tools: readonly TranscriptTool[]) =>
+  tools.find(
+    (tool) =>
+      tool.name === "shell" &&
+      tool.status === "completed" &&
+      tool.input?.includes("snapshot -i") &&
+      tool.result?.includes("Ready"),
+  );
+
 export async function retainBrowserProof(
   h: NativeHarness,
   issue: Id.IssueId,
@@ -46,6 +55,11 @@ export async function retainBrowserProof(
   }[],
 ) {
   const tools = await retainedWorkerTools(h, issue, session);
+  if (h.evidenceDirectory)
+    await writeFile(
+      join(h.evidenceDirectory, role + "-browser-tools.json"),
+      JSON.stringify(tools, null, 2) + "\n",
+    );
   const receipt = receipts.find((r) => r.session_id === session && r.kind === "screenshot");
   assert.ok(receipt, `${role} retained screenshot bytes`);
   assert.ok(
@@ -64,9 +78,7 @@ export async function retainBrowserProof(
     ),
     `${role} natively read its screenshot`,
   );
-  const snapshot = tools.find(
-    (t) => t.name === "shell" && t.status === "completed" && t.input?.includes("snapshot -i"),
-  );
+  const snapshot = observedBrowserSnapshot(tools);
   assert.ok(snapshot?.result?.includes("Ready"), `${role} inspected the actual browser snapshot`);
   assert.ok(
     tools.some(
@@ -91,10 +103,7 @@ export async function retainBrowserProof(
   assert.equal(bytes.subarray(1, 4).toString(), "PNG");
   if (h.evidenceDirectory) {
     await writeFile(join(h.evidenceDirectory, role + "-browser.png"), bytes);
-    await writeFile(
-      join(h.evidenceDirectory, role + "-browser-tools.json"),
-      JSON.stringify(tools, null, 2) + "\n",
-    );
+
     await writeFile(join(h.evidenceDirectory, role + "-browser-snapshot.txt"), snapshot!.result!);
   }
   return { session, role, receipt, skill_loaded: true, native_read: true, snapshot_observed: true };

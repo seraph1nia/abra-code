@@ -72,6 +72,6 @@ export async function sandboxResearchJourney(h: NativeHarness) {
     rejected_call: refusal.id,
     browser,
     cleanup: e.retirement,
-    template: process.env.ABRA_WORKER_TEMPLATE,
+    workspace: JSON.parse(process.env.ABRA_CODING_ENVIRONMENT!).workspace,
   });
 }

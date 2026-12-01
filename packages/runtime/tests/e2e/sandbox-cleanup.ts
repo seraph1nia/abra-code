@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { codingInfrastructure } from "../../src/sandbox/ax.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import type { Execution, SetupExecution } from "../../src/domain.ts";
 import type { AxCustody } from "../../src/storage/contracts.ts";
@@ -13,7 +13,13 @@ export async function retireFixtureActors(root: string) {
     const owned = new Map<
       string,
       {
-        actor: { uid: string; name: string; template_uid: string; ax?: typeof AxCustody.Type };
+        actor: {
+          uid: string;
+          name: string;
+          profile_uid?: string;
+          template_uid?: string;
+          ax?: typeof AxCustody.Type;
+        };
         environment: Route["environment"];
       }
     >();
@@ -30,6 +36,7 @@ export async function retireFixtureActors(root: string) {
               uid: route.assignment.actor_uid,
               name: route.name,
               template_uid: route.template_uid,
+              profile_uid: route.profile_uid,
               ...(route.ax && { ax: route.ax }),
             },
             environment: route.environment,
@@ -48,11 +55,11 @@ export async function retireFixtureActors(root: string) {
       if (actor && environment) owned.set(actor.uid, { actor, environment });
     }
     for (const { environment, actor } of owned.values()) {
-      const substrate = codingInfrastructure(environment);
+      const tasks = new Ax(environment);
       try {
-        await substrate.retire(actor);
+        await tasks.retire(actor);
       } finally {
-        substrate.close();
+        tasks.close();
       }
     }
   } finally {

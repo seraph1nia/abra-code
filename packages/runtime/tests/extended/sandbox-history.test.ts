@@ -10,7 +10,7 @@ import { SessionMessage } from "@opencode/schema/session-message";
 import { test, vi } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
 import { CrewError } from "../../src/errors.ts";
-import { codingInfrastructure } from "../../src/sandbox/ax.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 import { Records } from "../../src/storage/store.ts";
@@ -23,7 +23,7 @@ import { retainedExecution } from "../helpers/retained-execution.ts";
 import { removeFixture } from "../helpers/resources.ts";
 
 const state = process.env.ABRA_SANDBOX_STATE;
-const template = process.env.ABRA_WORKER_TEMPLATE;
+const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "native history survives failed page capture, durable restart and actor retirement",
   { timeout: 180000 },
@@ -31,7 +31,7 @@ test.skipIf(!state || !template)(
     const root = await mkdtemp(join(tmpdir(), "abra-native-history-"));
     t.onTestFinished(() => removeFixture(root));
     const environment = nativeEnvironment();
-    const substrate = codingInfrastructure(environment);
+    const substrate = new Ax(environment);
     t.onTestFinished(() => substrate.close());
     const actor = await substrate.provision({ history_acceptance: randomUUID() }, {}, true);
     t.onTestFinished(() => substrate.retire(actor));
@@ -47,7 +47,7 @@ test.skipIf(!state || !template)(
     let route: Route = {
       environment,
       name: actor.name,
-      template_uid: actor.template_uid,
+      profile_uid: actor.profile_uid,
       ...(actor.ax && { ax: actor.ax }),
       assignment: {
         issue_id: fixture.execution.issue_id,

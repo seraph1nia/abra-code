@@ -1,0 +1,84 @@
+{
+  "backend": "ax",
+  "environment": {
+    "mode": "ax",
+    "state_directory": "/tmp/abra-accept-6c550f53fb-pp7oh8s8/state",
+    "installation_uid": "23f22c32-2985-4e35-9013-a33b271a6f01",
+    "atespace": "abra-lightweight",
+    "workspace": "abra-workspace-v1",
+    "gateway": "abra-model-v1",
+    "access_boundary": "isolated-installation",
+    "ax_port": 60129,
+    "api_port": 60561,
+    "router_port": 38555
+  },
+  "independent_workspaces": true,
+  "shared_preparation": {
+    "stamps": ["1796160909334953871", "1796160909334953871"],
+    "reused": true
+  },
+  "actors": [
+    {
+      "name": "abra-ff29ccd3beef82f834ac1387ea8009146736071eaf80",
+      "uid": "f32588d2-b7ba-42e1-88fb-b6872f613afd",
+      "profile_uid": "9035ca35-20b7-42e3-8b0c-5ad77eac3896",
+      "ax": {
+        "installation_uid": "23f22c32-2985-4e35-9013-a33b271a6f01",
+        "atespace": "abra-lightweight",
+        "task_uid": "59586607-da5d-4793-99dc-c6764c3b0b50"
+      }
+    },
+    {
+      "name": "abra-f36c0244dd91e861d1d84fef60296ab7054d7ba60287",
+      "uid": "8a24ff24-1321-407f-a773-b428e1d58f03",
+      "profile_uid": "9035ca35-20b7-42e3-8b0c-5ad77eac3896",
+      "ax": {
+        "installation_uid": "23f22c32-2985-4e35-9013-a33b271a6f01",
+        "atespace": "abra-lightweight",
+        "task_uid": "8bd3ccdf-6d8f-4c85-8c8d-bdc394c4afd1"
+      }
+    }
+  ],
+  "startup": [
+    {
+      "index": 0,
+      "provision_ms": 841,
+      "resume_ms": 330
+    },
+    {
+      "index": 1,
+      "provision_ms": 315,
+      "resume_ms": 322
+    }
+  ],
+  "debug_disabled": true,
+  "task_metadata_has_no_worker_credentials": true,
+  "routine_model_secrets_denied": true,
+  "neighbor_api_denied": true,
+  "neighbor_forward_denied": true,
+  "command_only_model_admissions": [0, 0],
+  "restore_mismatch_preserved": {
+    "captured": "59586607-da5d-4793-99dc-c6764c3b0b50",
+    "observed": "1c0d5000-9f33-4c0c-beba-ccde07108093",
+    "actor_uid": "f32588d2-b7ba-42e1-88fb-b6872f613afd",
+    "mutation_refused": true
+  },
+  "restore_same_task_and_snapshot": true,
+  "restore_and_mismatch_ms": 42385,
+  "final_inventory": [],
+  "shared_workspace_survived": "b9517346-875e-4aa4-86b6-171c623ff702",
+  "shared_gateway_survived": "74d28f74-f52b-4d57-9163-7b0f64e5ec16",
+  "installation_images": [
+    {
+      "name": "postgres",
+      "image_id": "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+    },
+    {
+      "name": "ax-server",
+      "image_id": "localhost:56987/ax-server@sha256:90b0d91d3da036b40e63722551c912ae18767c4bfe156c23655ea19ebd4fd37a"
+    }
+  ],
+  "network_access": "../ax-native-qualification/ax-native-qualification.json",
+  "complete": true,
+  "proof_sha256": "5fbba9050fc130d76ce2af3440bb5910a2f87984ae378029bb82676f17902073"
+}

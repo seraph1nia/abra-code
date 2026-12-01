@@ -1,340 +1,316 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, readFile, copyFile, chmod, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test, type TestContext } from "vite-plus/test";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { AbsolutePath } from "@abracode/contracts/identities";
-import { Ax, codingInfrastructure } from "../../src/sandbox/ax.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import { SandboxAccess } from "../../src/sandbox/access.ts";
+import { nativeProtocolMarker } from "../../src/sandbox/task.ts";
 import { sha256Json } from "../../src/digest.ts";
+import { axFixtureEnvironment } from "../helpers/ax-fixture.ts";
 
 const uid = (n: number) => "00000000-0000-4000-8000-" + n.toString().padStart(12, "0");
-test("AX uses the existing private template credential path and keeps Task metadata non-secret", async (t) => {
-  const f = await fixture(t);
-  assert.ok(codingInfrastructure(f.environment) instanceof Ax);
-  await f.client().provision({ issue: "credentials" }, {});
-  const state = await f.state();
-  const password = state.credentials.containers[0].env.find(
-    (e: { name: string }) => e.name === "OPENCODE_SERVER_PASSWORD",
-  ).value;
-  assert.equal(password.length, 64);
-  assert.ok(!JSON.stringify(state.task).includes(password));
-  assert.ok(!JSON.stringify(state.task).includes("OPENCODE_SERVER_PASSWORD"));
-  assert.equal(state.credentials_created, 1);
-});
-
 async function fixture(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "abra-ax-api-"));
   t.onTestFinished(() => rm(root, { recursive: true, force: true }));
-  await Promise.all(["bin", "client", "ax"].map((name) => mkdir(join(root, name))));
-  for (const name of ["ax", "kubectl-ate"]) {
-    await copyFile("packages/runtime/tests/helpers/ax-cli.mjs", join(root, "bin", name));
-    await chmod(join(root, "bin", name), 0o700);
-  }
-  const environment = {
-    mode: "ax" as const,
-    state_directory: AbsolutePath.make(root),
-    template: "worker-" + "a".repeat(48),
-    installation_uid: uid(1),
-    atespace: "abra",
-    workspace: "workspace-v1",
-    gateway: "gateway-v1",
-    access_boundary: "isolated-installation" as const,
-    profile: "memory" as const,
-    ax_port: 18446,
+  const environment = { ...axFixtureEnvironment, state_directory: AbsolutePath.make(root) };
+  const workspace = {
+    metadata: { name: environment.workspace, uid: uid(5), atespace: "abra" },
+    spec: { profile: { ateTemplate: { name: "shared" } }, setup: { commands: ["git init -q"] } },
   };
-  const template = {
-    metadata: { uid: uid(2) },
-    containers: [
-      {
-        image: "localhost/abra-worker@sha256:" + "a".repeat(64),
-        command: ["/usr/local/bin/ax-runner"],
-      },
-    ],
-    snapshotConfig: { preferredFidelity: "SNAPSHOT_FIDELITY_MEMORY" },
+  const gateway = {
+    metadata: { name: environment.gateway, uid: uid(6), atespace: "abra" },
+    spec: { egress: [] },
   };
-  const initial = {
-    template,
-    template_name: environment.template,
-    task_uid: uid(3),
-    actor_uid: uid(4),
-    workspace: {
-      metadata: { name: environment.workspace, uid: uid(5), atespace: "abra" },
-      spec: { setup: { commands: ["git init -q"] } },
-    },
-    gateway: {
-      metadata: { name: environment.gateway, uid: uid(6), atespace: "abra" },
-      spec: { egress: [] },
-    },
-    applies: 0,
-    creates: 0,
-    mutations: 0,
-  };
-  await writeFile(join(root, "server.json"), JSON.stringify(initial));
-  await writeFile(join(root, "client/actor.key"), "private-fixture-key");
-  await writeFile(join(root, "client/provider.json"), JSON.stringify({ providers: {} }));
   const qualification = {
-    schema_version: 1,
+    version: 2,
     ax_revision: "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
-    installation_uid: uid(1),
+    installation_uid: environment.installation_uid,
     atespace: "abra",
-    template_uid: uid(2),
-    template_hash: sha256Json([
-      template.containers,
-      undefined,
-      undefined,
-      template.snapshotConfig,
-      undefined,
-    ]),
-    image: template.containers[0].image,
+    workspace_uid: uid(5),
+    workspace_hash: sha256Json(workspace.spec),
+    profile_uid: uid(2),
     profile: "memory",
+    providers: {
+      fixture: {
+        settings: { baseURL: "https://provider.test/v1", apiKey: "ax-placeholder" },
+        models: {},
+      },
+    },
     workloads: { writer: true, commands: true },
   };
-  await writeFile(join(root, "ax/qualification.json"), JSON.stringify(qualification));
+  await mkdir(join(root, "ax/native"), { recursive: true });
+  const qualify = (change = {}) =>
+    writeFile(
+      join(root, "ax/native", uid(5) + ".json"),
+      JSON.stringify({ ...qualification, ...change }),
+    );
+  await qualify();
+  const state = {
+    task: undefined as any,
+    actor: false,
+    creates: 0,
+    mutations: 0,
+    failedReads: 0,
+    failedReadCode: Code.Unavailable,
+    lostCreate: false,
+    lostDelete: false,
+    lostResume: false,
+    orphan: false,
+    error: undefined as Code | undefined,
+    workspace,
+    gateway,
+    calls: [] as string[],
+  };
   const access = new SandboxAccess();
-  access.ready = async () => {};
   access.axReady = async () => {};
+  access.actorExists = async () => state.actor;
   t.onTestFinished(() => access.close());
-  const client = () => new Ax(environment, access);
-  const state = async () => JSON.parse(await readFile(join(root, "server.json"), "utf8"));
-  const update = async (change: object) =>
-    writeFile(join(root, "server.json"), JSON.stringify({ ...(await state()), ...change }));
-  return { root, environment, client, state, update, qualification };
+  const call = async (method: string, input: any) => {
+    state.calls.push(method);
+    if (method === "GetTask" && state.failedReads-- > 0)
+      throw new ConnectError("dying forward", state.failedReadCode);
+    if (state.error) throw new ConnectError("fixture-private-detail", state.error);
+    if (method === "GetWorkspace") return state.workspace;
+    if (method === "GetGateway") return state.gateway;
+    if (method === "ListTasks") return { tasks: state.task ? [state.task] : [] };
+    if (method === "CreateTask") {
+      if (state.task) throw new ConnectError("exists", Code.AlreadyExists);
+      state.creates++;
+      state.actor = true;
+      if (state.orphan) throw new ConnectError("lost", Code.Unavailable);
+      state.task = {
+        ...input.task,
+        metadata: { ...input.task.metadata, uid: uid(3) },
+        status: {
+          actor: input.task.metadata.name,
+          actorUid: uid(4),
+          state: "TASK_STATE_SUSPENDED",
+          conditions: [{ type: "Ready", status: "True" }],
+        },
+      };
+      if (state.lostCreate) throw new ConnectError("lost", Code.Unavailable);
+      return state.task;
+    }
+    if (!state.task) throw new ConnectError("absent", Code.NotFound);
+    if (method === "GetTask") return state.task;
+    state.mutations++;
+    if (method === "ResumeTask") {
+      state.task.status.state = "TASK_STATE_RUNNING";
+      if (state.lostResume) throw new ConnectError("lost reply", Code.Aborted);
+    } else if (method === "SuspendTask") state.task.status.state = "TASK_STATE_SUSPENDED";
+    else if (method === "DeleteTask") {
+      state.task = undefined;
+      state.actor = false;
+      if (state.lostDelete) throw new ConnectError("lost", Code.Unavailable);
+    } else throw Error("unexpected API " + method);
+    return {};
+  };
+  const client = () => new Ax(environment, access, { call });
+  return { root, environment, client, state, qualify };
 }
 
-test("AX recovers a lost create reply using one Task and preserves its captured identities across a fresh client", async (t) => {
+test("AX Tasks inherit one Workspace and contain placeholders with no private template or platform credentials", async (t) => {
   const f = await fixture(t);
-  await f.update({ lost_create_reply: true });
-  const actor = await f.client().provision({ issue: "one", generation: 1 }, {});
-  assert.equal(actor.ax.task_uid, uid(3));
-  assert.equal(actor.uid, uid(4));
-  assert.equal((await f.state()).creates, 1);
-  assert.deepEqual(
-    await f.client().provision({ issue: "one", generation: 1 }, {}, false, actor),
-    actor,
+  const actor = await f.client().provision({ issue: "credentials" }, {});
+  assert.equal(actor.profile_uid, uid(2));
+  assert.equal(f.state.task.spec.profile, undefined);
+  assert.deepEqual(f.state.task.spec.workspace, { name: "workspace-v1" });
+  const env = f.state.task.spec.env;
+  assert.equal(
+    env.find((e: any) => e.name === "OPENCODE_SERVER_PASSWORD").value,
+    nativeProtocolMarker,
   );
+  assert.equal(
+    JSON.parse(env.find((e: any) => e.name === "ABRA_CONFIG").value).providers.fixture.settings
+      .apiKey,
+    "ax-placeholder",
+  );
+  assert.deepEqual([...new Set(f.state.calls)].sort(), [
+    "CreateTask",
+    "GetGateway",
+    "GetTask",
+    "GetWorkspace",
+  ]);
+});
+test("AX recovers a lost create reply once and preserves captured identities across a fresh client", async (t) => {
+  const f = await fixture(t);
+  f.state.lostCreate = true;
+  const actor = await f.client().provision({ issue: "one" }, {});
+  assert.deepEqual(await f.client().provision({ issue: "one" }, {}, false, actor), actor);
+  assert.equal(f.state.creates, 1);
+  assert.equal(f.state.calls.filter((call) => call === "CreateTask").length, 1);
   await f.client().resume(actor);
   await f.client().assertRunning(actor);
   await f.client().suspend(actor);
-  const before = await f.state();
-  assert.equal(before.creates, 1);
-  assert.equal(before.applies, 1);
-  assert.equal(before.mutations, 2);
   await assert.rejects(
-    f.client().provision(
-      { issue: "one", generation: 1 },
-      {
-        agent: { changed: { description: "Changed captured role", mode: "primary" } },
-      },
-    ),
-    /template differs/,
+    f
+      .client()
+      .provision(
+        { issue: "one" },
+        { agent: { changed: { description: "changed", mode: "primary" } } },
+      ),
+    /immutable inputs differ/,
   );
-  assert.equal((await f.state()).mutations, 2);
+  assert.equal(f.state.mutations, 2);
 });
-
-test("AX preserves an actor stranded before its Task receipt and refuses another creation", async (t) => {
+test("AX refuses another creation when an actor is stranded before its Task receipt", async (t) => {
   const f = await fixture(t);
-  await f.update({ orphan: true });
+  f.state.orphan = true;
   await assert.rejects(f.client().provision({ issue: "one" }, {}), /did not confirm/);
   await assert.rejects(f.client().provision({ issue: "one" }, {}), /actor exists without/);
-  const state = await f.state();
-  assert.equal(state.creates, 1);
-  assert.equal(state.applies, 1);
-  assert.equal(state.mutations, 0);
+  assert.equal(f.state.creates, 1);
 });
-
-test("AX attachment and lifecycle refuse a replaced Task even when the actor UID survives", async (t) => {
+test("AX refuses replaced Task and native actor incarnations before every lifecycle mutation", async (t) => {
   const f = await fixture(t);
   const client = f.client();
   const actor = await client.provision({ issue: "one" }, {});
-  const state = await f.state();
-  await f.update({ task: { ...state.task, metadata: { ...state.task.metadata, uid: uid(7) } } });
-  await assert.rejects(client.resume(actor), /incarnation changed/);
-  await assert.rejects(client.suspend(actor), /incarnation changed/);
-  await assert.rejects(client.retire(actor), /incarnation changed/);
-  await assert.rejects(client.assertRunning(actor), /incarnation changed/);
-  assert.equal((await f.state()).mutations, 0);
-});
-
-test("AX refuses empty UIDs and changed versioned Workspace inputs before resuming", async (t) => {
-  const f = await fixture(t);
-  const actor = await f.client().provision({ issue: "one" }, {});
-  const state = await f.state();
-  await f.update({ task: { ...state.task, status: { ...state.task.status, actorUid: "" } } });
-  await assert.rejects(f.client().resume(actor));
-  await f.update({
-    task: state.task,
-    workspace: { ...state.workspace, spec: { setup: { commands: ["changed"] } } },
-  });
-  await assert.rejects(f.client().resume(actor), /versioned AX workspace changed/);
-  assert.equal((await f.state()).mutations, 0);
-});
-
-test("AX reconciles a lost delete reply and leaves shared Workspace, Gateway and template resources intact", async (t) => {
-  const f = await fixture(t);
-  const actor = await f.client().provision({ issue: "one" }, {});
-  await f.update({ lost_delete_reply: true });
-  await assert.rejects(f.client().retire(actor), /did not confirm/);
-  await f.client().retire(actor);
-  const state = await f.state();
-  assert.equal(state.task, undefined);
-  assert.equal(state.actor, undefined);
-  assert.ok(state.workspace && state.gateway && state.template);
-  assert.equal(state.credentials, undefined);
-  assert.equal(state.credentials_deleted, 1);
-  assert.equal(state.mutations, 1);
-});
-
-test("AX distinguishes unqualified writers from command-only work and withholds model grants", async (t) => {
-  const f = await fixture(t);
-  await writeFile(
-    join(f.root, "ax/qualification.json"),
-    JSON.stringify({ ...f.qualification, workloads: { writer: false, commands: true } }),
-  );
-  await assert.rejects(f.client().provision({ issue: "writer" }, {}), /not qualified/);
-  assert.equal((await f.state()).creates, 0);
-  await f.client().provision({ purpose: "verifier" }, {}, true);
-  const state = await f.state();
-  assert.equal(state.task.spec.gateway, undefined);
-  const config = JSON.parse(
-    state.credentials.containers[0].env.find(
-      (value: { name: string }) => value.name === "ABRA_CONFIG",
-    ).value,
-  );
-  assert.deepEqual(config.providers, {});
-});
-
-test("AX keeps model credentials inside the protected template and out of Task metadata", async (t) => {
-  const f = await fixture(t);
-  const secret = "private-model-fixture-secret";
-  await writeFile(
-    join(f.root, "client/provider.json"),
-    JSON.stringify({
-      providers: {
-        fixture: {
-          package: "@opencode/ai/providers/openai-compatible",
-          settings: { baseURL: "https://provider.test/v1", apiKey: secret },
-          models: {},
-        },
-      },
-    }),
-  );
-  await f.client().provision({ issue: "one" }, {});
-  const state = await f.state();
-  assert.ok(JSON.stringify(state.credentials).includes(secret));
-  assert.ok(!JSON.stringify(state.task).includes(secret));
-});
-
-test("AX rejects unqualified template edits and corrupted private-template custody before mutation", async (t) => {
-  const f = await fixture(t);
-  const actor = await f.client().provision({ issue: "template-custody" }, {});
-  await assert.rejects(
-    f.client().retire({ ...actor, template_uid: uid(9) }),
-    /credential template changed/,
-  );
-  assert.equal((await f.state()).mutations, 0);
-  const original = await f.state();
-  await f.update({
-    template: { ...original.template, resources: { limits: { memoryBytes: "1" } } },
-  });
-  await assert.rejects(f.client().provision({ issue: "new-template" }, {}), /not qualified/);
-  assert.equal((await f.state()).creates, 1);
-});
-
-test("AX keeps captured profile qualification usable when a later profile becomes the installation default", async (t) => {
-  const f = await fixture(t);
-  const actor = await f.client().provision({ issue: "old-profile" }, {});
-  await mkdir(join(f.root, "ax/qualifications"));
-  await writeFile(
-    join(f.root, "ax/qualifications", f.qualification.template_uid + ".json"),
-    JSON.stringify(f.qualification),
-  );
-  await writeFile(
-    join(f.root, "ax/qualification.json"),
-    JSON.stringify({ ...f.qualification, template_uid: uid(9) }),
-  );
-  assert.deepEqual(await f.client().provision({ issue: "old-profile" }, {}, false, actor), actor);
-  assert.equal((await f.state()).creates, 1);
-});
-
-test("AX inventory observes non-running states without adopting or waking their resources", async (t) => {
-  const f = await fixture(t);
-  const actor = await f.client().provision({ issue: "inventory" }, {});
-  const original = await f.state();
-  for (const status of ["QUEUED", "INITIALIZING", "READY", "CRASHED", "DELETING", "SUSPENDED"]) {
-    await f.update({
-      task: {
-        ...original.task,
-        status: { ...original.task.status, state: "TASK_STATE_" + status },
-      },
-    });
-    assert.deepEqual(await f.client().listActorStates(), [
-      { name: actor.name, uid: actor.uid, status: status.toLowerCase() },
-    ]);
-    await assert.rejects(f.client().assertRunning(actor), /not running|is queued/);
-  }
-  await f.update({
-    actor: undefined,
-    task: {
-      ...original.task,
-      status: { ...original.task.status, actor: "", actorUid: "", state: "TASK_STATE_QUEUED" },
+  for (const change of [
+    () => {
+      f.state.task.metadata.uid = uid(7);
     },
-  });
-  assert.deepEqual(await f.client().listActorStates(), [
-    { name: actor.name, uid: "", status: "queued" },
-  ]);
-  assert.equal((await f.state()).mutations, 0);
-});
-
-test("AX concurrent same-operation provisioning recovers one Task and rejects a late retained generation", async (t) => {
-  const f = await fixture(t);
-  // Both callers can observe the original intent; neither allocates a different name.
-  const [first, second] = await Promise.all([
-    f.client().provision({ issue: "concurrent", generation: 1 }, {}),
-    f.client().provision({ issue: "concurrent", generation: 1 }, {}),
-  ]);
-  assert.deepEqual(first, second);
-  assert.equal((await f.state()).creates, 1);
-  await assert.rejects(
-    f.client().provision({ issue: "concurrent", generation: 2 }, {}, false, first),
-    /retained AX Task is missing/,
-  );
-  assert.equal((await f.state()).creates, 1);
-});
-
-test("AX separates capacity, enrollment and Workspace waits without exposing server details or granting admission", async (t) => {
-  const f = await fixture(t);
-  const actor = await f.client().provision({ issue: "waits" }, {});
-  for (const [error_code, expected] of [
-    ["ResourceExhausted", "AX_CAPACITY_WAIT"],
-    ["PermissionDenied", "AX_CREDENTIAL_WAIT"],
-    ["Unavailable", "AX_OPERATION_UNCERTAIN"],
+    () => {
+      f.state.task.metadata.uid = uid(3);
+      f.state.task.status.actorUid = uid(8);
+    },
+    () => {
+      f.state.task.status.actorUid = "";
+    },
   ]) {
-    await f.update({ error_code });
+    change();
+    for (const method of ["resume", "suspend", "retire", "assertRunning"] as const)
+      await assert.rejects(client[method](actor), /incarnation changed/);
+  }
+  assert.equal(f.state.mutations, 0);
+});
+test("AX fences changed launch inputs and versioned Workspace or Gateway before resuming", async (t) => {
+  const f = await fixture(t);
+  const actor = await f.client().provision({ issue: "one" }, {});
+  await assert.rejects(
+    f.client().resume({ ...actor, profile_uid: uid(9) }),
+    /launch configuration changed/,
+  );
+  f.state.task.spec.commands.push("changed");
+  await assert.rejects(f.client().resume(actor), /launch configuration changed/);
+  f.state.task.spec.commands.pop();
+  f.state.workspace.spec.setup.commands.push("changed");
+  await assert.rejects(f.client().resume(actor), /versioned AX Workspace changed/);
+  f.state.workspace.spec.setup.commands.pop();
+  f.state.gateway.metadata.uid = uid(9);
+  await assert.rejects(f.client().resume(actor), /versioned AX Gateway changed/);
+  assert.equal(f.state.mutations, 0);
+});
+test("AX deletion reconciliation confirms physical absence and keeps shared resources", async (t) => {
+  const f = await fixture(t);
+  const actor = await f.client().provision({ issue: "one" }, {});
+  f.state.lostDelete = true;
+  await assert.rejects(f.client().retire(actor), /did not confirm/);
+  f.state.actor = true;
+  await assert.rejects(f.client().retire(actor), /deletion is incomplete/);
+  f.state.actor = false;
+  await f.client().retire(actor);
+  assert.ok(f.state.workspace && f.state.gateway);
+  assert.equal(f.state.creates, 1);
+});
+test("AX qualifies writers separately and gives command Tasks no model grant", async (t) => {
+  const f = await fixture(t);
+  await f.qualify({ workloads: { writer: false, commands: true } });
+  await assert.rejects(f.client().provision({ issue: "writer" }, {}), /not qualified/);
+  await f.client().provision({ issue: "verifier" }, {}, true);
+  assert.equal(f.state.task.spec.gateway, undefined);
+  assert.deepEqual(
+    JSON.parse(f.state.task.spec.env.find((e: any) => e.name === "ABRA_CONFIG").value).providers,
+    {},
+  );
+});
+test("AX refuses unqualified edits and credential-bearing provider metadata before creation", async (t) => {
+  const f = await fixture(t);
+  await f.qualify({ providers: { fixture: { settings: { apiKey: "private-key" } } } });
+  await assert.rejects(f.client().provision({ issue: "one" }, {}), /placeholder/);
+  assert.equal(f.state.creates, 0);
+  await f.qualify();
+  f.state.workspace.spec.setup.commands.push("changed");
+  await assert.rejects(f.client().provision({ issue: "one" }, {}), /not qualified/);
+  assert.equal(f.state.creates, 0);
+});
+test("captured Task remains attachable when a later default Workspace becomes available", async (t) => {
+  const f = await fixture(t);
+  const actor = await f.client().provision({ issue: "one" }, {});
+  await f.qualify({ workspace_uid: uid(9) });
+  assert.deepEqual(await f.client().provision({ issue: "one" }, {}, false, actor), actor);
+  assert.equal(f.state.creates, 1);
+});
+test("AX inventory is one read-only ListTasks and never wakes non-running Tasks", async (t) => {
+  const f = await fixture(t);
+  const actor = await f.client().provision({ issue: "one" }, {});
+  for (const state of ["QUEUED", "INITIALIZING", "CRASHED", "DELETING", "SUSPENDED"]) {
+    f.state.task.status.state = "TASK_STATE_" + state;
+    assert.deepEqual(await f.client().listActorStates(), [
+      { name: actor.name, uid: actor.uid, status: state.toLowerCase() },
+    ]);
+    await assert.rejects(f.client().assertRunning(actor), /stopped/);
+  }
+  assert.equal(f.state.mutations, 0);
+});
+test("AX separates capacity and enrollment waits without exposing server details", async (t) => {
+  const f = await fixture(t);
+  const actor = await f.client().provision({ issue: "one" }, {});
+  for (const [code, expected] of [
+    [Code.ResourceExhausted, "AX_CAPACITY_WAIT"],
+    [Code.PermissionDenied, "AX_CREDENTIAL_WAIT"],
+    [Code.Unavailable, "AX_OPERATION_UNCERTAIN"],
+  ] as const) {
+    f.state.error = code;
     await assert.rejects(
       f.client().resume(actor),
-      (error: Error) =>
-        "code" in error &&
-        error.code === expected &&
-        !error.message.includes("fixture-private-detail"),
+      (e: any) => e.code === expected && !e.message.includes("fixture-private-detail"),
     );
   }
-  await f.update({ error_code: undefined });
-  const original = await f.state();
-  for (const [conditions, expected] of [
-    [[], "AX_INITIALIZING"],
-    [[{ type: "WorkspaceReady", status: "False", reason: "SetupFailed" }], "AX_WORKSPACE_SETUP"],
-  ] as const) {
-    await f.update({
-      task: {
-        ...original.task,
-        status: { ...original.task.status, state: "TASK_STATE_RUNNING", conditions },
-      },
-    });
-    await assert.rejects(
-      f.client().assertRunning(actor),
-      (error: Error) => "code" in error && error.code === expected,
-    );
+  assert.equal(f.state.mutations, 0);
+});
+test("legacy live owners require prior-version drain before AX calls", async (t) => {
+  const f = await fixture(t);
+  assert.throws(
+    () => new Ax({ ...f.environment, template: "legacy" } as any),
+    /prior runtime version/,
+  );
+  const actor = await f.client().provision({ issue: "one" }, {});
+  await assert.rejects(
+    f.client().retire({ ...actor, template_uid: uid(9) }),
+    /prior runtime version/,
+  );
+  assert.equal(f.state.mutations, 0);
+});
+
+test("AX repeats bounded reads after transport failures without replaying lifecycle mutations", async (t) => {
+  for (const code of [Code.Unavailable, Code.Canceled, Code.Aborted]) {
+    const f = await fixture(t);
+    const actor = await f.client().provision({ issue: "restart" }, {});
+    f.state.failedReadCode = code;
+    f.state.failedReads = 1;
+    f.state.calls.length = 0;
+    await f.client().resume(actor);
+    assert.deepEqual(f.state.calls, [
+      "GetTask",
+      "GetTask",
+      "GetWorkspace",
+      "GetGateway",
+      "ResumeTask",
+      "GetTask",
+    ]);
+    assert.equal(f.state.creates, 1);
+    assert.equal(f.state.mutations, 1);
   }
-  assert.equal((await f.state()).mutations, 0);
+});
+
+test("a lost Resume reply is reconciled by observing the original Task without replaying the mutation", async (t) => {
+  const f = await fixture(t);
+  const actor = await f.client().provision({ issue: "resume" }, {});
+  f.state.lostResume = true;
+  await assert.rejects(f.client().resume(actor), /did not confirm/);
+  assert.equal(f.state.calls.filter((call) => call === "ResumeTask").length, 1);
+  await f.client().resume(actor);
+  assert.equal(f.state.mutations, 1);
 });

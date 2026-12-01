@@ -18,7 +18,7 @@ import { SandboxReports } from "./reports.ts";
 export function sandboxServices(records: Records, access = new SandboxAccess()) {
   const resolver = new AssignmentResolver(records);
   const connections = new AssignmentConnections(resolver, access);
-  const previews = new SandboxPreviews(records, connections.stopping, connections.substrate);
+  const previews = new SandboxPreviews(records, connections.stopping, connections.tasks);
   const evidence = new SandboxEvidence(records, connections);
   const lifecycle = new AssignmentLifecycle(records, connections, previews, evidence);
   const workspace = new CodingWorkspace(records, connections, lifecycle);
@@ -38,7 +38,7 @@ export function sandboxServices(records: Records, access = new SandboxAccess()) 
   };
   const observation: SandboxObservation = {
     inventory: (projects, executions) =>
-      readWorkerInventory(projects, executions, connections.substrate),
+      readWorkerInventory(projects, executions, connections.tasks),
     diff: evidence.diff,
     history: evidence.history,
     retainedSession: evidence.retainedSession,

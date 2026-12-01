@@ -62,7 +62,7 @@ export class CodingChecks {
       if (!e.configuration_snapshot?.sandbox)
         return yield* new WorkflowError(
           "SANDBOX_UNAVAILABLE",
-          "Configure the repository's pinned Substrate template and reconnect the controller to run verification.",
+          "Configure the repository's qualified AX Workspace and reconnect the controller to run verification.",
         );
       const commands = e.configuration_snapshot.sandbox_checks;
       if (!commands?.length)

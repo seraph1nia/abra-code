@@ -1,5 +1,7 @@
 # AX coding execution qualification
 
+> Historical dual-backend integration evidence at `16eeb6b`. Current operation is documented in [AX-native execution](ax-native-execution.md); the adapter and backend selection described below have been removed.
+
 ## Native results on 2026-11-30
 
 Qualification started from Abra commit `49066c93e6dca4081045ffd8834b8534de62acdb`.

@@ -95,6 +95,7 @@ export const saveDeclaration = (
         ProjectInputSchema,
         { ...previous, ...updates },
         "Repository declaration",
+        { onExcessProperty: "error" },
       );
       const document = parseDocument(before, { uniqueKeys: true });
       const index = current.repositories.findIndex((p) => p.id === input.id);

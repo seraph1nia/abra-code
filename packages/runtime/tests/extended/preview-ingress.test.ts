@@ -8,16 +8,16 @@ import { test } from "vite-plus/test";
 import { Client, buildConnector } from "undici/index.js";
 import { Effect, Schedule } from "effect";
 import { SessionId } from "@abracode/contracts/identities";
-import { codingInfrastructure } from "../../src/sandbox/ax.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 
 const state = process.env.ABRA_SANDBOX_STATE;
-const template = process.env.ABRA_WORKER_TEMPLATE;
+const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "pinned ingress forwards an app port, streams, upgrades and wakes on reused CONNECT",
   { timeout: 120000 },
   async (t) => {
-    const substrate = codingInfrastructure(nativeEnvironment());
+    const substrate = new Ax(nativeEnvironment());
     t.onTestFinished(async () => substrate.close());
     const actor = await substrate.provision({ preview_probe: randomUUID() }, {}, true);
     const sockets = new Set<Socket>();
@@ -129,7 +129,7 @@ test.skipIf(!state || !template)(
         beforeWake,
         "the retained CONNECT itself can wake a suspended actor",
       );
-      assert.equal((await substrate.get(actor.name)).status.state, "ACTOR_STATE_RUNNING");
+      assert.equal((await substrate.get(actor.name)).status.state, "TASK_STATE_RUNNING");
       const evidence = process.env.ABRACODE_TEST_EVIDENCE_DIR;
       if (evidence) {
         await mkdir(evidence, { recursive: true });

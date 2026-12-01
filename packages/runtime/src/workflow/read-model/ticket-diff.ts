@@ -49,7 +49,7 @@ export class TicketDiff {
       const immutable = e.delivered_commit ?? candidate;
       if (e.configuration_snapshot?.sandbox && !immutable && e.current_phase !== "completed") {
         if (!this.c.sandbox)
-          return empty("Diff unavailable. The Substrate connection is unavailable.");
+          return empty("Diff unavailable. The AX worker connection is unavailable.");
         return yield* this.c.sandbox.diff(e, scope, selected, filesOnly, session);
       }
       if (scope === "session") return empty("Session diff unavailable for this revision.");

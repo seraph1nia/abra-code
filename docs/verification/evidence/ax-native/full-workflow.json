@@ -1,0 +1,480 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "result": "pass",
+  "cleanup_complete": true,
+  "observed_at": "2026-12-01T22:04:56.485Z",
+  "isolation": "Disposable service/data/config, loopback provider and local bare remotes; no operator service or user remote",
+  "observations": [
+    {
+      "workflow_phase": "exploring",
+      "at": "2026-12-01T21:55:49.908Z"
+    },
+    {
+      "workflow_phase": "awaiting_plan_approval",
+      "at": "2026-12-01T21:57:42.308Z"
+    },
+    {
+      "reader_input": "What goal, boundaries and observable success do you infer from this proposal? Which material assumptions or decisions need attention?\n\n{\"path\":\"proposal.md\",\"proposal\":\"# Proposal\\n\\n## Why\\n\\nThe parser currently truncates decimals: the existing acceptance suite fails because `parse(' 4.5 ')` returns 4 instead of 4.5. Decimal input must retain its fractional part, including when surrounded by whitespace.\\n\\n## Outcomes\\n\\n- All five existing acceptance cases pass, preserving signed decimals, zero and padded integers.\\n\\n## What Changes\\n\\n- Correct numeric parsing in `parser.mjs` without changing the exported `parse` interface or the acceptance suite.\\n\\n## Capabilities\\n\\n### New Capabilities\\n\\n- `numeric-parsing`: Parse decimal and integer strings with surrounding whitespace.\\n\\n### Modified Capabilities\\n\\nNone; the repository has no existing canonical specifications.\\n\\n## Recommendation\\n\\n- Use JavaScript's floating-point parsing primitive for the existing function; keep this a local behavior correction with no dependencies.\\n\\n## Impact\\n\\n- Only `parser.mjs` needs product changes. `parser.test.mjs` remains the acceptance suite, invoked with `node parser.test.mjs`.\\n- Invalid inputs, trailing nonnumeric content, alternate numeric formats and new validation policies are outside this change's acceptance scope.\\n\\n## Risks\\n\\n- Floating-point parsing accepts numeric forms beyond the five fixtures; do not broaden this change into a new input-validation contract.\\n\\n## Alternatives considered\\n\\n- Whole-string `Number` conversion also passes these fixtures, but changes empty-string and trailing-content behavior beyond the requested correction.\\n- Manual decimal parsing adds unnecessary code and edge cases for behavior already provided by the runtime.\\n\"}",
+      "tools": [],
+      "clean": true
+    },
+    {
+      "browser_checkpoint": "initial-plan-revision",
+      "owner": {
+        "kind": "issue",
+        "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+        "execution_id": "abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7",
+        "generation": 0
+      },
+      "checkpoint": {
+        "owner": {
+          "kind": "issue",
+          "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+          "execution_id": "abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7",
+          "generation": 0
+        },
+        "active": true,
+        "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+        "kind": "plan",
+        "fingerprint": "717efe2763d9e1a5dedad2d0776696e5dbeb4fedd647f8ff77964d05cd6410aa",
+        "generation": 0
+      },
+      "form_id": "frm_2339d189d001DA4UJ9lgtr5lva",
+      "answer": {
+        "status": "answered",
+        "answer": {
+          "authorize": false
+        }
+      }
+    },
+    {
+      "workflow_phase": "blocked",
+      "at": "2026-12-01T21:57:47.724Z"
+    },
+    {
+      "browser_checkpoint": "planning-adoption",
+      "owner": {
+        "kind": "issue",
+        "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+        "execution_id": "abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7",
+        "generation": 0
+      },
+      "checkpoint": {
+        "owner": {
+          "kind": "issue",
+          "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+          "execution_id": "abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7",
+          "generation": 0
+        },
+        "active": true,
+        "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+        "kind": "decision",
+        "identity": "abra-123cd9fb-3994-4585-b797-2ab066c2f024:0:finishing-4aa670e82a3100392e637b082048f84d9599a93b",
+        "generation": 0,
+        "finishing_target": "4aa670e82a3100392e637b082048f84d9599a93b579dab2eb6a0c0bd62f4d147"
+      },
+      "form_id": "frm_2339d3364001wNaqcqQZNBNhcB",
+      "answer": {
+        "status": "answered",
+        "answer": {
+          "action": "authorize"
+        }
+      }
+    },
+    {
+      "workflow_phase": "planning",
+      "at": "2026-12-01T21:58:04.544Z"
+    },
+    {
+      "workflow_phase": "awaiting_plan_approval",
+      "at": "2026-12-01T21:59:31.047Z"
+    },
+    {
+      "reader_input": "What goal, boundaries and observable success do you infer from this proposal? Which material assumptions or decisions need attention?\n\n{\"path\":\"proposal.md\",\"proposal\":\"# Proposal\\n\\n## Why\\n\\nThe parser currently truncates decimals: the existing acceptance suite fails because `parse(' 4.5 ')` returns 4 instead of 4.5. Decimal input must retain its fractional part, including when surrounded by whitespace.\\n\\n## Outcomes\\n\\n- All five existing acceptance cases pass, preserving signed decimals, zero and padded integers.\\n- The existing five cases in `parser.test.mjs` define acceptance: padded and unpadded decimals, signed input with whitespace, zero and a padded integer.\\n\\n## What changed\\n\\n- Relative to the preceding plan brief, explicitly state that the existing five parser cases define acceptance. Outcomes, recommendation, risks and alternatives are unchanged.\\n\\n## Why it matters\\n\\n- This editorial clarification makes the acceptance boundary explicit without expanding implementation scope or changing the existing suite.\\n\\n## What Changes\\n\\n- Correct numeric parsing in `parser.mjs` without changing the exported `parse` interface or the acceptance suite.\\n\\n## Capabilities\\n\\n### New Capabilities\\n\\n- `numeric-parsing`: Parse decimal and integer strings with surrounding whitespace.\\n\\n### Modified Capabilities\\n\\nNone; the repository has no existing canonical specifications.\\n\\n## Recommendation\\n\\n- Use JavaScript's floating-point parsing primitive for the existing function; keep this a local behavior correction with no dependencies.\\n\\n## Impact\\n\\n- Only `parser.mjs` needs product changes. `parser.test.mjs` remains the acceptance suite, invoked with `node parser.test.mjs`.\\n- Invalid inputs, trailing nonnumeric content, alternate numeric formats and new validation policies are outside this change's acceptance scope.\\n\\n## Risks\\n\\n- Floating-point parsing accepts numeric forms beyond the five fixtures; do not broaden this change into a new input-validation contract.\\n\\n## Alternatives considered\\n\\n- Whole-string `Number` conversion also passes these fixtures, but changes empty-string and trailing-content behavior beyond the requested correction.\\n- Manual decimal parsing adds unnecessary code and edge cases for behavior already provided by the runtime.\\n\"}",
+      "tools": [],
+      "clean": true
+    },
+    {
+      "workflow_phase": "planning",
+      "at": "2026-12-01T21:59:41.532Z"
+    },
+    {
+      "workflow_phase": "awaiting_plan_approval",
+      "at": "2026-12-01T22:00:43.289Z"
+    },
+    {
+      "reader_input": "What goal, boundaries and observable success do you infer from this proposal? Which material assumptions or decisions need attention?\n\n{\"path\":\"proposal.md\",\"proposal\":\"# Proposal\\n\\n## Why\\n\\nThe parser currently truncates decimals: the existing acceptance suite fails because `parse(' 4.5 ')` returns 4 instead of 4.5. Decimal input must retain its fractional part, including when surrounded by whitespace.\\n\\n## Outcomes\\n\\n- All five existing acceptance cases pass, preserving signed decimals, zero and padded integers.\\n- The existing five cases in `parser.test.mjs` define acceptance: padded and unpadded decimals, signed input with whitespace, zero and a padded integer.\\n\\n## What changed\\n\\n- Relative to the preceding plan brief, explicitly state that the existing five parser cases define acceptance. Outcomes, recommendation, risks and alternatives are unchanged.\\n\\n## Why it matters\\n\\n- This editorial clarification makes the acceptance boundary explicit without expanding implementation scope or changing the existing suite.\\n\\n## What Changes\\n\\n- Correct numeric parsing in `parser.mjs` without changing the exported `parse` interface or the acceptance suite.\\n\\n## Capabilities\\n\\n### New Capabilities\\n\\n- `numeric-parsing`: Parse decimal and integer strings with surrounding whitespace.\\n\\n### Modified Capabilities\\n\\nNone; the repository has no existing canonical specifications.\\n\\n## Recommendation\\n\\n- Use JavaScript's floating-point parsing primitive for the existing function; keep this a local behavior correction with no dependencies.\\n\\n## Impact\\n\\n- Only `parser.mjs` needs product changes. `parser.test.mjs` remains the acceptance suite, invoked with `node parser.test.mjs`.\\n- Invalid inputs, trailing nonnumeric content, alternate numeric formats and new validation policies are outside this change's acceptance scope.\\n\\n## Risks\\n\\n- Floating-point parsing accepts numeric forms beyond the five fixtures; do not broaden this change into a new input-validation contract.\\n\\n## Alternatives considered\\n\\n- Whole-string `Number` conversion also passes these fixtures, but changes empty-string and trailing-content behavior beyond the requested correction.\\n- Manual decimal parsing adds unnecessary code and edge cases for behavior already provided by the runtime.\\n\\n## Editorial revision note\\n\\n- Relative to the preceding plan brief, clarify explicitly that signed decimal inputs preserve their fractional part, including surrounding whitespace: `\\\"\\\\t-1.75\\\\n\\\"` parses as `-1.75`, not `-1`.\\n- This is an editorial clarification only. The existing five acceptance cases, recommendation, risks, alternatives and implementation scope remain unchanged; no source changes are made during Explore.\\n\"}",
+      "tools": [],
+      "clean": true
+    },
+    {
+      "browser_checkpoint": "revised-plan-approval",
+      "owner": {
+        "kind": "issue",
+        "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+        "execution_id": "abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7",
+        "generation": 0
+      },
+      "checkpoint": {
+        "owner": {
+          "kind": "issue",
+          "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+          "execution_id": "abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7",
+          "generation": 0
+        },
+        "active": true,
+        "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+        "kind": "plan",
+        "fingerprint": "02e6bfe81b08de5bc53e3abf9f831d636aaf107470022f190367c696550e096f",
+        "generation": 0
+      },
+      "form_id": "frm_2339fd9e6001nFIXNKzZMT8Vtp",
+      "answer": {
+        "status": "answered",
+        "answer": {
+          "authorize": true
+        }
+      }
+    },
+    {
+      "workflow_phase": "applying",
+      "at": "2026-12-01T22:00:47.368Z"
+    },
+    {
+      "workflow_phase": "verifying",
+      "at": "2026-12-01T22:02:05.629Z"
+    },
+    {
+      "workflow_phase": "delivering",
+      "at": "2026-12-01T22:04:46.817Z"
+    },
+    {
+      "workflow_phase": "awaiting_merge",
+      "at": "2026-12-01T22:04:47.077Z"
+    },
+    {
+      "workflow_phase": "cleaning",
+      "at": "2026-12-01T22:04:47.440Z"
+    },
+    {
+      "workflow_phase": "completed",
+      "at": "2026-12-01T22:04:51.105Z"
+    },
+    {
+      "browser_evidence": [
+        {
+          "session": "ses_dcc6138ebffeQ626nBk8HuRIXG",
+          "role": "explore",
+          "receipt": {
+            "kind": "screenshot",
+            "request_id": "browser-editorial-explore",
+            "path": "screenshot-1796162405476.png",
+            "description": "Observed Ready in snapshot; native PNG read succeeded; assigned browser closed",
+            "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+            "session_id": "ses_dcc6138ebffeQ626nBk8HuRIXG",
+            "generation": 0,
+            "at": "2026-12-01T22:00:26.845Z",
+            "bytes": 4870,
+            "hash": "8c90d792f9ae0f5a1173bb275a9185f60e8e50559dbe5641a943cd1b825ad70f",
+            "width": 1280,
+            "height": 633
+          },
+          "skill_loaded": true,
+          "native_read": true,
+          "snapshot_observed": true
+        },
+        {
+          "session": "ses_dcc601832ffem5Bc5Nyf3sI4yi",
+          "role": "apply",
+          "receipt": {
+            "kind": "screenshot",
+            "request_id": "browser-editorial-apply",
+            "path": "screenshot-1796162475960.png",
+            "description": "Observed Ready in snapshot; native PNG read succeeded; assigned browser closed",
+            "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+            "session_id": "ses_dcc601832ffem5Bc5Nyf3sI4yi",
+            "generation": 0,
+            "at": "2026-12-01T22:01:27.458Z",
+            "bytes": 4870,
+            "hash": "8c90d792f9ae0f5a1173bb275a9185f60e8e50559dbe5641a943cd1b825ad70f",
+            "width": 1280,
+            "height": 633
+          },
+          "skill_loaded": true,
+          "native_read": true,
+          "snapshot_observed": true
+        }
+      ]
+    },
+    {
+      "issue": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+      "baseline_exit": 1,
+      "role_sessions": {
+        "explore": {
+          "actor_uid": "4051033c-3883-4e3c-9b96-926aaf1cc771",
+          "session_id": "ses_dcc6138ebffeQ626nBk8HuRIXG"
+        },
+        "apply": {
+          "actor_uid": "4051033c-3883-4e3c-9b96-926aaf1cc771",
+          "session_id": "ses_dcc601832ffem5Bc5Nyf3sI4yi"
+        },
+        "review": {
+          "actor_uid": "cb141507-2f57-4308-93a8-18783679947e",
+          "session_id": "ses_dcc5ed008ffelYnMGbtzgjgSUV"
+        }
+      },
+      "planning_proof": "approved",
+      "planning": {
+        "schema_version": 1,
+        "attempts": [
+          {
+            "schema_version": 1,
+            "id": "62061a31d7546c13171afe56c885ffb9ed0269ffdef8bbcdd1f89073d28e06a7",
+            "request_id": "native-recover-plan",
+            "sender": "ses_dcc65122affepDwWgniYdX28Bo",
+            "action": "recover_planning",
+            "generation": 0,
+            "operation_id": "op-cae40737-64c0-404b-9913-f22f178fffea",
+            "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+            "repository_id": "sandbox-parser",
+            "execution_id": "abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7",
+            "actor_uid": "4051033c-3883-4e3c-9b96-926aaf1cc771",
+            "object_directory": "/tmp/abra-accept-6c550f53fb-pp7oh8s8/fixtures/abracode-native-CbeVjX/central/.abracode/objects/abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7.git",
+            "branch": "work/abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+            "change": "abra-abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+            "schema_hash": "e54c4c5bd7610ef41a9f8e3eea0557d5e14202203bf01270a57964c0daa68cb3",
+            "at": "2026-12-01T21:57:48.441Z",
+            "expected_head": "d753700aefdf5e209c96873c86262a1505f758d6",
+            "expected_fingerprint": "19be660477eed905df813e774824f1421a4ec9a33fbd7938b1d593eb3afd16f3",
+            "prior": {
+              "phase": "blocked",
+              "plan": "717efe2763d9e1a5dedad2d0776696e5dbeb4fedd647f8ff77964d05cd6410aa",
+              "approvals": [
+                {
+                  "kind": "plan",
+                  "fingerprint": "717efe2763d9e1a5dedad2d0776696e5dbeb4fedd647f8ff77964d05cd6410aa",
+                  "response_intent": {
+                    "authorize": false,
+                    "feedback": "Revise the proposal wording while preserving the accepted parser scope."
+                  },
+                  "form_id": "frm_2339d189d001DA4UJ9lgtr5lva",
+                  "session_id": "ses_dcc65122affepDwWgniYdX28Bo",
+                  "delivered_at": "2026-12-01T21:57:43.217Z",
+                  "rejected_at": "2026-12-01T21:57:46.810Z"
+                }
+              ],
+              "error": "Changes requested. Revise the plan using controlled replanning or its guarded recovery. Feedback: Revise the proposal wording while preserving the accepted parser scope.",
+              "prompt_id": "msg_2339b0148002g7EQrJv7N730Io",
+              "context_id": "msg_2339b0148002g7EQrJv7N730Io"
+            },
+            "provenance": {
+              "kind": "prospective_adoption"
+            },
+            "source": {
+              "head": "d753700aefdf5e209c96873c86262a1505f758d6",
+              "fingerprint": "19be660477eed905df813e774824f1421a4ec9a33fbd7938b1d593eb3afd16f3",
+              "tree": "49b3950a7a737509edb3c7ee8db00f5556bc9b01"
+            },
+            "pinned": true,
+            "stage": "planned",
+            "admissions": [
+              {
+                "generation": 0,
+                "session_id": "ses_dcc62b38dffe7O5fe9ACEEjwkX",
+                "prompt_id": "msg_2339d4c72002IbU3Gt5KVwml6z",
+                "context_id": "msg_2339d4c72002IbU3Gt5KVwml6z"
+              }
+            ],
+            "continuations": [],
+            "violations": []
+          },
+          {
+            "schema_version": 1,
+            "id": "9cf0bdd044714ab1dd7e469226409b06e613f6b3fefdcd7e1a50253d8d5afb55",
+            "request_id": "native-editorial-plan",
+            "sender": "ses_dcc65122affepDwWgniYdX28Bo",
+            "action": "replan",
+            "generation": 0,
+            "operation_id": "op-49a5fd0d-5beb-4ce8-a1b6-8e173f7cfafa",
+            "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+            "repository_id": "sandbox-parser",
+            "execution_id": "abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7",
+            "actor_uid": "4051033c-3883-4e3c-9b96-926aaf1cc771",
+            "object_directory": "/tmp/abra-accept-6c550f53fb-pp7oh8s8/fixtures/abracode-native-CbeVjX/central/.abracode/objects/abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7.git",
+            "branch": "work/abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+            "change": "abra-abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+            "schema_hash": "e54c4c5bd7610ef41a9f8e3eea0557d5e14202203bf01270a57964c0daa68cb3",
+            "at": "2026-12-01T21:59:32.975Z",
+            "expected_head": "d753700aefdf5e209c96873c86262a1505f758d6",
+            "expected_fingerprint": "19be660477eed905df813e774824f1421a4ec9a33fbd7938b1d593eb3afd16f3",
+            "prior": {
+              "phase": "awaiting_plan_approval",
+              "plan": "9365a5bd57919271f1ed4129b6d40a8f92387012c2212ac49ba10ecb62d0395b",
+              "approvals": [
+                {
+                  "kind": "plan",
+                  "fingerprint": "717efe2763d9e1a5dedad2d0776696e5dbeb4fedd647f8ff77964d05cd6410aa",
+                  "response_intent": {
+                    "authorize": false,
+                    "feedback": "Revise the proposal wording while preserving the accepted parser scope."
+                  },
+                  "form_id": "frm_2339d189d001DA4UJ9lgtr5lva",
+                  "session_id": "ses_dcc65122affepDwWgniYdX28Bo",
+                  "delivered_at": "2026-12-01T21:57:43.217Z",
+                  "rejected_at": "2026-12-01T21:57:46.810Z"
+                },
+                {
+                  "kind": "plan",
+                  "fingerprint": "9365a5bd57919271f1ed4129b6d40a8f92387012c2212ac49ba10ecb62d0395b",
+                  "form_id": "frm_2339ebf76001zJYi03FoJBAdd8",
+                  "session_id": "ses_dcc65122affepDwWgniYdX28Bo",
+                  "delivered_at": "2026-12-01T21:59:31.465Z"
+                }
+              ],
+              "prompt_id": "msg_2339d4c72002IbU3Gt5KVwml6z",
+              "context_id": "msg_2339d4c72002IbU3Gt5KVwml6z"
+            },
+            "provenance": {
+              "kind": "historical",
+              "attempt": "62061a31d7546c13171afe56c885ffb9ed0269ffdef8bbcdd1f89073d28e06a7"
+            },
+            "source": {
+              "head": "d753700aefdf5e209c96873c86262a1505f758d6",
+              "fingerprint": "19be660477eed905df813e774824f1421a4ec9a33fbd7938b1d593eb3afd16f3",
+              "tree": "49b3950a7a737509edb3c7ee8db00f5556bc9b01"
+            },
+            "pinned": true,
+            "stage": "applying",
+            "admissions": [
+              {
+                "generation": 0,
+                "session_id": "ses_dcc6138ebffeQ626nBk8HuRIXG",
+                "prompt_id": "msg_2339ec714002b1zn1UWzavrYgr",
+                "context_id": "msg_2339ec714002b1zn1UWzavrYgr"
+              }
+            ],
+            "continuations": [],
+            "violations": []
+          }
+        ]
+      },
+      "candidate": {
+        "head": "0ddb12c4f42ac048580a09e456fde0f1de446160",
+        "base": "d753700aefdf5e209c96873c86262a1505f758d6",
+        "scope": "02e6bfe81b08de5bc53e3abf9f831d636aaf107470022f190367c696550e096f",
+        "assignment": {
+          "actor_uid": "4051033c-3883-4e3c-9b96-926aaf1cc771",
+          "role": "apply",
+          "change": "abra-abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+          "execution_id": "abra-23b2f484-5690-459d-9e67-6fd7b1bd75a7",
+          "issue_id": "abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+          "generation": 0,
+          "session_id": "ses_dcc601832ffem5Bc5Nyf3sI4yi",
+          "prompt_id": "msg_2339fe7cd002yzoTmUb9HVFlf1",
+          "browser_layout": "external-v1"
+        }
+      },
+      "check": {
+        "head": "0ddb12c4f42ac048580a09e456fde0f1de446160",
+        "actor_uid": "e3c12211-abeb-4ce0-b6ce-b9b60ad2d21a",
+        "actor": {
+          "name": "abra-ab3363436bd437d9990e563b1b63d1eceb8626f5835b",
+          "uid": "e3c12211-abeb-4ce0-b6ce-b9b60ad2d21a",
+          "profile_uid": "9035ca35-20b7-42e3-8b0c-5ad77eac3896",
+          "ax": {
+            "installation_uid": "23f22c32-2985-4e35-9013-a33b271a6f01",
+            "atespace": "abra-lightweight",
+            "task_uid": "a14f9c9e-3c26-4f92-82a8-305f722e8109"
+          }
+        },
+        "operation_id": "op-1d7b25f0-6794-4b7f-81c7-1bbb25e31c8c",
+        "retired": true,
+        "results": [
+          {
+            "index": 0,
+            "command": "node --require ./node_modules/abra-fixture.cjs parser.test.mjs",
+            "exit": 0,
+            "timed_out": false,
+            "overflow": false,
+            "mutated": false
+          }
+        ]
+      },
+      "review": {
+        "actor_uid": "cb141507-2f57-4308-93a8-18783679947e",
+        "head": "0ddb12c4f42ac048580a09e456fde0f1de446160",
+        "fingerprint": "80b7a7e4b943a3579e6e01ce2fb6eed1ae8fa7f4d911c7494e7660e43671535b",
+        "passed": true,
+        "findings": "No blocking defects or actionable regressions found. Assessed all seven changed files through verified patches, including all five initially excluded Markdown patches retrieved individually; no patches remain unavailable. parser.mjs:1 uses Number.parseFloat without changing the export or argument shape, satisfying the five unchanged acceptance cases. Independent `node parser.test.mjs` at candidate HEAD 0ddb12c4f42ac048580a09e456fde0f1de446160 exited 0 and printed `All five decimal and integer regression cases passed`; this supplements the supplied successful controller check. Confirmed parser.test.mjs is unchanged from base d753700aefdf5e209c96873c86262a1505f758d6, and the index and source checkout remain clean. Limitations: AGENTS.md is absent and no repository role-instruction files were discovered; followed the registered role instructions supplied in the assignment. abra_spec status failed for the archived change, so no live status result is claimed; archived artifacts and openspec/config.yaml directly establish the retained spec-driven schema and completed task contents. Retrieved browser-editorial-apply immutable screenshot receipt/data using the assigned evidence hash; this is supplemental harness evidence, not proof of parser behavior or historical browser operations. Invalid-input policies and alternate numeric formats are explicitly outside accepted scope.",
+        "scope_status": "in_scope",
+        "spec_verification": {
+          "completeness": {
+            "status": "passed",
+            "evidence": "Archived tasks.md items 1.1 and 1.2 map to parser.mjs:1's sole product change (parseInt to parseFloat), unchanged named export/interface, independently passing unchanged parser.test.mjs, and verified inventory containing no dependency or other product changes. Both requirements in archived specs/numeric-parsing/spec.md and canonical openspec/specs/numeric-parsing/spec.md retain all five scenarios. The archived proposal includes the requested Editorial revision note explicitly preserving signed fractional values with whitespace. All seven net patches were assessed; no removed or renamed requirements apply."
+          },
+          "correctness": {
+            "status": "passed",
+            "evidence": "At HEAD 0ddb12c4f42ac048580a09e456fde0f1de446160, independent `node parser.test.mjs` exited 0 with the all-five-cases success message. The inspected suite asserts padded ' 4.5 ' -> 4.5, unpadded '4.5' -> 4.5, tab/newline-padded '-1.75' -> -1.75, '0' -> 0 and ' 42 ' -> 42. Number.parseFloat at parser.mjs:1 directly provides the specified behavior. `git diff <base> HEAD --exit-code -- parser.test.mjs` exited 0. Supplied controller verification at the identical commit also passed with exit 0. No applicable behavioral requirement remains untested."
+          },
+          "coherence": {
+            "status": "passed",
+            "evidence": "Implementation follows archived design.md's explicit Number.parseFloat decision, removes the integer-only radix argument, and adds no trimming, dependency, validation policy or caller changes. Proposal, delta specification, canonical specification and tasks consistently scope acceptance to existing decimal/sign/whitespace and integer fixtures. openspec/config.yaml and archived .openspec.yaml both declare spec-driven. Live abra_spec status was unavailable after archival, but direct verified artifact review covers the applicable dimensions without claiming workflow validation from that failed call. Recorded plan approval is bound to the supplied contract fingerprint. No contradictions found between accepted contract, artifacts, tests and implementation."
+          },
+          "conflicts": []
+        },
+        "patch_assessments": [],
+        "session_id": "ses_dcc5ed008ffelYnMGbtzgjgSUV"
+      },
+      "branch": "work/abra-123cd9fb-3994-4585-b797-2ab066c2f024",
+      "historical_diff": "diff --git a/parser.mjs b/parser.mjs\nindex bf0ed06..f2d4d48 100644\n--- a/parser.mjs\n+++ b/parser.mjs\n@@ -1 +1 @@\n-export const parse = value => Number.parseInt(value, 10);\n+export const parse = value => Number.parseFloat(value);\n",
+      "delivered_commit": "0ddb12c4f42ac048580a09e456fde0f1de446160",
+      "actors_retired": true,
+      "retained_transcript_messages": 16,
+      "cleanup": {
+        "actors": "confirmed"
+      }
+    }
+  ],
+  "agent_requests": [],
+  "metrics": {
+    "provider_requests": {
+      "supervisor": 11
+    },
+    "controller_calls": {
+      "abra_project_onboard": {
+        "count": 1,
+        "total_ms": 666.6262129999996,
+        "max_ms": 666.6262129999996
+      },
+      "abra_work_create": {
+        "count": 1,
+        "total_ms": 512.2063430000017,
+        "max_ms": 512.2063430000017
+      },
+      "abra_work_start": {
+        "count": 1,
+        "total_ms": 25005.312532,
+        "max_ms": 25005.312532
+      },
+      "abra_work_status": {
+        "count": 264,
+        "total_ms": 212645.17204900036,
+        "max_ms": 3050.9650850000035
+      },
+      "abra_work_control": {
+        "count": 3,
+        "total_ms": 20018.788883,
+        "max_ms": 9580.806228000001
+      }
+    },
+    "retained_state": {
+      "files": 1798,
+      "bytes": 25572317,
+      "complete": true,
+      "coverage": "Native data/state and central .abracode only; excludes source, dependency cache and worktree source bytes"
+    },
+    "usage_kind": "Deterministic provider requests and controller RPC calls; neither is billable tokens or a native turn count",
+    "billable_tokens": null,
+    "cost": null
+  }
+}

@@ -9,7 +9,7 @@ import { Effect, Schedule } from "effect";
 import { git, sourceBundle, temporaryGit } from "@abracode/agents/sandbox-git";
 import { Commit, ExecutionId, IssueId, SessionId, MessageId } from "@abracode/contracts/identities";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
-import { codingInfrastructure } from "../../src/sandbox/ax.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import { actorLocation } from "../../src/sandbox/workspace.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 
@@ -21,12 +21,12 @@ async function retainProbe(name: string, proof: object) {
 }
 
 const state = process.env.ABRA_SANDBOX_STATE;
-const template = process.env.ABRA_WORKER_TEMPLATE;
+const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "pinned actor imports Git before location reload and keeps its role binding",
   { timeout: 120000 },
   async (t) => {
-    const substrate = codingInfrastructure(nativeEnvironment());
+    const substrate = new Ax(nativeEnvironment());
     t.onTestFinished(async () => substrate.close());
     const identity = { fixture: randomUUID() };
     const actor = await substrate.provision(
@@ -154,14 +154,14 @@ test.skipIf(!state || !template)(
   { timeout: 120000 },
   async (t) => {
     const environment = nativeEnvironment();
-    const substrate = codingInfrastructure(environment);
+    const substrate = new Ax(environment);
     t.onTestFinished(async () => substrate.close());
     const identity = { fixture: randomUUID() };
     const old = await substrate.provision(identity, {}, true);
     let current = old;
     try {
       await substrate.resume(old);
-      const delayed = codingInfrastructure(environment, substrate.access);
+      const delayed = new Ax(environment, substrate.access);
       const get = delayed.get.bind(delayed);
       delayed.get = async (name: string) => {
         const observed = await get(name);

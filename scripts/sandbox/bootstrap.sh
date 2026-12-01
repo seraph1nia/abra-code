@@ -50,9 +50,10 @@ docker exec "k3d-$name-server-0" sysctl net.ipv4.conf.all.proxy_arp=1
 # per cluster UID, then check the live components on every subsequent run.
 uid=$(kubectl get namespace kube-system -o jsonpath='{.metadata.uid}')
 if [[ ! -f "$state/admin/platform" ]]; then
+  abra_credential_provider=${ABRA_CREDENTIAL_PROVIDER:-'{"name":"k8s.io"}'}
   "$state/bin/ate-setup" deploy ate-system --kind --context "k3d-$name" \
     --image-repo ghcr.io/agent-substrate/substrate --image-tag v1.0.1 \
-    --sandbox-classes=gvisor --credential-provider='{"enabled":false}' \
+    --sandbox-classes=gvisor --credential-provider="$abra_credential_provider" \
     --ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/abra-client/sa/controller \
     --record-dir="$state/admin/records" --rollout-timeout=5m
   echo "$uid $pin" > "$state/admin/platform"
@@ -69,12 +70,8 @@ if ! "$ate" get atespaces -o json | jq -e 'any(.atespaces[]?; .metadata.name == 
   "$ate" create atespace abra-lightweight
 fi
 policy=$("$ate" get access-policy -a abra-lightweight -o json)
-if ! jq -e '.bindings == [{"members":["user:system:serviceaccount:abra-client:controller"],"role":"editor"}]' <<<"$policy" >/dev/null 2>&1; then
+if ! jq -e '.bindings == [{"members":["user:system:serviceaccount:abra-client:controller"],"role":"viewer"}]' <<<"$policy" >/dev/null 2>&1; then
   "$ate" create access-policy -a abra-lightweight -f "$dir/access-policy.yaml"
-fi
-if [[ ! -s "$state/client/actor.key" ]]; then
-  openssl rand 32 > "$state/client/actor.key.tmp"
-  mv "$state/client/actor.key.tmp" "$state/client/actor.key"
 fi
 install -m 700 "$dir/credentials.py" "$state/bin/abra-credentials"
 "$state/bin/abra-credentials" enroll "$state" "$name"

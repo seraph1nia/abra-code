@@ -1,0 +1,9 @@
+{
+  "cluster_absent": true,
+  "actor_volume_absent": true,
+  "image_tag_removed": true,
+  "owned_children_not_live": true,
+  "forward_ports_closed": true,
+  "private_state_removed": true,
+  "errors": []
+}

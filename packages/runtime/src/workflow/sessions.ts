@@ -1,3 +1,4 @@
+import { isNativeAxEnvironment } from "../config/contracts.ts";
 import { sandboxRole } from "./worker-assignment.ts";
 import { currentReview } from "./proposal-review-contracts.ts";
 import { WorkflowError } from "../errors.ts";
@@ -349,10 +350,18 @@ export class WorkerSessions {
   private prepareAdmission = Effect.fn("WorkerSessions.admit")(
     { self: this },
     function* (e: Execution, role: Role) {
+      if (
+        e.configuration_snapshot?.sandbox &&
+        !isNativeAxEnvironment(e.configuration_snapshot.sandbox)
+      )
+        return yield* new WorkflowError(
+          "LEGACY_RUNTIME_DRAIN",
+          "Use the prior runtime version to drain live legacy owners before admitting AX work. Retained evidence remains readable.",
+        );
       if (!sandboxRole(e, role) || !this.runtime.coding)
         return yield* new WorkflowError(
           "SANDBOX_UNAVAILABLE",
-          "The assigned Substrate Apply transport is unavailable on this controller",
+          "Managed workers require qualified AX coding_execution configuration and its controller transport",
         );
       e = yield* this.runtime.coding.reconcileVerification(e);
       yield* this.idle(e);

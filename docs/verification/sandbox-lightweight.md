@@ -1,5 +1,7 @@
 # Local Substrate sandbox
 
+> Historical raw Substrate verification at `49066c9`. Current development and acceptance use [AX-native execution](ax-native-execution.md). The direct worker publisher, Skaffold hook and hand-written native probes below are preserved in that Git revision and have been replaced by the AX installer and shared native test suite.
+
 Use a dedicated Linux Docker daemon or a Linux Docker host with cgroup v2, an overlay-compatible local volume driver, Git, Bash, flock, jq, Go, kubectl and k3d. The bootstrap was exercised with Docker 29.10.1, Go 1.27.4, kubectl 1.37.2 and k3d 5.9.0. The development loop uses Skaffold 2.25.0 and Docker Buildx. The first install needs network access to GitHub, image registries and the gVisor release bucket.
 
 ## Bootstrap and health

@@ -1,6 +1,6 @@
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 import { replaceNativeActor } from "../helpers/native-actor-replacement.ts";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -9,7 +9,6 @@ import { test, vi } from "vite-plus/test";
 import { Effect, Schedule, Schema } from "effect";
 import { ConfigurationSnapshotSchema } from "../../src/config/snapshot.ts";
 import * as Id from "@abracode/contracts/identities";
-import { codingInfrastructure } from "../../src/sandbox/ax.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
@@ -25,19 +24,19 @@ import { PreviewStatus } from "@abracode/contracts/web/preview";
 import type { Execution } from "../../src/domain.ts";
 
 const state = process.env.ABRA_SANDBOX_STATE;
-const template = process.env.ABRA_WORKER_TEMPLATE;
+const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "four native same-port previews hot reload and respect writer lifecycle",
   { timeout: 180000 },
   async (t) => {
     const environment = { ...nativeEnvironment(), preview_port: 3000 };
-    const substrate = codingInfrastructure(environment);
+    const substrate = new Ax(environment);
     // oxlint-disable-next-line typescript/unbound-method -- Called below with the original Substrate receiver.
-    const preflight = Substrate.prototype.assertRunning;
+    const preflight = Ax.prototype.assertRunning;
     const preflightFailures: { code: string; milliseconds: number }[] = [];
     const preflightProbe = vi
-      .spyOn(Substrate.prototype, "assertRunning")
-      .mockImplementation(async function (this: Substrate, actor) {
+      .spyOn(Ax.prototype, "assertRunning")
+      .mockImplementation(async function (this: Ax, actor) {
         const started = Date.now();
         try {
           return await preflight.call(this, actor);
@@ -55,7 +54,7 @@ test.skipIf(!state || !template)(
     t.onTestFinished(async () => substrate.close());
     const f = await retainedExecution();
     let workers = sandboxServices(f.records);
-    const actors: Awaited<ReturnType<Substrate["provision"]>>[] = [];
+    const actors: Awaited<ReturnType<Ax["provision"]>>[] = [];
     const identities: { preview_acceptance: string }[] = [];
     const web = await workspaceBrowserFixture();
     const routes: Route[] = [];
@@ -118,7 +117,7 @@ test.skipIf(!state || !template)(
         const route: Route = {
           environment,
           name: actor.name,
-          template_uid: actor.template_uid,
+          profile_uid: actor.profile_uid,
           ...(actor.ax && { ax: actor.ax }),
           assignment: {
             issue_id: issue,
@@ -268,7 +267,7 @@ test.skipIf(!state || !template)(
       const original = substrate.previewTunnel.bind(substrate);
       let held = false;
       const race = vi
-        .spyOn(Substrate.prototype, "previewTunnel")
+        .spyOn(Ax.prototype, "previewTunnel")
         .mockImplementation(async (actor, port, signal) => {
           const tunnel = await original(actor, port, signal);
           if (actor.name === actors[0]!.name && !held) {
@@ -287,7 +286,7 @@ test.skipIf(!state || !template)(
       assert.equal(await pending, 503);
       race.mockRestore();
       for (let i = 0; i < 3; i++) assert.equal(await call(old), 404);
-      assert.equal((await substrate.get(actors[0]!.name)).status.state, "ACTOR_STATE_SUSPENDED");
+      assert.equal((await substrate.get(actors[0]!.name)).status.state, "TASK_STATE_SUSPENDED");
       assert.equal(await call(previews[1]!.url!), 200);
       const paused = (await Effect.runPromise(
         f.records.execution(routes[0]!.assignment.issue_id),
@@ -333,7 +332,7 @@ test.skipIf(!state || !template)(
       });
       let handoffHeld = false;
       const handoffRace = vi
-        .spyOn(Substrate.prototype, "previewTunnel")
+        .spyOn(Ax.prototype, "previewTunnel")
         .mockImplementation(async (actor, port, signal) => {
           const tunnel = await original(actor, port, signal);
           if (actor.name === actors[2]!.name && !handoffHeld) {
@@ -355,7 +354,7 @@ test.skipIf(!state || !template)(
       assert.equal(await pendingHandoff, 503);
       handoffRace.mockRestore();
       assert.equal(await call(handingOff.url!), 404);
-      assert.equal((await substrate.get(actors[2]!.name)).status.state, "ACTOR_STATE_SUSPENDED");
+      assert.equal((await substrate.get(actors[2]!.name)).status.state, "TASK_STATE_SUSPENDED");
       const unaffected = await Effect.runPromise(
         workers.observation.preview(routes[1]!.assignment.issue_id),
       );

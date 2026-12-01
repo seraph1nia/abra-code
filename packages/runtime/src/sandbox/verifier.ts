@@ -1,4 +1,5 @@
-import { codingInfrastructure } from "./ax.ts";
+import { tryDomainValue } from "../effect.ts";
+import { Ax } from "./ax.ts";
 import type { SandboxAccess } from "./access.ts";
 import { actorCommand, assertCommandPassed, repositorySetup } from "./commands.ts";
 import { Cause, Effect, Exit, Option, Schedule } from "effect";
@@ -7,7 +8,7 @@ import { OperationId } from "@abracode/contracts/identities";
 import { sourceBundle } from "@abracode/agents/git-transfer";
 import { CrewError, ensure, type Execution, type ExecutionDraft } from "../domain.ts";
 import { actorLocation } from "./workspace.ts";
-import { type Substrate, sandboxIO, actorName } from "./substrate.ts";
+import { sandboxIO, actorName } from "./task.ts";
 import { verificationCommand } from "../config/contracts.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
@@ -21,7 +22,7 @@ class VerifierCustody {
   constructor(
     private records: Records,
     private e: Execution,
-    private substrate: Substrate,
+    private tasks: Ax,
   ) {}
   update(expected: Custody, change: (current: Custody, e: Execution) => Partial<ExecutionDraft>) {
     return this.records.update(this.e.issue_id, (current) => {
@@ -36,6 +37,7 @@ class VerifierCustody {
           (!expected.actor ||
             !retained.actor ||
             (retained.actor.uid === expected.actor.uid &&
+              retained.actor.profile_uid === expected.actor.profile_uid &&
               retained.actor.template_uid === expected.actor.template_uid &&
               canonicalJSON(retained.actor.ax) === canonicalJSON(expected.actor.ax))),
         "SANDBOX_IDENTITY",
@@ -56,7 +58,7 @@ class VerifierCustody {
         );
       // Validate retained custody before any native deletion, including recovery.
       yield* this.update({ ...custody, actor }, () => ({}));
-      if (actor) yield* sandboxIO(() => this.substrate.retire(actor));
+      if (actor) yield* sandboxIO(() => this.tasks.retire(actor));
       yield* this.update({ ...custody, actor }, (retained, current) => ({
         verifier_custody: { ...retained, actor, state: "retired", error: undefined },
         ...(actor &&
@@ -121,9 +123,8 @@ export const reconcileVerifier = Effect.fn("Sandbox.reconcileVerifier")(function
     });
   }
   if (!e.verifier_custody || e.verifier_custody.state === "retired") return e;
-  yield* new VerifierCustody(records, e, codingInfrastructure(env, access)).cleanup(
-    e.verifier_custody,
-  );
+  const tasks = yield* tryDomainValue(() => new Ax(env, access));
+  yield* new VerifierCustody(records, e, tasks).cleanup(e.verifier_custody);
   return (yield* records.execution(e.issue_id))!;
 });
 
@@ -168,8 +169,8 @@ export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
     state: "prepared",
   };
   e = yield* records.commitOwned(e, { verifier_custody: custody });
-  const substrate = codingInfrastructure(env, access);
-  const lease = new VerifierCustody(records, e, substrate);
+  const tasks = yield* tryDomainValue(() => new Ax(env, access));
+  const lease = new VerifierCustody(records, e, tasks);
   let actor: Actor | undefined;
   let cleanupError: CrewError | undefined;
   const results: NonNullable<Execution["sandbox_checks"]>["results"][number][] = [];
@@ -187,7 +188,7 @@ export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
       custody = provisioning;
       // Acquire and retain the native receipt before honoring cancellation. If
       // acquisition fails after external creation, the durable intent stays uncertain.
-      const offered = yield* sandboxIO(() => substrate.provision(identity, {}, true));
+      const offered = yield* sandboxIO(() => tasks.provision(identity, {}, true));
       if (offered.name !== custody.name)
         return yield* new CrewError(
           "SANDBOX_IDENTITY",
@@ -201,14 +202,14 @@ export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
       const options = { location: actorLocation };
       return yield* restore(
         Effect.gen(function* () {
-          yield* sandboxIO(() => substrate.resume(assignedActor));
-          yield* substrate
+          yield* sandboxIO(() => tasks.resume(assignedActor));
+          yield* tasks
             .withClient(assignedActor, (c) =>
               nativeDomain(c.rpc(workerChannel)).bind(assignment, options),
             )
             .pipe(Effect.retry({ times: 20, schedule: Schedule.spaced("500 millis") }));
           const data = yield* sandboxIO(() => sourceBundle(objects, candidate.head));
-          yield* substrate.withClient(assignedActor, (c) =>
+          yield* tasks.withClient(assignedActor, (c) =>
             nativeDomain(c.rpc(workerChannel)).source(
               { assignment, base: candidate.head, data },
               options,
@@ -216,11 +217,11 @@ export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
           );
           const setup = env.setup ?? [];
           if (setup.length)
-            yield* substrate.withClient(assignedActor, (c) =>
+            yield* tasks.withClient(assignedActor, (c) =>
               repositorySetup(c, assignment, candidate.head, setup),
             );
           for (const [index, command] of commands.entries()) {
-            const result = yield* substrate.withClient(assignedActor, (c) =>
+            const result = yield* tasks.withClient(assignedActor, (c) =>
               actorCommand(c, assignment, candidate.head, setup.length + index, command),
             );
             results.push({

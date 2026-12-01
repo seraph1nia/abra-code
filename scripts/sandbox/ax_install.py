@@ -77,32 +77,67 @@ def install(run, worker_image):
     }
     path = run.state / "admin/ax-worker-template.json"
     path.write_text(json.dumps(profile))
-    ate = [run.state / "bin/kubectl-ate", "--kubeconfig", run.state / "client/kubeconfig", "--token-file", run.state / "client/api.token", "--endpoint", "127.0.0.1:" + run.env["ABRA_API_PORT"]]
+    ate = [run.state / "bin/kubectl-ate", "--kubeconfig", run.state / "admin/kubeconfig", "--endpoint", "127.0.0.1:" + run.env["ABRA_API_PORT"]]
     run.command("ax-worker-template", [*ate, "create", "actor-template", "-f", path])
-    receipt = json.loads(run.command("ax-worker-template-receipt", [*ate, "get", "actor-template", template, "-a", "abra-lightweight", "-o", "json"]))
+    raw_receipt = run.command("ax-worker-template-receipt", [*ate, "get", "actor-template", template, "-a", "abra-lightweight", "-o", "json"])
+    # The administrator CLI prepends its shared-identity warning to merged output.
+    receipt = json.loads(raw_receipt[raw_receipt.index("{"):])
     provider = json.loads((run.state / "client/provider.json").read_text())
+    # Install actual keys in the standard platform provider, never Task metadata.
+    public = json.loads(json.dumps(provider["providers"]))
     egress = []
-    if provider.get("hostnames"):
-        egress.append({"http": {"hostnames": provider["hostnames"], "ports": {"numbers": [80]}}})
-    if provider.get("tls_hostnames"):
-        egress.append({"tlsPassthrough": {"hostnames": provider["tls_hostnames"], "ports": {"numbers": [443]}}})
+    for index, (name, declaration) in enumerate(public.items()):
+        from urllib.parse import urlparse
+        settings = declaration["settings"]
+        origin = urlparse(settings["baseURL"])
+        if origin.scheme != "https" or not origin.hostname or origin.username or origin.password or origin.port not in (None, 443):
+            raise RuntimeError("AX injection requires an explicit HTTPS provider origin on port 443")
+        actual = settings.pop("apiKey")
+        secret_name = "abra-model-" + str(index)
+        secret_path = run.state / ("admin/" + secret_name + ".json")
+        secret_path.write_text(json.dumps({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": secret_name, "namespace": "abra-client"}, "stringData": {"key": actual}}))
+        # command logs contain the file path, never its secret contents.
+        run.command("ax-model-secret-" + str(index), run.kubectl("apply", "-f", secret_path))
+        settings["apiKey"] = "ax-placeholder"
+        egress.append({"https": {"hostnames": [origin.hostname], "effects": {"replaceHeaders": [{"header": "Authorization", "prefix": "Bearer ", "credentialUri": "ate-secret://k8s.io/default/abra-client/" + secret_name + "/key"}]}}})
+    policy = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "k8s-credential-provider-namespace-policy", "namespace": "ate-system"}, "data": {"namespace-policy.yaml": "policies:\n- atespace: abra-lightweight\n  allowedNamespaces:\n  - abra-client\n"}}
+    path = run.state / "admin/credential-policy.json"
+    path.write_text(json.dumps(policy))
+    run.command("ax-provider-policy", run.kubectl("apply", "-f", path))
+    run.command("ax-provider-restart", run.kubectl("-n", "ate-system", "rollout", "restart", "deployment/k8s-credential-provider"))
+    run.command("ax-provider-ready", run.kubectl("-n", "ate-system", "rollout", "status", "deployment/k8s-credential-provider", "--timeout=120s"))
+    if provider.get("tls_ca_pem"):
+        ca = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "abra-model-origin", "namespace": "ate-system"}, "data": {"ca.pem": provider["tls_ca_pem"]}}
+        path = run.state / "admin/model-origin.json"
+        path.write_text(json.dumps(ca))
+        run.command("ax-origin-ca", run.kubectl("apply", "-f", path))
+        deployment = json.loads(run.command("ax-egress-image", run.kubectl("-n", "ate-system", "get", "deployment/atenet-egress", "-o", "json")))
+        image = next(c["image"] for c in deployment["spec"]["template"]["spec"]["containers"] if c["name"] == "envoy")
+        patch = {"spec": {"template": {"spec": {
+            "initContainers": [{"name": "abra-model-roots", "image": image, "command": ["sh", "-ec", "cat /etc/ssl/certs/ca-certificates.crt /origin/ca.pem > /roots/ca-certificates.crt"], "volumeMounts": [{"name": "abra-model-origin", "mountPath": "/origin", "readOnly": True}, {"name": "abra-model-roots", "mountPath": "/roots"}]}],
+            "containers": [{"name": "envoy", "volumeMounts": [{"name": "abra-model-roots", "mountPath": "/etc/ssl/certs/ca-certificates.crt", "subPath": "ca-certificates.crt", "readOnly": True}]}],
+            "volumes": [{"name": "abra-model-origin", "configMap": {"name": "abra-model-origin"}}, {"name": "abra-model-roots", "emptyDir": {}}]
+        }}}}
+        run.command("ax-origin-trust", run.kubectl("-n", "ate-system", "patch", "deployment/atenet-egress", "--type=strategic", "--patch", json.dumps(patch)))
+        run.command("ax-egress-ready", run.kubectl("-n", "ate-system", "rollout", "status", "deployment/atenet-egress", "--timeout=120s"))
     declarations = [
         {"apiVersion": "ax.io/v1alpha1", "kind": "Gateway", "metadata": {"name": "abra-model-v1", "atespace": "abra-lightweight"}, "spec": {"egress": egress}},
-        {"apiVersion": "ax.io/v1alpha1", "kind": "Workspace", "metadata": {"name": "abra-workspace-v1", "atespace": "abra-lightweight"}, "spec": {"profile": {"ateTemplate": {"name": template, "atespace": "abra-lightweight"}}, "setup": {"commands": ["git init -q"]}}},
+        {"apiVersion": "ax.io/v1alpha1", "kind": "Workspace", "metadata": {"name": "abra-workspace-v1", "atespace": "abra-lightweight"}, "spec": {"profile": {"ateTemplate": {"name": template, "atespace": "abra-lightweight"}}, "setup": {"commands": ["git init -q", "date +%s%N > /opt/abra-workspace-prepared"]}}},
     ]
     for resource in declarations:
         path = run.state / ("admin/" + resource["kind"].lower() + ".json")
         path.write_text(json.dumps(resource))
         run.command("ax-" + resource["kind"].lower(), [cli, "--server", f"127.0.0.1:{port}", "-a", "abra-lightweight", "apply", "-f", path], timeout=360)
-    (run.state / "ax").mkdir(exist_ok=True)
+    import subprocess
+    def decode_yaml(value):
+        return json.loads(subprocess.check_output(["pnpm", "exec", "node", "--input-type=module", "-e", "import {parse} from 'yaml'; let s=''; for await (const c of process.stdin) s+=c; console.log(JSON.stringify(parse(s)))"], input=value, text=True, cwd=repo))
+    workspace = decode_yaml(run.command("ax-workspace-receipt", [cli, "--server", f"127.0.0.1:{port}", "-a", "abra-lightweight", "get", "workspace", "abra-workspace-v1"]))
     # This receipt authorizes only this runner's disposable qualification fixtures.
-    qualification = {"schema_version": 1, "ax_revision": REVISION, "installation_uid": namespace_uid, "atespace": "abra-lightweight", "template_uid": receipt["metadata"]["uid"], "image": profile["containers"][0]["image"], "profile": "memory", "workloads": {"writer": True, "commands": True}, "scope": "disposable-acceptance", "provisional": True}
-    qualification["template_hash"] = hashlib.sha256(json.dumps([receipt.get(key) for key in ["containers", "resources", "workerSelector", "snapshotConfig", "volumes"]], sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
-    (run.state / "ax/qualification.json").write_text(json.dumps(qualification))
-    versions = run.state / "ax/qualifications"
-    versions.mkdir(exist_ok=True)
-    (versions / (receipt["metadata"]["uid"] + ".json")).write_text(json.dumps(qualification))
-    environment = {"mode": "ax", "state_directory": str(run.state), "template": template, "installation_uid": namespace_uid, "atespace": "abra-lightweight", "workspace": "abra-workspace-v1", "gateway": "abra-model-v1", "access_boundary": "isolated-installation", "profile": "memory", "ax_port": port, "api_port": int(run.env["ABRA_API_PORT"]), "router_port": int(run.env["ABRA_ROUTER_PORT"])}
-    run.env.update(ABRA_CODING_ENVIRONMENT=json.dumps(environment), ABRA_WORKER_TEMPLATE=template)
+    qualification = {"version": 2, "ax_revision": REVISION, "installation_uid": namespace_uid, "atespace": "abra-lightweight", "workspace_uid": workspace["metadata"]["uid"], "workspace_hash": hashlib.sha256(json.dumps(workspace["spec"], sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest(), "profile_uid": receipt["metadata"]["uid"], "profile": "memory", "providers": public, "workloads": {"writer": True, "commands": True}, "scope": "disposable-acceptance"}
+    versions = run.state / "ax/native"
+    versions.mkdir(parents=True, exist_ok=True)
+    (versions / (workspace["metadata"]["uid"] + ".json")).write_text(json.dumps(qualification))
+    environment = {"mode": "ax", "state_directory": str(run.state), "installation_uid": namespace_uid, "atespace": "abra-lightweight", "workspace": "abra-workspace-v1", "gateway": "abra-model-v1", "access_boundary": "isolated-installation", "ax_port": port, "api_port": int(run.env["ABRA_API_PORT"]), "router_port": int(run.env["ABRA_ROUTER_PORT"])}
+    run.env.update(ABRA_CODING_ENVIRONMENT=json.dumps(environment))
     from acceptance import write_json
     write_json(run.evidence / "ax-installation.json", {"environment": environment, "qualification": qualification, "images": references, "worker_image_digest": worker_digest})

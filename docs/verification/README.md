@@ -18,19 +18,15 @@ For the responsive shell, search, shared reader width and notebook handoffs, see
 For complete worker archives, retirement gates and the one-command disposable
 runner, see [durable worker history and native acceptance](worker-history.md).
 
-For the opt-in AX backend, workload qualifications, access boundary, restore and
-rollback, see [AX coding execution](ax-coding-execution.md).
+For current AX worker installation, qualification, restore and legacy drain, see
+[AX-native execution](ax-native-execution.md). The [earlier adapter evidence](ax-coding-execution.md) is historical.
 
 ## Actor acceptance
 
-Build and publish the pinned worker template and expose the authenticated controller route following the local Substrate recipe above. Install the frozen pnpm dependencies and build the browser with `pnpm web:build`. The fixture uses disposable repositories, a recording forge, its own Abra installation and a named browser session. The gateway journeys require the provider gateway described in the Substrate recipe.
-
-```sh
-export ABRA_SANDBOX_STATE=/absolute/path/to/private/sandbox-state
-export ABRA_WORKER_TEMPLATE="worker-REPLACE_WITH_DEPLOYED_DIGEST"
-export ABRACODE_TEST_EVIDENCE_DIR=$(mktemp -d)
-pnpm test:one packages/runtime/tests/extended/native.test.ts
-```
+Use the [AX-native disposable acceptance runner](ax-native-execution.md#verification).
+It installs the pinned platform and shared memory Workspace, supplies qualified
+`ABRA_CODING_ENVIRONMENT`, runs the existing fixtures and retains sanitized evidence.
+The fixtures use disposable repositories and a recording forge.
 
 The pinned actor transport and VCS probes run with the same environment using `pnpm test:one packages/runtime/tests/extended/actor-connection.test.ts`. They exercise same-name replacement, compare native Git patches after a location reload and release their disposable actors.
 

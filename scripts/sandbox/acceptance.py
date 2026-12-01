@@ -12,14 +12,12 @@ import sys
 import tempfile
 import time
 import uuid
-import hashlib
-import hmac
-import base64
 import re
 
 REPO = Path(__file__).resolve().parents[2]
 MARKER = "ABRACODE_ACCEPTANCE_RUN"
 CASES = [
+    ("ax-operations", "ax-operations.test.ts", None),
     ("sandbox-continuity", "sandbox-continuity.test.ts", None),
     ("sandbox-policy", "sandbox-policy.test.ts", None),
     ("actor-connection", "actor-connection.test.ts", None),
@@ -32,7 +30,7 @@ CASES = [
     ("sandbox-gateway", "native.test.ts", "sandbox-gateway"),
     ("sandbox-repair", "native.test.ts", "sandbox-repair"),
     ("sandbox-issue", "native.test.ts", "sandbox-issue"),
-    ("ax-operations", "ax-operations.test.ts", None),
+    ("ax-native-qualification", "ax-native-qualification.test.ts", None),
 ]
 
 
@@ -48,14 +46,8 @@ def assert_sanitized_evidence(evidence, state):
     profile = json.loads((state / "client/provider.json").read_text())
     secrets = [value.get("settings", {}).get("apiKey") for value in profile.get("providers", {}).values()]
     texts = [(path, path.read_text(errors="replace")) for path in evidence.rglob("*") if path.is_file() and path.suffix in [".json", ".log", ".txt"]]
-    names = {name for _, content in texts for name in re.findall(r"\babra-[0-9a-f]{40,64}\b", content)}
-    key = state / "client/actor.key"
-    if key.exists():
-        for name in names:
-            password = hmac.new(key.read_bytes(), name.encode(), hashlib.sha256).hexdigest()
-            secrets.extend([password, base64.b64encode(("opencode:" + password).encode()).decode()])
     findings = [str(path.relative_to(evidence)) for path, content in texts if any(secret and len(secret) >= 8 and secret in content for secret in secrets)]
-    write_json(evidence / "secret-scan.json", {"text_files_checked": len(texts), "actor_passwords_checked": len(names), "findings": findings})
+    write_json(evidence / "secret-scan.json", {"text_files_checked": len(texts), "findings": findings})
     if findings:
         raise RuntimeError("Private credentials appeared in retained evidence; inspect the private finding paths before exporting")
 
@@ -136,7 +128,7 @@ def docker_present(kind, name):
 
 
 class Acceptance:
-    def __init__(self, evidence, k3d, cases=None, backend="substrate"):
+    def __init__(self, evidence, k3d, cases=None):
         self.marker = uuid.uuid4().hex
         self.cluster = "abra-accept-" + self.marker[:10]
         self.root = Path(tempfile.mkdtemp(prefix=self.cluster + "-"))
@@ -154,7 +146,6 @@ class Acceptance:
         self.allocated = False
         self.tag = None
         self.extra_tags = []
-        self.backend = backend
         self.ports = []
         self.results = []
         self.cases = cases if cases is not None else CASES
@@ -216,6 +207,7 @@ class Acceptance:
         if any(c["name"] == self.cluster for c in clusters):
             raise RuntimeError("Generated acceptance cluster name is already in use")
         self.allocated = True  # Register cleanup before bootstrap can allocate anything.
+        self.env["ABRA_CREDENTIAL_PROVIDER"] = '{"name":"k8s.io"}'
         self.command("bootstrap", ["bash", REPO / "scripts/sandbox/bootstrap.sh", self.cluster, self.state], timeout=1200)
         self.env["KUBECONFIG"] = str(self.state / "admin/kubeconfig")
         self.command("four-workers", self.kubectl("-n", "abra-workers", "patch", "workerpool/lightweight", "--type=merge", '-p={"spec":{"replicas":4}}'))
@@ -236,17 +228,9 @@ class Acceptance:
         match = re.search(r"digest: (sha256:[a-f0-9]{64})", pushed)
         if not match:
             raise RuntimeError("Image push did not report its immutable digest")
-        template = "worker-" + match[1][7:55]
-        self.command("publish-template", ["bash", "scripts/sandbox/publish-template.sh", self.tag + "@" + match[1]], timeout=360)
-        self.env["ABRA_WORKER_TEMPLATE"] = template
-        self.env["ABRA_DIRECT_WORKER_TEMPLATE"] = template
-        write_json(self.evidence / "worker.json", {"image_digest": match[1], "template": template, "api_port": api, "router_port": router})
-        if self.backend == "ax":
-            from ax_install import install
-            install(self, self.tag + "@" + match[1])
+        from ax_install import install
+        install(self, self.tag + "@" + match[1])
         for name, file, journey in self.cases:
-            if name.startswith("ax-") and self.backend != "ax":
-                continue
             directory = self.evidence / name
             directory.mkdir()
             env = {**self.env, "ABRACODE_TEST_EVIDENCE_DIR": str(directory)}
@@ -254,7 +238,7 @@ class Acceptance:
                 env["ABRACODE_TEST_JOURNEY"] = journey
             result = {"case": name, "passed": False}
             try:
-                self.command(name, ["pnpm", "test:one", "packages/runtime/tests/extended/" + file, "--maxWorkers=1"], timeout=720, env=env)
+                self.command(name, ["pnpm", "test:one", "packages/runtime/tests/extended/" + file, "--maxWorkers=1"], timeout=1200 if name == "sandbox-issue" else 720, env=env)
                 if journey:
                     proof = json.loads((directory / "native-engineering.json").read_text())
                     resources = json.loads((directory / "resources.json").read_text())
@@ -270,20 +254,19 @@ class Acceptance:
 
         if json.loads(remaining).get("actors"):
             raise RuntimeError("Fixture actors remain after native tests")
-        if self.backend == "ax":
-            environment = json.loads(self.env["ABRA_CODING_ENVIRONMENT"])
-            final_port = self.forward("ax-final-api-forward", "ax-system", "service/ax-server", 8080)
-            tasks = self.command("remaining-ax-tasks", [self.state / "bin/ax", "--server", f"127.0.0.1:{final_port}", "-a", environment["atespace"], "get", "tasks"])
-            if len(tasks.strip().splitlines()) != 1:
-                raise RuntimeError("Fixture AX Tasks remain after native tests")
-            write_json(self.evidence / "final-inventory.json", {"actors": [], "tasks": [], "shared_workspace": environment["workspace"], "shared_gateway": environment["gateway"], "shared_template": environment["template"]})
+        environment = json.loads(self.env["ABRA_CODING_ENVIRONMENT"])
+        final_port = self.forward("ax-final-api-forward", "ax-system", "service/ax-server", 8080)
+        tasks = self.command("remaining-ax-tasks", [self.state / "bin/ax", "--server", f"127.0.0.1:{final_port}", "-a", environment["atespace"], "get", "tasks"])
+        if len(tasks.strip().splitlines()) != 1:
+            raise RuntimeError("Fixture AX Tasks remain after native tests")
+        write_json(self.evidence / "final-inventory.json", {"actors": [], "tasks": [], "shared_workspace": environment["workspace"], "shared_gateway": environment["gateway"], "shared_template": "installation-owned shared profile"})
         assert_sanitized_evidence(self.evidence, self.state)
         failures = [result["case"] for result in self.results if not result["passed"]]
         if failures:
             raise RuntimeError("Native cases failed: " + ", ".join(failures))
 
     def cleanup(self):
-        if self.backend == "ax" and self.allocated:
+        if self.allocated:
             try:
                 self.command("ax-final-server-observation", self.kubectl("-n", "ax-system", "logs", "deployment/ax-server", "--tail=200"), timeout=15)
             except Exception as error:
@@ -333,7 +316,6 @@ def main():
     parser.add_argument("--evidence", type=Path, help="New directory outside private state; retained after cleanup")
     parser.add_argument("--case", action="append", choices=[case[0] for case in CASES], help="Run only these cases; repeat to select several (default: all)")
     parser.add_argument("--check", action="store_true", help="Read-only prerequisite check")
-    parser.add_argument("--backend", choices=["substrate", "ax", "both"], default="substrate", help="Coding backend for the same disposable native fixtures")
     args = parser.parse_args()
     profile = args.provider_profile.resolve(strict=True)
     k3d = args.k3d or shutil.which("k3d") or str(profile.parent.parent / "bin/k3d")
@@ -345,32 +327,8 @@ def main():
     evidence = args.evidence.resolve() if args.evidence else Path(tempfile.mkdtemp(prefix="abra-acceptance-evidence-"))
     if args.evidence:
         evidence.mkdir(parents=True, exist_ok=False)
-    if args.backend == "both":
-        # Separate clusters and private credentials; the case list and entry point are identical.
-        results = []
-        child = None
-        cancelled = False
-        def cancel_comparison(signum, _frame):
-            nonlocal cancelled
-            cancelled = True
-            if child is not None and child.poll() is None:
-                child.send_signal(signum)
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            signal.signal(sig, cancel_comparison)
-        for backend in ["substrate", "ax"]:
-            if cancelled:
-                break
-            command = [sys.executable, "-B", __file__, "--provider-profile", str(profile), "--k3d", k3d, "--backend", backend, "--evidence", str(evidence / backend)]
-            for case in args.case or []:
-                command.extend(["--case", case])
-            child = subprocess.Popen(command)
-            code = child.wait()
-            results.append({"backend": backend, "exit_code": code})
-        passed = not cancelled and len(results) == 2 and all(result["exit_code"] == 0 for result in results)
-        write_json(evidence / "comparison.json", {"results": results, "passed": passed, "cancelled": cancelled})
-        return 0 if passed else 1
     cases = [case for case in CASES if not args.case or case[0] in args.case]
-    run = Acceptance(evidence, k3d, cases, backend=args.backend)
+    run = Acceptance(evidence, k3d, cases)
     print("Evidence: " + str(evidence), flush=True)
     def interrupted(signum, _frame):
         raise InterruptedError("Native acceptance interrupted by signal " + str(signum))

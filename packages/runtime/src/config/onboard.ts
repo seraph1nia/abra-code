@@ -16,7 +16,12 @@ import { CrewError, identifier, type Project, type OnboardInput } from "../domai
 import { type Records } from "../storage/store.ts";
 import { Git } from "../git/repository.ts";
 import { decode, decodeJSON } from "../decode.ts";
-import { PackageSchema, ProjectInputSchema, VerificationSchema } from "./contracts.ts";
+import {
+  CodingEnvironment,
+  PackageSchema,
+  ProjectInputSchema,
+  VerificationSchema,
+} from "./contracts.ts";
 import { RepositorySources, remoteIdentity } from "../git/source.ts";
 const exists = (p: string) => retainedEntry(p, "file");
 export class Onboarding {
@@ -48,6 +53,10 @@ export class Onboarding {
   private inspectOwned = Effect.fn("Onboarding.inspect")(
     { self: this },
     function* (input: OnboardInput) {
+      if (input.coding_execution)
+        yield* decode(CodingEnvironment, input.coding_execution, "AX execution configuration", {
+          onExcessProperty: "error",
+        });
       input = yield* decode(ProjectInputSchema, input, "Repository registration");
       yield* tryDomainValue(validateDispatch, this.config ?? {}, input.dispatch);
       yield* tryDomainValue(identifier, input.id);

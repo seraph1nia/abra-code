@@ -187,7 +187,7 @@ export function workTools(c: Controller): DefinedTool[] {
       name: "work_start",
       output: toolOutputs.work_start,
       description:
-        "Atomically claim ready work and start/recover its Substrate workspace and role session.",
+        "Atomically claim ready work and start/recover its AX Workspace and Task and role session.",
       input: issueInput,
       run: (a, s) => c.execution.start(a.issue_id, s),
     }),

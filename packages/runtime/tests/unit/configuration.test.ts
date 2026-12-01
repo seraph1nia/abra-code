@@ -32,17 +32,19 @@ test("definition selection defaults by role and stays independent from the nativ
   );
 });
 
-test("personal repository configuration exposes sandbox opt-in and validates the template", async () => {
-  const yaml =
-    base +
-    "repositories:\n  - id: api\n    path: /repo\n    coding_execution:\n      mode: substrate\n      state_directory: /private/sandbox\n      template: worker-" +
-    "a".repeat(48) +
-    "\n";
-  const load = (value: string) =>
-    run(resolveConfig("/installation", "/installation/abracode.yaml", value));
-  const config = await load(yaml);
-  assert.equal(presentConfig(config).repositories[0].coding_execution, "substrate");
-  await assert.rejects(load(yaml.replace("worker-", "unregistered-")));
+test("offline authored configuration rejects the removed direct backend", async () => {
+  await assert.rejects(
+    run(
+      resolveConfig(
+        "/installation",
+        "/installation/abracode.yaml",
+        base +
+          "repositories: [{id: api, path: /repo, coding_execution: {mode: substrate, state_directory: /private/sandbox, template: worker-" +
+          "a".repeat(48) +
+          "}}]",
+      ),
+    ),
+  );
 });
 
 test("AX declarations validate offline and identify their selected backend without touching installation state", async (t) => {
@@ -51,13 +53,11 @@ test("AX declarations validate offline and identify their selected backend witho
   const declaration = {
     mode: "ax",
     state_directory: join(home, "unavailable-installation"),
-    template: "worker-" + "a".repeat(48),
     installation_uid: "c5c6e8ed-f14b-4830-9891-b8934797b5ca",
     atespace: "abra",
     workspace: "abra-workspace-v1",
     gateway: "abra-model-v1",
     access_boundary: "isolated-installation",
-    profile: "memory",
     ax_port: 18446,
     preview_port: 3000,
   };
@@ -88,8 +88,7 @@ test("AX declarations validate offline and identify their selected backend witho
     ...[80, 4096, 8099].map((preview_port) => ({ preview_port })),
   ])
     await assert.rejects(load({ ...declaration, ...invalid }));
-  const commandProfile = await load({ ...declaration, profile: "rootfs" });
-  assert.equal(commandProfile.repositories[0].coding_execution?.mode, "ax");
+  await assert.rejects(load({ ...declaration, profile: "rootfs" }));
   assert.deepEqual(await readdir(home), []);
 });
 
@@ -318,5 +317,38 @@ test("Memos credentials stay out of offline settings and process environments wi
     await assert.rejects(
       run(resolveConfig(root, path, settings.replace("https://notes.example.test/", origin))),
     );
+  }
+});
+
+test("retained AX and Substrate declarations preserve legacy custody without selecting a live backend", async () => {
+  const { Schema } = await import("effect");
+  const { RetainedCodingEnvironment, CodingEnvironment } =
+    await import("../../src/config/contracts.ts");
+  const { Ax } = await import("../../src/sandbox/ax.ts");
+  const old = {
+    mode: "substrate",
+    state_directory: "/fixture",
+    template: "worker-" + "a".repeat(48),
+  };
+  for (const value of [
+    old,
+    {
+      ...old,
+      mode: "ax",
+      installation_uid: "00000000-0000-4000-8000-000000000001",
+      atespace: "abra",
+      workspace: "workspace-v1",
+      gateway: "gateway-v1",
+      access_boundary: "isolated-installation",
+      profile: "memory",
+      ax_port: 18446,
+    },
+  ]) {
+    const retained = Schema.decodeUnknownSync(RetainedCodingEnvironment)(value);
+    assert.deepEqual(retained, value);
+    assert.throws(() =>
+      Schema.decodeUnknownSync(CodingEnvironment, { onExcessProperty: "error" })(value),
+    );
+    assert.throws(() => new Ax(retained), /prior runtime version/);
   }
 });

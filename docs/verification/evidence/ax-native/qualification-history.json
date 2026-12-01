@@ -1,0 +1,220 @@
+{
+  "scope": "Earlier native attempts, including interrupted and unsuccessful runs; completion is recorded separately.",
+  "runs": [
+    {
+      "evidence": "/tmp/abra-ax-native-full-1",
+      "summary": {
+        "passed": false,
+        "selected_cases": [
+          "sandbox-continuity",
+          "sandbox-policy",
+          "actor-connection",
+          "sandbox-history",
+          "verifier-custody",
+          "sandbox-research",
+          "preview-ingress",
+          "sandbox-previews",
+          "sandbox-setup",
+          "sandbox-gateway",
+          "sandbox-repair",
+          "sandbox-issue",
+          "ax-operations",
+          "ax-native-qualification"
+        ],
+        "cases": [
+          {
+            "case": "sandbox-continuity",
+            "passed": true
+          },
+          {
+            "case": "sandbox-policy",
+            "passed": true
+          },
+          {
+            "case": "actor-connection",
+            "passed": true
+          },
+          {
+            "case": "sandbox-history",
+            "passed": true
+          },
+          {
+            "case": "verifier-custody",
+            "passed": true
+          },
+          {
+            "case": "sandbox-research",
+            "passed": true
+          },
+          {
+            "case": "preview-ingress",
+            "passed": true
+          },
+          {
+            "case": "sandbox-previews",
+            "passed": true
+          },
+          {
+            "case": "sandbox-setup",
+            "passed": true
+          },
+          {
+            "case": "sandbox-gateway",
+            "passed": false,
+            "error": "sandbox-gateway failed; see /tmp/abra-ax-native-full-1/steps/50-sandbox-gateway/run.log"
+          },
+          {
+            "case": "sandbox-repair",
+            "passed": true
+          }
+        ],
+        "error": "Native acceptance interrupted by signal 15",
+        "cleanup_complete": true
+      },
+      "cleanup": {
+        "cluster_absent": true,
+        "actor_volume_absent": true,
+        "image_tag_removed": true,
+        "owned_children_not_live": true,
+        "forward_ports_closed": true,
+        "private_state_removed": true,
+        "errors": []
+      }
+    },
+    {
+      "evidence": "/tmp/abra-ax-native-runtime-2",
+      "summary": {
+        "passed": false,
+        "selected_cases": ["sandbox-continuity", "actor-connection", "ax-operations"],
+        "cases": [
+          {
+            "case": "sandbox-continuity",
+            "passed": true
+          },
+          {
+            "case": "actor-connection",
+            "passed": true
+          },
+          {
+            "case": "ax-operations",
+            "passed": false,
+            "error": "ax-operations failed; see /tmp/abra-ax-native-runtime-2/steps/43-ax-operations/run.log"
+          }
+        ],
+        "error": "Native cases failed: ax-operations",
+        "cleanup_complete": true
+      },
+      "cleanup": {
+        "cluster_absent": true,
+        "actor_volume_absent": true,
+        "image_tag_removed": true,
+        "owned_children_not_live": true,
+        "forward_ports_closed": true,
+        "private_state_removed": true,
+        "errors": []
+      }
+    },
+    {
+      "evidence": "/tmp/abra-ax-native-resume-1",
+      "summary": {
+        "passed": false,
+        "selected_cases": [
+          "ax-operations",
+          "sandbox-gateway",
+          "sandbox-issue",
+          "ax-native-qualification"
+        ],
+        "cases": [
+          {
+            "case": "ax-operations",
+            "passed": false,
+            "error": "ax-operations failed; see /tmp/abra-ax-native-resume-1/steps/41-ax-operations/run.log"
+          }
+        ],
+        "error": "Native acceptance interrupted by signal 15",
+        "cleanup_complete": true
+      },
+      "cleanup": {
+        "cluster_absent": true,
+        "actor_volume_absent": true,
+        "image_tag_removed": true,
+        "owned_children_not_live": true,
+        "forward_ports_closed": true,
+        "private_state_removed": true,
+        "errors": []
+      }
+    },
+    {
+      "evidence": "/tmp/abra-ax-native-restore-1",
+      "summary": {
+        "passed": false,
+        "selected_cases": ["ax-operations"],
+        "cases": [
+          {
+            "case": "ax-operations",
+            "passed": false,
+            "error": "ax-operations failed; see /tmp/abra-ax-native-restore-1/steps/41-ax-operations/run.log"
+          }
+        ],
+        "error": "Native cases failed: ax-operations",
+        "cleanup_complete": true
+      },
+      "cleanup": {
+        "cluster_absent": true,
+        "actor_volume_absent": true,
+        "image_tag_removed": true,
+        "owned_children_not_live": true,
+        "forward_ports_closed": true,
+        "private_state_removed": true,
+        "errors": []
+      }
+    }
+  ],
+  "final_debug_attempts": [
+    {
+      "case": "ax-operations",
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-0-ax-operations",
+      "passed": true
+    },
+    {
+      "case": "actor-connection",
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-1-actor-connection",
+      "passed": true
+    },
+    {
+      "case": "sandbox-previews",
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-2-sandbox-previews",
+      "passed": true
+    },
+    {
+      "case": "sandbox-gateway",
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-3-sandbox-gateway",
+      "passed": true
+    },
+    {
+      "case": "sandbox-issue",
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-4-sandbox-issue",
+      "passed": false,
+      "error": "rerun-4-sandbox-issue failed; see /tmp/abra-ax-native-debug-1/steps/49-rerun-4-sandbox-issue/run.log"
+    },
+    {
+      "case": "ax-native-qualification",
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-5-ax-native-qualification",
+      "passed": true
+    },
+    {
+      "case": "sandbox-issue",
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-6-sandbox-issue",
+      "passed": true
+    }
+  ],
+  "final_debug_cleanup": {
+    "cluster_absent": true,
+    "actor_volume_absent": true,
+    "image_tag_removed": true,
+    "owned_children_not_live": true,
+    "forward_ports_closed": true,
+    "private_state_removed": true,
+    "errors": []
+  }
+}

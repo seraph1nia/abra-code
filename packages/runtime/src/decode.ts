@@ -2,8 +2,13 @@ import { Effect, Schema } from "effect";
 import { CrewError } from "./domain.ts";
 
 /** Diagnostics intentionally exclude supplied payloads, environments and native error causes. */
-export function decode<S extends Schema.Constraint>(schema: S, input: unknown, source: string) {
-  return Schema.decodeUnknownEffect(schema, { reportInput: false })(input).pipe(
+export function decode<S extends Schema.Constraint>(
+  schema: S,
+  input: unknown,
+  source: string,
+  options?: { onExcessProperty: "error" },
+) {
+  return Schema.decodeUnknownEffect(schema, { reportInput: false, ...options })(input).pipe(
     Effect.mapError(
       (error) => new CrewError("INVALID_DATA", `${source}: ${error.message.slice(0, 2048)}`),
     ),

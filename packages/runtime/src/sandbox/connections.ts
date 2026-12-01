@@ -1,10 +1,11 @@
+import { tryDomainValue } from "../effect.ts";
 import { Effect, Schedule, Stream } from "effect";
 import type { SessionId } from "@abracode/contracts/identities";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import { CrewError } from "../domain.ts";
 import { SandboxAccess } from "./access.ts";
-import { codingInfrastructure } from "./ax.ts";
-import type { CodingEnvironment } from "../config/contracts.ts";
+import { Ax } from "./ax.ts";
+import type { RetainedCodingEnvironment } from "../config/contracts.ts";
 import { AssignmentConnection } from "./assignment-connection.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import { sandboxIdentity, AssignmentResolver, type Route } from "./assignments.ts";
@@ -16,8 +17,7 @@ export class AssignmentConnections {
     readonly resolver: AssignmentResolver,
     readonly access: SandboxAccess,
   ) {}
-  substrate = (environment: typeof CodingEnvironment.Type) =>
-    codingInfrastructure(environment, this.access);
+  tasks = (environment: typeof RetainedCodingEnvironment.Type) => new Ax(environment, this.access);
   stopping = (session: SessionId) => !!this.connections.get(session)?.stopping;
   route = (session: SessionId) => this.resolver.route(session);
   get close() {
@@ -38,13 +38,13 @@ export class AssignmentConnections {
     const id = route.assignment.session_id;
     let connection = this.connections.get(id);
     if (!connection) {
-      connection = new AssignmentConnection(route, this.substrate(route.environment));
+      connection = new AssignmentConnection(route, this.tasks(route.environment));
       this.connections.set(id, connection);
     }
     return connection;
   }
   observe = Effect.fn("Sandbox.observe")({ self: this }, function* (route: Route) {
-    const connection = this.connection(route);
+    const connection = yield* tryDomainValue(() => this.connection(route));
     if (connection.observing || connection.stopping || !this.onEvent) return;
     connection.observing = true;
     const id = route.assignment.session_id;
@@ -77,7 +77,7 @@ export class AssignmentConnections {
     return Effect.gen({ self: this }, function* () {
       const assertCurrent = () => this.resolver.assertActive(r);
       const owner = yield* assertCurrent();
-      const connection = this.connection(r);
+      const connection = yield* tryDomainValue(() => this.connection(r));
       if (
         canonicalJSON(sandboxIdentity(connection.route)) !== canonicalJSON(sandboxIdentity(r)) ||
         canonicalJSON(connection.route.assignment) !== canonicalJSON(r.assignment)

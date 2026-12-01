@@ -1,5 +1,6 @@
+import { sandboxIdentity } from "./assignments.ts";
 import { Effect, Exit, Scope, Semaphore } from "effect";
-import { Substrate } from "./substrate.ts";
+import { Ax } from "./ax.ts";
 import type { Route } from "./assignments.ts";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import { CrewError } from "../domain.ts";
@@ -15,7 +16,7 @@ export class AssignmentConnection {
 
   constructor(
     readonly route: Route,
-    private readonly substrate: Substrate,
+    private readonly tasks: Ax,
   ) {}
 
   get open() {
@@ -24,13 +25,8 @@ export class AssignmentConnection {
         if (this.stopping)
           return yield* new CrewError("SANDBOX_STOPPED", "The assignment is stopping");
         if (!this.client) {
-          const { name, assignment } = this.route;
-          this.client = yield* this.substrate
-            .client({
-              name,
-              uid: assignment.actor_uid,
-              ...(this.route.ax && { ax: this.route.ax }),
-            })
+          this.client = yield* this.tasks
+            .client(sandboxIdentity(this.route))
             .pipe(Scope.provide(this.scope));
         }
         return this.client;

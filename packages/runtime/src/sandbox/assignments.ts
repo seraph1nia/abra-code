@@ -9,7 +9,10 @@ import { canonicalJSON } from "../presentation/identity.ts";
 
 /** Retained wire shape. It is never normalized or rewritten by a read. */
 export type Route = typeof ActorRoute.Type;
-export type SandboxIdentity = Pick<Route, "environment" | "name" | "template_uid" | "ax"> & {
+export type SandboxIdentity = Pick<
+  Route,
+  "environment" | "name" | "profile_uid" | "template_uid" | "ax"
+> & {
   uid: Route["assignment"]["actor_uid"];
 };
 export type AssignmentDisposition =
@@ -34,7 +37,8 @@ export { workerAssignmentRole as assignmentRole } from "@abracode/contracts/work
 export const sandboxIdentity = (route: Route): SandboxIdentity => ({
   environment: route.environment,
   name: route.name,
-  template_uid: route.template_uid,
+  ...(route.profile_uid && { profile_uid: route.profile_uid }),
+  ...(route.template_uid && { template_uid: route.template_uid }),
   uid: route.assignment.actor_uid,
   ...(route.ax && { ax: route.ax }),
 });
@@ -82,6 +86,7 @@ export function selectAssignment(e: Execution | undefined, session: SessionId): 
         (r.name === route.name || r.assignment.actor_uid === a.actor_uid) &&
         (r.name !== route.name ||
           r.assignment.actor_uid !== a.actor_uid ||
+          r.profile_uid !== route.profile_uid ||
           r.template_uid !== route.template_uid ||
           canonicalJSON(r.ax) !== canonicalJSON(route.ax) ||
           canonicalJSON(r.environment) !== canonicalJSON(route.environment)),

@@ -1,0 +1,164 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "result": "pass",
+  "cleanup_complete": true,
+  "observed_at": "2026-12-01T21:44:08.878Z",
+  "isolation": "Disposable service/data/config, loopback provider and local bare remotes; no operator service or user remote",
+  "observations": [
+    {
+      "versioned_configuration": {
+        "current_project_preview_port": 3001,
+        "original_task": {
+          "installation_uid": "23f22c32-2985-4e35-9013-a33b271a6f01",
+          "atespace": "abra-lightweight",
+          "task_uid": "3bfdd8d0-3154-462c-9411-82e699861ba4"
+        }
+      }
+    },
+    {
+      "live": "diff --git a/parser-result.txt b/parser-result.txt\nnew file mode 100644\nindex 0000000..67deb25\n--- /dev/null\n+++ b/parser-result.txt\n@@ -0,0 +1 @@\n+parser acceptance\n",
+      "retained_at": "2026-12-01T21:40:42.842Z",
+      "actor_uid": "6e959287-db37-4739-b4de-f161416b64fe",
+      "session": "ses_dcc72c65fffeS1kj4WKyPMrmPr",
+      "admitted_assignments": 1
+    },
+    {
+      "workflow_phase": "applying",
+      "at": "2026-12-01T21:40:54.661Z"
+    },
+    {
+      "workflow_phase": "verifying",
+      "at": "2026-12-01T21:42:50.228Z"
+    },
+    {
+      "workflow_phase": "archiving",
+      "at": "2026-12-01T21:43:56.319Z"
+    },
+    {
+      "workflow_phase": "delivering",
+      "at": "2026-12-01T21:43:56.475Z"
+    },
+    {
+      "workflow_phase": "awaiting_merge",
+      "at": "2026-12-01T21:43:56.800Z"
+    },
+    {
+      "workflow_phase": "cleaning",
+      "at": "2026-12-01T21:44:00.494Z"
+    },
+    {
+      "workflow_phase": "completed",
+      "at": "2026-12-01T21:44:02.522Z"
+    },
+    {
+      "issue": "abra-8c9b2fb4-ec88-4f7e-8a0a-ef02edd76a53",
+      "baseline_exit": 1,
+      "candidate": {
+        "head": "953523bd98e8872800e515aff0b430fa48dddeef",
+        "base": "8f69d07a9de173b4e025dff117a614bda5c3a195",
+        "scope": "4f62ede5092df9818a1b02e477fc1bd36690d017209adf799ab80657dd53cd70",
+        "assignment": {
+          "actor_uid": "6e959287-db37-4739-b4de-f161416b64fe",
+          "role": "apply",
+          "execution_id": "abra-32deade8-a988-4425-ab49-5c5d1166958c",
+          "issue_id": "abra-8c9b2fb4-ec88-4f7e-8a0a-ef02edd76a53",
+          "generation": 0,
+          "session_id": "ses_dcc72c65fffeS1kj4WKyPMrmPr",
+          "prompt_id": "msg_2338d39a0002iA6TR5v9GelVdV",
+          "browser_layout": "external-v1"
+        }
+      },
+      "check": {
+        "head": "953523bd98e8872800e515aff0b430fa48dddeef",
+        "actor_uid": "55201a74-8e69-431e-a876-bb289d451599",
+        "actor": {
+          "name": "abra-f35a1b15eaa1170b8304c70065d1ebdcf25523d05a8e",
+          "uid": "55201a74-8e69-431e-a876-bb289d451599",
+          "profile_uid": "9035ca35-20b7-42e3-8b0c-5ad77eac3896",
+          "ax": {
+            "installation_uid": "23f22c32-2985-4e35-9013-a33b271a6f01",
+            "atespace": "abra-lightweight",
+            "task_uid": "8970d4dc-5377-4d83-a055-4a0657f63aab"
+          }
+        },
+        "operation_id": "op-f00e6980-ada5-4787-942a-141856bb5069",
+        "retired": true,
+        "results": [
+          {
+            "index": 0,
+            "command": "node --require ./node_modules/abra-fixture.cjs --input-type=module -e import {parse} from './parser.mjs'; if(parse(' 4.5 ')!==4.5)process.exit(1)",
+            "exit": 0,
+            "timed_out": false,
+            "overflow": false,
+            "mutated": false
+          }
+        ]
+      },
+      "review": {
+        "actor_uid": "a0f81a8b-8bb8-4e02-b39f-55b113684dbf",
+        "head": "953523bd98e8872800e515aff0b430fa48dddeef",
+        "fingerprint": "9bf9b84d1da783ecbe4fcd4cbc511b0d36eec58c227663a40c777ebb4549bf33",
+        "passed": true,
+        "findings": "No actionable findings against the approved short contract. Assessed both complete verified patches: parser.mjs:1 uses Number.parseFloat and preserves fractional values; parser-result.txt:1 is a newly tracked file containing parser acceptance. Independently verified candidate HEAD 953523bd98e8872800e515aff0b430fa48dddeef with a clean checkout and passing Node assertions for ' 4.5 ', '-2.75', '0.125', '.5', and '42', plus acceptance-file contents. The supplied controller check also passed for ' 4.5 '. No patches remain excluded or unavailable. Limitations: /workspace/AGENTS.md does not exist, so no instructions could be read from it; the final implementation/diff does not establish historical first-shell creation and 75-second pause sequencing, which is outside the approved short contract's two outcome acceptance criteria. Review preserved HEAD, index and source; no persistent tests were added.",
+        "scope_status": "in_scope",
+        "session_id": "ses_dcc706588ffeW6ySzswv4E8611"
+      },
+      "branch": "work/abra-8c9b2fb4-ec88-4f7e-8a0a-ef02edd76a53",
+      "historical_diff": "diff --git a/parser.mjs b/parser.mjs\nindex bf0ed06..f2d4d48 100644\n--- a/parser.mjs\n+++ b/parser.mjs\n@@ -1 +1 @@\n-export const parse = value => Number.parseInt(value, 10);\n+export const parse = value => Number.parseFloat(value);\n",
+      "pr": "https://example.invalid/fixture/api/pull/1",
+      "delivered_commit": "953523bd98e8872800e515aff0b430fa48dddeef",
+      "actors_retired": true,
+      "retained_transcript_messages": 13,
+      "cleanup": {
+        "actors": "confirmed"
+      }
+    }
+  ],
+  "agent_requests": [],
+  "metrics": {
+    "provider_requests": {
+      "supervisor": 3
+    },
+    "controller_calls": {
+      "abra_project_onboard": {
+        "count": 2,
+        "total_ms": 1018.0297559999999,
+        "max_ms": 544.5477329999994
+      },
+      "abra_work_create": {
+        "count": 1,
+        "total_ms": 244.71875199999886,
+        "max_ms": 244.71875199999886
+      },
+      "abra_work_start": {
+        "count": 1,
+        "total_ms": 10421.995354,
+        "max_ms": 10421.995354
+      },
+      "abra_work_status": {
+        "count": 19,
+        "total_ms": 9446.00141000003,
+        "max_ms": 1234.3842779999977
+      },
+      "abra_work_control": {
+        "count": 2,
+        "total_ms": 2214.710806000003,
+        "max_ms": 1714.5931000000055
+      },
+      "abra_work_reconcile": {
+        "count": 1,
+        "total_ms": 1234.3706459999958,
+        "max_ms": 1234.3706459999958
+      }
+    },
+    "retained_state": {
+      "files": 1756,
+      "bytes": 19749245,
+      "complete": true,
+      "coverage": "Native data/state and central .abracode only; excludes source, dependency cache and worktree source bytes"
+    },
+    "usage_kind": "Deterministic provider requests and controller RPC calls; neither is billable tokens or a native turn count",
+    "billable_tokens": null,
+    "cost": null
+  }
+}

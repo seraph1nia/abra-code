@@ -1,0 +1,18 @@
+{
+  "check": {
+    "command": "pnpm check",
+    "passed": true,
+    "log": "/tmp/abra-ax-native-final-check.log"
+  },
+  "test_all": {
+    "command": "pnpm test:all --maxWorkers=2 --maxConcurrency=1 --retry=1",
+    "passed": true,
+    "suites": 160,
+    "passed_tests": 728,
+    "skipped_tests": 2,
+    "seconds": 232.92,
+    "log": "/tmp/abra-ax-native-final-verified-all.log",
+    "configured_retry_limit": 1
+  },
+  "scope": "Final authored runtime and test sources; subsequent edits are verification receipts and documentation."
+}

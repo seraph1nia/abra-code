@@ -14,7 +14,7 @@ import { promisify } from "node:util";
 import { repo } from "../../fixtures.ts";
 import { run } from "../../effects.ts";
 import { AbsolutePath } from "@abracode/contracts/identities";
-import { codingInfrastructure } from "../../../src/sandbox/ax.ts";
+import { Ax } from "../../../src/sandbox/ax.ts";
 import { nativeEnvironment } from "../../helpers/native-environment.ts";
 import type { NativeHarness } from "../native-harness.ts";
 import { webGateway } from "../../../src/web/protocol.ts";
@@ -407,7 +407,7 @@ export async function sandboxJourney(h: NativeHarness) {
         h.engineeringEvidence.push({ failed_execution: status });
         const route = status.sandbox_actor?.current;
         if (shared && status.resume_phase === "planning" && route?.source) {
-          const source = codingInfrastructure(route.environment);
+          const source = new Ax(route.environment);
           try {
             // These two checkpoints only inspect the retained planning checkout.
             // Capture transport errors before fixture teardown removes the actor.
@@ -493,7 +493,7 @@ export async function sandboxJourney(h: NativeHarness) {
       },
     });
     if (route && !route.stopped && !route.retired) {
-      const source = codingInfrastructure(route.environment);
+      const source = new Ax(route.environment);
       try {
         const native = await Effect.runPromise(
           source
@@ -709,11 +709,9 @@ export async function sandboxJourney(h: NativeHarness) {
   const api = (...args: string[]) =>
     promisify(execFile)(join(state, "bin", "kubectl-ate"), [
       "--kubeconfig",
-      join(state, "client/kubeconfig"),
+      join(state, "admin/kubeconfig"),
       "--endpoint",
       "127.0.0.1:" + mode.api_port,
-      "--token-file",
-      join(state, "client/api.token"),
       ...args,
       "-a",
       "abra-lightweight",
@@ -753,51 +751,6 @@ export async function sandboxJourney(h: NativeHarness) {
     retained_transcript_messages: retainedMessages.size,
     cleanup: e.retirement,
   });
-  if (browserProof && mode.mode === "ax") {
-    const { issue: rollback } = await h.invoke("abra_work_create", {
-      repository_id: "sandbox-parser",
-      title: "Direct admission after AX pilot rollback",
-      description:
-        "Read README.md and identify one tracked repository fact. Preserve source, submit an immutable research report for the exact acceptance criterion, and finish your turn.",
-      workflow_policy: "research-only",
-      scope: {
-        goal: "Inspect the retained repository",
-        acceptance: ["Identify one tracked repository fact"],
-        constraints: ["Preserve repository source"],
-      },
-      dispatch: { research: { model: { providerID: "abra-gateway", id: "abra-apply" } } },
-      request_id: "native-ax-rollback",
-    });
-    await h.invoke("abra_work_start", { issue_id: rollback.id });
-    const drained = await eventually(async () => {
-      const current = (await h.invoke("abra_work_status", { issue_id: rollback.id })).execution;
-      if (["blocked", "failed", "recovery_required"].includes(current.current_phase))
-        throw Object.assign(Error(current.error_or_recovery_reason ?? current.current_phase), {
-          terminal: true,
-        });
-      return current.current_phase === "completed" ? current : undefined;
-    }, 180000);
-    assert.equal(drained.configuration_snapshot.sandbox.mode, "substrate");
-    assert.equal(drained.sandbox_actor.current.environment.mode, "substrate");
-    assert.equal(drained.retirement.actors, "confirmed");
-    assert.ok(drained.report_receipt);
-    assert.equal(e.configuration_snapshot.sandbox.mode, "ax");
-    assert.ok(e.sandbox_actor.current.ax.task_uid);
-    await h.restart();
-    const old = (await h.invoke("abra_work_status", { issue_id: issue.id })).execution;
-    assert.deepEqual(old.sandbox_actor.current.ax, e.sandbox_actor.current.ax);
-    assert.equal(old.retirement.actors, "confirmed");
-    h.engineeringEvidence.push({
-      mixed_backend_rollback: {
-        ax_execution: e.execution_id,
-        ax_task: e.sandbox_actor.current.ax,
-        direct_execution: drained.execution_id,
-        direct_actor: drained.sandbox_actor.current.assignment.actor_uid,
-        retained_after_restart: true,
-        direct_infrastructure_retained_for_rollback: true,
-      },
-    });
-  }
   if (gateway) return;
   const pause = await h.invoke("abra_work_create", {
     repository_id: "sandbox-parser",
@@ -818,7 +771,7 @@ export async function sandboxJourney(h: NativeHarness) {
   const actor = {
     name,
     uid: assignment.actor_uid,
-    template_uid: writer.sandbox_actor.current.template_uid,
+    profile_uid: writer.sandbox_actor.current.profile_uid,
     ...(writer.sandbox_actor.current.ax && { ax: writer.sandbox_actor.current.ax }),
   };
   assert.equal(
@@ -848,7 +801,7 @@ export async function sandboxJourney(h: NativeHarness) {
     },
   });
   // The pause proof ends with a deliberately suspended actor in the disposable installation.
-  const retirement = codingInfrastructure({
+  const retirement = new Ax({
     ...mode,
   });
   try {
@@ -987,46 +940,21 @@ async function observeLiveWorkspace(h: NativeHarness, issue: string, projectPath
       return d.source === "Live sandbox" && d.patch?.includes("parser acceptance") ? d : undefined;
     }, 90000);
     const initial = await status();
-    if (initial.configuration_snapshot.sandbox.mode === "ax") {
-      const current = initial.configuration_snapshot.sandbox;
-      const template = process.env.ABRA_DIRECT_WORKER_TEMPLATE;
-      assert.ok(template, "The disposable pilot retains its direct rollback template");
-      const rollback = {
-        mode: "substrate",
-        state_directory: current.state_directory,
-        template,
-        api_port: current.api_port,
-        router_port: current.router_port,
-      };
-      const peerPath = await run(repo(h.root, "rollback-peer"));
-      await h.invoke("abra_project_onboard", {
-        id: "rollback-peer",
-        action: "register",
-        path: peerPath,
-        coding_execution: rollback,
-      });
-      await h.invoke("abra_project_onboard", {
-        id: "sandbox-parser",
-        action: "register",
-        path: projectPath,
-        coding_execution: { ...rollback, setup: current.setup },
-      });
-      const peer = await h.invoke("abra_project_onboard", {
-        id: "rollback-peer",
-        action: "inspect",
-        path: peerPath,
-      });
-      assert.deepEqual(peer.project.coding_execution, rollback);
-      assert.equal((await status()).configuration_snapshot.sandbox.mode, "ax");
-      h.engineeringEvidence.push({
-        project_rollback: {
-          new_admissions: "substrate",
-          live_execution: "ax",
-          unrelated_project: "substrate",
-          original_task: initial.sandbox_actor.current.ax,
-        },
-      });
-    }
+    const captured = initial.configuration_snapshot.sandbox;
+    await h.invoke("abra_project_onboard", {
+      id: "sandbox-parser",
+      action: "register",
+      path: projectPath,
+      coding_execution: { ...captured, preview_port: 3001 },
+    });
+    assert.deepEqual((await status()).configuration_snapshot.sandbox, captured);
+    h.engineeringEvidence.push({
+      versioned_configuration: {
+        current_project_preview_port: 3001,
+        captured_execution_preview_port: captured.preview_port,
+        original_task: initial.sandbox_actor.current.ax,
+      },
+    });
     await observe("Live sandbox", "live-actor");
     await h.invoke("abra_work_control", { issue_id: issue, action: "pause" });
     const paused = await eventually(
@@ -1050,7 +978,7 @@ async function observeLiveWorkspace(h: NativeHarness, issue: string, projectPath
     );
     assert.equal(resumed.apply_session_id, initial.apply_session_id);
     assert.equal(resumed.prompt_id, initial.prompt_id);
-    const source = codingInfrastructure(initial.configuration_snapshot.sandbox);
+    const source = new Ax(initial.configuration_snapshot.sandbox);
     const messages = await source
       .withClient(
         {

@@ -1,0 +1,96 @@
+{
+  "passed": true,
+  "scope": "Union of retained AX-native qualification runs; final resource recovery, replacement, previews, lightweight/full workflows and credential isolation are from the final source.",
+  "passed_cases": 14,
+  "cases": [
+    {
+      "case": "ax-operations",
+      "passed": true,
+      "seconds": 54.8,
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-0-ax-operations"
+    },
+    {
+      "case": "sandbox-continuity",
+      "passed": true,
+      "seconds": 20.91,
+      "evidence": "/tmp/abra-ax-native-full-1/sandbox-continuity"
+    },
+    {
+      "case": "sandbox-policy",
+      "passed": true,
+      "seconds": 45.88,
+      "evidence": "/tmp/abra-ax-native-full-1/sandbox-policy"
+    },
+    {
+      "case": "actor-connection",
+      "passed": true,
+      "seconds": 20.15,
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-1-actor-connection"
+    },
+    {
+      "case": "sandbox-history",
+      "passed": true,
+      "seconds": 6.51,
+      "evidence": "/tmp/abra-ax-native-full-1/sandbox-history"
+    },
+    {
+      "case": "verifier-custody",
+      "passed": true,
+      "seconds": 13.87,
+      "evidence": "/tmp/abra-ax-native-full-1/verifier-custody"
+    },
+    {
+      "case": "sandbox-research",
+      "passed": true,
+      "seconds": 100.42,
+      "evidence": "/tmp/abra-ax-native-full-1/sandbox-research",
+      "journey_cleanup_confirmed": true
+    },
+    {
+      "case": "preview-ingress",
+      "passed": true,
+      "seconds": 7.27,
+      "evidence": "/tmp/abra-ax-native-full-1/preview-ingress"
+    },
+    {
+      "case": "sandbox-previews",
+      "passed": true,
+      "seconds": 58.07,
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-2-sandbox-previews"
+    },
+    {
+      "case": "sandbox-setup",
+      "passed": true,
+      "seconds": 45.69,
+      "evidence": "/tmp/abra-ax-native-full-1/sandbox-setup",
+      "journey_cleanup_confirmed": true
+    },
+    {
+      "case": "sandbox-gateway",
+      "passed": true,
+      "seconds": 243.16,
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-3-sandbox-gateway",
+      "journey_cleanup_confirmed": true
+    },
+    {
+      "case": "sandbox-repair",
+      "passed": true,
+      "seconds": 200.64,
+      "evidence": "/tmp/abra-ax-native-full-1/sandbox-repair",
+      "journey_cleanup_confirmed": true
+    },
+    {
+      "case": "sandbox-issue",
+      "passed": true,
+      "seconds": 596.14,
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-6-sandbox-issue",
+      "journey_cleanup_confirmed": true
+    },
+    {
+      "case": "ax-native-qualification",
+      "passed": true,
+      "seconds": 37.57,
+      "evidence": "/tmp/abra-ax-native-debug-1/rerun-5-ax-native-qualification"
+    }
+  ]
+}

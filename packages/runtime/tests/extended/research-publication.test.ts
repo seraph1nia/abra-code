@@ -12,7 +12,7 @@ import { webGateway } from "../../src/web/protocol.ts";
 import { portableRpc } from "../helpers/portable-rpc.ts";
 
 const state = process.env.ABRA_SANDBOX_STATE;
-const template = process.env.ABRA_WORKER_TEMPLATE;
+const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "native research mailbox publishes immutable Markdown and reopens it after retirement and restart",
   { timeout: 360000 },

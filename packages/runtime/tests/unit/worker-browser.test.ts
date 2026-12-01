@@ -114,7 +114,7 @@ test("a role handoff preserves its retained actor layout and the previous assign
           },
         },
       });
-      const actor = { name: "writer", uid: randomUUID(), template_uid: randomUUID() };
+      const actor = { name: "writer", uid: randomUUID(), profile_uid: randomUUID() };
       const assignment = {
         actor_uid: actor.uid,
         role: "explore" as const,
@@ -128,7 +128,7 @@ test("a role handoff preserves its retained actor layout and the previous assign
       const route = {
         assignment,
         name: actor.name,
-        template_uid: actor.template_uid,
+        profile_uid: actor.profile_uid,
         environment: f.execution.configuration_snapshot!.sandbox!,
         stopped: "completed" as const,
         completed_head: base,
@@ -140,7 +140,7 @@ test("a role handoff preserves its retained actor layout and the previous assign
         f.records,
         {
           route: (id: string) => Effect.succeed(id === assignment.session_id ? route : undefined),
-          substrate: () => ({
+          tasks: () => ({
             provision: async () => actor,
             resume: async () => {
               throw new CrewError("PROBE", "Stopped after assignment retention");

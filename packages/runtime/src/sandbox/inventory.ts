@@ -1,12 +1,11 @@
 import { SandboxAccess } from "./access.ts";
 import { Clock, Effect } from "effect";
-import type { CodingEnvironment } from "../config/contracts.ts";
+import { isNativeAxEnvironment, type CodingEnvironment } from "../config/contracts.ts";
 import type { ManagedExecution, Project } from "../domain.ts";
 import type { WorkerInventory } from "@abracode/contracts/web/worker-inventory";
 import { sha256Json } from "../digest.ts";
 import { sandboxRole, workerSessionID } from "../workflow/worker-assignment.ts";
-import type { Substrate } from "./substrate.ts";
-import { codingInfrastructure } from "./ax.ts";
+import { Ax } from "./ax.ts";
 
 type Environment = typeof CodingEnvironment.Type;
 type Pool = {
@@ -14,7 +13,7 @@ type Pool = {
   repositories: Set<string>;
   owners: Map<string, { issue: string; purpose: "Issue workspace" | "Review" | "Verification" }>;
 };
-type Reader = Pick<Substrate, "listActorStates" | "listWorkerPods">;
+type Reader = Pick<Ax, "listActorStates" | "listWorkerPods">;
 
 function assignmentStatus(e: ManagedExecution) {
   if (e.stop_status === "confirmed") return "stopped";
@@ -52,11 +51,11 @@ const readInventory = Effect.fn("Sandbox.readWorkerInventory")(function* (
 ) {
   const pools = new Map<string, Pool>();
   function register(environment: Environment, repository: string) {
-    const key = sha256Json(
-      environment.mode === "ax"
-        ? ["ax", environment.installation_uid, environment.atespace, environment.ax_port]
-        : [environment.state_directory, environment.api_port ?? 18443],
-    );
+    const key = sha256Json([
+      environment.installation_uid,
+      environment.atespace,
+      environment.ax_port,
+    ]);
     const pool: Pool = pools.get(key) ?? {
       environment,
       repositories: new Set<string>(),
@@ -68,13 +67,13 @@ const readInventory = Effect.fn("Sandbox.readWorkerInventory")(function* (
   }
   for (const project of projects) {
     const environment = project.coding_execution;
-    if (environment) register(environment, project.id);
+    if (environment && isNativeAxEnvironment(environment)) register(environment, project.id);
   }
   const assignments: Array<WorkerInventory["assignments"][number]> = [];
   for (const e of executions) {
     if (e.current_phase === "completed") continue;
     const env = e.configuration_snapshot?.sandbox;
-    if (env) {
+    if (env && isNativeAxEnvironment(env)) {
       const pool = register(env, e.repository_id);
       if (e.sandbox_actor) {
         for (const route of [...e.sandbox_actor.earlier, e.sandbox_actor.current]) {
@@ -136,9 +135,7 @@ export function readWorkerInventory(
       Effect.sync(() => new SandboxAccess()),
       (access) => Effect.sync(() => access.close()),
     ).pipe(
-      Effect.flatMap((access) =>
-        readInventory(projects, executions, (env) => codingInfrastructure(env, access)),
-      ),
+      Effect.flatMap((access) => readInventory(projects, executions, (env) => new Ax(env, access))),
     ),
   );
 }

@@ -1,0 +1,138 @@
+{
+  "raw_substrate": "49066c93e6dca4081045ffd8834b8534de62acdb",
+  "dual_backend": "16eeb6bb26328327492363d936b168070bc922c4",
+  "comparison_tree": "4fcfe15e2512068c087ab5b833fe7e62d011deea",
+  "scope": "Working-tree snapshot in a temporary Git index; generated metrics JSON excluded to avoid counting its own output. No user index changes or commits.",
+  "diffs": {
+    "raw_substrate": {
+      "documentation_and_evidence": {
+        "changed_files": 49,
+        "added_lines": 4057,
+        "deleted_lines": 17,
+        "binary_files": 3,
+        "net_lines": 4040
+      },
+      "example_configuration": {
+        "changed_files": 1,
+        "added_lines": 12,
+        "deleted_lines": 0,
+        "binary_files": 0,
+        "net_lines": 12
+      },
+      "generated_protocol_and_schema": {
+        "changed_files": 2,
+        "added_lines": 64,
+        "deleted_lines": 3,
+        "binary_files": 1,
+        "net_lines": 61
+      },
+      "planning": {
+        "changed_files": 8,
+        "added_lines": 180,
+        "deleted_lines": 23,
+        "binary_files": 0,
+        "net_lines": 157
+      },
+      "production_source": {
+        "changed_files": 35,
+        "added_lines": 1180,
+        "deleted_lines": 679,
+        "binary_files": 0,
+        "net_lines": 501
+      },
+      "dependencies": {
+        "changed_files": 2,
+        "added_lines": 33,
+        "deleted_lines": 0,
+        "binary_files": 0,
+        "net_lines": 33
+      },
+      "tests": {
+        "changed_files": 36,
+        "added_lines": 2703,
+        "deleted_lines": 345,
+        "binary_files": 0,
+        "net_lines": 2358
+      },
+      "installation_and_probes": {
+        "changed_files": 16,
+        "added_lines": 351,
+        "deleted_lines": 447,
+        "binary_files": 0,
+        "net_lines": -96
+      }
+    },
+    "dual_backend": {
+      "documentation_and_evidence": {
+        "changed_files": 23,
+        "added_lines": 1705,
+        "deleted_lines": 35,
+        "binary_files": 0,
+        "net_lines": 1670
+      },
+      "example_configuration": {
+        "changed_files": 1,
+        "added_lines": 0,
+        "deleted_lines": 2,
+        "binary_files": 0,
+        "net_lines": -2
+      },
+      "generated_protocol_and_schema": {
+        "changed_files": 2,
+        "added_lines": 0,
+        "deleted_lines": 137,
+        "binary_files": 1,
+        "net_lines": -137
+      },
+      "planning": {
+        "changed_files": 5,
+        "added_lines": 151,
+        "deleted_lines": 0,
+        "binary_files": 0,
+        "net_lines": 151
+      },
+      "dependencies": {
+        "changed_files": 2,
+        "added_lines": 33,
+        "deleted_lines": 0,
+        "binary_files": 0,
+        "net_lines": 33
+      },
+      "production_source": {
+        "changed_files": 31,
+        "added_lines": 819,
+        "deleted_lines": 1280,
+        "binary_files": 0,
+        "net_lines": -461
+      },
+      "tests": {
+        "changed_files": 33,
+        "added_lines": 1301,
+        "deleted_lines": 1064,
+        "binary_files": 0,
+        "net_lines": 237
+      },
+      "installation_and_probes": {
+        "changed_files": 15,
+        "added_lines": 126,
+        "deleted_lines": 597,
+        "binary_files": 0,
+        "net_lines": -471
+      }
+    }
+  },
+  "sandbox_inventory": {
+    "raw_substrate": {
+      "files": 32,
+      "lines": 4640
+    },
+    "dual_backend": {
+      "files": 34,
+      "lines": 5536
+    },
+    "ax_native": {
+      "files": 35,
+      "lines": 5007
+    }
+  }
+}

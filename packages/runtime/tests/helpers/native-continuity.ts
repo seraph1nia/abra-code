@@ -1,5 +1,6 @@
+import { nativeProtocolMarker } from "../../src/sandbox/task.ts";
 import assert from "node:assert/strict";
-import { randomUUID, createHmac } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { request } from "node:http";
@@ -10,8 +11,7 @@ import { Agent } from "@opencode/schema/agent";
 import * as Id from "@abracode/contracts/identities";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { git, sourceBundle, storeBundle } from "@abracode/agents/git-transfer";
-import { codingInfrastructure } from "../../src/sandbox/ax.ts";
-import type { Substrate } from "../../src/sandbox/substrate.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import { actorRouter, connectActorTunnel } from "../../src/sandbox/actor-tunnel.ts";
 import { actorLocation } from "../../src/sandbox/workspace.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
@@ -21,7 +21,7 @@ const [root, phase] = process.argv.slice(2);
 if (!root || !process.env.ABRACODE_ACCEPTANCE_RUN)
   throw Error("Run through disposable native acceptance");
 const path = join(root, "receipt.json");
-type Actor = Awaited<ReturnType<Substrate["provision"]>>;
+type Actor = Awaited<ReturnType<Ax["provision"]>>;
 type Receipt = {
   run: string;
   actor?: Actor;
@@ -31,7 +31,7 @@ type Receipt = {
   result?: object;
 };
 const environment = nativeEnvironment();
-const infrastructure = codingInfrastructure(environment);
+const infrastructure = new Ax(environment);
 const load = async (): Promise<Receipt> => JSON.parse(await readFile(path, "utf8"));
 const save = (value: Receipt) =>
   writeFile(path, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
@@ -105,21 +105,16 @@ try {
         }),
       ),
     );
-    const password = createHmac(
-      "sha256",
-      await readFile(join(environment.state_directory, "client/actor.key")),
-    )
-      .update(actor.name)
-      .digest("hex");
+    const password = nativeProtocolMarker;
     const router = actorRouter("https://127.0.0.1:" + (environment.router_port ?? 18444), () =>
-      infrastructure.access.credentials({ ...environment, mode: "substrate" }).identity(),
+      infrastructure.access.credentials(environment).identity(),
     );
     try {
-      const space = environment.mode === "ax" ? environment.atespace : "abra-lightweight";
+      const space = environment.atespace;
       const socket = await connectActorTunnel(
         router,
         space + "/" + actor.name,
-        environment.mode === "ax" ? 4096 : 80,
+        4096,
         () => infrastructure.assertRunning(actor),
         AbortSignal.timeout(15000),
       );

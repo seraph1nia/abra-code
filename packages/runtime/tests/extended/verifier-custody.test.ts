@@ -1,5 +1,5 @@
 import { nativeEnvironment } from "../helpers/native-environment.ts";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { Ax } from "../../src/sandbox/ax.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
@@ -11,7 +11,6 @@ import { git, temporaryGit } from "@abracode/agents/git-transfer";
 import { Provider } from "@opencode/schema/provider";
 import { Model } from "@opencode/schema/model";
 import * as Id from "@abracode/contracts/identities";
-import { Ax, codingInfrastructure } from "../../src/sandbox/ax.ts";
 import { SandboxAccess } from "../../src/sandbox/access.ts";
 import { verifyRemote, reconcileVerifier } from "../../src/sandbox/verifier.ts";
 import { CrewError } from "../../src/domain.ts";
@@ -25,7 +24,7 @@ import { eventually } from "../e2e/native-timing.ts";
 import { run } from "../effects.ts";
 
 const state = process.env.ABRA_SANDBOX_STATE,
-  template = process.env.ABRA_WORKER_TEMPLATE;
+  template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "native verifier interruption and lost retirement acknowledgement retain restart custody",
   { timeout: 180000 },
@@ -40,10 +39,18 @@ test.skipIf(!state || !template)(
       );
     const records = makeRecords(),
       access = new SandboxAccess(),
-      substrate = codingInfrastructure(environment, access);
+      substrate = new Ax(environment, access);
     t.onTestFinished(() => access.close());
     const retire = substrate.retire.bind(substrate);
-    let actor: { name: string; uid: string; template_uid: string } | undefined;
+    let actor:
+      | {
+          name: string;
+          uid: string;
+          profile_uid?: string;
+          template_uid?: string;
+          ax?: typeof import("../../src/storage/contracts.ts").AxCustody.Type;
+        }
+      | undefined;
     t.onTestFinished(async () => {
       vi.restoreAllMocks();
       if (actor) await retire(actor);
@@ -144,9 +151,9 @@ test.skipIf(!state || !template)(
           : undefined;
       }, 60000);
       vi.spyOn(
-        environment.mode === "ax" ? Ax.prototype : Substrate.prototype,
+        environment.mode === "ax" ? Ax.prototype : Ax.prototype,
         "retire",
-      ).mockImplementationOnce(async function (this: Substrate, resource) {
+      ).mockImplementationOnce(async function (this: Ax, resource) {
         await retire(resource);
         throw new CrewError("SANDBOX_UNAVAILABLE", "Injected lost retirement acknowledgement");
       });
