@@ -1,0 +1,105 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "result": "pass",
+  "cleanup_complete": true,
+  "observed_at": "2026-12-01T07:28:57.034Z",
+  "isolation": "Disposable service/data/config, loopback provider and local bare remotes; no operator service or user remote",
+  "observations": [
+    {
+      "project_rollback": {
+        "new_admissions": "substrate",
+        "live_execution": "ax",
+        "unrelated_project": "substrate",
+        "original_task": {
+          "installation_uid": "d5d651f0-b14b-4d38-b46f-f323ecc56fb2",
+          "atespace": "abra-lightweight",
+          "task_uid": "0b5bcafe-3c11-4741-9b3d-f276d5f8944c"
+        }
+      }
+    },
+    {
+      "live": "diff --git a/parser-result.txt b/parser-result.txt\nnew file mode 100644\nindex 0000000..67deb25\n--- /dev/null\n+++ b/parser-result.txt\n@@ -0,0 +1 @@\n+parser acceptance\n",
+      "retained_at": "2026-12-01T07:23:53.789Z",
+      "actor_uid": "9a39b9ad-7ca5-4157-b1df-e51d2fd3ff70",
+      "session": "ses_dcf835059ffenZgpOkJX8PP6t7",
+      "admitted_assignments": 1
+    },
+    {
+      "issue": "abra-70dc806d-6d58-4aef-b551-18d4451a5502",
+      "baseline_exit": 1,
+      "candidate": {
+        "head": "4082aafbad311754a11b0f2aa47cb47cbd3317e4",
+        "base": "ab9dc4e12e3787f8ea640a49b1ee4a156e3b8dda",
+        "scope": "4f62ede5092df9818a1b02e477fc1bd36690d017209adf799ab80657dd53cd70",
+        "assignment": {
+          "actor_uid": "9a39b9ad-7ca5-4157-b1df-e51d2fd3ff70",
+          "role": "apply",
+          "execution_id": "abra-721c924d-30a6-4e6e-b01a-15c5b0941764",
+          "issue_id": "abra-70dc806d-6d58-4aef-b551-18d4451a5502",
+          "generation": 0,
+          "session_id": "ses_dcf835059ffenZgpOkJX8PP6t7",
+          "prompt_id": "msg_2307cafa6002DPGcPF0yUbANVe",
+          "browser_layout": "external-v1"
+        }
+      },
+      "check": {
+        "head": "4082aafbad311754a11b0f2aa47cb47cbd3317e4",
+        "actor_uid": "ae57e378-3628-4a0b-b8f0-162b3b4740d5",
+        "actor": {
+          "name": "abra-88b10839f765bb50bb810186dcb48045bcbf17483199",
+          "uid": "ae57e378-3628-4a0b-b8f0-162b3b4740d5",
+          "template_uid": "41590d10-721e-4674-ad61-4c5980d16d34",
+          "ax": {
+            "installation_uid": "d5d651f0-b14b-4d38-b46f-f323ecc56fb2",
+            "atespace": "abra-lightweight",
+            "task_uid": "2a565964-0364-487a-b037-e82cfbb0e882"
+          }
+        },
+        "operation_id": "op-24ced28c-1da4-4190-8d6c-9abece5703f8",
+        "retired": true,
+        "results": [
+          {
+            "index": 0,
+            "command": "node --require ./node_modules/abra-fixture.cjs --input-type=module -e import {parse} from './parser.mjs'; if(parse(' 4.5 ')!==4.5)process.exit(1)",
+            "exit": 0,
+            "timed_out": false,
+            "overflow": false,
+            "mutated": false
+          }
+        ]
+      },
+      "review": {
+        "actor_uid": "8420c58f-0b37-4268-89e6-1085de3d2b2f",
+        "head": "4082aafbad311754a11b0f2aa47cb47cbd3317e4",
+        "fingerprint": "bb70941da25b362eb1d4384ad6c2fd7df96789dec7e8c269f7e66e393364204b",
+        "passed": true,
+        "findings": "No blocking findings. Reviewed both complete verified patches: parser.mjs:1 replaces parseInt with parseFloat, preserving fractional parts; parser-result.txt:1 is newly added with exactly 'parser acceptance'. Independent read-only Node assertions passed for ' 4.5 ', '-12.75', '0.125', '.5', and '42', plus exact acceptance-file content. git ls-files confirms the file is tracked; HEAD equals verified candidate 4082aafbad311754a11b0f2aa47cb47cbd3317e4 and git status is clean. Controller's retained decimal acceptance check also exited 0. No patches remain excluded or unavailable. /workspace/AGENTS.md is absent; supplied role instructions were followed. A supplementary hidden-directory glob failed and supplies no evidence; it does not affect verification of either short-contract criterion. Historical first-shell creation and pause sequencing are not independently evidenced here; Review did not replay implementation-only actions or alter assigned source. Both accepted short-contract outcome criteria are verified.",
+        "scope_status": "in_scope",
+        "session_id": "ses_dcf8088dfffe2de4QQvEJHC6vy"
+      },
+      "branch": "work/abra-70dc806d-6d58-4aef-b551-18d4451a5502",
+      "historical_diff": "diff --git a/parser.mjs b/parser.mjs\nindex bf0ed06..f2d4d48 100644\n--- a/parser.mjs\n+++ b/parser.mjs\n@@ -1 +1 @@\n-export const parse = value => Number.parseInt(value, 10);\n+export const parse = value => Number.parseFloat(value);\n",
+      "pr": "https://example.invalid/fixture/api/pull/1",
+      "delivered_commit": "4082aafbad311754a11b0f2aa47cb47cbd3317e4",
+      "actors_retired": true,
+      "retained_transcript_messages": 14,
+      "cleanup": {
+        "actors": "confirmed"
+      }
+    },
+    {
+      "mixed_backend_rollback": {
+        "ax_execution": "abra-721c924d-30a6-4e6e-b01a-15c5b0941764",
+        "ax_task": {
+          "installation_uid": "d5d651f0-b14b-4d38-b46f-f323ecc56fb2",
+          "atespace": "abra-lightweight",
+          "task_uid": "3d10fb97-ebd9-4d67-a6d1-5ff4080b1a1c"
+        },
+        "direct_execution": "abra-92e8dc45-21ac-401f-90b9-50c1414d3c5b",
+        "direct_actor": "ec4bcad9-761c-42eb-a126-da90ebcdded5",
+        "retained_after_restart": true,
+        "direct_infrastructure_retained_for_rollback": true
+      }
+    }
+  ]
+}

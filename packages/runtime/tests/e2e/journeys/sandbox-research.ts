@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { nativeEnvironment } from "../../helpers/native-environment.ts";
 import { readFile } from "node:fs/promises";
 import * as Id from "@abracode/contracts/identities";
 import { repo } from "../../fixtures.ts";
@@ -17,13 +18,7 @@ export async function sandboxResearchJourney(h: NativeHarness) {
     plan_approval: false,
     merge_approval: false,
     verification: [["node", "--version"]],
-    coding_execution: {
-      mode: "substrate",
-      state_directory: process.env.ABRA_SANDBOX_STATE,
-      template: process.env.ABRA_WORKER_TEMPLATE,
-      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-      router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-    },
+    coding_execution: nativeEnvironment(),
   });
   const { issue } = await h.invoke("abra_work_create", {
     repository_id: "research-coherence",

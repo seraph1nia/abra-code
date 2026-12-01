@@ -1,0 +1,72 @@
+{
+  "result": "pass",
+  "revision": "49066c93e6dca4081045ffd8834b8534de62acdb",
+  "template": "worker-ed0ee2a5f6bc77ad9afc0f3830758fd32d078179eced8475",
+  "roles": [
+    {
+      "role": "explore",
+      "commands": "git log -1 --oneline && pnpm install --offline --frozen-lockfile --ignore-scripts && pnpm test && agent-browser --version",
+      "shell": "passed",
+      "native_alias_edit": true,
+      "native_editors": ["edit"],
+      "protected_edit": "denied",
+      "stale_permission": "denied",
+      "management": "denied",
+      "clean_report": false,
+      "staged_only_report": "not applicable",
+      "actor": "0c572f6c-f1e7-43da-bca0-2549387b41d3"
+    },
+    {
+      "role": "apply",
+      "commands": "git log -1 --oneline && pnpm install --offline --frozen-lockfile --ignore-scripts && pnpm test && agent-browser --version",
+      "shell": "passed",
+      "native_alias_edit": true,
+      "native_editors": ["edit"],
+      "accepted": {
+        "local_commit": "4d6dbca637273c6cb0285e3c6f36b25515909d37",
+        "candidate": "e0ea31900a931daed85118741c48761c23a3f8ff",
+        "lost_candidate_reply": true,
+        "accepted_candidates": 1
+      },
+      "protected_edit": "denied",
+      "stale_permission": "denied",
+      "management": "denied",
+      "clean_report": false,
+      "staged_only_report": "not applicable",
+      "actor": "6581433e-3f54-449b-9346-80d3a29f8c4e"
+    },
+    {
+      "role": "review",
+      "commands": "git log -1 --oneline && pnpm install --offline --frozen-lockfile --ignore-scripts && pnpm test && agent-browser --version",
+      "shell": "passed",
+      "native_alias_edit": false,
+      "native_editors": [],
+      "accepted": {
+        "review_fingerprint": "ef15b0ac04f5976698c1f75311e1508f2da7228fea81d12b957ecf170e9bbd63"
+      },
+      "protected_edit": "denied",
+      "stale_permission": "denied",
+      "management": "denied",
+      "clean_report": true,
+      "staged_only_report": "refused",
+      "actor": "15a2a770-fec0-4fd6-9969-fc20d16dd4d6"
+    },
+    {
+      "role": "research",
+      "commands": "git log -1 --oneline && pnpm install --offline --frozen-lockfile --ignore-scripts && pnpm test && agent-browser --version",
+      "shell": "passed",
+      "native_alias_edit": false,
+      "native_editors": [],
+      "accepted": {
+        "report_hash": "4339ea7114544195e4adad748d2a86b7b6a5916c595ff91e4e4352707a9e9702"
+      },
+      "protected_edit": "denied",
+      "stale_permission": "denied",
+      "management": "denied",
+      "clean_report": true,
+      "staged_only_report": "refused",
+      "actor": "f047e46c-7d70-4639-bb03-94651ddbe753"
+    }
+  ],
+  "cleanup_complete": true
+}

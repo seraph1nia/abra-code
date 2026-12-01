@@ -164,6 +164,10 @@ export class Capacity {
             "STALE_OPERATION",
             "Preparation reservation was superseded",
           );
+        // A retained AX intent may already own a Task after a lost creation reply.
+        // Infrastructure readiness or a failed observation cannot prove that custody ended.
+        if (current?.configuration_snapshot?.sandbox?.mode === "ax" && current.session_intent)
+          return;
         yield* this.records.commitOwned(e, {
           capacity_reservation: removeOwnedField,
           capacity_observed_idle: true,

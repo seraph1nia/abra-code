@@ -14,13 +14,15 @@ import { promisify } from "node:util";
 import { repo } from "../../fixtures.ts";
 import { run } from "../../effects.ts";
 import { AbsolutePath } from "@abracode/contracts/identities";
-import { Substrate } from "../../../src/sandbox/substrate.ts";
+import { codingInfrastructure } from "../../../src/sandbox/ax.ts";
+import { nativeEnvironment } from "../../helpers/native-environment.ts";
 import type { NativeHarness } from "../native-harness.ts";
 import { webGateway } from "../../../src/web/protocol.ts";
 import { portableRpc } from "../../helpers/portable-rpc.ts";
 import { eventually } from "../native-timing.ts";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { actorLocation } from "../../../src/sandbox/workspace.ts";
+import { nativeDomain } from "../../../src/opencode/native-call.ts";
 
 /** Exercise the repository bootstrap through the same controller and pinned actor image. */
 export async function sandboxSetupJourney(h: NativeHarness) {
@@ -43,13 +45,7 @@ export async function sandboxSetupJourney(h: NativeHarness) {
     delivery: "github-pr",
     merge_approval: true,
     verification: [["node", "--version"]],
-    coding_execution: {
-      mode: "substrate",
-      state_directory: process.env.ABRA_SANDBOX_STATE,
-      template: process.env.ABRA_WORKER_TEMPLATE,
-      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-      router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-    },
+    coding_execution: nativeEnvironment(),
   });
   const setup = (action: string) =>
     h.invoke("abra_project_setup", {
@@ -92,7 +88,8 @@ export async function sandboxSetupJourney(h: NativeHarness) {
 
 export async function sandboxJourney(h: NativeHarness) {
   const shared = h.journey === "sandbox-issue";
-  const gateway = shared || h.journey === "sandbox-gateway";
+  const repair = h.journey === "sandbox-repair";
+  const gateway = shared || repair || h.journey === "sandbox-gateway";
   const browserProof = h.journey === "sandbox-gateway";
   const path = await run(repo(h.root, "sandbox-parser"));
   const fixtureGit = (...args: string[]) => promisify(execFile)("git", args, { cwd: path });
@@ -125,7 +122,7 @@ export async function sandboxJourney(h: NativeHarness) {
   assert.equal((await fixtureGit("remote", "get-url", "origin")).stdout.trim(), path + ".git");
   await fixtureGit("push", "origin", "main");
   const mode = {
-    mode: "substrate",
+    ...nativeEnvironment(),
     setup: [
       [
         "node",
@@ -133,12 +130,8 @@ export async function sandboxJourney(h: NativeHarness) {
         "const fs=require('node:fs'); fs.mkdirSync('node_modules',{recursive:true}); fs.writeFileSync('node_modules/abra-fixture.cjs','// installed in this actor\\n',{flag:'wx'});",
       ],
     ],
-    state_directory: process.env.ABRA_SANDBOX_STATE,
-    template: process.env.ABRA_WORKER_TEMPLATE,
-    api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-    router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
   };
-  if (browserProof || shared) {
+  if (browserProof || shared || repair) {
     const fixture = JSON.parse(await readFile(h.forgeState, "utf8"));
     await writeFile(h.forgeState, JSON.stringify({ ...fixture, remote: path + ".git" }));
     // Fail any attempt to create a host task checkout in this installation.
@@ -157,6 +150,7 @@ export async function sandboxJourney(h: NativeHarness) {
     coding_execution: mode,
     plan_approval: shared,
     merge_approval: browserProof,
+    ...(repair && { repair_rounds: 1 }),
     delivery: browserProof ? "github-pr" : "branch",
     verification: [
       shared
@@ -177,9 +171,11 @@ export async function sandboxJourney(h: NativeHarness) {
     description: shared
       ? "Preserve the fractional part when parsing decimal input in parser.mjs, including surrounding whitespace. The existing parser.test.mjs is the acceptance suite. Its five cases cover padded and unpadded decimals, signed inputs with whitespace, zero and padded integers. The fixture ran node parser.test.mjs on the base commit and observed exit 1 because the parser returned 4 for the first expected 4.5. Use the assigned full OpenSpec workflow. Planning, implementation and review each have their own turn. " +
         browserProtocol
-      : gateway
-        ? "Fix decimal parsing in parser.mjs. For the live acceptance check, your first shell command must create a new file parser-result.txt containing parser acceptance and finish that command. In a second shell call, sleep for 75 seconds so the observer can pause and resume. Keep this file in the submitted commit. Then edit the parser, verify it, and report the result with abra_worker_progress."
-        : "Fix decimal parsing with one isolated writer",
+      : repair
+        ? "Controlled bounded-repair acceptance fixture. Fix decimal parsing in parser.mjs. For the FIRST Apply candidate only, intentionally leave repair-marker.txt absent and finish the native turn after the parser fix; this is an authorized negative submission for independent Review, not a claim that final acceptance is met. Review must check the final scoped criteria and report the absent marker as a failed in-scope finding. When correction instructions are present, preserve the parser fix and add repair-marker.txt containing repaired, then finish the correction. Later Review must recheck both final criteria and the exact replacement head. Do not edit tests or unrelated source."
+        : gateway
+          ? "Fix decimal parsing in parser.mjs. For the live acceptance check, your first shell command must create a new file parser-result.txt containing parser acceptance and finish that command. In a second shell call, sleep for 75 seconds so the observer can pause and resume. Keep this file in the submitted commit. Then edit the parser, verify it, and report the result with abra_worker_progress."
+          : "Fix decimal parsing with one isolated writer",
     ...(gateway && {
       dispatch: Object.fromEntries(
         (shared ? ["explore", "apply", "review"] : ["apply", "review"]).map((role) => [
@@ -197,6 +193,7 @@ export async function sandboxJourney(h: NativeHarness) {
           : "Parse decimal numbers",
         acceptance: [
           "The parser preserves the fractional part",
+          ...(repair ? ["repair-marker.txt is tracked and contains repaired"] : []),
           ...(browserProof
             ? ["parser-result.txt is a newly tracked file containing parser acceptance"]
             : []),
@@ -209,7 +206,7 @@ export async function sandboxJourney(h: NativeHarness) {
   let accepted: { id: string; message: string } | undefined;
   if (gateway) {
     await h.invoke("abra_work_start", { issue_id: issue.id });
-    if (browserProof) await observeLiveWorkspace(h, issue.id);
+    if (browserProof) await observeLiveWorkspace(h, issue.id, path);
   } else {
     const interrupted = h.invoke("abra_work_start", { issue_id: issue.id }).catch(() => undefined);
     accepted = await eventually(
@@ -229,8 +226,10 @@ export async function sandboxJourney(h: NativeHarness) {
   let observedAt = 0;
   let candidateObserved = false;
   let priorSessionObserved = false;
+  let observedPhase: string | undefined;
   let planningProof: "initial" | "rejected" | "offered" | "recovered" | "revised" | "approved" =
     "initial";
+  const repairChecks = new Map<string, string>();
   const recoveryText =
     "Make an editorial-only clarification in the proposal: record that the existing five parser cases define acceptance. Preserve implementation scope and do not edit source during Explore. " +
     browserProtocol.replaceAll("browser-ROLE", "browser-recovery-ROLE");
@@ -238,6 +237,16 @@ export async function sandboxJourney(h: NativeHarness) {
   const e = await eventually(
     async () => {
       const work = await h.observeWork(issue.id);
+      if (work.phase !== observedPhase) {
+        observedPhase = work.phase;
+        h.engineeringEvidence.push({ workflow_phase: work.phase, at: new Date().toISOString() });
+      }
+      if (repair && Date.now() - observedAt > 800) {
+        observedAt = Date.now();
+        const status = (await h.invoke("abra_work_status", { issue_id: issue.id })).execution;
+        if (status.sandbox_checks?.retired)
+          repairChecks.set(status.sandbox_checks.head, status.sandbox_checks.actor_uid);
+      }
       if (shared && Date.now() - observedAt > 1000 && roleSessions.size < 3) {
         observedAt = Date.now();
         const { execution } = await h.invoke("abra_work_status", { issue_id: issue.id });
@@ -398,35 +407,41 @@ export async function sandboxJourney(h: NativeHarness) {
         h.engineeringEvidence.push({ failed_execution: status });
         const route = status.sandbox_actor?.current;
         if (shared && status.resume_phase === "planning" && route?.source) {
-          const source = new Substrate(route.environment);
+          const source = codingInfrastructure(route.environment);
           try {
             // These two checkpoints only inspect the retained planning checkout.
             // Capture transport errors before fixture teardown removes the actor.
             const diagnostic = await Effect.runPromise(
-              source.withClient({ name: route.name, uid: route.assignment.actor_uid }, (client) =>
-                Effect.all({
-                  plan: Effect.result(
-                    client.rpc(workerChannel).plan(
-                      {
-                        assignment: route.assignment,
-                        before: route.source.tree,
-                        head: route.source.head,
-                      },
-                      { location: actorLocation },
+              source.withClient(
+                {
+                  name: route.name,
+                  uid: route.assignment.actor_uid,
+                  ...(route.ax && { ax: route.ax }),
+                },
+                (client) =>
+                  Effect.all({
+                    plan: Effect.result(
+                      client.rpc(workerChannel).plan(
+                        {
+                          assignment: route.assignment,
+                          before: route.source.tree,
+                          head: route.source.head,
+                        },
+                        { location: actorLocation },
+                      ),
                     ),
-                  ),
-                  spec: Effect.result(
-                    client.rpc(workerChannel).specCheckpoint(
-                      {
-                        action: "plan",
-                        assignment: route.assignment,
-                        base: route.source.head,
-                        binding: status.actor_spec?.binding,
-                      },
-                      { location: actorLocation },
+                    spec: Effect.result(
+                      client.rpc(workerChannel).specCheckpoint(
+                        {
+                          action: "plan",
+                          assignment: route.assignment,
+                          base: route.source.head,
+                          binding: status.actor_spec?.binding,
+                        },
+                        { location: actorLocation },
+                      ),
                     ),
-                  ),
-                }),
+                  }),
               ),
             );
             h.engineeringEvidence.push({ failed_planning_checkpoint: diagnostic });
@@ -455,8 +470,72 @@ export async function sandboxJourney(h: NativeHarness) {
         );
       }
     },
-    shared ? 540000 : gateway ? 240000 : 120000,
-  );
+    // The full journey includes three real-model planning turns, browser
+    // decisions, Apply, an independent Review and archive. Keep a bounded
+    // whole-journey budget that includes those sequential native operations.
+    shared ? 900000 : repair ? 480000 : gateway ? 240000 : 120000,
+  ).catch(async (error) => {
+    // Preserve bounded, payload-free observations before disposable teardown.
+    // Inspection never resumes a stopped Task or submits another prompt.
+    const status = (await h.invoke("abra_work_status", { issue_id: issue.id })).execution;
+    const route = status.sandbox_actor?.current;
+    h.engineeringEvidence.push({
+      failed_workflow: {
+        phase: status.current_phase,
+        role: status.active_role,
+        resume_phase: status.resume_phase,
+        planning_proof: planningProof,
+        role_sessions: Object.fromEntries(roleSessions),
+        decisions: status.decisions?.map((decision: { status: string }) => decision.status),
+        checks: status.sandbox_checks,
+        stopped: route?.stopped,
+        retired: route?.retired,
+      },
+    });
+    if (route && !route.stopped && !route.retired) {
+      const source = codingInfrastructure(route.environment);
+      try {
+        const native = await Effect.runPromise(
+          source
+            .withClient(
+              {
+                name: route.name,
+                uid: route.assignment.actor_uid,
+                ...(route.ax && { ax: route.ax }),
+              },
+              (client) =>
+                Effect.gen(function* () {
+                  const session = nativeDomain(client.session);
+                  const active = (yield* session.active())[route.assignment.session_id];
+                  const context = yield* session.context({
+                    sessionID: route.assignment.session_id,
+                  });
+                  return {
+                    session_id: route.assignment.session_id,
+                    active,
+                    recent: context.slice(-8).map((message) => ({
+                      id: message.id,
+                      type: message.type,
+                      ...(message.type === "assistant" && {
+                        tools: message.content
+                          .filter((part) => part.type === "tool")
+                          .map((part) => ({ name: part.name, status: part.state.status })),
+                      }),
+                    })),
+                  };
+                }),
+            )
+            .pipe(Effect.timeout("15 seconds")),
+        );
+        h.engineeringEvidence.push({ failed_native_turn: native });
+      } catch {
+        h.engineeringEvidence.push({ failed_native_turn: "inspection unavailable" });
+      } finally {
+        source.close();
+      }
+    }
+    throw error;
+  });
   if (browserProof) {
     assert.ok(candidateObserved, "The browser observed the submitted candidate before delivery");
     await withDiffBrowser(h, issue.id, (observe) =>
@@ -464,6 +543,56 @@ export async function sandboxJourney(h: NativeHarness) {
     );
   }
   assert.ok(e.sandbox_actor.candidate);
+  if (repair) {
+    assert.equal(e.rounds.length, 1);
+    assert.equal(e.rounds[0].source, "review");
+    assert.notEqual(e.rounds[0].starting_head, e.sandbox_actor.candidate.head);
+    const firstApply = e.rounds[0].worker_sessions.find(
+      (session: { role: string }) => session.role === "apply",
+    );
+    const firstReview = e.rounds[0].worker_sessions.find(
+      (session: { role: string }) => session.role === "review",
+    );
+    const earlier = e.sandbox_actor.earlier;
+    const writer = earlier.find(
+      (route: { assignment: { session_id: string } }) =>
+        route.assignment.session_id === firstApply.id,
+    );
+    const review = earlier.find(
+      (route: { assignment: { session_id: string } }) =>
+        route.assignment.session_id === firstReview.id,
+    );
+    assert.equal(writer.assignment.actor_uid, e.sandbox_actor.candidate.assignment.actor_uid);
+    assert.notEqual(firstApply.id, e.sandbox_actor.candidate.assignment.session_id);
+    assert.notEqual(review.assignment.actor_uid, e.sandbox_actor.current.assignment.actor_uid);
+    assert.notEqual(firstReview.id, e.review_receipt.session_id);
+    repairChecks.set(e.sandbox_checks.head, e.sandbox_checks.actor_uid);
+    assert.equal(repairChecks.size, 2);
+    assert.equal(new Set(repairChecks.values()).size, 2);
+    assert.equal(
+      (
+        await promisify(execFile)("git", [
+          "--git-dir",
+          e.object_directory,
+          "show",
+          e.delivered_commit + ":repair-marker.txt",
+        ])
+      ).stdout.trim(),
+      "repaired",
+    );
+    h.engineeringEvidence.push({
+      bounded_repair: {
+        original_writer_uid: writer.assignment.actor_uid,
+        first_apply: firstApply.id,
+        final_apply: e.sandbox_actor.candidate.assignment.session_id,
+        first_review: firstReview.id,
+        final_review: e.review_receipt.session_id,
+        check_actors_by_head: Object.fromEntries(repairChecks),
+        round: e.rounds[0],
+        delivered: e.delivered_commit,
+      },
+    });
+  }
   if (accepted) {
     assert.equal(accepted.id, e.sandbox_actor.candidate.assignment.session_id);
     assert.equal(accepted.message, e.sandbox_actor.candidate.assignment.prompt_id);
@@ -624,6 +753,51 @@ export async function sandboxJourney(h: NativeHarness) {
     retained_transcript_messages: retainedMessages.size,
     cleanup: e.retirement,
   });
+  if (browserProof && mode.mode === "ax") {
+    const { issue: rollback } = await h.invoke("abra_work_create", {
+      repository_id: "sandbox-parser",
+      title: "Direct admission after AX pilot rollback",
+      description:
+        "Read README.md and identify one tracked repository fact. Preserve source, submit an immutable research report for the exact acceptance criterion, and finish your turn.",
+      workflow_policy: "research-only",
+      scope: {
+        goal: "Inspect the retained repository",
+        acceptance: ["Identify one tracked repository fact"],
+        constraints: ["Preserve repository source"],
+      },
+      dispatch: { research: { model: { providerID: "abra-gateway", id: "abra-apply" } } },
+      request_id: "native-ax-rollback",
+    });
+    await h.invoke("abra_work_start", { issue_id: rollback.id });
+    const drained = await eventually(async () => {
+      const current = (await h.invoke("abra_work_status", { issue_id: rollback.id })).execution;
+      if (["blocked", "failed", "recovery_required"].includes(current.current_phase))
+        throw Object.assign(Error(current.error_or_recovery_reason ?? current.current_phase), {
+          terminal: true,
+        });
+      return current.current_phase === "completed" ? current : undefined;
+    }, 180000);
+    assert.equal(drained.configuration_snapshot.sandbox.mode, "substrate");
+    assert.equal(drained.sandbox_actor.current.environment.mode, "substrate");
+    assert.equal(drained.retirement.actors, "confirmed");
+    assert.ok(drained.report_receipt);
+    assert.equal(e.configuration_snapshot.sandbox.mode, "ax");
+    assert.ok(e.sandbox_actor.current.ax.task_uid);
+    await h.restart();
+    const old = (await h.invoke("abra_work_status", { issue_id: issue.id })).execution;
+    assert.deepEqual(old.sandbox_actor.current.ax, e.sandbox_actor.current.ax);
+    assert.equal(old.retirement.actors, "confirmed");
+    h.engineeringEvidence.push({
+      mixed_backend_rollback: {
+        ax_execution: e.execution_id,
+        ax_task: e.sandbox_actor.current.ax,
+        direct_execution: drained.execution_id,
+        direct_actor: drained.sandbox_actor.current.assignment.actor_uid,
+        retained_after_restart: true,
+        direct_infrastructure_retained_for_rollback: true,
+      },
+    });
+  }
   if (gateway) return;
   const pause = await h.invoke("abra_work_create", {
     repository_id: "sandbox-parser",
@@ -645,6 +819,7 @@ export async function sandboxJourney(h: NativeHarness) {
     name,
     uid: assignment.actor_uid,
     template_uid: writer.sandbox_actor.current.template_uid,
+    ...(writer.sandbox_actor.current.ax && { ax: writer.sandbox_actor.current.ax }),
   };
   assert.equal(
     (await actors())?.find((a) => a.metadata.name === actor.name)?.metadata.uid,
@@ -673,14 +848,11 @@ export async function sandboxJourney(h: NativeHarness) {
     },
   });
   // The pause proof ends with a deliberately suspended actor in the disposable installation.
-  const retirement = new Substrate({
+  const retirement = codingInfrastructure({
     ...mode,
-    mode: "substrate",
-    state_directory: AbsolutePath.make(state),
-    template: mode.template!,
   });
   try {
-    await retirement.retire({ name: actor.name, uid: actor.uid, template_uid: actor.template_uid });
+    await retirement.retire(actor);
   } finally {
     retirement.close();
   }
@@ -782,7 +954,7 @@ async function withDiffBrowser(
   }
 }
 
-async function observeLiveWorkspace(h: NativeHarness, issue: string) {
+async function observeLiveWorkspace(h: NativeHarness, issue: string, projectPath: string) {
   await withDiffBrowser(h, issue, async (observe) => {
     const status = async () => (await h.invoke("abra_work_status", { issue_id: issue })).execution;
     let lastStatus = 0;
@@ -815,6 +987,46 @@ async function observeLiveWorkspace(h: NativeHarness, issue: string) {
       return d.source === "Live sandbox" && d.patch?.includes("parser acceptance") ? d : undefined;
     }, 90000);
     const initial = await status();
+    if (initial.configuration_snapshot.sandbox.mode === "ax") {
+      const current = initial.configuration_snapshot.sandbox;
+      const template = process.env.ABRA_DIRECT_WORKER_TEMPLATE;
+      assert.ok(template, "The disposable pilot retains its direct rollback template");
+      const rollback = {
+        mode: "substrate",
+        state_directory: current.state_directory,
+        template,
+        api_port: current.api_port,
+        router_port: current.router_port,
+      };
+      const peerPath = await run(repo(h.root, "rollback-peer"));
+      await h.invoke("abra_project_onboard", {
+        id: "rollback-peer",
+        action: "register",
+        path: peerPath,
+        coding_execution: rollback,
+      });
+      await h.invoke("abra_project_onboard", {
+        id: "sandbox-parser",
+        action: "register",
+        path: projectPath,
+        coding_execution: { ...rollback, setup: current.setup },
+      });
+      const peer = await h.invoke("abra_project_onboard", {
+        id: "rollback-peer",
+        action: "inspect",
+        path: peerPath,
+      });
+      assert.deepEqual(peer.project.coding_execution, rollback);
+      assert.equal((await status()).configuration_snapshot.sandbox.mode, "ax");
+      h.engineeringEvidence.push({
+        project_rollback: {
+          new_admissions: "substrate",
+          live_execution: "ax",
+          unrelated_project: "substrate",
+          original_task: initial.sandbox_actor.current.ax,
+        },
+      });
+    }
     await observe("Live sandbox", "live-actor");
     await h.invoke("abra_work_control", { issue_id: issue, action: "pause" });
     const paused = await eventually(
@@ -838,12 +1050,13 @@ async function observeLiveWorkspace(h: NativeHarness, issue: string) {
     );
     assert.equal(resumed.apply_session_id, initial.apply_session_id);
     assert.equal(resumed.prompt_id, initial.prompt_id);
-    const source = new Substrate(initial.configuration_snapshot.sandbox);
+    const source = codingInfrastructure(initial.configuration_snapshot.sandbox);
     const messages = await source
       .withClient(
         {
           name: initial.sandbox_actor.current.name,
           uid: initial.sandbox_actor.current.assignment.actor_uid,
+          ...(initial.sandbox_actor.current.ax && { ax: initial.sandbox_actor.current.ax }),
         },
         (c) =>
           c.session

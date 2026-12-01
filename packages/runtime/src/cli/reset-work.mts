@@ -2,8 +2,9 @@ import { DatabaseSync } from "node:sqlite";
 import { realpath, rename, mkdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { Substrate } from "../sandbox/substrate.ts";
-import type { Route } from "../sandbox/workers.ts";
+import { codingInfrastructure } from "../sandbox/ax.ts";
+import type { ActorIdentity } from "../sandbox/substrate.ts";
+import type { Route } from "../sandbox/assignments.ts";
 import type { Execution } from "../domain.ts";
 
 const { values } = parseArgs({
@@ -39,7 +40,7 @@ try {
   const keys = new Set<string>();
   const actors = new Map<
     string,
-    { env: Route["environment"]; actor: { name: string; uid: string; template_uid: string } }
+    { env: Route["environment"]; actor: ActorIdentity & { template_uid: string } }
   >();
   const objects = new Set<string>();
   const sessions = new Set<string>();
@@ -95,6 +96,7 @@ try {
             name: route.name,
             uid: route.assignment.actor_uid,
             template_uid: route.template_uid,
+            ...(route.ax && { ax: route.ax }),
           },
         });
     }
@@ -127,7 +129,7 @@ try {
   );
   if (values.apply) {
     for (const { env, actor } of actors.values()) {
-      const substrate = new Substrate(env);
+      const substrate = codingInfrastructure(env);
       try {
         await substrate.retire(actor);
       } finally {

@@ -62,7 +62,11 @@ export class SandboxPreviews {
             "Preview requires the current running writer. Resume work explicitly before previewing; Review and verification actors are not exposed.",
         };
       const substrate = this.substrate(route.environment);
-      const actor = { name: route.name, uid: route.assignment.actor_uid };
+      const actor = {
+        name: route.name,
+        uid: route.assignment.actor_uid,
+        ...(route.ax && { ax: route.ax }),
+      };
       const validate = async () => {
         const current = await Effect.runPromiseWith(context)(this.records.execution(issue));
         if (!eligible(current)) throw new Error("Writer assignment no longer eligible");

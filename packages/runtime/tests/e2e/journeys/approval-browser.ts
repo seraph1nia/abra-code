@@ -79,6 +79,15 @@ export async function answerCheckpoint(
         formID: item.form.id,
       });
       return value.state.status === "answered" ? value : undefined;
+    }).catch(async (error) => {
+      if (h.evidenceDirectory) {
+        await writeFile(
+          join(h.evidenceDirectory, label + ".after.txt"),
+          (await browser("snapshot", "-i", "-s", selector)).stdout,
+        );
+        await browser("screenshot", join(h.evidenceDirectory, label + ".after.png"));
+      }
+      throw error;
     });
     h.engineeringEvidence.push({
       browser_checkpoint: label,

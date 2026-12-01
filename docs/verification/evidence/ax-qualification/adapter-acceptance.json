@@ -1,0 +1,175 @@
+{
+  "base_revision": "49066c93e6dca4081045ffd8834b8534de62acdb",
+  "implementation_fingerprint": "adapter-validation.json",
+  "coverage": "Combined passing native cases from the original baseline and focused corrective reruns; this does not claim a single all-cases AX run. Only cases that passed are listed. Earlier failed native attempts remain in the private evidence root.",
+  "reproduction": "pnpm sandbox:acceptance --provider-profile /PRIVATE/client/provider.json --k3d /PRIVATE/bin/k3d --backend both --evidence /NEW/evidence-directory",
+  "focused_reproduction": "Repeat --case NAME for the same selected fixtures; ax-operations requires AX and is skipped for direct Substrate.",
+  "results": {
+    "substrate": {
+      "sandbox-continuity": {
+        "passed": true,
+        "run": "full-direct-product",
+        "cleanup_complete": true
+      },
+      "sandbox-policy": {
+        "passed": true,
+        "run": "repair-candidate-parity/substrate",
+        "cleanup_complete": true
+      },
+      "actor-connection": {
+        "passed": true,
+        "run": "full-direct-product",
+        "cleanup_complete": true
+      },
+      "sandbox-history": {
+        "passed": true,
+        "run": "full-direct-product",
+        "cleanup_complete": true
+      },
+      "verifier-custody": {
+        "passed": true,
+        "run": "full-direct-product",
+        "cleanup_complete": true
+      },
+      "sandbox-research": {
+        "passed": true,
+        "run": "full-direct-product",
+        "cleanup_complete": true
+      },
+      "preview-ingress": {
+        "passed": true,
+        "run": "full-direct-product",
+        "cleanup_complete": true
+      },
+      "sandbox-previews": {
+        "passed": true,
+        "run": "preview-handoff-parity/substrate",
+        "cleanup_complete": true
+      },
+      "sandbox-setup": {
+        "passed": true,
+        "run": "full-direct-product",
+        "cleanup_complete": true
+      },
+      "sandbox-gateway": {
+        "passed": true,
+        "run": "full-direct-product",
+        "cleanup_complete": true
+      },
+      "sandbox-issue": {
+        "passed": true,
+        "run": "full-direct-product",
+        "cleanup_complete": true
+      },
+      "sandbox-repair": {
+        "passed": true,
+        "run": "repair-candidate-parity/substrate",
+        "cleanup_complete": true
+      }
+    },
+    "ax": {
+      "sandbox-continuity": {
+        "passed": true,
+        "run": "ax-ca-parity",
+        "cleanup_complete": true
+      },
+      "sandbox-policy": {
+        "passed": true,
+        "run": "repair-candidate-parity/ax",
+        "cleanup_complete": true
+      },
+      "actor-connection": {
+        "passed": true,
+        "run": "ax-ca-parity",
+        "cleanup_complete": true
+      },
+      "sandbox-history": {
+        "passed": true,
+        "run": "ax-ca-parity",
+        "cleanup_complete": true
+      },
+      "verifier-custody": {
+        "passed": true,
+        "run": "ax-ca-parity",
+        "cleanup_complete": true
+      },
+      "sandbox-research": {
+        "passed": true,
+        "run": "ax-ca-parity",
+        "cleanup_complete": true
+      },
+      "preview-ingress": {
+        "passed": true,
+        "run": "ax-ca-parity",
+        "cleanup_complete": true
+      },
+      "sandbox-previews": {
+        "passed": true,
+        "run": "preview-handoff-parity/ax",
+        "cleanup_complete": true
+      },
+      "sandbox-setup": {
+        "passed": true,
+        "run": "ax-ca-parity",
+        "cleanup_complete": true
+      },
+      "sandbox-gateway": {
+        "passed": true,
+        "run": "ax-final-journeys",
+        "cleanup_complete": true
+      },
+      "sandbox-repair": {
+        "passed": true,
+        "run": "repair-candidate-parity/ax",
+        "cleanup_complete": true
+      },
+      "ax-operations": {
+        "passed": true,
+        "run": "ax-workflow-restore",
+        "cleanup_complete": true
+      },
+      "sandbox-issue": {
+        "passed": true,
+        "run": "ax-full-diagnostic",
+        "cleanup_complete": true
+      }
+    }
+  },
+  "cli_protocol_faults": "Lost create/delete replies, invalid UIDs, late generations and queued inventory also have simulated CLI-protocol coverage in ax.test.ts; these are not represented as native server fault injection.",
+  "native_faults": "Identical lost prompt reply plus in-flight tool pause/restart, discarded real candidate reply, interrupted command/history receipts, same-name native actor replacement, preview connection races, live upstream rotation and database Task UID mismatch are native-boundary probes.",
+  "final_full_ax_run": {
+    "summary": {
+      "passed": true,
+      "selected_cases": ["sandbox-issue"],
+      "cases": [
+        {
+          "case": "sandbox-issue",
+          "passed": true
+        }
+      ],
+      "error": null,
+      "cleanup_complete": true
+    },
+    "inventory": {
+      "actors": [],
+      "tasks": [],
+      "shared_workspace": "abra-workspace-v1",
+      "shared_gateway": "abra-model-v1",
+      "shared_template": "worker-170c8832b5cbf0aab4d9c94b8ad5722f5e34c3359fcadc13"
+    },
+    "cleanup": {
+      "cluster_absent": true,
+      "actor_volume_absent": true,
+      "image_tag_removed": true,
+      "owned_children_not_live": true,
+      "forward_ports_closed": true,
+      "private_state_removed": true,
+      "errors": []
+    },
+    "secret_scan": {
+      "text_files_checked": 121,
+      "actor_passwords_checked": 1,
+      "findings": []
+    }
+  }
+}

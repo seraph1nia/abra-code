@@ -62,3 +62,51 @@ test("verifier custody identifies an actor even when no check receipt was commit
   assert.equal(observed.issue, execution.issue_id);
   assert.equal(observed.purpose, "Verification");
 });
+
+test("project rollback selects new admissions without moving live AX executions or another project", async () => {
+  const direct = {
+    mode: "substrate" as const,
+    state_directory: Id.AbsolutePath.make("/fixture/direct"),
+    template: "worker-" + "a".repeat(48),
+  };
+  const ax = {
+    ...direct,
+    mode: "ax" as const,
+    state_directory: Id.AbsolutePath.make("/fixture/ax"),
+    installation_uid: randomUUID(),
+    atespace: "abra",
+    workspace: "workspace-v1",
+    gateway: "gateway-v1",
+    access_boundary: "isolated-installation" as const,
+    profile: "memory" as const,
+    ax_port: 18446,
+  };
+  const { execution } = await retainedExecution({
+    active_role: "apply",
+    configuration_snapshot: {
+      digest: "captured-ax",
+      supervisor: { providerID: Provider.ID.make("fixture"), id: Model.ID.make("fixture") },
+      workers: {},
+      sandbox: ax,
+    },
+  });
+  const seen: string[] = [];
+  const projects = [
+    { id: execution.repository_id, coding_execution: direct },
+    { id: Id.RepositoryId.make("unrelated"), coding_execution: direct },
+  ];
+  const result = await run(
+    readWorkerInventory(projects, [execution], (environment) => {
+      seen.push(environment.mode);
+      return { listWorkerPods: async () => [], listActorStates: async () => [] };
+    }),
+  );
+  assert.deepEqual(seen.sort(), ["ax", "substrate"]);
+  assert.equal(result.assignments[0].runtime, "AX");
+  assert.deepEqual(
+    result.environments.map((pool) => pool.repositories),
+    [["api"], ["api", "unrelated"]],
+  );
+  assert.deepEqual(execution.configuration_snapshot?.sandbox, ax);
+  assert.equal(projects[1].coding_execution, direct);
+});

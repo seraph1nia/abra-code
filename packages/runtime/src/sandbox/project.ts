@@ -1,3 +1,4 @@
+import { codingInfrastructure } from "./ax.ts";
 import type { SandboxAccess } from "./access.ts";
 import { Effect, Schedule } from "effect";
 import { Session } from "@opencode/schema/session";
@@ -8,7 +9,7 @@ import { CrewError, type SetupExecution } from "../domain.ts";
 import type { Records } from "../storage/store.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
-import { Substrate, sandboxIO } from "./substrate.ts";
+import { sandboxIO } from "./substrate.ts";
 import { actorLocation } from "./workspace.ts";
 import { importBundle } from "./adoption.ts";
 
@@ -30,7 +31,7 @@ export const initializeProject = Effect.fn("Sandbox.initializeProject")(function
       "SANDBOX_UNAVAILABLE",
       "Configure the pinned Substrate template before initializing this repository",
     );
-  const s = new Substrate(env, access);
+  const s = codingInfrastructure(env, access);
   let intent = e.setup_runtime ?? {
     session: Session.ID.create(),
     prompt: SessionMessage.ID.create(),

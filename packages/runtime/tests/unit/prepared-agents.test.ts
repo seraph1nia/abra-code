@@ -12,6 +12,8 @@ import { run } from "../effects.ts";
 import { join } from "node:path";
 import type { AgentDefinition } from "@abracode/agents";
 import { CrewError } from "../../src/domain.ts";
+import { ConfigurationSnapshotSchema } from "../../src/config/snapshot.ts";
+import * as Id from "@abracode/contracts/identities";
 const specialistTool = customTool({
   id: "inspect-assignment",
   revision: "1",
@@ -138,6 +140,52 @@ test("superseded cleanup cannot release a replacement or uncertain admission", a
   };
   execution = await run(records.saveOwned(execution, ["capacity_reservation"]));
   await assert.rejects(run(capacity.releasePreparation(execution, "explore")), /superseded/);
+  assert.deepEqual(
+    (await run(records.execution(execution.issue_id)))!.capacity_reservation,
+    execution.capacity_reservation,
+  );
+});
+
+test("AX preparation retains capacity when its original Task receipt may have been lost", async (t) => {
+  const { sandboxServices } = await import("../../src/sandbox/services.ts");
+  const snapshot = Schema.decodeSync(ConfigurationSnapshotSchema)({
+    digest: "ax-intent",
+    supervisor: { providerID: "fixture", id: "fixture" },
+    workers: {},
+    sandbox: {
+      mode: "ax",
+      state_directory: "/fixture",
+      template: "worker-" + "a".repeat(48),
+      installation_uid: "00000000-0000-4000-8000-000000000001",
+      atespace: "abra",
+      workspace: "workspace-v1",
+      gateway: "gateway-v1",
+      access_boundary: "isolated-installation",
+      profile: "memory",
+      ax_port: 18446,
+    },
+  });
+  const { execution, records } = await retainedExecution({
+    configuration_snapshot: snapshot,
+    capacity_reservation: { role: "explore", generation: 0, status: "preparing" },
+    session_intent: {
+      role: "explore",
+      id: Id.SessionId.make("ses_axintent"),
+      prompt: Id.MessageId.make("msg_axintent"),
+    },
+  });
+  const capacity = new Capacity(await run(fixtureConfig("/fixture")), records);
+  await run(capacity.releasePreparation(execution, "explore"));
+  assert.deepEqual(
+    (await run(records.execution(execution.issue_id)))!.capacity_reservation,
+    execution.capacity_reservation,
+  );
+  const services = sandboxServices(records);
+  t.onTestFinished(() => run(services.close));
+  await assert.rejects(
+    run(services.lifecycle.stopSession(execution, execution.session_intent!.id, "interrupted")),
+    /no confirmed Task receipt/,
+  );
   assert.deepEqual(
     (await run(records.execution(execution.issue_id)))!.capacity_reservation,
     execution.capacity_reservation,

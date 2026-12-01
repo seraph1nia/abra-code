@@ -1,13 +1,14 @@
 import { SandboxAccess } from "./access.ts";
 import { Clock, Effect } from "effect";
-import type { SubstrateEnvironment } from "../config/contracts.ts";
+import type { CodingEnvironment } from "../config/contracts.ts";
 import type { ManagedExecution, Project } from "../domain.ts";
 import type { WorkerInventory } from "@abracode/contracts/web/worker-inventory";
 import { sha256Json } from "../digest.ts";
 import { sandboxRole, workerSessionID } from "../workflow/worker-assignment.ts";
-import { Substrate } from "./substrate.ts";
+import type { Substrate } from "./substrate.ts";
+import { codingInfrastructure } from "./ax.ts";
 
-type Environment = typeof SubstrateEnvironment.Type;
+type Environment = typeof CodingEnvironment.Type;
 type Pool = {
   environment: Environment;
   repositories: Set<string>;
@@ -35,7 +36,11 @@ function workerAssignment(e: ManagedExecution): WorkerInventory["assignments"][n
     repository: e.repository_id,
     role,
     status: assignmentStatus(e),
-    runtime: sandboxRole(e, role) ? "Substrate" : "Local",
+    runtime: sandboxRole(e, role)
+      ? e.configuration_snapshot?.sandbox?.mode === "ax"
+        ? "AX"
+        : "Substrate"
+      : "Local",
     ...(session && { session }),
   };
 }
@@ -47,7 +52,11 @@ const readInventory = Effect.fn("Sandbox.readWorkerInventory")(function* (
 ) {
   const pools = new Map<string, Pool>();
   function register(environment: Environment, repository: string) {
-    const key = sha256Json([environment.state_directory, environment.api_port ?? 18443]);
+    const key = sha256Json(
+      environment.mode === "ax"
+        ? ["ax", environment.installation_uid, environment.atespace, environment.ax_port]
+        : [environment.state_directory, environment.api_port ?? 18443],
+    );
     const pool: Pool = pools.get(key) ?? {
       environment,
       repositories: new Set<string>(),
@@ -128,7 +137,7 @@ export function readWorkerInventory(
       (access) => Effect.sync(() => access.close()),
     ).pipe(
       Effect.flatMap((access) =>
-        readInventory(projects, executions, (env) => new Substrate(env, access)),
+        readInventory(projects, executions, (env) => codingInfrastructure(env, access)),
       ),
     ),
   );

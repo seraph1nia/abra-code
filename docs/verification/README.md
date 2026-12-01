@@ -18,6 +18,9 @@ For the responsive shell, search, shared reader width and notebook handoffs, see
 For complete worker archives, retirement gates and the one-command disposable
 runner, see [durable worker history and native acceptance](worker-history.md).
 
+For the opt-in AX backend, workload qualifications, access boundary, restore and
+rollback, see [AX coding execution](ax-coding-execution.md).
+
 ## Actor acceptance
 
 Build and publish the pinned worker template and expose the authenticated controller route following the local Substrate recipe above. Install the frozen pnpm dependencies and build the browser with `pnpm web:build`. The fixture uses disposable repositories, a recording forge, its own Abra installation and a named browser session. The gateway journeys require the provider gateway described in the Substrate recipe.
@@ -38,6 +41,7 @@ The default product journey command runs both issue policies and retains their e
 | `sandbox-issue`   | Full OpenSpec plan rejection, baseline adoption, two controlled planning attempts and browser approval; shared writer actor, distinct Explore and Apply sessions, independent check and Review, archive, delivery and retirement |
 | `sandbox-gateway` | Lightweight issue, live untracked edit, paused timestamp, resume, controller restart, one Apply assignment, immutable candidate and delivered diff                                                                               |
 | `sandbox-setup`   | Isolated repository initialization, validated setup base, retained commit, browser merge approval, delivered pull request and completed setup                                                                                    |
+| `sandbox-repair`  | Deliberate first-candidate Review failure, correction on the original writer, fresh check and Review actors, exact-head delivery and retained history                                                                            |
 
 Each journey blocks the host task-checkout path. Inspect `native-engineering.json` for the result, cleanup, check and Review identities, and delivered commit. The OpenSpec journey selects the earlier Explore session in the browser during Apply. The lightweight browser journey saves screenshots and accessibility snapshots of Diff and the independent receipts. History opens from retained Git objects after actor retirement.
 

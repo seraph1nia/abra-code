@@ -201,6 +201,32 @@ test("new coding issues capture the repository actor environment", async (t) => 
     4000,
   );
   assert.equal(sandbox.configuration_snapshot?.sandbox?.preview_port, 3000);
+  const ax = input({
+    id: p.id,
+    coding_execution: {
+      ...selection,
+      mode: "ax",
+      installation_uid: "00000000-0000-4000-8000-000000000001",
+      atespace: "abra",
+      workspace: "workspace-v1",
+      gateway: "gateway-v1",
+      access_boundary: "isolated-installation",
+      profile: "memory",
+      ax_port: 18446,
+    },
+  }).coding_execution!;
+  assert.ok(ax.mode === "ax");
+  p.coding_execution = ax;
+  const capturedAx = await claim("lightweight-fix");
+  assert.equal(capturedAx.configuration_snapshot?.sandbox?.mode, "ax");
+  p.coding_execution = { ...ax, profile: "rootfs" };
+  for (const policy of ["lightweight-fix", "full-openspec", "research-only"] as const)
+    await assert.rejects(claim(policy), /require a qualified memory profile/);
+  assert.equal(
+    f.runtime.creates,
+    0,
+    "Invalid writer profiles fail before sessions or capacity reservations",
+  );
   delete p.coding_execution;
   assert.deepEqual(sandbox.configuration_snapshot?.sandbox, selection);
   assert.equal((await claim("lightweight-fix")).configuration_snapshot?.sandbox, undefined);

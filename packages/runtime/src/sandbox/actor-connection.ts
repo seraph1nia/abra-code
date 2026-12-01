@@ -13,6 +13,7 @@ export function actorClient(
   identity: RouterIdentity | (() => Promise<RouterIdentity>),
   password: string,
   assertRunningIdentity: () => Promise<void>,
+  port = 80,
 ) {
   return Effect.gen(function* () {
     const router = yield* Effect.acquireRelease(
@@ -20,7 +21,7 @@ export function actorClient(
       (client) => Effect.promise(() => client.destroy()),
     );
     const connect = () =>
-      connectActorTunnel(router, route, 80, assertRunningIdentity, AbortSignal.timeout(15000));
+      connectActorTunnel(router, route, port, assertRunningIdentity, AbortSignal.timeout(15000));
     const dispatcher = yield* Effect.acquireRelease(
       Effect.sync(
         () =>

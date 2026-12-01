@@ -16,6 +16,28 @@ spec.loader.exec_module(acceptance)
 
 
 class AcceptanceTests(unittest.TestCase):
+    def test_evidence_scan_rejects_plaintext_model_and_native_credentials_without_echoing_them(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state = root / "state"
+            (state / "client").mkdir(parents=True)
+            evidence = root / "evidence"
+            evidence.mkdir()
+            secret = "private-model-fixture-token"
+            (state / "client/provider.json").write_text(json.dumps({"providers": {"fixture": {"settings": {"apiKey": secret}}}}))
+            (state / "client/actor.key").write_bytes(b"private-native-key")
+            actor = "abra-" + "a" * 44
+            native = acceptance.hmac.new(b"private-native-key", actor.encode(), acceptance.hashlib.sha256).hexdigest()
+            for value in [secret, native]:
+                (evidence / "native.log").write_text(actor + " " + value)
+                with self.assertRaises(RuntimeError) as error:
+                    acceptance.assert_sanitized_evidence(evidence, state)
+                self.assertNotIn(value, str(error.exception))
+                self.assertNotIn(value, (evidence / "secret-scan.json").read_text())
+            (evidence / "native.log").write_text(actor + " [redacted]")
+            acceptance.assert_sanitized_evidence(evidence, state)
+            self.assertEqual(json.loads((evidence / "secret-scan.json").read_text())["findings"], [])
+
     def test_pidfd_cleanup_only_stops_marked_children(self):
         if sys.platform != "linux" or not hasattr(os, "pidfd_open"):
             self.skipTest("Linux pidfds required by native acceptance")

@@ -1,0 +1,218 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { test } from "vite-plus/test";
+import { nativeEnvironment } from "../helpers/native-environment.ts";
+
+const run = promisify(execFile);
+test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
+  "lost prompt reply and controlled tool survive pause and fresh controllers on the captured backend",
+  { timeout: 300000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "abra-continuity-"));
+    const environment = nativeEnvironment();
+    const state = environment.state_directory;
+    const namespace = "abra-cont-" + randomUUID().slice(0, 8);
+    const host = `provider.${namespace}.svc.cluster.local`;
+    const kubectl = async (...args: string[]) =>
+      (
+        await run("kubectl", ["--kubeconfig", join(state, "admin/kubeconfig"), ...args], {
+          timeout: 120000,
+        })
+      ).stdout;
+    const ax = async (...args: string[]) => {
+      assert.equal(environment.mode, "ax");
+      if (environment.mode !== "ax") throw Error("AX fixture required");
+      return (
+        await run(
+          join(state, "bin/ax"),
+          ["--server", `127.0.0.1:${environment.ax_port}`, "-a", environment.atespace, ...args],
+          { timeout: 120000 },
+        )
+      ).stdout;
+    };
+    const providerPath = join(state, "client/provider.json");
+    const original = await readFile(providerPath);
+    const controllers: object[] = [];
+    let taskExists = false;
+    const env = { ...process.env };
+    const phase = async (value: string) => {
+      const { stdout } = await run(
+        "pnpm",
+        ["exec", "tsx", "packages/runtime/tests/helpers/native-continuity.ts", root, value],
+        { env, timeout: 120000, maxBuffer: 4 * 1024 * 1024 },
+      );
+      const proof = JSON.parse(stdout.trim().split("\n").at(-1)!);
+      controllers.push(proof);
+      return proof;
+    };
+    t.onTestFinished(async () => {
+      try {
+        if (taskExists) await phase("retire");
+      } finally {
+        await writeFile(providerPath, original, { mode: 0o600 });
+        if (environment.mode === "ax") await ax("delete", "gateway", namespace);
+        await kubectl("delete", "namespace", namespace, "--ignore-not-found", "--wait=false");
+        await rm(root, { recursive: true, force: true });
+      }
+    }, 120000);
+    await kubectl("create", "namespace", namespace);
+    await kubectl(
+      "-n",
+      namespace,
+      "create",
+      "configmap",
+      "fixture",
+      "--from-file=provider.mjs=scripts/sandbox/proof/continuity-provider.mjs",
+    );
+    const manifest = join(root, "provider.json");
+    await writeFile(
+      manifest,
+      JSON.stringify({
+        apiVersion: "v1",
+        kind: "List",
+        items: [
+          {
+            apiVersion: "v1",
+            kind: "Pod",
+            metadata: { name: "provider", namespace, labels: { app: "provider" } },
+            spec: {
+              automountServiceAccountToken: false,
+              containers: [
+                {
+                  name: "provider",
+                  image:
+                    "node:26.13.0-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68",
+                  command: ["node", "/fixture/provider.mjs"],
+                  env: [{ name: "FIXTURE_HOST", value: "http://" + host }],
+                  volumeMounts: [{ name: "fixture", mountPath: "/fixture", readOnly: true }],
+                },
+              ],
+              volumes: [{ name: "fixture", configMap: { name: "fixture" } }],
+            },
+          },
+          {
+            apiVersion: "v1",
+            kind: "Service",
+            metadata: { name: "provider", namespace },
+            spec: { selector: { app: "provider" }, ports: [{ port: 80, targetPort: 8080 }] },
+          },
+        ],
+      }),
+    );
+    await kubectl("apply", "-f", manifest);
+    await kubectl(
+      "-n",
+      namespace,
+      "wait",
+      "--for=condition=Ready",
+      "pod/provider",
+      "--timeout=90s",
+    );
+    await writeFile(
+      providerPath,
+      JSON.stringify({
+        providers: {
+          fixture: {
+            package: "@opencode/ai/providers/openai-compatible",
+            settings: { baseURL: `http://${host}/v1`, apiKey: "fixture" },
+            models: { continuity: { capabilities: { tools: true } } },
+          },
+        },
+        hostnames: [host],
+      }),
+      { mode: 0o600 },
+    );
+    if (environment.mode === "ax") {
+      const gateway = join(root, "gateway.json");
+      await writeFile(
+        gateway,
+        JSON.stringify({
+          apiVersion: "ax.io/v1alpha1",
+          kind: "Gateway",
+          metadata: { name: namespace, atespace: environment.atespace },
+          spec: { egress: [{ http: { hostnames: [host], ports: { numbers: [80] } } }] },
+        }),
+      );
+      await ax("apply", "-f", gateway);
+      env.ABRA_CODING_ENVIRONMENT = JSON.stringify({ ...environment, gateway: namespace });
+    }
+    const provider = async (path: string, method = "GET") =>
+      JSON.parse(
+        await kubectl(
+          "-n",
+          namespace,
+          "exec",
+          "provider",
+          "--",
+          "node",
+          "-e",
+          `fetch('http://127.0.0.1:8080/${path}',{method:'${method}'}).then(async r=>console.log(JSON.stringify(await r.json())))`,
+        ),
+      );
+    const waitFor = async (
+      predicate: (value: { starts: string[]; finishes: string[] }) => boolean,
+    ) => {
+      const deadline = Date.now() + 90000;
+      while (Date.now() < deadline) {
+        const value = await provider("state");
+        if (predicate(value)) return value;
+        await delay(500);
+      }
+      throw Error("Independent continuity witness did not reach the expected state");
+    };
+    taskExists = true; // Receipt is persisted before side effects; cleanup reads the same operation.
+    await phase("prepare");
+    const before = await waitFor((value) => value.starts.length === 1);
+    assert.deepEqual(before.finishes, []);
+    await phase("pause");
+    assert.deepEqual((await provider("state")).finishes, []);
+    await phase("resume");
+    await kubectl(
+      "-n",
+      namespace,
+      "exec",
+      "provider",
+      "--",
+      "node",
+      "-e",
+      "fetch('http://127.0.0.1:8080/release',{method:'POST'}).then(r=>{if(r.status!==200)process.exit(1)})",
+    );
+    const after = await waitFor((value) => value.finishes.length === 1);
+    assert.deepEqual(after.starts, before.starts);
+    assert.deepEqual(after.finishes, before.starts);
+    await delay(1500);
+    await phase("finish");
+    const receipt = JSON.parse(await readFile(join(root, "receipt.json"), "utf8"));
+    assert.equal(receipt.result.content, before.starts[0] + "\n");
+    assert.equal(new Set(controllers.map((c: any) => c.controller_pid)).size, controllers.length);
+    await phase("retire");
+    taskExists = false;
+    const evidence = process.env.ABRACODE_TEST_EVIDENCE_DIR;
+    if (evidence) {
+      await mkdir(evidence, { recursive: true });
+      await writeFile(
+        join(evidence, "continuity.json"),
+        JSON.stringify(
+          {
+            backend: environment.mode,
+            receipt,
+            controllers,
+            before,
+            after,
+            original_tool_completed: true,
+            accepted_prompts: 1,
+            candidates: 1,
+          },
+          null,
+          2,
+        ) + "\n",
+      );
+    }
+  },
+);

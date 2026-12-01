@@ -1,0 +1,14 @@
+{
+  "task_uid": "74929910-fee5-450c-95a0-31beef7a130c",
+  "actor_uid": "a9b0f29d-f06a-433d-96a1-169725484889",
+  "session_id": "ses_axcontinuitymemory",
+  "prompt_id": "msg_axcontinuitymemory",
+  "user_messages": ["msg_axcontinuitymemory"],
+  "inbox": [],
+  "tool_starts": ["3be41b3e-e19a-411d-a1d2-1c4d78b27275"],
+  "tool_finishes": ["3be41b3e-e19a-411d-a1d2-1c4d78b27275"],
+  "candidate_head": "f4249719915fbc8a66400e764777c2945e906416",
+  "candidate_lines": ["3be41b3e-e19a-411d-a1d2-1c4d78b27275"],
+  "snapshot_fidelity": "SNAPSHOT_FIDELITY_MEMORY",
+  "scope": "Native worker qualification with fresh CLI processes and a deterministic provider. Product controller AX integration remains pending."
+}

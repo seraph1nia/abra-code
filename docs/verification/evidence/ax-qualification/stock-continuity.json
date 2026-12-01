@@ -1,0 +1,20 @@
+{
+  "before": {
+    "starts": ["bfd354c0-d889-4aa6-acec-b38586c63486"],
+    "finishes": [],
+    "released": false
+  },
+  "after": {
+    "starts": ["bfd354c0-d889-4aa6-acec-b38586c63486"],
+    "finishes": [],
+    "released": true
+  },
+  "task_uid_before": "4c10d567-7cc2-4d62-a680-fc90c9eaf0da",
+  "task_uid_after": "4c10d567-7cc2-4d62-a680-fc90c9eaf0da",
+  "actor_uid_before": "531c35f2-21ef-4b86-a084-e3d7316028a9",
+  "actor_uid_after": "531c35f2-21ef-4b86-a084-e3d7316028a9",
+  "snapshot_fidelity": "SNAPSHOT_FIDELITY_ROOTFS",
+  "writer_qualified": false,
+  "native_tool_state_after_resume": "running, original process absent",
+  "native_user_prompt_count": 1
+}

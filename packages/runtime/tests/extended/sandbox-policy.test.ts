@@ -1,3 +1,4 @@
+import { nativeEnvironment } from "../helpers/native-environment.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -11,7 +12,7 @@ import * as Id from "@abracode/contracts/identities";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { nativePermissions } from "@abracode/agents/policy";
 import { git, sourceBundle, temporaryGit } from "@abracode/agents/sandbox-git";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { codingInfrastructure } from "../../src/sandbox/ax.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 import { actorLocation } from "../../src/sandbox/workspace.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
@@ -22,7 +23,7 @@ import { Reports } from "../../src/reporting/reports.ts";
 import { Git } from "../../src/git/repository.ts";
 import { ProcessRunner } from "../../src/process.ts";
 import { scopeIdentity } from "../../src/work/scope.ts";
-import type { CrewError } from "../../src/domain.ts";
+import { CrewError } from "../../src/domain.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 import { run } from "../effects.ts";
 
@@ -32,14 +33,8 @@ test.skipIf(!state || !template)(
   "sandbox workers investigate freely while native edits and accepted reports stay scoped",
   { timeout: 420000 },
   async (t) => {
-    const environment = {
-      mode: "substrate" as const,
-      state_directory: Id.AbsolutePath.make(state!),
-      template: template!,
-      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-      router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-    };
-    const substrate = new Substrate(environment);
+    const environment = nativeEnvironment();
+    const substrate = codingInfrastructure(environment);
     t.onTestFinished(() => substrate.close());
     const proof: object[] = [];
     const activeActors = new Set<string>();
@@ -173,6 +168,7 @@ test.skipIf(!state || !template)(
                   assignment,
                   name: actor.name,
                   template_uid: actor.template_uid,
+                  ...(actor.ax && { ax: actor.ax }),
                   environment,
                 };
                 yield* rpc
@@ -289,7 +285,35 @@ test.skipIf(!state || !template)(
                       "git add files/source.txt && git commit -m local-checkpoint && printf 'remaining\\n' > remaining.txt",
                     );
                     const localCommit = (yield* shell("git rev-parse HEAD")).trim();
+                    let lostHead: Id.Commit | undefined;
+                    const lost = yield* adoptCandidate(f.records, e, assignment, () =>
+                      rpc.candidate({ assignment, base }, options).pipe(
+                        Effect.tap((offered) =>
+                          Effect.sync(() => {
+                            lostHead = offered.head;
+                          }),
+                        ),
+                        Effect.flatMap(() =>
+                          Effect.fail(
+                            new CrewError(
+                              "SANDBOX_UNAVAILABLE",
+                              "Injected loss of the committed candidate reply",
+                            ),
+                          ),
+                        ),
+                      ),
+                    ).pipe(Effect.result);
+                    assert.equal(lost._tag, "Failure");
+                    assert.equal(
+                      (yield* f.records.execution(e.issue_id))?.sandbox_actor?.candidate,
+                      undefined,
+                    );
                     const offered = yield* rpc.candidate({ assignment, base }, options);
+                    assert.equal(
+                      offered.head,
+                      lostHead,
+                      "Retry recovers the original committed candidate",
+                    );
                     e = yield* adoptCandidate(f.records, e, assignment, () =>
                       Effect.succeed(offered),
                     );
@@ -299,7 +323,12 @@ test.skipIf(!state || !template)(
                       ),
                       "remaining",
                     );
-                    accepted = { local_commit: localCommit, candidate: offered.head };
+                    accepted = {
+                      local_commit: localCommit,
+                      candidate: offered.head,
+                      lost_candidate_reply: true,
+                      accepted_candidates: 1,
+                    };
                   }
                 } else {
                   assert.equal((yield* permission("files/alias.txt")).effect, "deny");
@@ -401,6 +430,30 @@ test.skipIf(!state || !template)(
               }),
             ),
           );
+        } catch (error) {
+          // Retain transport structure without bodies, headers, prompts or credentials.
+          const structure = (value: unknown, depth = 0): unknown => {
+            if (!value || typeof value !== "object" || depth > 4) return typeof value;
+            const object = value as Record<string, unknown>;
+            const request = object.request as { url?: string; method?: string } | undefined;
+            const response = object.response as { status?: number } | undefined;
+            return {
+              keys: Object.keys(object),
+              tag: object._tag,
+              code: object.code,
+              status: object.status,
+              request: request?.url
+                ? {
+                    method: request.method,
+                    path: new URL(request.url, "http://workspace").pathname,
+                  }
+                : undefined,
+              response_status: response?.status,
+              cause: structure(object.cause ?? object.details ?? object.reason, depth + 1),
+            };
+          };
+          console.error("Native policy boundary", role, JSON.stringify(structure(error)));
+          throw error;
         } finally {
           if (workers) await run(workers.close);
           await substrate.retire(actor);

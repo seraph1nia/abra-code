@@ -9,7 +9,7 @@ import { canonicalJSON } from "../presentation/identity.ts";
 
 /** Retained wire shape. It is never normalized or rewritten by a read. */
 export type Route = typeof ActorRoute.Type;
-export type SandboxIdentity = Pick<Route, "environment" | "name" | "template_uid"> & {
+export type SandboxIdentity = Pick<Route, "environment" | "name" | "template_uid" | "ax"> & {
   uid: Route["assignment"]["actor_uid"];
 };
 export type AssignmentDisposition =
@@ -36,6 +36,7 @@ export const sandboxIdentity = (route: Route): SandboxIdentity => ({
   name: route.name,
   template_uid: route.template_uid,
   uid: route.assignment.actor_uid,
+  ...(route.ax && { ax: route.ax }),
 });
 export const assignmentRoutes = (e: Execution): readonly Route[] =>
   e.sandbox_actor ? [...e.sandbox_actor.earlier, e.sandbox_actor.current] : [];
@@ -63,6 +64,13 @@ export function selectAssignment(e: Execution | undefined, session: SessionId): 
   const route = selected[0],
     a = route.assignment;
   if (
+    route.environment.mode === "ax" &&
+    (!route.ax ||
+      route.ax.installation_uid !== route.environment.installation_uid ||
+      route.ax.atespace !== route.environment.atespace)
+  )
+    return unavailable("AX assignment lacks its original installation and Task custody");
+  if (
     a.issue_id !== e.issue_id ||
     a.execution_id !== e.execution_id ||
     a.generation > e.control_generation
@@ -75,6 +83,7 @@ export function selectAssignment(e: Execution | undefined, session: SessionId): 
         (r.name !== route.name ||
           r.assignment.actor_uid !== a.actor_uid ||
           r.template_uid !== route.template_uid ||
+          canonicalJSON(r.ax) !== canonicalJSON(route.ax) ||
           canonicalJSON(r.environment) !== canonicalJSON(route.environment)),
     )
   )

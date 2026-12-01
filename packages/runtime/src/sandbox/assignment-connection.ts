@@ -26,7 +26,11 @@ export class AssignmentConnection {
         if (!this.client) {
           const { name, assignment } = this.route;
           this.client = yield* this.substrate
-            .client({ name, uid: assignment.actor_uid })
+            .client({
+              name,
+              uid: assignment.actor_uid,
+              ...(this.route.ax && { ax: this.route.ax }),
+            })
             .pipe(Scope.provide(this.scope));
         }
         return this.client;

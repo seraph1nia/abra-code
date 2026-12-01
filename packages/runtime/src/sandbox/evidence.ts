@@ -206,20 +206,26 @@ export class SandboxEvidence {
       ) {
         yield* this.connections
           .substrate(route.environment)
-          .withClient({ name: route.name, uid: route.assignment.actor_uid }, (client) =>
-            observeDiff(client, route.assignment, base, "all").pipe(
-              Effect.flatMap((observed) =>
-                this.records.coordinateCommit(() =>
-                  this.connections.resolver
-                    .assertOwned(route)
-                    .pipe(
-                      Effect.andThen(
-                        this.records.store.set(diffKey(route.assignment, "all"), observed),
+          .withClient(
+            {
+              name: route.name,
+              uid: route.assignment.actor_uid,
+              ...(route.ax && { ax: route.ax }),
+            },
+            (client) =>
+              observeDiff(client, route.assignment, base, "all").pipe(
+                Effect.flatMap((observed) =>
+                  this.records.coordinateCommit(() =>
+                    this.connections.resolver
+                      .assertOwned(route)
+                      .pipe(
+                        Effect.andThen(
+                          this.records.store.set(diffKey(route.assignment, "all"), observed),
+                        ),
                       ),
-                    ),
+                  ),
                 ),
               ),
-            ),
           )
           .pipe(
             Effect.timeout("10 seconds"),
@@ -231,8 +237,9 @@ export class SandboxEvidence {
       // Stop must remain available even when durable capture fails. Retirement checks the receipt.
       yield* this.connections
         .substrate(route.environment)
-        .withClient({ name: route.name, uid: route.assignment.actor_uid }, (client) =>
-          this.archive.capture(route, client, final),
+        .withClient(
+          { name: route.name, uid: route.assignment.actor_uid, ...(route.ax && { ax: route.ax }) },
+          (client) => this.archive.capture(route, client, final),
         )
         .pipe(
           Effect.timeout(final ? "30 seconds" : "5 seconds"),

@@ -1,3 +1,4 @@
+import { nativeEnvironment } from "../helpers/native-environment.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -6,8 +7,8 @@ import { Socket } from "node:net";
 import { test } from "vite-plus/test";
 import { Client, buildConnector } from "undici/index.js";
 import { Effect, Schedule } from "effect";
-import { AbsolutePath, SessionId } from "@abracode/contracts/identities";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { SessionId } from "@abracode/contracts/identities";
+import { codingInfrastructure } from "../../src/sandbox/ax.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 
 const state = process.env.ABRA_SANDBOX_STATE;
@@ -16,13 +17,7 @@ test.skipIf(!state || !template)(
   "pinned ingress forwards an app port, streams, upgrades and wakes on reused CONNECT",
   { timeout: 120000 },
   async (t) => {
-    const substrate = new Substrate({
-      mode: "substrate",
-      state_directory: AbsolutePath.make(state!),
-      template: template!,
-      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-      router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-    });
+    const substrate = codingInfrastructure(nativeEnvironment());
     t.onTestFinished(async () => substrate.close());
     const actor = await substrate.provision({ preview_probe: randomUUID() }, {}, true);
     const sockets = new Set<Socket>();

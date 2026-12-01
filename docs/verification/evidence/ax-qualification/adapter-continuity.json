@@ -1,0 +1,127 @@
+{
+  "workloads": [
+    {
+      "backend": "substrate",
+      "receipt": {
+        "run": "c4721b3b-f6cf-4563-ae62-659995634324",
+        "session": "ses_d8146778dc754f978e3717523926530a",
+        "prompt": "msg_c0c47eeeb8d74ac586ce02f0095c7071",
+        "actor": {
+          "name": "abra-d34a6f1f5515c2c984f6461f19e1693ef218ac2c9e9b",
+          "uid": "de2b6b4d-bb20-4bc5-a294-be4755c54732",
+          "template_uid": "0e57fef6-09e8-4b62-9931-b6a7e7f277fd",
+          "template": "worker-67ad62927034c43fb36846ae884df5ad08f954dd1d5f89d4"
+        },
+        "base": "4c32dc41017510ae61e3c35d4fcad19b59818c85",
+        "result": {
+          "head": "c5b15daf33c8717c4d2840578328c0c7d8c0e39c",
+          "content": "ddeed846-49e8-4abb-b0e4-8414d6e0fa72\n",
+          "user_prompts": 1,
+          "inbox": [],
+          "native_history_messages": 4,
+          "native_history_sha256": "ca198a13f8c50f5dc864f5ba0569df20d43df049922d57994709409223fae431"
+        }
+      },
+      "controllers": [
+        {
+          "phase": "prepare",
+          "controller_pid": 1972822
+        },
+        {
+          "phase": "pause",
+          "controller_pid": 1973616
+        },
+        {
+          "phase": "resume",
+          "controller_pid": 1973890
+        },
+        {
+          "phase": "finish",
+          "controller_pid": 1974401
+        },
+        {
+          "phase": "retire",
+          "controller_pid": 1974612
+        }
+      ],
+      "before": {
+        "starts": ["ddeed846-49e8-4abb-b0e4-8414d6e0fa72"],
+        "finishes": [],
+        "released": false
+      },
+      "after": {
+        "starts": ["ddeed846-49e8-4abb-b0e4-8414d6e0fa72"],
+        "finishes": ["ddeed846-49e8-4abb-b0e4-8414d6e0fa72"],
+        "released": true
+      },
+      "original_tool_completed": true,
+      "accepted_prompts": 1,
+      "candidates": 1,
+      "native_evidence": "/tmp/abra-ax-integration-fyQAxIYm/full-direct-product/sandbox-continuity/continuity.json"
+    },
+    {
+      "backend": "ax",
+      "receipt": {
+        "run": "c4e1a5ac-e534-40fd-807b-36c8e0a7d606",
+        "session": "ses_599792e4c09e49398bde29ed3b68e60e",
+        "prompt": "msg_67371a6be13f4a5fa6c53c10af4d5c0e",
+        "actor": {
+          "name": "abra-72802f7f704e5ee1cb0ab35c8d8d9a784f35b9b8b57b",
+          "uid": "b0853ada-7803-476b-9120-5fef70f6f507",
+          "template_uid": "fc97d998-4648-491a-a4ed-fc50985f0367",
+          "template": "worker-a33e789b7baa292726662b062a37810defa8cfb693565505",
+          "ax": {
+            "installation_uid": "37e5ada4-645e-4c1a-a73a-d8af1b74c82f",
+            "atespace": "abra-lightweight",
+            "task_uid": "dd34a964-7acd-4ec6-a039-8046b6c10d24"
+          }
+        },
+        "base": "cad741bb8ab75272e80f2fedeccfd5f47637ab8a",
+        "result": {
+          "head": "115b87506056dda05130f48dbd289049c7c7a155",
+          "content": "804ad2ec-adb2-4866-9d34-ec0f3aa1006c\n",
+          "user_prompts": 1,
+          "inbox": [],
+          "native_history_messages": 4,
+          "native_history_sha256": "11b8b6bee460c6b225882e6775bdbf40514b2a08127bd99003287914394f8f0b"
+        }
+      },
+      "controllers": [
+        {
+          "phase": "prepare",
+          "controller_pid": 2429537
+        },
+        {
+          "phase": "pause",
+          "controller_pid": 2437876
+        },
+        {
+          "phase": "resume",
+          "controller_pid": 2439726
+        },
+        {
+          "phase": "finish",
+          "controller_pid": 2442709
+        },
+        {
+          "phase": "retire",
+          "controller_pid": 2444454
+        }
+      ],
+      "before": {
+        "starts": ["804ad2ec-adb2-4866-9d34-ec0f3aa1006c"],
+        "finishes": [],
+        "released": false
+      },
+      "after": {
+        "starts": ["804ad2ec-adb2-4866-9d34-ec0f3aa1006c"],
+        "finishes": ["804ad2ec-adb2-4866-9d34-ec0f3aa1006c"],
+        "released": true
+      },
+      "original_tool_completed": true,
+      "accepted_prompts": 1,
+      "candidates": 1,
+      "native_evidence": "/tmp/abra-ax-integration-fyQAxIYm/ax-ca-parity/sandbox-continuity/continuity.json"
+    }
+  ]
+}

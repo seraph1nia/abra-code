@@ -63,8 +63,53 @@ export const SubstrateEnvironment = Schema.Struct({
   ),
 }).annotate(exactParseOptions);
 
+const axResourceName = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,62}$/));
+export const AxEnvironment = Schema.Struct({
+  setup: Schema.optional(VerificationSchema.check(Schema.isMaxLength(32))),
+  mode: Schema.Literal("ax"),
+  state_directory: AbsolutePath,
+  template: Schema.String.check(Schema.isPattern(/^worker-[0-9a-f]{48}$/)),
+  installation_uid: Schema.String.check(Schema.isUUID()),
+  namespace: Schema.optional(axResourceName),
+  atespace: axResourceName,
+  workspace: axResourceName,
+  gateway: axResourceName,
+  verification_gateway: Schema.optional(axResourceName),
+  access_boundary: Schema.Literal("isolated-installation"),
+  profile: Schema.Literals(["memory", "rootfs"]),
+  ax_port: Positive.check(Schema.isLessThanOrEqualTo(65535)),
+  api_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
+  router_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
+  preview_port: Schema.optional(
+    Positive.check(
+      Schema.isLessThanOrEqualTo(65535),
+      Schema.makeFilter(
+        (port) =>
+          ![80, 4096, 8099].includes(port) ||
+          "AX reserves ports 80, 4096 and 8099 for runner, native control and metadata",
+      ),
+    ),
+  ),
+})
+  .check(
+    Schema.makeFilter((environment) => {
+      const ports = [
+        environment.ax_port,
+        environment.api_port ?? 18443,
+        environment.router_port ?? 18444,
+      ];
+      return (
+        new Set(ports).size === ports.length ||
+        "AX, Substrate API and router forwarding ports must differ"
+      );
+    }),
+  )
+  .annotate(exactParseOptions);
+
+export const CodingEnvironment = Schema.Union([SubstrateEnvironment, AxEnvironment]);
+
 export const ProjectInputFields = {
-  coding_execution: Schema.optional(SubstrateEnvironment),
+  coding_execution: Schema.optional(CodingEnvironment),
   dispatch: Schema.optional(ProjectDispatchSchema),
   ...AutomationFields,
   quality_profile: Schema.optional(QualityProfile),

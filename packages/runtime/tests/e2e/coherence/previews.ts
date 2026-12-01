@@ -87,7 +87,13 @@ test("lazy sandbox previews isolate app origins and preserve drafts across both 
   assert.equal(await inner.locator("body").evaluate(() => localStorage.getItem("preview")), "own");
   const link = page.getByRole("link", { name: "Open in browser", exact: true });
   assert.equal(await link.getAttribute("href"), url);
+  const previousFrame = await page.locator('iframe[title="Application preview"]').elementHandle();
+  assert.ok(previousFrame);
   await page.getByRole("button", { name: "Reload app" }).click();
+  // The old heading remains visible until React replaces the keyed iframe.
+  // Wait for that replacement before submitting inside the new document.
+  await page.waitForFunction((frame) => !frame.isConnected, previousFrame);
+  await previousFrame.dispose();
   await inner.getByRole("heading", { name: "Live sandbox app" }).waitFor();
   await inner.getByRole("button", { name: "Submit app" }).click();
   await inner.getByText("Form submitted", { exact: true }).waitFor();

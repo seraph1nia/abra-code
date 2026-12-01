@@ -1,0 +1,132 @@
+{
+  "actors": [
+    {
+      "name": "abra-514252a62933d84d75f1e43b914dd070635251eccc34",
+      "uid": "c5e91523-a9e3-472a-8251-b50d2dee8ce4",
+      "template_uid": "3da5a609-f573-464b-85c2-497b68c21eeb",
+      "template": "worker-d91694e769609110d0dc603e150c63c6b08c969f56d19ce2",
+      "ax": {
+        "installation_uid": "0dbedc1f-e255-4107-81b5-89cb51bda394",
+        "atespace": "abra-lightweight",
+        "task_uid": "4139dadd-5a6e-47d8-920b-ba39d9531b49"
+      }
+    },
+    {
+      "name": "abra-cc43d8607f0fa3cc162a7b0a69863743d9897a484819",
+      "uid": "849692ef-4e5e-4434-b695-0bae9c98dab7",
+      "template_uid": "af146531-124e-48f3-b85c-b88dc8812b76",
+      "template": "worker-d91694e769609110d0dc603e150c63c6b08c969f56d19ce2",
+      "ax": {
+        "installation_uid": "0dbedc1f-e255-4107-81b5-89cb51bda394",
+        "atespace": "abra-lightweight",
+        "task_uid": "1c852ddf-9830-4cb7-8363-a0b58f775929"
+      }
+    },
+    {
+      "name": "abra-45331de76e9de5eff4da08c329149b47a835576f2a69",
+      "uid": "4d0dd786-6f03-4661-91df-b1b984bb5a07",
+      "template_uid": "1fc05082-2faf-4119-9da1-3579f523175f",
+      "template": "worker-d91694e769609110d0dc603e150c63c6b08c969f56d19ce2",
+      "ax": {
+        "installation_uid": "0dbedc1f-e255-4107-81b5-89cb51bda394",
+        "atespace": "abra-lightweight",
+        "task_uid": "7000d6aa-552a-4774-80da-f2bea0b70093"
+      }
+    },
+    {
+      "name": "abra-0c3c0ff0f61156a6e14103bcc50c04e8fff296ac0c9b",
+      "uid": "f8ee01fe-a772-4364-b53a-5c8b6aa479d0",
+      "template_uid": "c6f2b27c-3927-4adf-8997-e3ec3ff8e32b",
+      "template": "worker-d91694e769609110d0dc603e150c63c6b08c969f56d19ce2",
+      "ax": {
+        "installation_uid": "0dbedc1f-e255-4107-81b5-89cb51bda394",
+        "atespace": "abra-lightweight",
+        "task_uid": "5931dc9f-e9f7-4d5b-86a8-ea38d1c2de85"
+      }
+    }
+  ],
+  "previews": [
+    {
+      "state": "configured",
+      "url": "http://eacc6791-19de-4151-92c0-b99bf7a68ddb.localhost:45737",
+      "message": "App server responded. If the preview stays blank, open it in your browser."
+    },
+    {
+      "state": "configured",
+      "url": "http://d9460d6c-be75-4d4e-b99f-139edc1cd6c2.localhost:45737",
+      "message": "App server responded. If the preview stays blank, open it in your browser."
+    },
+    {
+      "state": "configured",
+      "url": "http://accfd27a-3afb-4d6d-b23b-013ada10b362.localhost:45737",
+      "message": "App server responded. If the preview stays blank, open it in your browser."
+    },
+    {
+      "state": "configured",
+      "url": "http://625b0863-1c12-40be-b7f2-0a8b64d604ec.localhost:45737",
+      "message": "App server responded. If the preview stays blank, open it in your browser."
+    }
+  ],
+  "resumed": {
+    "state": "configured",
+    "url": "http://d68349ac-0b75-4f6c-97e8-589ccb93a3ef.localhost:45737",
+    "message": "App server responded. If the preview stays blank, open it in your browser."
+  },
+  "restarted": {
+    "state": "configured",
+    "url": "http://2b99fb75-14d9-45b1-9364-77b2ddcc75c0.localhost:45579",
+    "message": "App server responded. If the preview stays blank, open it in your browser."
+  },
+  "retired": {
+    "name": "abra-514252a62933d84d75f1e43b914dd070635251eccc34",
+    "uid": "e4864fe6-56de-4397-b84d-49d37d8d7000",
+    "template_uid": "3da5a609-f573-464b-85c2-497b68c21eeb",
+    "template": "worker-d91694e769609110d0dc603e150c63c6b08c969f56d19ce2",
+    "ax": {
+      "installation_uid": "0dbedc1f-e255-4107-81b5-89cb51bda394",
+      "atespace": "abra-lightweight",
+      "task_uid": "4139dadd-5a6e-47d8-920b-ba39d9531b49"
+    }
+  },
+  "hotReload": "file edit delivered over real WebSocket",
+  "pausedOldRequests": 3,
+  "connectRacingPause": true,
+  "connectRacingHandoff": true,
+  "handoffWebSocketClosed": true,
+  "restart": {
+    "scope": "production preview owner in disposable controller processes over retained assignment snapshots",
+    "before": {
+      "state": "configured",
+      "message": "App server responded. If the preview stays blank, open it in your browser.",
+      "url": "http://b08ac985-6c1b-490f-9ddf-0a64d7e1cd12.localhost:38805"
+    },
+    "after": {
+      "state": "configured",
+      "message": "App server responded. If the preview stays blank, open it in your browser.",
+      "url": "http://8f246dff-b0f2-4fbf-81bf-4d65c7c47765.localhost:41429"
+    }
+  },
+  "detectedUidMismatch": true,
+  "headers": {
+    "host": "eacc6791-19de-4151-92c0-b99bf7a68ddb.localhost:45737",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "sec-ch-ua": "\"Chromium\";v=\"159\", \"Not/A)Brand\";v=\"8\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "*/*",
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-dest": "empty",
+    "sec-fetch-storage-access": "active",
+    "referer": "http://eacc6791-19de-4151-92c0-b99bf7a68ddb.localhost:45737/",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US,en;q=0.9",
+    "cookie": "identity=app-0",
+    "x-forwarded-proto": "http",
+    "x-request-id": "7aebf8f1-95e9-43dd-88d5-a51e792c25a9",
+    "x-envoy-expected-rq-timeout-ms": "300000",
+    "traceparent": "00-02dca3dda3c28d54b4efe967864408d6-033158f9041c564b-00",
+    "tracestate": ""
+  },
+  "cleanup": "actors/templates and task-owned browser/listeners disposed in finally"
+}

@@ -1,0 +1,110 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "result": "pass",
+  "cleanup_complete": true,
+  "observed_at": "2026-12-01T08:16:12.062Z",
+  "isolation": "Disposable service/data/config, loopback provider and local bare remotes; no operator service or user remote",
+  "observations": [
+    {
+      "bounded_repair": {
+        "original_writer_uid": "e6fa7320-fb3b-46d2-94fe-190c71c53128",
+        "first_apply": "ses_dcf575744ffe10u7tKQwl6vatn",
+        "final_apply": "ses_dcf54b80affeV3pzD9IJ15FPPK",
+        "first_review": "ses_dcf568a98ffewMaob4906tKT09",
+        "final_review": "ses_dcf53dfbdffeOCkYCgzqYBtSt5",
+        "check_actors_by_head": {
+          "35e9375bb5e3a38e8ca336539f89f34cdade5ded": "1a84032e-e2b9-4c80-97ef-a2106b43de93",
+          "4d4b3c5f88121fb9b806f7390517385ff1b19ea8": "ad5a1932-f71c-4c8e-a94d-6ff2080dc5a1"
+        },
+        "round": {
+          "schema_version": 1,
+          "worker_sessions": [
+            {
+              "id": "ses_dcf575744ffe10u7tKQwl6vatn",
+              "role": "apply"
+            },
+            {
+              "id": "ses_dcf568a98ffewMaob4906tKT09",
+              "role": "review"
+            }
+          ],
+          "id": "round-1-d44271ab0a6919e18f5fe853",
+          "ordinal": 1,
+          "generation": 0,
+          "source": "review",
+          "starting_head": "35e9375bb5e3a38e8ca336539f89f34cdade5ded",
+          "plan_fingerprint": "052ee4cd0df104b4ed507261ae65f1827806ce83a1671c3660fca2fea97d8191",
+          "findings": ["review-63f2d8139bff057120e88565df0303766b9110115b85491567acd62a50605651"],
+          "instructions": "Blocking acceptance failure: repair-marker.txt is absent and is not tracked at the exact adopted HEAD 35e9375bb5e3a38e8ca336539f89f34cdade5ded. The accepted final criterion requires this tracked file to contain repaired. Preserve the parser fix and add repair-marker.txt containing repaired in the correction candidate; subsequent Review must verify both criteria against the exact replacement HEAD. This is the explicitly authorized first-candidate negative submission, not a scope conflict.\n\nAssessed the complete supplied inventory: parser.mjs:1 changes Number.parseInt(value, 10) to Number.parseFloat(value), preserving fractional values. No excluded or unavailable patches. The retained controller decimal check passed at this HEAD. Independent read-only checks using Node and the fixture preload passed for ' 4.5 ', '-2.75', '0.125', and '42'; git ls-files and filesystem checks confirmed the missing marker. HEAD matches the assigned verified commit and the checkout/index remain clean. No repository AGENTS.md exists at /workspace or its root ancestor; registered role instructions were followed. No other defects identified. Final acceptance fails solely on the missing required marker.",
+          "openspec_change": "abra-abra-b3db6f3e-4db4-40d4-87e5-2f8a2e52e4dd",
+          "approval_receipts": [],
+          "created_at": 1796112860957
+        },
+        "delivered": "4d4b3c5f88121fb9b806f7390517385ff1b19ea8"
+      }
+    },
+    {
+      "issue": "abra-b3db6f3e-4db4-40d4-87e5-2f8a2e52e4dd",
+      "baseline_exit": 1,
+      "candidate": {
+        "head": "4d4b3c5f88121fb9b806f7390517385ff1b19ea8",
+        "base": "35e9375bb5e3a38e8ca336539f89f34cdade5ded",
+        "scope": "052ee4cd0df104b4ed507261ae65f1827806ce83a1671c3660fca2fea97d8191",
+        "assignment": {
+          "actor_uid": "e6fa7320-fb3b-46d2-94fe-190c71c53128",
+          "role": "apply",
+          "execution_id": "abra-13a39a3c-9f43-4a6b-877d-c851dd943917",
+          "issue_id": "abra-b3db6f3e-4db4-40d4-87e5-2f8a2e52e4dd",
+          "generation": 0,
+          "session_id": "ses_dcf54b80affeV3pzD9IJ15FPPK",
+          "prompt_id": "msg_230ab47f50028cpyoDxp4zkq4r",
+          "browser_layout": "external-v1"
+        }
+      },
+      "check": {
+        "head": "4d4b3c5f88121fb9b806f7390517385ff1b19ea8",
+        "actor_uid": "ad5a1932-f71c-4c8e-a94d-6ff2080dc5a1",
+        "actor": {
+          "name": "abra-d4132ff0d153da7b83f93013da38ebcbe5c51957623e",
+          "uid": "ad5a1932-f71c-4c8e-a94d-6ff2080dc5a1",
+          "template_uid": "3e9e9069-193a-4b6b-a8df-8b4ded01dd47",
+          "ax": {
+            "installation_uid": "b44a184f-eeec-4e0f-8323-078e753edb65",
+            "atespace": "abra-lightweight",
+            "task_uid": "2ca984dd-2f8d-4267-9331-0b66204cda9a"
+          }
+        },
+        "operation_id": "op-87c4920b-775d-4c28-b041-b12adff4d02a",
+        "retired": true,
+        "results": [
+          {
+            "index": 0,
+            "command": "node --require ./node_modules/abra-fixture.cjs --input-type=module -e import {parse} from './parser.mjs'; if(parse(' 4.5 ')!==4.5)process.exit(1)",
+            "exit": 0,
+            "timed_out": false,
+            "overflow": false,
+            "mutated": false
+          }
+        ]
+      },
+      "review": {
+        "actor_uid": "eade2b77-bace-43db-a4cc-8f8a79382bee",
+        "head": "4d4b3c5f88121fb9b806f7390517385ff1b19ea8",
+        "fingerprint": "c35342a5f1dd4c446ffe4aabd814fcb7bbdc9587cc69cf25f684990c1a738704",
+        "passed": true,
+        "findings": "No findings. Reviewed the complete supplied net patches for parser.mjs:1 and repair-marker.txt:1, including the initially excluded marker patch obtained through an exact-path request; no patches remain unavailable. At the exact replacement HEAD 4d4b3c5f88121fb9b806f7390517385ff1b19ea8, parser.mjs preserves fractional values using Number.parseFloat and repair-marker.txt is tracked with content repaired followed by a newline. Independent read-only Node assertions with the fixture preload passed for ' 4.5 ', '-2.75', '0.125', and '42'; the retained controller decimal check also passed at this same HEAD. git show HEAD:repair-marker.txt and git ls-files --error-unmatch repair-marker.txt verify the corrected marker requirement against the replacement commit rather than the rejected first candidate. Both final short-contract criteria pass. No AGENTS.md exists at /workspace or /; registered role instructions were followed. HEAD, index, and source checkout remain unchanged and clean. No tests or unrelated source changes appear in the supplied inventory. Verification is bounded to the accepted decimal parsing and tracked-marker criteria; no missing applicable evidence or scope conflicts identified.",
+        "scope_status": "in_scope",
+        "patch_assessments": [],
+        "session_id": "ses_dcf53dfbdffeOCkYCgzqYBtSt5"
+      },
+      "branch": "work/abra-b3db6f3e-4db4-40d4-87e5-2f8a2e52e4dd",
+      "historical_diff": "diff --git a/parser.mjs b/parser.mjs\nindex bf0ed06..f2d4d48 100644\n--- a/parser.mjs\n+++ b/parser.mjs\n@@ -1 +1 @@\n-export const parse = value => Number.parseInt(value, 10);\n+export const parse = value => Number.parseFloat(value);\n",
+      "delivered_commit": "4d4b3c5f88121fb9b806f7390517385ff1b19ea8",
+      "actors_retired": true,
+      "retained_transcript_messages": 11,
+      "cleanup": {
+        "actors": "confirmed"
+      }
+    }
+  ]
+}

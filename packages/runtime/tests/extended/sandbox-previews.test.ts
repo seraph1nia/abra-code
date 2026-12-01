@@ -1,3 +1,6 @@
+import { nativeEnvironment } from "../helpers/native-environment.ts";
+import { replaceNativeActor } from "../helpers/native-actor-replacement.ts";
+import { Substrate } from "../../src/sandbox/substrate.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -6,7 +9,7 @@ import { test, vi } from "vite-plus/test";
 import { Effect, Schedule, Schema } from "effect";
 import { ConfigurationSnapshotSchema } from "../../src/config/snapshot.ts";
 import * as Id from "@abracode/contracts/identities";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { codingInfrastructure } from "../../src/sandbox/ax.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
@@ -27,15 +30,8 @@ test.skipIf(!state || !template)(
   "four native same-port previews hot reload and respect writer lifecycle",
   { timeout: 180000 },
   async (t) => {
-    const environment = {
-      mode: "substrate" as const,
-      state_directory: Id.AbsolutePath.make(state!),
-      template: template!,
-      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-      router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-      preview_port: 3000,
-    };
-    const substrate = new Substrate(environment);
+    const environment = { ...nativeEnvironment(), preview_port: 3000 };
+    const substrate = codingInfrastructure(environment);
     // oxlint-disable-next-line typescript/unbound-method -- Called below with the original Substrate receiver.
     const preflight = Substrate.prototype.assertRunning;
     const preflightFailures: { code: string; milliseconds: number }[] = [];
@@ -123,6 +119,7 @@ test.skipIf(!state || !template)(
           environment,
           name: actor.name,
           template_uid: actor.template_uid,
+          ...(actor.ax && { ax: actor.ax }),
           assignment: {
             issue_id: issue,
             execution_id: execution,
@@ -320,10 +317,51 @@ test.skipIf(!state || !template)(
       assert.notEqual(afterProcessRestart.status.url, beforeProcessRestart.status.url);
       await assert.rejects(call(beforeProcessRestart.status.url!));
       await afterProcessRestart.stop();
+      const handingOff = await Effect.runPromise(
+        workers.observation.preview(routes[2]!.assignment.issue_id),
+      );
+      assert.equal(handingOff.state, "configured");
+      await peers[1]!.goto(handingOff.url!);
+      await peers[1]!.locator('body[data-ws="open"]').waitFor();
+      let handoffEntered!: () => void;
+      let finishHandoff!: () => void;
+      const handoffConnected = new Promise<void>((resolve) => {
+        handoffEntered = resolve;
+      });
+      const handoffHold = new Promise<void>((resolve) => {
+        finishHandoff = resolve;
+      });
+      let handoffHeld = false;
+      const handoffRace = vi
+        .spyOn(Substrate.prototype, "previewTunnel")
+        .mockImplementation(async (actor, port, signal) => {
+          const tunnel = await original(actor, port, signal);
+          if (actor.name === actors[2]!.name && !handoffHeld) {
+            handoffHeld = true;
+            handoffEntered();
+            await handoffHold;
+          }
+          return tunnel;
+        });
+      t.onTestFinished(() => {
+        finishHandoff();
+        handoffRace.mockRestore();
+      });
+      const pendingHandoff = call(handingOff.url!);
+      await handoffConnected;
+      await Effect.runPromise(workers.lifecycle.stop(routes[2]!, "completed"));
+      await peers[1]!.locator('body[data-ws="closed"]').waitFor();
+      finishHandoff();
+      assert.equal(await pendingHandoff, 503);
+      handoffRace.mockRestore();
+      assert.equal(await call(handingOff.url!), 404);
+      assert.equal((await substrate.get(actors[2]!.name)).status.state, "ACTOR_STATE_SUSPENDED");
+      const unaffected = await Effect.runPromise(
+        workers.observation.preview(routes[1]!.assignment.issue_id),
+      );
+      assert.equal(await call(unaffected.url!), 200);
       const retired = actors[0]!;
-      await substrate.retire(retired);
-      actors[0] = await substrate.provision(identities[0]!, {}, true);
-      await substrate.resume(actors[0]!);
+      actors[0] = await replaceNativeActor(substrate, environment, retired, identities[0]!);
       assert.equal(actors[0]!.name, retired.name);
       assert.notEqual(actors[0]!.uid, retired.uid);
       assert.equal(
@@ -346,6 +384,8 @@ test.skipIf(!state || !template)(
               hotReload: "file edit delivered over real WebSocket",
               pausedOldRequests: 3,
               connectRacingPause: true,
+              connectRacingHandoff: true,
+              handoffWebSocketClosed: true,
               restart: {
                 scope:
                   "production preview owner in disposable controller processes over retained assignment snapshots",

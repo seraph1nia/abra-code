@@ -34,6 +34,20 @@ repositories: []
 #     remote: https://github.com/your-account/your-repository.git
 #     verification: [[pnpm, test], [pnpm, build]]
 #     delivery: github-pr
+#     coding_execution:
+#       mode: ax
+#       state_directory: /private/qualified-ax-installation
+#       installation_uid: 00000000-0000-4000-8000-000000000001 # AX namespace UID
+#       atespace: abra-lightweight
+#       template: worker-REPLACE_WITH_48_CHARACTER_IMAGE_DIGEST_PREFIX
+#       workspace: abra-workspace-v1
+#       gateway: abra-model-v1
+#       profile: memory
+#       access_boundary: isolated-installation
+#       ax_port: 18446
+#       preview_port: 3000
+# AX requires matching native qualification and scoped controller enrollment.
+# See docs/verification/ax-coding-execution.md before selecting an installation.
 # Omit target_branch to follow the remote default branch.
 # workers:
 #   apply:

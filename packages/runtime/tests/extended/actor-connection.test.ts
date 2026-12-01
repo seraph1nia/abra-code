@@ -1,3 +1,5 @@
+import { replaceNativeActor } from "../helpers/native-actor-replacement.ts";
+import { nativeEnvironment } from "../helpers/native-environment.ts";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -5,16 +7,9 @@ import { randomUUID } from "node:crypto";
 import { test } from "vite-plus/test";
 import { Effect, Schedule } from "effect";
 import { git, sourceBundle, temporaryGit } from "@abracode/agents/sandbox-git";
-import {
-  Commit,
-  ExecutionId,
-  IssueId,
-  SessionId,
-  MessageId,
-  AbsolutePath,
-} from "@abracode/contracts/identities";
+import { Commit, ExecutionId, IssueId, SessionId, MessageId } from "@abracode/contracts/identities";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { codingInfrastructure } from "../../src/sandbox/ax.ts";
 import { actorLocation } from "../../src/sandbox/workspace.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 
@@ -31,13 +26,7 @@ test.skipIf(!state || !template)(
   "pinned actor imports Git before location reload and keeps its role binding",
   { timeout: 120000 },
   async (t) => {
-    const substrate = new Substrate({
-      mode: "substrate",
-      state_directory: AbsolutePath.make(state!),
-      template: template!,
-      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-      router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-    });
+    const substrate = codingInfrastructure(nativeEnvironment());
     t.onTestFinished(async () => substrate.close());
     const identity = { fixture: randomUUID() };
     const actor = await substrate.provision(
@@ -164,44 +153,32 @@ test.skipIf(!state || !template)(
   "a replacement actor cannot accept a write through an old assignment",
   { timeout: 120000 },
   async (t) => {
-    const environment = {
-      mode: "substrate" as const,
-      state_directory: AbsolutePath.make(state!),
-      template: template!,
-      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-      router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-    };
-    const substrate = new Substrate(environment);
+    const environment = nativeEnvironment();
+    const substrate = codingInfrastructure(environment);
     t.onTestFinished(async () => substrate.close());
     const identity = { fixture: randomUUID() };
     const old = await substrate.provision(identity, {}, true);
     let current = old;
     try {
       await substrate.resume(old);
-      class ReplacingRoute extends Substrate {
-        override async get(name: string) {
-          const observed = await super.get(name);
-          if (current.uid === old.uid) {
-            await substrate.retire(old);
-            current = await substrate.provision(identity, {}, true);
-            await substrate.resume(current);
-            await Effect.runPromise(
-              substrate
-                .withClient(current, (c) => nativeDomain(c.session).list({}))
-                .pipe(Effect.retry({ times: 20, schedule: Schedule.spaced("300 millis") })),
-            );
-          }
-          return observed;
+      const delayed = codingInfrastructure(environment, substrate.access);
+      const get = delayed.get.bind(delayed);
+      delayed.get = async (name: string) => {
+        const observed = await get(name);
+        if (current.uid === old.uid) {
+          current = await replaceNativeActor(substrate, environment, old, identity);
+          await Effect.runPromise(
+            substrate
+              .withClient(current, (c) => nativeDomain(c.session).list({}))
+              .pipe(Effect.retry({ times: 20, schedule: Schedule.spaced("300 millis") })),
+          );
         }
-      }
+        return observed;
+      };
       const create = { id: SessionId.make("ses_replacementproof"), location: actorLocation };
       await assert.rejects(
-        Effect.runPromise(
-          new ReplacingRoute(environment, substrate.access).withClient(old, (c) =>
-            nativeDomain(c.session).create(create),
-          ),
-        ),
-        /replaced/,
+        Effect.runPromise(delayed.withClient(old, (c) => nativeDomain(c.session).create(create))),
+        /replaced|incarnation changed|credential template changed|changed or stopped/,
       );
       assert.equal(current.name, old.name);
       assert.notEqual(current.uid, old.uid);

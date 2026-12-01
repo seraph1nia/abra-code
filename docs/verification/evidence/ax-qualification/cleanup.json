@@ -1,0 +1,13 @@
+{
+  "cluster_absent": true,
+  "registry_container_absent": true,
+  "registry_port_closed": true,
+  "owned_image_tags_absent": true,
+  "remaining_owned_forward_pids": [],
+  "private_state_removed": true,
+  "failed_golden_builder_actor_removed": {
+    "uid": "c0fb359e-2ee2-4054-bb49-be61ef4cfc7e",
+    "template": "ax-b395f83f29b07048",
+    "reason": "Initial fixture runner copy lacked its executable bit; retained failure evidence before removal"
+  }
+}

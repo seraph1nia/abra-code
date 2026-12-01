@@ -101,7 +101,7 @@ import { FinishingSchema, validFinishingGenerations } from "../workflow/finishin
 
 import { ForgeObservationSchema } from "../git/readiness-contracts.ts";
 
-import { SubstrateEnvironment, VerificationSchema } from "../config/contracts.ts";
+import { CodingEnvironment, VerificationSchema } from "../config/contracts.ts";
 
 export { PhaseSchema } from "@abracode/contracts/primitives";
 import {
@@ -128,7 +128,7 @@ export const PolicySnapshotSchema = Schema.Struct({
 });
 const metadata = { schema_version: Schema.Literal(1), revision: Positive };
 export const ProjectRecordSchema = Schema.Struct({
-  coding_execution: Schema.optional(SubstrateEnvironment),
+  coding_execution: Schema.optional(CodingEnvironment),
   dispatch: Schema.optional(ProjectDispatchSchema),
   declaration_digest: Schema.optional(NonEmpty),
   ...AutomationFields,
@@ -156,11 +156,23 @@ export const ProjectRecordSchema = Schema.Struct({
   merge_approval: Schema.Boolean,
   delivery: DeliveryPolicySchema,
 });
+export const AxCustody = Schema.Struct({
+  installation_uid: NonEmpty,
+  atespace: NonEmpty,
+  task_uid: NonEmpty,
+});
+const resourceActor = Schema.Struct({
+  name: NonEmpty,
+  uid: ActorUid,
+  template_uid: ActorUid,
+  ax: Schema.optional(AxCustody),
+});
 export const ActorRoute = Schema.Struct({
   location_ready: Schema.optional(Schema.Literal(true)),
-  environment: SubstrateEnvironment,
+  environment: CodingEnvironment,
   name: Schema.String,
   template_uid: Schema.String,
+  ax: Schema.optional(AxCustody),
   retired: Schema.optional(Schema.Boolean),
   assignment: WorkerAssignment,
   previous: Schema.optional(WorkerAssignment),
@@ -175,9 +187,7 @@ const fields = {
       session: SessionId,
       prompt: MessageId,
       source_ready: Schema.optional(Schema.Boolean),
-      actor: Schema.optional(
-        Schema.Struct({ name: NonEmpty, uid: ActorUid, template_uid: ActorUid }),
-      ),
+      actor: Schema.optional(resourceActor),
       head: Schema.optional(Commit),
     }),
   ),
@@ -195,9 +205,7 @@ const fields = {
       head: Commit,
       name: NonEmpty,
       state: Schema.Literals(["prepared", "provisioning", "active", "retired"]),
-      actor: Schema.optional(
-        Schema.Struct({ name: NonEmpty, uid: ActorUid, template_uid: ActorUid }),
-      ),
+      actor: Schema.optional(resourceActor),
       error: Schema.optional(Schema.String),
       command_error: Schema.optional(
         Schema.Struct({ code: Schema.String, message: Schema.String }),
@@ -208,9 +216,7 @@ const fields = {
     Schema.Struct({
       head: Commit,
       actor_uid: ActorUid,
-      actor: Schema.optional(
-        Schema.Struct({ name: NonEmpty, uid: ActorUid, template_uid: ActorUid }),
-      ),
+      actor: Schema.optional(resourceActor),
       operation_id: Schema.optional(OperationId),
       retired: Schema.optional(Schema.Boolean),
       results: Schema.Array(

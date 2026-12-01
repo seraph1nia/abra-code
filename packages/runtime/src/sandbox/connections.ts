@@ -3,8 +3,8 @@ import type { SessionId } from "@abracode/contracts/identities";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import { CrewError } from "../domain.ts";
 import { SandboxAccess } from "./access.ts";
-import { Substrate } from "./substrate.ts";
-import type { SubstrateEnvironment } from "../config/contracts.ts";
+import { codingInfrastructure } from "./ax.ts";
+import type { CodingEnvironment } from "../config/contracts.ts";
 import { AssignmentConnection } from "./assignment-connection.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import { sandboxIdentity, AssignmentResolver, type Route } from "./assignments.ts";
@@ -16,8 +16,8 @@ export class AssignmentConnections {
     readonly resolver: AssignmentResolver,
     readonly access: SandboxAccess,
   ) {}
-  substrate = (environment: typeof SubstrateEnvironment.Type) =>
-    new Substrate(environment, this.access);
+  substrate = (environment: typeof CodingEnvironment.Type) =>
+    codingInfrastructure(environment, this.access);
   stopping = (session: SessionId) => !!this.connections.get(session)?.stopping;
   route = (session: SessionId) => this.resolver.route(session);
   get close() {

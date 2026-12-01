@@ -4,6 +4,7 @@ import { Effect, Schema } from "effect";
 import { test, vi } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
 import { SandboxPreviews } from "../../src/sandbox/previews.ts";
+import { codingInfrastructure } from "../../src/sandbox/ax.ts";
 import { Substrate } from "../../src/sandbox/substrate.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import { ConfigurationSnapshotSchema } from "../../src/config/snapshot.ts";
@@ -15,7 +16,7 @@ test("preview observations require a current writer and never wake or retarget u
   const previews = new SandboxPreviews(
     f.records,
     () => stopping,
-    (env) => new Substrate(env),
+    (env) => codingInfrastructure(env),
   );
   t.onTestFinished(() => previews.close());
   const identity = vi.spyOn(Substrate.prototype, "assertRunning").mockResolvedValue();

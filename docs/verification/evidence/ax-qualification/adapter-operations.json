@@ -1,0 +1,83 @@
+{
+  "backend": "ax",
+  "environment": {
+    "mode": "ax",
+    "state_directory": "PRIVATE_STATE_DIRECTORY",
+    "template": "worker-04a766654140be7c40e0b38804eef070237a4150f743c288",
+    "installation_uid": "b871501a-8627-461e-9f26-4836912b91b0",
+    "atespace": "abra-lightweight",
+    "workspace": "abra-workspace-v1",
+    "gateway": "abra-model-v1",
+    "access_boundary": "isolated-installation",
+    "profile": "memory",
+    "ax_port": 56809,
+    "api_port": 60477,
+    "router_port": 38647
+  },
+  "independent_workspaces": true,
+  "actors": [
+    {
+      "name": "abra-6a24ddded36d10a68ff7566b56bd9d471d9ff67ee1b7",
+      "uid": "12b962c8-139b-4e38-bb67-4b79162a69ea",
+      "template_uid": "40adbf62-4f92-4d26-bb5f-c67d076d426e",
+      "template": "worker-04a766654140be7c40e0b38804eef070237a4150f743c288",
+      "ax": {
+        "installation_uid": "b871501a-8627-461e-9f26-4836912b91b0",
+        "atespace": "abra-lightweight",
+        "task_uid": "281e4d78-29d8-4844-827a-500c9fcad96c"
+      }
+    },
+    {
+      "name": "abra-e03d1a3c0ec1f210c24fdfb95092d7b63adf14f35e94",
+      "uid": "5c268cdf-477d-4a79-8651-35cd240cfde3",
+      "template_uid": "438abd2b-8102-48e5-91cd-f11f88c63cb7",
+      "template": "worker-04a766654140be7c40e0b38804eef070237a4150f743c288",
+      "ax": {
+        "installation_uid": "b871501a-8627-461e-9f26-4836912b91b0",
+        "atespace": "abra-lightweight",
+        "task_uid": "79849a5a-6646-40eb-85b7-fe4b40153ff9"
+      }
+    }
+  ],
+  "startup": [
+    {
+      "index": 0,
+      "provision_ms": 2593,
+      "resume_ms": 750
+    },
+    {
+      "index": 1,
+      "provision_ms": 1623,
+      "resume_ms": 679
+    }
+  ],
+  "debug_disabled": true,
+  "task_metadata_has_no_worker_credentials": true,
+  "neighbor_api_denied": true,
+  "neighbor_forward_denied": true,
+  "command_only_model_admissions": [0, 0],
+  "restore_mismatch_preserved": {
+    "captured": "281e4d78-29d8-4844-827a-500c9fcad96c",
+    "observed": "534916c9-8a4d-4121-8513-af519fee93fd",
+    "actor_uid": "12b962c8-139b-4e38-bb67-4b79162a69ea",
+    "mutation_refused": true
+  },
+  "restore_same_task_and_snapshot": true,
+  "final_inventory": [],
+  "shared_workspace_survived": "50186af5-e371-45c7-8b1b-8c209331668d",
+  "shared_gateway_survived": "189bc29c-556d-4d9b-acea-1454c0e3cb0d",
+  "installation_images": [
+    {
+      "name": "postgres",
+      "image_id": "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+    },
+    {
+      "name": "ax-server",
+      "image_id": "localhost:46373/ax-server@sha256:3aea7f76712a7261681a984040f913256f4027f09d83d1c124c200a38e39d3ea"
+    }
+  ],
+  "network_access": "ax-access.json",
+  "complete": true,
+  "source_proof_sha256": "ff796146bc9cd48b3b2900983310f4d6dde411ee413f0065d93dae70ec92372c",
+  "public_redactions": ["environment.state_directory"]
+}

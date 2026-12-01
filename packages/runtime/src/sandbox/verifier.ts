@@ -1,3 +1,4 @@
+import { codingInfrastructure } from "./ax.ts";
 import type { SandboxAccess } from "./access.ts";
 import { actorCommand, assertCommandPassed, repositorySetup } from "./commands.ts";
 import { Cause, Effect, Exit, Option, Schedule } from "effect";
@@ -6,9 +7,10 @@ import { OperationId } from "@abracode/contracts/identities";
 import { sourceBundle } from "@abracode/agents/git-transfer";
 import { CrewError, ensure, type Execution, type ExecutionDraft } from "../domain.ts";
 import { actorLocation } from "./workspace.ts";
-import { Substrate, sandboxIO, actorName } from "./substrate.ts";
+import { type Substrate, sandboxIO, actorName } from "./substrate.ts";
 import { verificationCommand } from "../config/contracts.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
+import { canonicalJSON } from "../presentation/identity.ts";
 import type { Records } from "../storage/store.ts";
 
 type Custody = NonNullable<Execution["verifier_custody"]>;
@@ -34,7 +36,8 @@ class VerifierCustody {
           (!expected.actor ||
             !retained.actor ||
             (retained.actor.uid === expected.actor.uid &&
-              retained.actor.template_uid === expected.actor.template_uid)),
+              retained.actor.template_uid === expected.actor.template_uid &&
+              canonicalJSON(retained.actor.ax) === canonicalJSON(expected.actor.ax))),
         "SANDBOX_IDENTITY",
         "Verifier custody changed; preserve the original resource",
       );
@@ -118,7 +121,9 @@ export const reconcileVerifier = Effect.fn("Sandbox.reconcileVerifier")(function
     });
   }
   if (!e.verifier_custody || e.verifier_custody.state === "retired") return e;
-  yield* new VerifierCustody(records, e, new Substrate(env, access)).cleanup(e.verifier_custody);
+  yield* new VerifierCustody(records, e, codingInfrastructure(env, access)).cleanup(
+    e.verifier_custody,
+  );
   return (yield* records.execution(e.issue_id))!;
 });
 
@@ -163,7 +168,7 @@ export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
     state: "prepared",
   };
   e = yield* records.commitOwned(e, { verifier_custody: custody });
-  const substrate = new Substrate(env, access);
+  const substrate = codingInfrastructure(env, access);
   const lease = new VerifierCustody(records, e, substrate);
   let actor: Actor | undefined;
   let cleanupError: CrewError | undefined;

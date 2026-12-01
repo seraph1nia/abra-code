@@ -45,6 +45,54 @@ test("personal repository configuration exposes sandbox opt-in and validates the
   await assert.rejects(load(yaml.replace("worker-", "unregistered-")));
 });
 
+test("AX declarations validate offline and identify their selected backend without touching installation state", async (t) => {
+  const home = await mkdtemp(join(tmpdir(), "abra-ax-config-"));
+  t.onTestFinished(() => rm(home, { recursive: true, force: true }));
+  const declaration = {
+    mode: "ax",
+    state_directory: join(home, "unavailable-installation"),
+    template: "worker-" + "a".repeat(48),
+    installation_uid: "c5c6e8ed-f14b-4830-9891-b8934797b5ca",
+    atespace: "abra",
+    workspace: "abra-workspace-v1",
+    gateway: "abra-model-v1",
+    access_boundary: "isolated-installation",
+    profile: "memory",
+    ax_port: 18446,
+    preview_port: 3000,
+  };
+  const load = (environment: object) =>
+    run(
+      resolveConfig(
+        home,
+        join(home, "abracode.yaml"),
+        base +
+          "repositories:\n  - id: api\n    path: /repo\n    coding_execution: " +
+          JSON.stringify(environment) +
+          "\n",
+      ),
+    );
+  const config = await load(declaration);
+  assert.equal(presentConfig(config).repositories[0].coding_execution, "ax");
+  assert.deepEqual(config.repositories[0].coding_execution, declaration);
+  assert.deepEqual(await readdir(home), []);
+  for (const invalid of [
+    { profile: "volumes" },
+    { atespace: "../another-space" },
+    { workspace: "" },
+    { access_boundary: "shared" },
+    { ax_port: 65536 },
+    { ax_port: 18443 },
+    { api_port: 18446 },
+    { installation_uid: "not-an-installation-uid" },
+    ...[80, 4096, 8099].map((preview_port) => ({ preview_port })),
+  ])
+    await assert.rejects(load({ ...declaration, ...invalid }));
+  const commandProfile = await load({ ...declaration, profile: "rootfs" });
+  assert.equal(commandProfile.repositories[0].coding_execution?.mode, "ax");
+  assert.deepEqual(await readdir(home), []);
+});
+
 test("model overrides replace the whole selection without inheriting another model's variant", async () => {
   const config = await run(
     resolveConfig(

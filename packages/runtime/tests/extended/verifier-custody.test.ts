@@ -1,3 +1,5 @@
+import { nativeEnvironment } from "../helpers/native-environment.ts";
+import { Substrate } from "../../src/sandbox/substrate.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
@@ -9,7 +11,7 @@ import { git, temporaryGit } from "@abracode/agents/git-transfer";
 import { Provider } from "@opencode/schema/provider";
 import { Model } from "@opencode/schema/model";
 import * as Id from "@abracode/contracts/identities";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { Ax, codingInfrastructure } from "../../src/sandbox/ax.ts";
 import { SandboxAccess } from "../../src/sandbox/access.ts";
 import { verifyRemote, reconcileVerifier } from "../../src/sandbox/verifier.ts";
 import { CrewError } from "../../src/domain.ts";
@@ -30,13 +32,7 @@ test.skipIf(!state || !template)(
   async (t) => {
     const root = await mkdtemp(join(tmpdir(), "abra-verifier-custody-"));
     t.onTestFinished(() => removeFixture(root));
-    const environment = {
-      mode: "substrate" as const,
-      state_directory: Id.AbsolutePath.make(state!),
-      template: template!,
-      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-      router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-    };
+    const environment = nativeEnvironment();
     const makeRecords = () =>
       new Records(
         new FileStore(join(root, "store")),
@@ -44,7 +40,7 @@ test.skipIf(!state || !template)(
       );
     const records = makeRecords(),
       access = new SandboxAccess(),
-      substrate = new Substrate(environment, access);
+      substrate = codingInfrastructure(environment, access);
     t.onTestFinished(() => access.close());
     const retire = substrate.retire.bind(substrate);
     let actor: { name: string; uid: string; template_uid: string } | undefined;
@@ -147,10 +143,10 @@ test.skipIf(!state || !template)(
           ? true
           : undefined;
       }, 60000);
-      vi.spyOn(Substrate.prototype, "retire").mockImplementationOnce(async function (
-        this: Substrate,
-        resource,
-      ) {
+      vi.spyOn(
+        environment.mode === "ax" ? Ax.prototype : Substrate.prototype,
+        "retire",
+      ).mockImplementationOnce(async function (this: Substrate, resource) {
         await retire(resource);
         throw new CrewError("SANDBOX_UNAVAILABLE", "Injected lost retirement acknowledgement");
       });
@@ -172,6 +168,7 @@ test.skipIf(!state || !template)(
       const pipeExecution = await run(
         pipeRecords.create({
           ...e,
+          operation: { ...e.operation!, id: Id.OperationId.make("verify-native-pipes") },
           configuration_snapshot: {
             ...e.configuration_snapshot!,
             sandbox_checks: [

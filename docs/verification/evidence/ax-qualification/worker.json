@@ -1,0 +1,23 @@
+{
+  "assignment": {
+    "actor_uid": "053fcdfc-8fd4-4fad-9ee2-57b18fa22f43",
+    "role": "apply",
+    "execution_id": "abra-axqualification",
+    "issue_id": "ax-qualification",
+    "generation": 1,
+    "session_id": "ses_axqualrootfs",
+    "prompt_id": "msg_axqualrootfs"
+  },
+  "base": "3590acf056824ff3886a10dae9839b33edb6e94b",
+  "candidate_head": "790cb40e446aa39bea66ae99a21e9d4046c02cce",
+  "candidate_paths": ["README.md", "candidate.txt"],
+  "unauthenticated_native_status": 401,
+  "runner_ready_status": 200,
+  "native_port": 4096,
+  "runner_port": 80,
+  "checkout": "/workspace/repo",
+  "roles": ["abra-explore", "abra-apply"],
+  "guard_version": 2,
+  "preview_port": 3333,
+  "preview_body": "AX app preview fixture"
+}

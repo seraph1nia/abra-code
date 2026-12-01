@@ -76,6 +76,11 @@ Each workload SHALL receive its authorized outbound destinations and provider ac
 - **WHEN** the command-only verifier runs checks
 - **THEN** the checks can use declared verification resources while the Task has no model grant, worker prompt or publishing credential
 
+#### Scenario: An operator inspects AX Task metadata
+
+- **WHEN** AX returns the Task specification or runner metadata
+- **THEN** native and model credentials are absent, the Task references its original private Substrate credential template, and template recovery and deletion require its captured UID and immutable inputs
+
 ### Requirement: Bind preview and debug access to their audience and lifetime
 
 An enabled preview SHALL reach only the authorized running writer and captured app port through its isolated origin. Debug attachment SHALL require operator authorization and explicit enablement. Stop, handoff and replacement SHALL revoke admission and drain active access. A deployment SHALL block an operation where it cannot enforce the resource identity promised within its supported trust boundary.

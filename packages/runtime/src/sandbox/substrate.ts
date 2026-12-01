@@ -15,6 +15,7 @@ import { CrewError } from "../domain.ts";
 import { sha256Json } from "../digest.ts";
 import { nativeError } from "../opencode/native-call.ts";
 import { SandboxAccess } from "./access.ts";
+import type { AxCustody } from "../storage/contracts.ts";
 
 type Environment = typeof SubstrateEnvironment.Type;
 const space = "abra-lightweight";
@@ -30,6 +31,7 @@ const Template = Schema.Struct({
   resources: Schema.optional(Schema.Json),
   workerSelector: Schema.optional(Schema.Json),
   snapshotConfig: Schema.optional(Schema.Json),
+  volumes: Schema.optional(Schema.Json),
 });
 const BaseTemplate = Schema.Struct({
   containers: Schema.Array(Schema.Struct({ image: Schema.String })),
@@ -70,8 +72,27 @@ export type WorkerConfiguration = {
     >
   >;
 };
-export type ActorIdentity = { readonly name: string; readonly uid: string };
+export type ActorIdentity = {
+  readonly name: string;
+  readonly uid: string;
+  readonly ax?: typeof AxCustody.Type;
+};
 export type RetainedActor = ActorIdentity & { readonly template_uid?: string };
+export type WorkerTemplate = {
+  readonly metadata: { readonly name: string; readonly atespace: string };
+  readonly containers: readonly Schema.Json[];
+  readonly resources?: Schema.Json;
+  readonly workerSelector?: Schema.Json;
+  readonly snapshotConfig?: Schema.Json;
+  readonly volumes?: Schema.Json;
+};
+export const workerTemplateFields = [
+  "containers",
+  "resources",
+  "workerSelector",
+  "snapshotConfig",
+  "volumes",
+] as const;
 const Hostnames = Schema.Array(
   Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9.-]*$/)),
 ).check(Schema.isMaxLength(32));
@@ -88,6 +109,8 @@ export const sandboxIO = <A>(f: () => Promise<A>) =>
   Effect.tryPromise({ try: f, catch: (error) => (error instanceof CrewError ? error : fail()) });
 
 export class Substrate {
+  protected readonly space: string = space;
+  protected readonly nativePort: number = 80;
   readonly access: SandboxAccess;
   private readonly ownsAccess: boolean;
   constructor(
@@ -114,7 +137,7 @@ export class Substrate {
       ...args,
     ];
   }
-  private async api(args: string[], input?: unknown, timeout = 90000) {
+  protected async api(args: string[], input?: unknown, timeout = 90000) {
     await this.access.ready(this.environment);
     const file = join(this.environment.state_directory, "bin/kubectl-ate");
     if (input === undefined) {
@@ -144,7 +167,11 @@ export class Substrate {
     return "";
   }
   async listActorStates() {
-    const result = await this.api(["get", "actors", "-a", space, "-o", "json"], undefined, 6000);
+    const result = await this.api(
+      ["get", "actors", "-a", this.space, "-o", "json"],
+      undefined,
+      6000,
+    );
     const actor = Schema.Struct({
       metadata: Metadata,
       status: Schema.Struct({
@@ -213,7 +240,7 @@ export class Substrate {
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
-  private async password(name: string) {
+  protected async password(name: string) {
     return createHmac("sha256", await readFile(join(this.clientDir, "actor.key")))
       .update(name)
       .digest("hex");
@@ -221,13 +248,13 @@ export class Substrate {
   async get(name: string, timeout = 90000) {
     const actor = Schema.decodeUnknownSync(Actor)(
       JSON.parse(
-        await this.api(["get", "actor", name, "-a", space, "-o", "json"], undefined, timeout),
+        await this.api(["get", "actor", name, "-a", this.space, "-o", "json"], undefined, timeout),
       ),
     );
     if (
       actor.metadata.name !== name ||
       actor.actorTemplate.name !== name ||
-      actor.actorTemplate.atespace !== space
+      actor.actorTemplate.atespace !== this.space
     )
       throw new CrewError(
         "SANDBOX_IDENTITY",
@@ -262,7 +289,7 @@ export class Substrate {
       signal.throwIfAborted();
       socket = await connectActorTunnel(
         router,
-        space + "/" + actor.name,
+        this.space + "/" + actor.name,
         port,
         () => this.assertRunning(actor),
         signal,
@@ -278,7 +305,7 @@ export class Substrate {
     config: WorkerConfiguration,
     verifier = false,
     retained?: RetainedActor,
-  ) {
+  ): Promise<ActorIdentity & { readonly template_uid: string; readonly template: string }> {
     const name = actorName(identity);
     if (retained) {
       if (retained.name !== name || (await this.get(name)).metadata.uid !== retained.uid)
@@ -291,7 +318,7 @@ export class Substrate {
           "actor-template",
           this.environment.template,
           "-a",
-          space,
+          this.space,
           "-o",
           "json",
         ]),
@@ -312,28 +339,9 @@ export class Substrate {
         "SANDBOX_TEMPLATE",
         "The configured template does not match its worker image digest. Publish the pinned image and select its template.",
       );
-    const settings = verifier
-      ? {}
-      : await readFile(join(this.clientDir, "provider.json"), "utf8")
-          .then((s) => JSON.parse(s))
-          .catch((err: NodeJS.ErrnoException) => {
-            if (err.code === "ENOENT") return {};
-            throw err;
-          });
-    const provider = Schema.decodeUnknownSync(
-      Schema.Struct({
-        providers: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
-        hostnames: Schema.optional(Hostnames),
-        tls_hostnames: Schema.optional(Hostnames),
-        tls_ca_pem: Schema.optional(Schema.String.check(Schema.isMaxLength(16384))),
-      }),
-      { onExcessProperty: "error" },
-    )(settings);
-    const ca = provider.tls_ca_pem ? new X509Certificate(provider.tls_ca_pem) : undefined;
-    if (ca && !ca.ca)
-      throw new CrewError("SANDBOX_PROVIDER", "Provider trust anchor must be a CA certificate");
+    const { provider, ca } = await this.workerProvider(verifier);
     const spec = {
-      metadata: { atespace: space, name },
+      metadata: { atespace: this.space, name },
       workerSelector: base.workerSelector,
       resources: base.resources,
       snapshotConfig: {
@@ -371,32 +379,12 @@ export class Substrate {
         },
       ],
     };
-    const templates = Schema.decodeUnknownSync(
-      Schema.Struct({
-        actorTemplates: Schema.optional(Schema.Array(Schema.Struct({ metadata: Metadata }))),
-      }),
-    )(JSON.parse(await this.api(["get", "actor-templates", "-a", space, "-o", "json"])));
-    if (!templates.actorTemplates?.some((t) => t.metadata.name === name))
-      await this.api(["create", "actor-template", "-f", "-"], spec);
-    const existing = Schema.decodeUnknownSync(Template)(
-      JSON.parse(await this.api(["get", "actor-template", name, "-a", space, "-o", "json"])),
-    );
-    if (retained?.template_uid && existing.metadata.uid !== retained.template_uid)
-      throw new CrewError("SANDBOX_IDENTITY", "The retained template UID has changed");
-    if (
-      (["containers", "resources", "workerSelector", "snapshotConfig"] as const).some(
-        (field) => sha256Json(existing[field]) !== sha256Json(Reflect.get(spec, field)),
-      )
-    )
-      throw new CrewError(
-        "SANDBOX_IDENTITY",
-        "Retained actor template differs from the assigned worker",
-      );
+    const existing = await this.ensureWorkerTemplate(spec, retained);
     const actors = listActors(
-      JSON.parse(await this.api(["get", "actors", "-a", space, "-o", "json"])),
+      JSON.parse(await this.api(["get", "actors", "-a", this.space, "-o", "json"])),
     );
     if (!actors.actors?.some((a) => a.metadata.name === name))
-      await this.api(["create", "actor", name, "-a", space, "--template", name]);
+      await this.api(["create", "actor", name, "-a", this.space, "--template", name]);
     const actor = await this.get(name);
     if (actor.status.state === "ACTOR_STATE_SUSPENDED") {
       const rules = [
@@ -409,14 +397,22 @@ export class Substrate {
       ];
       if (rules.length) {
         // The pinned CLI returns success with empty stdout for a missing policy.
-        const current = await this.api(["get", "egress-policy", name, "-a", space, "-o", "json"]);
+        const current = await this.api([
+          "get",
+          "egress-policy",
+          name,
+          "-a",
+          this.space,
+          "-o",
+          "json",
+        ]);
         const existingRules = current.trim()
           ? Schema.decodeUnknownSync(Schema.Struct({ rules: Schema.Array(Schema.Json) }))(
               JSON.parse(current),
             ).rules
           : undefined;
         if (existingRules === undefined)
-          await this.api(["create", "egress-policy", name, "-a", space, "-f", "-"], { rules });
+          await this.api(["create", "egress-policy", name, "-a", this.space, "-f", "-"], { rules });
         else if (sha256Json(existingRules) !== sha256Json(rules))
           throw new CrewError(
             "SANDBOX_IDENTITY",
@@ -431,6 +427,67 @@ export class Substrate {
       template: this.environment.template,
     };
   }
+  protected async workerProvider(verifier = false) {
+    const settings = verifier
+      ? {}
+      : await readFile(join(this.clientDir, "provider.json"), "utf8")
+          .then((s) => JSON.parse(s))
+          .catch((err: NodeJS.ErrnoException) => {
+            if (err.code === "ENOENT") return {};
+            throw err;
+          });
+    const provider = Schema.decodeUnknownSync(
+      Schema.Struct({
+        providers: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
+        hostnames: Schema.optional(Hostnames),
+        tls_hostnames: Schema.optional(Hostnames),
+        tls_ca_pem: Schema.optional(Schema.String.check(Schema.isMaxLength(16384))),
+      }),
+      { onExcessProperty: "error" },
+    )(settings);
+    const ca = provider.tls_ca_pem ? new X509Certificate(provider.tls_ca_pem) : undefined;
+    if (ca && !ca.ca)
+      throw new CrewError("SANDBOX_PROVIDER", "Provider trust anchor must be a CA certificate");
+    return { provider, ca };
+  }
+  protected async ensureWorkerTemplate(spec: WorkerTemplate, retained?: { template_uid?: string }) {
+    const name = spec.metadata.name;
+    const templates = Schema.decodeUnknownSync(
+      Schema.Struct({
+        actorTemplates: Schema.optional(Schema.Array(Schema.Struct({ metadata: Metadata }))),
+      }),
+    )(JSON.parse(await this.api(["get", "actor-templates", "-a", this.space, "-o", "json"])));
+    if (!templates.actorTemplates?.some((t) => t.metadata.name === name)) {
+      if (retained?.template_uid)
+        throw new CrewError("SANDBOX_IDENTITY", "The retained worker template is missing");
+      try {
+        await this.api(["create", "actor-template", "-f", "-"], spec);
+      } catch (error) {
+        // A concurrent identical create or a lost reply is resolved by the immutable
+        // read below. Never issue a second create after an uncertain result.
+        try {
+          await this.api(["get", "actor-template", name, "-a", this.space, "-o", "json"]);
+        } catch {
+          throw error;
+        }
+      }
+    }
+    const existing = Schema.decodeUnknownSync(Template)(
+      JSON.parse(await this.api(["get", "actor-template", name, "-a", this.space, "-o", "json"])),
+    );
+    if (retained?.template_uid && existing.metadata.uid !== retained.template_uid)
+      throw new CrewError("SANDBOX_IDENTITY", "The retained template UID has changed");
+    if (
+      workerTemplateFields.some(
+        (field) => sha256Json({ value: existing[field] }) !== sha256Json({ value: spec[field] }),
+      )
+    )
+      throw new CrewError(
+        "SANDBOX_IDENTITY",
+        "Retained actor template differs from the assigned worker",
+      );
+    return existing;
+  }
   async resume(actor: ActorIdentity) {
     const current = await this.get(actor.name);
     if (current.metadata.uid !== actor.uid)
@@ -438,7 +495,7 @@ export class Substrate {
     if (current.status.state === "ACTOR_STATE_SUSPENDED") {
       for (let attempt = 0; ; attempt++) {
         try {
-          await this.api(["resume", "actor", actor.name, "-a", space]);
+          await this.api(["resume", "actor", actor.name, "-a", this.space]);
           break;
         } catch (error) {
           if (
@@ -467,7 +524,17 @@ export class Substrate {
     const current = await this.get(actor.name);
     if (current.metadata.uid !== actor.uid) throw fail();
     if (current.status.state !== "ACTOR_STATE_SUSPENDED") {
-      await this.api(["suspend", "actor", actor.name, "-a", space, "--mode", "sync", "-o", "json"]);
+      await this.api([
+        "suspend",
+        "actor",
+        actor.name,
+        "-a",
+        this.space,
+        "--mode",
+        "sync",
+        "-o",
+        "json",
+      ]);
     }
     for (let attempt = 0; attempt < 20; attempt++) {
       const after = await this.get(actor.name);
@@ -481,51 +548,56 @@ export class Substrate {
       "The assigned actor did not confirm suspension",
     );
   }
-  async retire(actor: { name: string; uid: string; template_uid: string }) {
+  async retire(actor: ActorIdentity & { template_uid: string }) {
     const actors = listActors(
-      JSON.parse(await this.api(["get", "actors", "-a", space, "-o", "json"])),
+      JSON.parse(await this.api(["get", "actors", "-a", this.space, "-o", "json"])),
     );
     const current = actors.actors?.find((a) => a.metadata.name === actor.name);
     if (current) {
       if (current.metadata.uid !== actor.uid)
         throw new CrewError("SANDBOX_IDENTITY", "A replacement actor occupies the retained name");
       await this.suspend(actor);
-      await this.api(["delete", "actor", actor.name, "-a", space]);
+      await this.api(["delete", "actor", actor.name, "-a", this.space]);
     }
+    await this.retireWorkerTemplate(actor);
+  }
+  protected async retireWorkerTemplate(actor: ActorIdentity & { template_uid: string }) {
     const templates = Schema.decodeUnknownSync(
       Schema.Struct({
         actorTemplates: Schema.optional(Schema.Array(Schema.Struct({ metadata: Metadata }))),
       }),
-    )(JSON.parse(await this.api(["get", "actor-templates", "-a", space, "-o", "json"])));
+    )(JSON.parse(await this.api(["get", "actor-templates", "-a", this.space, "-o", "json"])));
     const template = templates.actorTemplates?.find((t) => t.metadata.name === actor.name);
     if (template) {
       if (template.metadata.uid !== actor.template_uid)
         throw new CrewError("SANDBOX_IDENTITY", "The retained template UID changed");
-      await this.api(["delete", "actor-template", actor.name, "-a", space]);
+      await this.api(["delete", "actor-template", actor.name, "-a", this.space]);
     }
+  }
+  protected async assertClientIdentity(actor: ActorIdentity) {
+    const current = await this.get(actor.name);
+    if (current.metadata.uid !== actor.uid)
+      throw new CrewError(
+        "SANDBOX_IDENTITY",
+        "The assigned actor was replaced. Reconcile the issue before sending more work.",
+      );
+    if (current.status.state !== "ACTOR_STATE_RUNNING")
+      throw new CrewError(
+        "SANDBOX_STOPPED",
+        "The assigned actor is stopped. Resume the issue before sending work.",
+      );
   }
   client(actor: ActorIdentity) {
     return Effect.gen({ self: this }, function* () {
-      const { name, uid } = actor;
+      const { name } = actor;
       const password = yield* sandboxIO(() => this.password(name));
       return yield* actorClient(
         "https://127.0.0.1:" + (this.environment.router_port ?? 18444),
-        space + "/" + name,
+        this.space + "/" + name,
         () => this.access.credentials(this.environment).identity(),
         password,
-        async () => {
-          const current = await this.get(name);
-          if (current.metadata.uid !== uid)
-            throw new CrewError(
-              "SANDBOX_IDENTITY",
-              "The assigned actor was replaced. Reconcile the issue before sending more work.",
-            );
-          if (current.status.state !== "ACTOR_STATE_RUNNING")
-            throw new CrewError(
-              "SANDBOX_STOPPED",
-              "The assigned actor is stopped. Resume the issue before sending work.",
-            );
-        },
+        () => this.assertClientIdentity(actor),
+        this.nativePort,
       );
     });
   }

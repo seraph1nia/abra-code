@@ -1,3 +1,4 @@
+import { nativeEnvironment } from "../helpers/native-environment.ts";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -9,7 +10,7 @@ import { SessionMessage } from "@opencode/schema/session-message";
 import { test, vi } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
 import { CrewError } from "../../src/errors.ts";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { codingInfrastructure } from "../../src/sandbox/ax.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 import { Records } from "../../src/storage/store.ts";
@@ -29,14 +30,8 @@ test.skipIf(!state || !template)(
   async (t) => {
     const root = await mkdtemp(join(tmpdir(), "abra-native-history-"));
     t.onTestFinished(() => removeFixture(root));
-    const environment = {
-      mode: "substrate" as const,
-      state_directory: Id.AbsolutePath.make(state!),
-      template: template!,
-      api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-      router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-    };
-    const substrate = new Substrate(environment);
+    const environment = nativeEnvironment();
+    const substrate = codingInfrastructure(environment);
     t.onTestFinished(() => substrate.close());
     const actor = await substrate.provision({ history_acceptance: randomUUID() }, {}, true);
     t.onTestFinished(() => substrate.retire(actor));
@@ -53,6 +48,7 @@ test.skipIf(!state || !template)(
       environment,
       name: actor.name,
       template_uid: actor.template_uid,
+      ...(actor.ax && { ax: actor.ax }),
       assignment: {
         issue_id: fixture.execution.issue_id,
         execution_id: fixture.execution.execution_id,

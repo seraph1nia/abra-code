@@ -1,0 +1,423 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "result": "pass",
+  "cleanup_complete": true,
+  "observed_at": "2026-12-01T08:28:24.099Z",
+  "isolation": "Disposable service/data/config, loopback provider and local bare remotes; no operator service or user remote",
+  "observations": [
+    {
+      "workflow_phase": "exploring",
+      "at": "2026-12-01T08:19:38.032Z"
+    },
+    {
+      "workflow_phase": "awaiting_plan_approval",
+      "at": "2026-12-01T08:21:39.251Z"
+    },
+    {
+      "browser_checkpoint": "initial-plan-revision",
+      "owner": {
+        "kind": "issue",
+        "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+        "execution_id": "abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c",
+        "generation": 0
+      },
+      "checkpoint": {
+        "owner": {
+          "kind": "issue",
+          "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+          "execution_id": "abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c",
+          "generation": 0
+        },
+        "active": true,
+        "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+        "kind": "plan",
+        "fingerprint": "05a15ffd4374251fcfc6bc1265066aa08d2bff21bce00b60848c8b507711ec40",
+        "generation": 0
+      },
+      "form_id": "frm_230b1fbe1001YxSCyJaNP0120a",
+      "answer": {
+        "status": "answered",
+        "answer": {
+          "authorize": false
+        }
+      }
+    },
+    {
+      "workflow_phase": "blocked",
+      "at": "2026-12-01T08:21:45.816Z"
+    },
+    {
+      "browser_checkpoint": "planning-adoption",
+      "owner": {
+        "kind": "issue",
+        "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+        "execution_id": "abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c",
+        "generation": 0
+      },
+      "checkpoint": {
+        "owner": {
+          "kind": "issue",
+          "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+          "execution_id": "abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c",
+          "generation": 0
+        },
+        "active": true,
+        "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+        "kind": "decision",
+        "identity": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc:0:finishing-3de7b72a11b45779797761ed01bef581bc526645",
+        "generation": 0,
+        "finishing_target": "3de7b72a11b45779797761ed01bef581bc5266455674c6d7a84a2fd12944a4e8"
+      },
+      "form_id": "frm_230b2170d001MTMZM2hl1N8aPA",
+      "answer": {
+        "status": "answered",
+        "answer": {
+          "action": "authorize"
+        }
+      }
+    },
+    {
+      "workflow_phase": "planning",
+      "at": "2026-12-01T08:22:05.089Z"
+    },
+    {
+      "workflow_phase": "awaiting_plan_approval",
+      "at": "2026-12-01T08:23:26.708Z"
+    },
+    {
+      "workflow_phase": "planning",
+      "at": "2026-12-01T08:23:34.976Z"
+    },
+    {
+      "workflow_phase": "awaiting_plan_approval",
+      "at": "2026-12-01T08:24:42.388Z"
+    },
+    {
+      "browser_checkpoint": "revised-plan-approval",
+      "owner": {
+        "kind": "issue",
+        "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+        "execution_id": "abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c",
+        "generation": 0
+      },
+      "checkpoint": {
+        "owner": {
+          "kind": "issue",
+          "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+          "execution_id": "abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c",
+          "generation": 0
+        },
+        "active": true,
+        "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+        "kind": "plan",
+        "fingerprint": "03ddbb8cf55ea22aa332c9af116e8021897a2a5bf09013ef1c95a4939c05bcd5",
+        "generation": 0
+      },
+      "form_id": "frm_230b4c5c7001ftDZ3RcnXd3kiZ",
+      "answer": {
+        "status": "answered",
+        "answer": {
+          "authorize": true
+        }
+      }
+    },
+    {
+      "workflow_phase": "applying",
+      "at": "2026-12-01T08:24:46.249Z"
+    },
+    {
+      "workflow_phase": "verifying",
+      "at": "2026-12-01T08:25:57.582Z"
+    },
+    {
+      "workflow_phase": "delivering",
+      "at": "2026-12-01T08:28:16.965Z"
+    },
+    {
+      "workflow_phase": "awaiting_merge",
+      "at": "2026-12-01T08:28:17.098Z"
+    },
+    {
+      "workflow_phase": "cleaning",
+      "at": "2026-12-01T08:28:17.238Z"
+    },
+    {
+      "workflow_phase": "completed",
+      "at": "2026-12-01T08:28:20.663Z"
+    },
+    {
+      "browser_evidence": [
+        {
+          "session": "ses_dcf4c5eb3ffeAzb8xbRlE3Ymtj",
+          "role": "explore",
+          "receipt": {
+            "kind": "screenshot",
+            "request_id": "browser-editorial-explore",
+            "path": "screenshot-1796113440268.png",
+            "description": "Observed Ready in snapshot; native PNG read succeeded; assigned browser closed",
+            "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+            "session_id": "ses_dcf4c5eb3ffeAzb8xbRlE3Ymtj",
+            "generation": 0,
+            "at": "2026-12-01T08:24:16.491Z",
+            "bytes": 4870,
+            "hash": "8c90d792f9ae0f5a1173bb275a9185f60e8e50559dbe5641a943cd1b825ad70f",
+            "width": 1280,
+            "height": 633
+          },
+          "skill_loaded": true,
+          "native_read": true,
+          "snapshot_observed": true
+        },
+        {
+          "session": "ses_dcf4b2fc4ffeJSZkPBbMVW7gb0",
+          "role": "apply",
+          "receipt": {
+            "kind": "screenshot",
+            "request_id": "browser-editorial-apply",
+            "path": "screenshot-1796113512629.png",
+            "description": "Observed Ready in snapshot; native PNG read succeeded; assigned browser closed",
+            "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+            "session_id": "ses_dcf4b2fc4ffeJSZkPBbMVW7gb0",
+            "generation": 0,
+            "at": "2026-12-01T08:25:24.455Z",
+            "bytes": 4870,
+            "hash": "8c90d792f9ae0f5a1173bb275a9185f60e8e50559dbe5641a943cd1b825ad70f",
+            "width": 1280,
+            "height": 633
+          },
+          "skill_loaded": true,
+          "native_read": true,
+          "snapshot_observed": true
+        }
+      ]
+    },
+    {
+      "issue": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+      "baseline_exit": 1,
+      "role_sessions": {
+        "explore": {
+          "actor_uid": "a592c95d-5891-4a48-9537-ccfef1f21273",
+          "session_id": "ses_dcf4c5eb3ffeAzb8xbRlE3Ymtj"
+        },
+        "apply": {
+          "actor_uid": "a592c95d-5891-4a48-9537-ccfef1f21273",
+          "session_id": "ses_dcf4b2fc4ffeJSZkPBbMVW7gb0"
+        },
+        "review": {
+          "actor_uid": "bb183d01-b1cc-4ef4-a18e-2e6da99f3c64",
+          "session_id": "ses_dcf49f487ffe6MWKWCyX806ni7"
+        }
+      },
+      "planning_proof": "approved",
+      "planning": {
+        "schema_version": 1,
+        "attempts": [
+          {
+            "schema_version": 1,
+            "id": "5118bd2ca0a659f995eb770aa31c4ea2a3c58620d77efa0e86d5dd312be5a503",
+            "request_id": "native-recover-plan",
+            "sender": "ses_dcf502170ffe1ZNHpXnJA8PYWu",
+            "action": "recover_planning",
+            "generation": 0,
+            "operation_id": "op-2cf62c6a-6d08-4fa6-b2e7-471f12e38e29",
+            "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+            "repository_id": "sandbox-parser",
+            "execution_id": "abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c",
+            "actor_uid": "a592c95d-5891-4a48-9537-ccfef1f21273",
+            "object_directory": "/tmp/abra-accept-2ebdf325c4-f5tohh2o/fixtures/abracode-native-MX0wbm/central/.abracode/objects/abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c.git",
+            "branch": "work/abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+            "change": "abra-abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+            "schema_hash": "e54c4c5bd7610ef41a9f8e3eea0557d5e14202203bf01270a57964c0daa68cb3",
+            "at": "2026-12-01T08:21:46.483Z",
+            "expected_head": "fe88a72fd65362bf5db79c341c093c2c7da621be",
+            "expected_fingerprint": "e5c7736c27575021b6a6ea7391115991de54f17cf589381ef6627907177de05c",
+            "prior": {
+              "phase": "blocked",
+              "plan": "05a15ffd4374251fcfc6bc1265066aa08d2bff21bce00b60848c8b507711ec40",
+              "approvals": [
+                {
+                  "kind": "plan",
+                  "fingerprint": "05a15ffd4374251fcfc6bc1265066aa08d2bff21bce00b60848c8b507711ec40",
+                  "response_intent": {
+                    "authorize": false,
+                    "feedback": "Revise the proposal wording while preserving the accepted parser scope."
+                  },
+                  "form_id": "frm_230b1fbe1001YxSCyJaNP0120a",
+                  "session_id": "ses_dcf502170ffe1ZNHpXnJA8PYWu",
+                  "delivered_at": "2026-12-01T08:21:40.489Z",
+                  "rejected_at": "2026-12-01T08:21:45.111Z"
+                }
+              ],
+              "error": "Changes requested. Revise the plan using controlled replanning or its guarded recovery. Feedback: Revise the proposal wording while preserving the accepted parser scope.",
+              "prompt_id": "msg_230afe6330028EEdUo6OrMvbtG",
+              "context_id": "msg_230afe6330028EEdUo6OrMvbtG"
+            },
+            "provenance": {
+              "kind": "prospective_adoption"
+            },
+            "source": {
+              "head": "fe88a72fd65362bf5db79c341c093c2c7da621be",
+              "fingerprint": "e5c7736c27575021b6a6ea7391115991de54f17cf589381ef6627907177de05c",
+              "tree": "49e12957b858f17e9bb201c65b4e652c52b3ed88"
+            },
+            "pinned": true,
+            "stage": "planned",
+            "admissions": [
+              {
+                "generation": 0,
+                "session_id": "ses_dcf4dd4b6ffeaIcs5Z9u58OGOu",
+                "prompt_id": "msg_230b22b49002RD3nC3VEhuzf34",
+                "context_id": "msg_230b22b49002RD3nC3VEhuzf34"
+              }
+            ],
+            "continuations": [],
+            "violations": []
+          },
+          {
+            "schema_version": 1,
+            "id": "4cd00be78d7ce9c4480a804247eec9965cdac365f39696c9b37eb8cd0e0b51c3",
+            "request_id": "native-editorial-plan",
+            "sender": "ses_dcf502170ffe1ZNHpXnJA8PYWu",
+            "action": "replan",
+            "generation": 0,
+            "operation_id": "op-009dde4d-9273-46dd-94ad-bd43e111eb58",
+            "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+            "repository_id": "sandbox-parser",
+            "execution_id": "abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c",
+            "actor_uid": "a592c95d-5891-4a48-9537-ccfef1f21273",
+            "object_directory": "/tmp/abra-accept-2ebdf325c4-f5tohh2o/fixtures/abracode-native-MX0wbm/central/.abracode/objects/abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c.git",
+            "branch": "work/abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+            "change": "abra-abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+            "schema_hash": "e54c4c5bd7610ef41a9f8e3eea0557d5e14202203bf01270a57964c0daa68cb3",
+            "at": "2026-12-01T08:23:28.026Z",
+            "expected_head": "fe88a72fd65362bf5db79c341c093c2c7da621be",
+            "expected_fingerprint": "e5c7736c27575021b6a6ea7391115991de54f17cf589381ef6627907177de05c",
+            "prior": {
+              "phase": "awaiting_plan_approval",
+              "plan": "9b10b45049cde715ba28f663d94284310e0e8a59f0d352659683d1c04bea4177",
+              "approvals": [
+                {
+                  "kind": "plan",
+                  "fingerprint": "05a15ffd4374251fcfc6bc1265066aa08d2bff21bce00b60848c8b507711ec40",
+                  "response_intent": {
+                    "authorize": false,
+                    "feedback": "Revise the proposal wording while preserving the accepted parser scope."
+                  },
+                  "form_id": "frm_230b1fbe1001YxSCyJaNP0120a",
+                  "session_id": "ses_dcf502170ffe1ZNHpXnJA8PYWu",
+                  "delivered_at": "2026-12-01T08:21:40.489Z",
+                  "rejected_at": "2026-12-01T08:21:45.111Z"
+                },
+                {
+                  "kind": "plan",
+                  "fingerprint": "9b10b45049cde715ba28f663d94284310e0e8a59f0d352659683d1c04bea4177",
+                  "form_id": "frm_230b39d16001RgF6EtOGpze0Ia",
+                  "session_id": "ses_dcf502170ffe1ZNHpXnJA8PYWu",
+                  "delivered_at": "2026-12-01T08:23:27.263Z"
+                }
+              ],
+              "prompt_id": "msg_230b22b49002RD3nC3VEhuzf34",
+              "context_id": "msg_230b22b49002RD3nC3VEhuzf34"
+            },
+            "provenance": {
+              "kind": "historical",
+              "attempt": "5118bd2ca0a659f995eb770aa31c4ea2a3c58620d77efa0e86d5dd312be5a503"
+            },
+            "source": {
+              "head": "fe88a72fd65362bf5db79c341c093c2c7da621be",
+              "fingerprint": "e5c7736c27575021b6a6ea7391115991de54f17cf589381ef6627907177de05c",
+              "tree": "49e12957b858f17e9bb201c65b4e652c52b3ed88"
+            },
+            "pinned": true,
+            "stage": "applying",
+            "admissions": [
+              {
+                "generation": 0,
+                "session_id": "ses_dcf4c5eb3ffeAzb8xbRlE3Ymtj",
+                "prompt_id": "msg_230b3a14d00107qAoXvXjQDWd6",
+                "context_id": "msg_230b3a14d00107qAoXvXjQDWd6"
+              }
+            ],
+            "continuations": [],
+            "violations": []
+          }
+        ]
+      },
+      "candidate": {
+        "head": "5317dbe497c2efe5552ee983c930bb6dd21644bf",
+        "base": "fe88a72fd65362bf5db79c341c093c2c7da621be",
+        "scope": "03ddbb8cf55ea22aa332c9af116e8021897a2a5bf09013ef1c95a4939c05bcd5",
+        "assignment": {
+          "actor_uid": "a592c95d-5891-4a48-9537-ccfef1f21273",
+          "role": "apply",
+          "change": "abra-abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+          "execution_id": "abra-cbe24ec9-2c90-4f79-8cd5-fc2c4f54831c",
+          "issue_id": "abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+          "generation": 0,
+          "session_id": "ses_dcf4b2fc4ffeJSZkPBbMVW7gb0",
+          "prompt_id": "msg_230b4d03b002ERBn1f0l4N4tp7",
+          "browser_layout": "external-v1"
+        }
+      },
+      "check": {
+        "head": "5317dbe497c2efe5552ee983c930bb6dd21644bf",
+        "actor_uid": "66fe0523-c751-4b9e-abb1-e1dd591e5061",
+        "actor": {
+          "name": "abra-c297082c74410e1cc56fecd4ec79d0e0fc6ac381d786",
+          "uid": "66fe0523-c751-4b9e-abb1-e1dd591e5061",
+          "template_uid": "caee92e5-79af-4b52-8a29-88792f61242b",
+          "ax": {
+            "installation_uid": "6b0c747d-70eb-4bd8-917b-15675796e1da",
+            "atespace": "abra-lightweight",
+            "task_uid": "5f42d7c0-ba2e-447f-9417-4eec253d298c"
+          }
+        },
+        "operation_id": "op-bcac752a-65e3-48f9-a278-cc47c8c12719",
+        "retired": true,
+        "results": [
+          {
+            "index": 0,
+            "command": "node --require ./node_modules/abra-fixture.cjs parser.test.mjs",
+            "exit": 0,
+            "timed_out": false,
+            "overflow": false,
+            "mutated": false
+          }
+        ]
+      },
+      "review": {
+        "actor_uid": "bb183d01-b1cc-4ef4-a18e-2e6da99f3c64",
+        "head": "5317dbe497c2efe5552ee983c930bb6dd21644bf",
+        "fingerprint": "30e5a0d5fb0a0147620b3e6729d37303063da117347bce4c8a072c9f6f9236f2",
+        "passed": true,
+        "findings": "No blocking defects or consequential missing tests found. Assessed all seven changed files through verified patches, explicitly fetching the five initially excluded Markdown patches; no patches remain unavailable. parser.mjs:1 replaces integer parsing with Number.parseFloat while preserving the parse export and caller shape. The unchanged parser.test.mjs:3 exercises all five accepted scenarios. Independent `node parser.test.mjs` exited 0 with `All five decimal and integer regression cases passed`; this supplements the controller's exit-0 check for candidate 5317dbe497c2efe5552ee983c930bb6dd21644bf. A base-to-HEAD diff confirms parser.test.mjs is unchanged, and the checkout remains clean at the assigned candidate. The archived proposal includes the requested Editorial revision clarifying fractional preservation for signed decimal inputs. Limitations: /workspace/AGENTS.md does not exist; no repository AGENTS.md was found. Native OpenSpec status cannot resolve the already archived active-change name, so full-spec assessment used the verified archive artifacts and canonical specification instead. This does not leave product requirements unverified. Retrieved immutable browser-editorial-apply screenshot receipt; it is supplementary harness evidence, not proof of parser behavior or browser command history. The harness independently owns that protocol verification. Behavior outside the accepted five-case contract was intentionally not expanded or assessed.",
+        "scope_status": "in_scope",
+        "spec_verification": {
+          "completeness": {
+            "status": "passed",
+            "evidence": "All seven patches inspected, including archived .openspec.yaml, proposal.md, design.md, tasks.md, delta specs/numeric-parsing/spec.md, canonical openspec/specs/numeric-parsing/spec.md, and parser.mjs. Task 1.1 maps to parser.mjs:1's Number.parseFloat conversion with no radix argument and independent successful execution of parser.test.mjs. Task 1.2 maps to the unchanged named parse export, verified change inventory showing no dependency or unrelated source changes, and empty base-to-HEAD diff for parser.test.mjs. Both delta requirements and all five scenarios map directly to parser.test.mjs:3. No removed or renamed requirements apply."
+          },
+          "correctness": {
+            "status": "passed",
+            "evidence": "Number.parseFloat in parser.mjs:1 returns 4.5 for padded and unpadded decimal strings, -1.75 for the tab/newline-wrapped negative decimal, 0 for zero, and 42 for the padded integer. Independent `node parser.test.mjs` completed with exit 0 and the suite's five-case success message. Controller verification independently reports exit 0, no mutation, and the same success message using `node --require ./node_modules/abra-fixture.cjs parser.test.mjs` on 5317dbe497c2efe5552ee983c930bb6dd21644bf. No applicable behavioral scenario is untested or unreadable."
+          },
+          "coherence": {
+            "status": "passed",
+            "evidence": "Implementation matches the archived design decision to use the built-in floating-point numeric-prefix parser without dependencies, manual trimming, new validation, or changed interface. Archived proposal's Editorial revision explicitly preserves signed decimal fractions without expanding the five-case boundary. Archived delta and canonical numeric-parsing specification agree on both requirements and all five scenarios. Test suite remains unchanged. No repository AGENTS.md was available; assigned role instructions were followed read-only. Native status failed because the named change is archived; verified archive artifacts establish retained schema spec-driven and supply the complete plan/task/spec evidence. No conflicting expected behavior found."
+          },
+          "conflicts": []
+        },
+        "patch_assessments": [],
+        "session_id": "ses_dcf49f487ffe6MWKWCyX806ni7"
+      },
+      "branch": "work/abra-9feac5d2-d615-44bd-ab2b-5775ae005ffc",
+      "historical_diff": "diff --git a/parser.mjs b/parser.mjs\nindex bf0ed06..f2d4d48 100644\n--- a/parser.mjs\n+++ b/parser.mjs\n@@ -1 +1 @@\n-export const parse = value => Number.parseInt(value, 10);\n+export const parse = value => Number.parseFloat(value);\n",
+      "delivered_commit": "5317dbe497c2efe5552ee983c930bb6dd21644bf",
+      "actors_retired": true,
+      "retained_transcript_messages": 13,
+      "cleanup": {
+        "actors": "confirmed"
+      }
+    }
+  ]
+}

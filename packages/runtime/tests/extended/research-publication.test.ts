@@ -1,3 +1,4 @@
+import { nativeEnvironment } from "../helpers/native-environment.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
@@ -26,13 +27,7 @@ test.skipIf(!state || !template)(
       merge_approval: false,
       delivery: "branch",
       verification: [["node", "--version"]],
-      coding_execution: {
-        mode: "substrate",
-        state_directory: state,
-        template,
-        api_port: Number(process.env.ABRA_API_PORT ?? 18443),
-        router_port: Number(process.env.ABRA_ROUTER_PORT ?? 18444),
-      },
+      coding_execution: nativeEnvironment(),
     });
     const { issue } = await h.invoke("abra_work_create", {
       repository_id: "research-source",

@@ -816,6 +816,27 @@ CA operation or gateway credential protocol is added. See the
 [pinned authentication guide](https://github.com/agent-substrate/substrate/blob/v1.0.1/docs/guides/authentication.md)
 and [verification](verification/sandbox-credential-baseline.md).
 
+### AX coding execution (v0.4.0-rc.2)
+
+AX CLI, server and runner are pinned to `f4fe6429d4c07442cfefda27ce0d1d9f9aed5868`.
+The Task API documents non-secret environment variables and plaintext runner
+configuration. Abra retains native and model credentials in the existing
+authenticated Substrate template API and references that per-actor template
+through `Task.spec.profile.ateTemplate`. Task metadata carries resource identities
+and hashes. Substrate's `EnvVar.value` has debug redaction. Its API still requires
+an authorized controller, and credentials must stay out of public manifests,
+application responses and logs.
+[Task API](https://github.com/google/ax/blob/v0.4.0-rc.2/pkg/apis/v1alpha1/task.proto) ·
+[Template and environment API](https://github.com/agent-substrate/substrate/blob/v1.0.1/api/ateapi/v1/ateapi.proto)
+
+The stock managed AX profile selected ROOTFS snapshots in native qualification.
+It retained files and the prompt but lost the original running tool invocation.
+A custom memory template with the matching stock runner preserved that invocation.
+Task readiness remains an infrastructure observation. Native source, mailbox,
+inventory, admission and evidence gates stay in Abra. AX lifecycle RPCs address
+names without an expected UID. The supported pilot requires exclusive controller
+access to its installation. See [native evidence](verification/ax-coding-execution.md).
+
 ### Durable sandbox history (OpenCode 2.3.0)
 
 Controller archives use the supported paginated `message.list` API, preserving

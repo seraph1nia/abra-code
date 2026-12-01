@@ -1,0 +1,20 @@
+{
+  "identity": "system:serviceaccount:ax-system:abra-ax-controller",
+  "results": [
+    {
+      "attempt": 1,
+      "task_uid": "791d34be-8663-4699-8feb-52d80cefd28e",
+      "actor_uid": "053fcdfc-8fd4-4fad-9ee2-57b18fa22f43",
+      "guest": "uid=0(root) gid=0(root) groups=0(root)",
+      "can_read_secrets": "no"
+    },
+    {
+      "attempt": 2,
+      "task_uid": "791d34be-8663-4699-8feb-52d80cefd28e",
+      "actor_uid": "053fcdfc-8fd4-4fad-9ee2-57b18fa22f43",
+      "guest": "uid=0(root) gid=0(root) groups=0(root)",
+      "can_read_secrets": "no"
+    }
+  ],
+  "scope": "Dedicated disposable cluster, namespace-scoped portforward and PodCertificateRequest privileges; no Kubernetes Secret reads"
+}

@@ -1,0 +1,16 @@
+{
+  "change": "integrate-ax-coding-execution",
+  "progress": {
+    "complete": 2,
+    "total": 23
+  },
+  "pnpm_check": "passed",
+  "pnpm_test_all": {
+    "suites": 159,
+    "passed": 715,
+    "skipped": 2
+  },
+  "strict_openspec": "passed",
+  "admission": "disabled until native authentication bootstrap is implemented",
+  "native_scope": "Standalone AX worker/CLI probes and full direct Substrate product baseline. Full product AX acceptance remains pending."
+}

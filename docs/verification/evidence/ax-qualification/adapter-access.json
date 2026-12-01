@@ -1,0 +1,64 @@
+{
+  "actors": [
+    {
+      "name": "abra-ca689dbb7e9cde4802b911433e8afa1aad4713383ef0",
+      "uid": "bed8ab59-45f0-4dba-849f-36ac136efae7",
+      "template_uid": "61578a3c-5fd1-4310-847b-9198f41b62fa",
+      "template": "worker-04a766654140be7c40e0b38804eef070237a4150f743c288",
+      "ax": {
+        "installation_uid": "b871501a-8627-461e-9f26-4836912b91b0",
+        "atespace": "abra-lightweight",
+        "task_uid": "6d46c80b-537f-4322-802e-6c071f76eacd"
+      }
+    },
+    {
+      "name": "abra-4af652fc3177543e0b72f0811061cf93ccca0999a585",
+      "uid": "ec85e676-ff37-4627-8bee-61b9304d3855",
+      "template_uid": "ec1a542c-0250-4316-9662-1ec778d22aec",
+      "template": "worker-04a766654140be7c40e0b38804eef070237a4150f743c288",
+      "ax": {
+        "installation_uid": "b871501a-8627-461e-9f26-4836912b91b0",
+        "atespace": "abra-lightweight",
+        "task_uid": "c64298d9-2fa1-4315-b4e7-26ee92d678a2"
+      }
+    },
+    {
+      "name": "abra-8a906401bb3cde110b66fa69f18980404699e4bab9ee",
+      "uid": "dd0d6cb2-f5bd-4288-ad7d-f7393cddb7c1",
+      "template_uid": "418290dc-c9d1-4761-b5c3-2d2481ae3d11",
+      "template": "worker-04a766654140be7c40e0b38804eef070237a4150f743c288",
+      "ax": {
+        "installation_uid": "b871501a-8627-461e-9f26-4836912b91b0",
+        "atespace": "abra-lightweight",
+        "task_uid": "817cedb1-b6dc-42a0-8926-40d49152532e"
+      }
+    }
+  ],
+  "rotated": {
+    "version": 2,
+    "admissions": 4,
+    "worker_admissions": 2,
+    "auxiliary_admissions": 2,
+    "rejected_old_key": true
+  },
+  "before_withdrawal": {
+    "version": 2,
+    "admissions": 6,
+    "worker_admissions": 4,
+    "auxiliary_admissions": 2,
+    "rejected_old_key": true
+  },
+  "after": {
+    "version": 2,
+    "admissions": 7,
+    "worker_admissions": 5,
+    "auxiliary_admissions": 2,
+    "rejected_old_key": true
+  },
+  "denied_verifier_egress": true,
+  "verifier_model_prompts": 0,
+  "revoked_task_suspended": true,
+  "other_task_continued": true,
+  "gateway_edits_do_not_withdraw_copied_grants": true,
+  "upstream": "service-account-free controlled HTTP gateway and upstream; no user provider keys were modified"
+}

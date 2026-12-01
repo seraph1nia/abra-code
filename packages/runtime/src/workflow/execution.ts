@@ -56,6 +56,15 @@ export function createConfiguredExecution(
 ): Effect.Effect<ManagedExecution, CrewError, Agents> {
   const { dispatch, privateReview, require_plan_approval: _required, ...executionInput } = input;
   return Effect.gen(function* () {
+    if (
+      !input.setup &&
+      project.coding_execution?.mode === "ax" &&
+      project.coding_execution.profile !== "memory"
+    )
+      return yield* new CrewError(
+        "AX_PROFILE_UNQUALIFIED",
+        "AX model-driven roles require a qualified memory profile. Select that profile before creating an execution; ROOTFS is available only for separately qualified command-only setup.",
+      );
     const coding = input.setup
       ? undefined
       : yield* Effect.try({

@@ -22,7 +22,14 @@ export class AssignmentLifecycle {
     { self: this },
     function* (e: Execution, session: SessionId, reason: "paused" | "interrupted") {
       const route = yield* this.connections.route(session);
-      if (!route && reason === "interrupted") return;
+      if (!route && reason === "interrupted") {
+        if (e.configuration_snapshot?.sandbox?.mode === "ax" && e.session_intent?.id === session)
+          return yield* new CrewError(
+            "AX_CUSTODY_UNCERTAIN",
+            "The AX preparation intent has no confirmed Task receipt. Reconcile its original creation before releasing custody or capacity.",
+          );
+        return;
+      }
       if (
         !route ||
         route.assignment.execution_id !== e.execution_id ||
@@ -64,6 +71,7 @@ export class AssignmentLifecycle {
             this.connections.substrate(route.environment).suspend({
               name: route.name,
               uid: route.assignment.actor_uid,
+              ...(route.ax && { ax: route.ax }),
             }),
           );
           yield* this.connections.resolver.replace(route, { ...route, stopped: reason });
@@ -90,7 +98,11 @@ export class AssignmentLifecycle {
           "Resume requires the original suspended assignment",
         );
       const substrate = this.connections.substrate(route.environment);
-      const actor = { name: route.name, uid: route.assignment.actor_uid };
+      const actor = {
+        name: route.name,
+        uid: route.assignment.actor_uid,
+        ...(route.ax && { ax: route.ax }),
+      };
       yield* this.evidence.archive.invalidate(route);
       yield* sandboxIO(() => substrate.resume(actor));
       yield* substrate
@@ -138,7 +150,11 @@ export class AssignmentLifecycle {
       yield* this.records.ownedSnapshot(e);
       yield* this.connections.resolver.assertOwned(route);
       const substrate = this.connections.substrate(route.environment);
-      const resource = { name: route.name, uid: route.assignment.actor_uid };
+      const resource = {
+        name: route.name,
+        uid: route.assignment.actor_uid,
+        ...(route.ax && { ax: route.ax }),
+      };
       yield* sandboxIO(() => substrate.resume(resource));
       yield* substrate
         .withClient(resource, (client) => this.evidence.archive.capture(route, client, true))
@@ -165,6 +181,7 @@ export class AssignmentLifecycle {
           this.connections.substrate(route.environment).retire({
             name: route.name,
             uid: route.assignment.actor_uid,
+            ...(route.ax && { ax: route.ax }),
             template_uid: route.template_uid,
           }),
         );

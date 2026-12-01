@@ -43,7 +43,7 @@ export const presentConfig = (config: Config) => ({
     remote: repo.remote,
     path: repo.path,
     dispatch: repo.dispatch,
-    coding_execution: repo.coding_execution ? "substrate" : "unconfigured",
+    coding_execution: repo.coding_execution?.mode ?? "unconfigured",
     target_branch: repo.target_branch ?? "remote default",
     verification_commands: repo.verification?.length ?? 0,
     status: "declared; live registration not inspected",

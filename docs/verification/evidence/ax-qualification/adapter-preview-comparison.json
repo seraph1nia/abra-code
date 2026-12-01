@@ -1,0 +1,14 @@
+{
+  "results": [
+    {
+      "backend": "substrate",
+      "exit_code": 0
+    },
+    {
+      "backend": "ax",
+      "exit_code": 0
+    }
+  ],
+  "passed": true,
+  "cancelled": false
+}

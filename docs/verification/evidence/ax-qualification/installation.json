@@ -1,0 +1,349 @@
+{
+  "abra_revision": "49066c93e6dca4081045ffd8834b8534de62acdb",
+  "ax_ref": "v0.4.0-rc.2",
+  "ax_revision": "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+  "ax_substrate_version": "v1.0.0",
+  "direct_substrate_version": "v1.0.1",
+  "cli_server_runner_matching_revision": true,
+  "go_version": "go1.27.4",
+  "ax_server_digest": "sha256:2a64ef5618dd71ed63f714e8f6fbbe83e0dfe595855939a4bdbb566d5a3c5c80",
+  "ax_runner_digest": "sha256:f99f269bc6808781b58b0ca8ee603576fb518b9d5311c11deee4625c4f75e8ef",
+  "worker_digest": "sha256:a2ec890562f6075f7ed1b779ab1bd30bee82dae69ad37cfe585438a4bcc23910",
+  "worker_base_digest": "sha256:238dea74ca67b3b3f3edd589bb174a9007fa63b1c38a80bb970c703afcdd8be3",
+  "direct_acceptance": {
+    "passed": true,
+    "selected_cases": ["actor-connection", "sandbox-gateway"],
+    "cases": [
+      {
+        "case": "actor-connection",
+        "passed": true
+      },
+      {
+        "case": "sandbox-gateway",
+        "passed": true
+      }
+    ],
+    "error": null,
+    "cleanup_complete": true
+  },
+  "direct_cleanup": {
+    "cluster_absent": true,
+    "actor_volume_absent": true,
+    "image_tag_removed": true,
+    "owned_children_not_live": true,
+    "forward_ports_closed": true,
+    "private_state_removed": true,
+    "errors": []
+  },
+  "kind_version": "v0.32.0",
+  "node_image": "kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5",
+  "snapshot_fidelities_tested": ["SNAPSHOT_FIDELITY_ROOTFS", "SNAPSHOT_FIDELITY_MEMORY"],
+  "worker_pool_replicas": 1,
+  "task_limits": {
+    "cpu": "1",
+    "memory": "2Gi"
+  },
+  "storage": [
+    {
+      "namespace": "ate-system",
+      "name": "data-postgres-0",
+      "class": "standard",
+      "requested": "1Gi"
+    },
+    {
+      "namespace": "ate-system",
+      "name": "rustfs-data",
+      "class": "standard",
+      "requested": "1Gi"
+    },
+    {
+      "namespace": "ax-system",
+      "name": "data-ax-postgres-0",
+      "class": "standard",
+      "requested": "10Gi"
+    }
+  ],
+  "pod_images": [
+    {
+      "namespace": "ate-system",
+      "name": "ate-api-server-799d88f774-4k5nw",
+      "images": [
+        {
+          "image": "sha256:2d2583b5c379a78f1378388f1dd62cc060c762e310028850cb9583a884e119a1",
+          "image_id": "ghcr.io/agent-substrate/substrate/ateapi@sha256:2f1ee444b126b6e3620045b61d2a87507fb0f889da0249656c474ab59dc2beaf"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-system",
+      "name": "ate-controller-67b666b6d7-8tfp4",
+      "images": [
+        {
+          "image": "sha256:901caeda8eb8f2ca6c2d9b6570675bdeed886c212c529c79c1f62bd865cd87a8",
+          "image_id": "ghcr.io/agent-substrate/substrate/atecontroller@sha256:44b3a127048e1da8c15dff35f65defe73f4e54ebb985bc020aa9bb0e6eb029b2"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-system",
+      "name": "ate-idp-server-c4749559b-tbd2m",
+      "images": [
+        {
+          "image": "sha256:a6475a4a14ff294c75a35df828fe3792a8d161ee7b071da7a896a5fb96997323",
+          "image_id": "ghcr.io/agent-substrate/substrate/ate-idp-server@sha256:9553c0e60a8ad8bbb1c54c59e59cf0d33a338bf4f883b6f806610dc407f49f7c"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-system",
+      "name": "atelet-9fj7w",
+      "images": [
+        {
+          "image": "sha256:8a210a1b310442cf8faa27c9a0b2947197fbc39ac38fad6ef155ded7f31b558a",
+          "image_id": "ghcr.io/agent-substrate/substrate/atelet@sha256:79abc69f982392adbcbc3332cd8191cf74ac3cd1f4a43c44e9c8a3ce16488b6e"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-system",
+      "name": "atenet-egress-69c4f86c5b-jtbkt",
+      "images": [
+        {
+          "image": "sha256:2f6874a4819d8cb784db215560d13213d798e42368197b46339d2f30a435df42",
+          "image_id": "ghcr.io/agent-substrate/substrate/envoy-dataplane@sha256:fc8e4c3ee9060a01153e4d4af571f3db294e60d536422e8a8c2996fa4a72bf8b"
+        },
+        {
+          "image": "sha256:1cb58de59b34e7fbfc0c7e4d4c9fe862f88654a548316c3449a13e768d7923a7",
+          "image_id": "ghcr.io/agent-substrate/substrate/atenet@sha256:04f7d93dc3fb3deda688137077226c12ce2da41cd4753adff708e3737dc59e20"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-system",
+      "name": "atenet-router-54bb6c897f-42mqt",
+      "images": [
+        {
+          "image": "sha256:1cb58de59b34e7fbfc0c7e4d4c9fe862f88654a548316c3449a13e768d7923a7",
+          "image_id": "ghcr.io/agent-substrate/substrate/atenet@sha256:04f7d93dc3fb3deda688137077226c12ce2da41cd4753adff708e3737dc59e20"
+        },
+        {
+          "image": "sha256:2f6874a4819d8cb784db215560d13213d798e42368197b46339d2f30a435df42",
+          "image_id": "ghcr.io/agent-substrate/substrate/envoy-dataplane@sha256:fc8e4c3ee9060a01153e4d4af571f3db294e60d536422e8a8c2996fa4a72bf8b"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-system",
+      "name": "k8s-credential-provider-ff4f985df-tg2zj",
+      "images": [
+        {
+          "image": "sha256:bf83a45a26b78711a010bee7d3d3167f6bb44e5048480ac8d62d05402e43a4a0",
+          "image_id": "ghcr.io/agent-substrate/substrate/kubernetes-secrets@sha256:21d494e2461d920bb03a66a0cdf574835c7d2e019b7941acef675ecff5702344"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-system",
+      "name": "postgres-0",
+      "images": [
+        {
+          "image": "sha256:bd1890816ae0b8ad4644f05728570d4be774e1f1490d7232f5084b52ea335183",
+          "image_id": "docker.io/library/postgres@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-system",
+      "name": "rustfs-5fb848d4c9-94hwz",
+      "images": [
+        {
+          "image": "sha256:cf1d7ba6108cd433dc8468d23b4361e644dc5424524481f5956bfd2dbc0f9b84",
+          "image_id": "docker.io/rustfs/rustfs@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-system",
+      "name": "rustfs-bucket-init-7cktf",
+      "images": [
+        {
+          "image": "sha256:e84d8cf62bb8820751a8575e8d60a55735bb561e53db1f5d44e7c8ab1d147c6e",
+          "image_id": "docker.io/amazon/aws-cli@sha256:c8156a0e74e13929a42d7e60f0d4e14e7d28d980cd21822505d4bff80e5460c1"
+        }
+      ]
+    },
+    {
+      "namespace": "ate-workers",
+      "name": "ax-workers-557c886bff-tb6bl",
+      "images": [
+        {
+          "image": "sha256:a4f822f0a94cbeefb9d2e92bcbb75a7c7f45be5b1fa4cc418253d8a3053c7fd9",
+          "image_id": "ghcr.io/agent-substrate/substrate/ateworker-gvisor@sha256:f8987236c6256f58c4b2625e543b43f4ae4bdded6ee6821c03d966effb7c0f17"
+        }
+      ]
+    },
+    {
+      "namespace": "ax-continuity",
+      "name": "provider",
+      "images": [
+        {
+          "image": "sha256:10daa1cb106f2ee2d173d3d9a11d83ecd67582e4c7ac69b08afb109521f39dc3",
+          "image_id": "docker.io/library/node@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68"
+        }
+      ]
+    },
+    {
+      "namespace": "ax-system",
+      "name": "ax-postgres-0",
+      "images": [
+        {
+          "image": "docker.io/library/postgres:17-alpine",
+          "image_id": "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+        }
+      ]
+    },
+    {
+      "namespace": "ax-system",
+      "name": "ax-server-5d4b8cf56b-cwxx9",
+      "images": [
+        {
+          "image": "sha256:8b045894eeead9afdb2893467709983429435ccb2c2b6133c29760052b72e285",
+          "image_id": "localhost:25183/ax-server@sha256:2a64ef5618dd71ed63f714e8f6fbbe83e0dfe595855939a4bdbb566d5a3c5c80"
+        }
+      ]
+    },
+    {
+      "namespace": "kube-system",
+      "name": "coredns-589f44dc88-2qhft",
+      "images": [
+        {
+          "image": "registry.k8s.io/coredns/coredns:v1.14.2",
+          "image_id": "sha256:38667dd9be96c17227adde456e33ad701bdbdc5c6db0272a1d33a929bd8e62d6"
+        }
+      ]
+    },
+    {
+      "namespace": "kube-system",
+      "name": "coredns-589f44dc88-pc7mc",
+      "images": [
+        {
+          "image": "registry.k8s.io/coredns/coredns:v1.14.2",
+          "image_id": "sha256:38667dd9be96c17227adde456e33ad701bdbdc5c6db0272a1d33a929bd8e62d6"
+        }
+      ]
+    },
+    {
+      "namespace": "kube-system",
+      "name": "etcd-abra-ax-q-jfggo4oc-control-plane",
+      "images": [
+        {
+          "image": "registry.k8s.io/etcd:3.6.8-0",
+          "image_id": "sha256:ee85eb1f0edd27fd11e3bed20f21a4001ad63107eb2f8d489429648a799c0e86"
+        }
+      ]
+    },
+    {
+      "namespace": "kube-system",
+      "name": "kindnet-mn7qz",
+      "images": [
+        {
+          "image": "docker.io/kindest/kindnetd:v20260528-9350166c",
+          "image_id": "sha256:e44e5463fce88882cdd5da8c626840ac5d980a30d322c3d4484009f548ba76de"
+        }
+      ]
+    },
+    {
+      "namespace": "kube-system",
+      "name": "kube-apiserver-abra-ax-q-jfggo4oc-control-plane",
+      "images": [
+        {
+          "image": "registry.k8s.io/kube-apiserver-amd64:v1.36.1",
+          "image_id": "docker.io/library/import-2026-06-02@sha256:48e12aa71c24cf624334ae6f0373f1e1b85825254085475eda149111a926e33c"
+        }
+      ]
+    },
+    {
+      "namespace": "kube-system",
+      "name": "kube-controller-manager-abra-ax-q-jfggo4oc-control-plane",
+      "images": [
+        {
+          "image": "registry.k8s.io/kube-controller-manager-amd64:v1.36.1",
+          "image_id": "docker.io/library/import-2026-06-02@sha256:3fb749e08554fac4cde5dc53397de761b92939d34ead7e3c89248a8bf5b621e4"
+        }
+      ]
+    },
+    {
+      "namespace": "kube-system",
+      "name": "kube-proxy-w4nn2",
+      "images": [
+        {
+          "image": "registry.k8s.io/kube-proxy-amd64:v1.36.1",
+          "image_id": "docker.io/library/import-2026-06-02@sha256:834d6b8414308aed626e67979c4665f21b3651e5d8d04ae68d960a4f844b4e81"
+        }
+      ]
+    },
+    {
+      "namespace": "kube-system",
+      "name": "kube-scheduler-abra-ax-q-jfggo4oc-control-plane",
+      "images": [
+        {
+          "image": "registry.k8s.io/kube-scheduler-amd64:v1.36.1",
+          "image_id": "docker.io/library/import-2026-06-02@sha256:77add4a58677c7fa1a02b42381a024adc860f8d6bbdf38a89d7f8803c116e43c"
+        }
+      ]
+    },
+    {
+      "namespace": "local-path-storage",
+      "name": "local-path-provisioner-855c7b7774-k99b8",
+      "images": [
+        {
+          "image": "docker.io/kindest/local-path-provisioner:v20260521-9fb22683",
+          "image_id": "sha256:e5e695fbdadac88d9ee437aaabe9419819eecf2b6e2eb26d8b0a27b747bc658a"
+        }
+      ]
+    },
+    {
+      "namespace": "otel-system",
+      "name": "jaeger-f76d9bc75-sj7qs",
+      "images": [
+        {
+          "image": "sha256:ec6830add7b6b108e619a985cfd05fb36a027ce3800fbf58c35b839c395a0904",
+          "image_id": "docker.io/jaegertracing/jaeger@sha256:836b967b5abcf1f7758066aa6b348619267a2f1459f72d472840570f9bd88a17"
+        }
+      ]
+    },
+    {
+      "namespace": "otel-system",
+      "name": "opentelemetry-collector-8447d4dcb6-bkckv",
+      "images": [
+        {
+          "image": "sha256:a64fa52ad3b55378bb62d8642439aaf0ec3abf45a8ddc1ac02bac31eea7a6565",
+          "image_id": "docker.io/otel/opentelemetry-collector-contrib@sha256:7f22d2a6748110ffb6a59bc0df448bccbf501cdb667d610ede4c61d3863d5849"
+        }
+      ]
+    },
+    {
+      "namespace": "otel-system",
+      "name": "prometheus-7c49b8d5b7-kc5qp",
+      "images": [
+        {
+          "image": "sha256:876ae6bcb0d6c9190d799e82c996fbe5faecdaaa0ec84f5e7dd272c0542ea63c",
+          "image_id": "docker.io/prom/prometheus@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2"
+        }
+      ]
+    },
+    {
+      "namespace": "podcertificate-controller-system",
+      "name": "podcertificate-controller-7f674bb75f-8vh5f",
+      "images": [
+        {
+          "image": "sha256:55735e9f43b007e4d97ed949785c7621680563216decba17fe303adbf61f3315",
+          "image_id": "ghcr.io/agent-substrate/substrate/podcertcontroller@sha256:1005579b2142f63412507342f095894eb435fe3736607f32dbad406d0e05c5a5"
+        }
+      ]
+    }
+  ],
+  "snapshot_arguments": ["--snapshot-location=@env"],
+  "kernel": "7.3.6-3-cachyos",
+  "docker_version": "29.10.1"
+}

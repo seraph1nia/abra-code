@@ -32,7 +32,12 @@ export async function runSelectedJourney(h: NativeHarness, companions: Companion
     await sandboxSetupJourney(h);
     return true;
   }
-  if (journey === "sandbox" || journey === "sandbox-gateway" || journey === "sandbox-issue") {
+  if (
+    journey === "sandbox" ||
+    journey === "sandbox-gateway" ||
+    journey === "sandbox-issue" ||
+    journey === "sandbox-repair"
+  ) {
     await sandboxJourney(h);
     return true;
   }

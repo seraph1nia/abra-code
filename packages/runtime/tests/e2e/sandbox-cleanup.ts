@@ -1,8 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { Substrate } from "../../src/sandbox/substrate.ts";
+import { codingInfrastructure } from "../../src/sandbox/ax.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import type { Execution, SetupExecution } from "../../src/domain.ts";
+import type { AxCustody } from "../../src/storage/contracts.ts";
 
 /** Called after the disposable controller exits, including after a failed browser assertion. */
 export async function retireFixtureActors(root: string) {
@@ -12,7 +13,7 @@ export async function retireFixtureActors(root: string) {
     const owned = new Map<
       string,
       {
-        actor: { uid: string; name: string; template_uid: string };
+        actor: { uid: string; name: string; template_uid: string; ax?: typeof AxCustody.Type };
         environment: Route["environment"];
       }
     >();
@@ -29,6 +30,7 @@ export async function retireFixtureActors(root: string) {
               uid: route.assignment.actor_uid,
               name: route.name,
               template_uid: route.template_uid,
+              ...(route.ax && { ax: route.ax }),
             },
             environment: route.environment,
           });
@@ -46,7 +48,7 @@ export async function retireFixtureActors(root: string) {
       if (actor && environment) owned.set(actor.uid, { actor, environment });
     }
     for (const { environment, actor } of owned.values()) {
-      const substrate = new Substrate(environment);
+      const substrate = codingInfrastructure(environment);
       try {
         await substrate.retire(actor);
       } finally {

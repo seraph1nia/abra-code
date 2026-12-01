@@ -176,12 +176,14 @@ export class CodingWorkspace {
                 name: existing.name,
                 uid: existing.assignment.actor_uid,
                 template_uid: existing.template_uid,
+                ...(existing.ax && { ax: existing.ax }),
               }
             : workspace && role !== "review"
               ? {
                   name: workspace.name,
                   uid: workspace.assignment.actor_uid,
                   template_uid: workspace.template_uid,
+                  ...(workspace.ax && { ax: workspace.ax }),
                 }
               : undefined,
         ),
@@ -198,6 +200,7 @@ export class CodingWorkspace {
         environment: sandbox,
         name: actor.name,
         template_uid: actor.template_uid,
+        ...(actor.ax && { ax: actor.ax }),
         assignment: { ...assignment, actor_uid: actor.uid },
       };
       if (existing && canonicalJSON(existing) !== canonicalJSON(route))
