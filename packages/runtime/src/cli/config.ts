@@ -4,7 +4,7 @@ import { Service } from "@opencode/client/effect/service";
 import { Console, Effect, FileSystem, Schema } from "effect";
 import { ConfigInputSchema } from "../config/contracts.ts";
 import { resolveInstallationHome, runtimePaths } from "../config/identity.ts";
-import { loadConfig } from "../config/load.ts";
+import { loadConfig, loadPersonalConfig } from "../config/load.ts";
 import { presentConfig } from "../config/presentation.ts";
 import { configuration } from "../config/protocol.ts";
 import { CrewError } from "../domain.ts";
@@ -45,7 +45,7 @@ export const runConfigApply = (options: ConfigApplyOptions) =>
   Effect.gen(function* () {
     if (!Number.isSafeInteger(options.page) || options.page < 0)
       return yield* new CrewError("PAGE", "--page requires a nonnegative integer");
-    const config = yield* loadConfig(yield* resolveInstallationHome);
+    const config = yield* loadPersonalConfig(yield* resolveInstallationHome);
     const endpoint = yield* Service.discover({
       file: runtimePaths(config.home).service,
       version: OPENCODE_VERSION,

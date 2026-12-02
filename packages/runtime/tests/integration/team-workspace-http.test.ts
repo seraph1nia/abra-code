@@ -1,7 +1,7 @@
 import { request as transport } from "undici";
 import { CrewError } from "../../src/domain.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, symlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Effect, Exit, Scope } from "effect";
@@ -14,23 +14,12 @@ import { workspaceServer } from "../../src/web/server.ts";
 import { WorkspaceFixture } from "../helpers/web.ts";
 import { sha256 } from "../../src/digest.ts";
 
-test("rejects aliased controller homes, native endpoints and ambiguous group configuration", (t) => {
+test("rejects aliased controller homes and ambiguous group configuration", (t) => {
   const root = mkdtempSync(join(tmpdir(), "abra-config-"));
   t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const teams = ["Payments", "Search"].map((name, i) => {
+  const teams = ["Payments", "Search"].map((name) => {
     const home = join(root, name);
-    mkdirSync(join(home, ".abracode/team-web"), { recursive: true, mode: 0o700 });
-    mkdirSync(join(home, ".abracode/state/opencode"), { recursive: true });
-    writeFileSync(join(home, ".abracode/work.sqlite"), "");
-    writeFileSync(
-      join(home, ".abracode/state/opencode/service.json"),
-      JSON.stringify({
-        id: name,
-        url: "http://127.0.0.1:" + String(1234 + i),
-        pid: i + 1,
-        password: "fixture",
-      }),
-    );
+    mkdirSync(home);
     return { name, group: name, home };
   });
   const path = join(root, "config.json");
@@ -46,9 +35,6 @@ test("rejects aliased controller homes, native endpoints and ambiguous group con
   assert.throws(() => check([a!, { ...b!, group: a!.group }]));
   symlinkSync(a!.home, join(root, "alias"));
   assert.throws(() => check([a!, { ...b!, home: join(root, "alias") }]));
-  const native = ".abracode/state/opencode/service.json";
-  writeFileSync(join(b!.home, native), readFileSync(join(a!.home, native)));
-  assert.throws(() => check(teams));
 });
 
 test("global guard admits only the callback navigation, selects one team's routes and drains the signed-out observer", async (t) => {

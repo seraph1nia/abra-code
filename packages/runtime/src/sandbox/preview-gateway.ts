@@ -1,7 +1,8 @@
 import { cookieValue, secret, type TeamSessions } from "../web/team-sessions.ts";
 import { randomUUID } from "node:crypto";
-import { createServer, request, type IncomingHttpHeaders, type IncomingMessage } from "node:http";
+import { createServer, request, type IncomingMessage } from "node:http";
 import { type Socket } from "node:net";
+import { appHeaders, headerLines, teamResponseHeaders, teamUpgrade } from "./preview-http.ts";
 
 export interface PreviewTunnel {
   socket: Socket;
@@ -17,17 +18,6 @@ interface Entry {
   host: string;
   revoked: boolean;
   active: Set<AbortController>;
-}
-// Strip proxy routing and identity headers; app authorization is the app's own.
-function appHeaders(headers: IncomingHttpHeaders, upgrade: boolean) {
-  return Object.fromEntries(
-    Object.entries(headers).filter(
-      ([name]) =>
-        !/^(?:ate-|x-envoy-|x-forwarded-|proxy-|forwarded$|via$)/i.test(name) &&
-        (upgrade ||
-          !/^(?:connection|upgrade|keep-alive|te|trailer|transfer-encoding)$/i.test(name)),
-    ),
-  );
 }
 const timeout = 6000;
 
@@ -92,20 +82,12 @@ export class PreviewGateway {
           host: req.headers.host,
           path: req.url,
           method: req.method,
-          headers: appHeaders(req.headers, false),
+          headers: appHeaders(req.headers, false, !!this.sessions),
           createConnection: () => socket,
           signal,
         });
         upstream.on("response", (response) => {
-          if (this.sessions) {
-            response.headers["cache-control"] = "no-store";
-            delete response.headers["clear-site-data"];
-            const cookies = response.headers["set-cookie"]?.filter(
-              (value) => !/^(__Host-abra-|abra-)/i.test(value) && !/;\s*domain=/i.test(value),
-            );
-            if (cookies?.length) response.headers["set-cookie"] = cookies;
-            else delete response.headers["set-cookie"];
-          }
+          if (this.sessions) teamResponseHeaders(response.headers);
           res.writeHead(response.statusCode ?? 502, response.headers);
           response.pipe(res);
           response.on("error", () => res.destroy());
@@ -137,17 +119,17 @@ export class PreviewGateway {
           const abort = () => downstream.destroy();
           signal.addEventListener("abort", abort, { once: true });
           try {
-            const lines = Object.entries(appHeaders(req.headers, true)).flatMap(([key, value]) =>
-              value === undefined
-                ? []
-                : (Array.isArray(value) ? value : [value]).map((v) => `${key}: ${v}`),
-            );
-            socket.write(`${req.method} ${req.url} HTTP/1.1\r\n${lines.join("\r\n")}\r\n\r\n`);
-            if (head.length) socket.write(head);
             socket.on("error", () => downstream.destroy());
             downstream.on("error", () => socket.destroy());
-            socket.pipe(downstream);
-            downstream.pipe(socket);
+            if (this.sessions) {
+              teamUpgrade(req, downstream, socket, head, signal);
+            } else {
+              const headers = headerLines(appHeaders(req.headers, true));
+              socket.write(`${req.method} ${req.url} HTTP/1.1\r\n${headers}\r\n\r\n`);
+              if (head.length) socket.write(head);
+              socket.pipe(downstream);
+              downstream.pipe(socket);
+            }
             await new Promise<void>((resolve) => {
               downstream.once("close", resolve);
               socket.once("close", () => {
@@ -266,8 +248,6 @@ export class PreviewGateway {
         fail(403);
         return;
       }
-      delete req.headers.authorization;
-      delete req.headers.cookie;
     }
     const controller = new AbortController();
     // The web listener can revoke this viewer from another process.

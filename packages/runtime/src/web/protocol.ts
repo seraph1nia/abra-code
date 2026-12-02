@@ -32,7 +32,13 @@ import { DiagramPreparationSchema } from "@abracode/contracts/presentation/diagr
 import { ReportExportSchema } from "@abracode/contracts/presentation/report-export-contract";
 import { Rpc } from "@opencode/plugin/rpc";
 import { Schema } from "effect";
-import { FormId, SessionId, IssueId, MessageId } from "@abracode/contracts/identities";
+import {
+  AbsolutePath,
+  FormId,
+  SessionId,
+  IssueId,
+  MessageId,
+} from "@abracode/contracts/identities";
 import { SurfaceId } from "@abracode/contracts/web/catalog";
 import { DocumentArtifactSchema, ArtifactSummarySchema } from "@abracode/contracts/web/wire";
 import {
@@ -61,12 +67,23 @@ const method = <I, O>(input: Schema.Codec<I, unknown>, output: Schema.Codec<O, u
   output: output,
   errors,
 });
+const TeamControllerIdentitySchema = Schema.Struct({
+  home: AbsolutePath,
+  session_id: SessionId,
+  session_directory: AbsolutePath,
+  work_database: AbsolutePath,
+  repository_root: AbsolutePath,
+  memory_reservation: AbsolutePath,
+  notebook_origin: Schema.optionalKey(Schema.String),
+});
+export type TeamControllerIdentity = typeof TeamControllerIdentitySchema.Type;
+
 /** Authenticated native RPC, never mounted as a generic browser proxy. */
 export const webGateway = Rpc.define({
   id: "abracode-web",
   events: {},
   methods: {
-    teamWorkspace: method(Schema.Struct({ session_id: SessionId }), Schema.Boolean),
+    teamIdentity: method(Schema.Struct({ session_id: SessionId }), TeamControllerIdentitySchema),
     preview: method(
       Schema.Struct({ session_id: SessionId, ...PreviewQuery.fields }),
       PreviewStatus,

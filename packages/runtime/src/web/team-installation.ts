@@ -1,16 +1,20 @@
-import { resolveConfig } from "../config/load.ts";
-import { readDevNotebook } from "../config/memos.ts";
-import { dirname, join, resolve, sep } from "node:path";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
 import { z } from "zod";
-import { Effect, FileSystem } from "effect";
+import { Effect, Exit, FileSystem, Scope } from "effect";
 import { Service } from "@opencode/client/effect/service";
-import { AbsolutePath } from "@abracode/contracts/identities";
+import { AbsolutePath, LockKey } from "@abracode/contracts/identities";
 import { OPENCODE_VERSION, makeClient } from "../opencode/client.ts";
 import { findSupervisor } from "../opencode/supervisor.ts";
-import { runtimePaths } from "../config/identity.ts";
+import {
+  reservedTeamMemory,
+  teamDirectory,
+  teamListenerLock,
+  teamServiceFile,
+} from "../config/team-resources.ts";
+import { FileLocks } from "../storage/lock.ts";
 import { CrewError } from "../domain.ts";
-import { webGateway } from "./protocol.ts";
+import type { TeamControllerIdentity } from "./protocol.ts";
 import { TeamAccess, type TeamWorkspace } from "./team-access.ts";
 import { BrowserLogin, callbackPath, discoverIssuer } from "./team-auth.ts";
 import { TeamSessions } from "./team-sessions.ts";
@@ -24,124 +28,131 @@ const configSchema = z
     teams: z.array(z.object({ name: word, group: word, home: word }).strict()).length(2),
   })
   .strict();
+const contains = (parent: string, child: string) => child.startsWith(parent + sep);
+const overlap = (a: string, b: string) => a === b || contains(a, b) || contains(b, a);
+
 export function readTeamInstallation(file: string) {
   const config = configSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-  const teams = config.teams.map((t) => {
-    const home = AbsolutePath.make(realpathSync(resolve(dirname(file), t.home)));
-    const directory = join(home, ".abracode/team-web");
-    const service = runtimePaths(home).service;
-    for (const path of [directory, service]) {
-      if (realpathSync(path) !== path || (statSync(path).nlink > 1 && statSync(path).isFile()))
-        throw Error("Aliased team storage");
-    }
-    if (statSync(directory).mode & 0o077) throw Error("Team web storage must be private");
-    const registration = z
-      .object({ id: word, url: word, password: word, pid: z.number().int().positive() })
-      .parse(JSON.parse(readFileSync(service, "utf8")));
-    if (!/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(registration.url))
-      throw Error("Expected a private loopback service");
-    return { ...t, home, directory, service, registration };
-  });
+  const teams = config.teams.map((t) => ({
+    ...t,
+    home: AbsolutePath.make(realpathSync(resolve(dirname(file), t.home))),
+  }));
   const [a, b] = teams;
-  if (
-    !a ||
-    !b ||
-    a.home === b.home ||
-    a.home.startsWith(b.home + sep) ||
-    b.home.startsWith(a.home + sep) ||
-    a.name === b.name ||
-    a.group === b.group ||
-    a.registration.id === b.registration.id ||
-    a.registration.url === b.registration.url ||
-    a.registration.pid === b.registration.pid
-  )
-    throw Error("Expected independent teams, groups, controller homes and native services");
+  if (!a || !b || overlap(a.home, b.home) || a.name === b.name || a.group === b.group)
+    throw Error("Expected independent teams, groups and controller homes");
   return { ...config, teams };
 }
 
-export const teamInstallation = (file: string, clientSecret: string, port: number) =>
+const install = (file: string, clientSecret: string, port: number) =>
   Effect.gen(function* () {
     const cfg = yield* Effect.try({
       try: () => readTeamInstallation(file),
-      catch: () =>
-        new CrewError(
-          "TEAM_CONFIG",
-          "Invalid team configuration or service registration. Start both dedicated controllers.",
-        ),
+      catch: () => new CrewError("TEAM_CONFIG", "Expected a manifest with two independent teams"),
     });
     if (!clientSecret)
       return yield* new CrewError("TEAM_CONFIG", "Set ABRACODE_OIDC_CLIENT_SECRET");
+    const directories = new Map<string, AbsolutePath>();
+    for (const { home, name } of cfg.teams.toSorted((a, b) => (a.home < b.home ? -1 : 1))) {
+      const directory = yield* teamDirectory(home);
+      if (!directory)
+        return yield* new CrewError("TEAM_CONFIG", "Team session directory is unavailable");
+      yield* teamListenerLock(home, directory);
+      const path = AbsolutePath.make(directory);
+      yield* new FileLocks(path)
+        .acquire(LockKey.make("web-listener"))
+        .pipe(
+          Effect.mapError((cause) =>
+            cause.code === "LOCKED"
+              ? new CrewError(
+                  "TEAM_LISTENER",
+                  `A web listener already serves the session store for ${name}`,
+                )
+              : cause,
+          ),
+        );
+      directories.set(home, path);
+    }
     const client = yield* Effect.tryPromise({
       try: () => discoverIssuer(cfg.issuer, cfg.clientId, clientSecret),
       catch: () => new CrewError("TEAM_OIDC", "OIDC discovery failed"),
     });
     const fs = yield* FileSystem.FileSystem;
     const teams: TeamWorkspace[] = [];
-    const notebooks = new Set<string>();
+    const admitted = new Map<string, { identity: TeamControllerIdentity; url: string }>();
     for (const team of cfg.teams) {
-      const path = join(team.home, "abracode.yaml");
-      const config = yield* resolveConfig(team.home, path, yield* fs.readFileString(path));
-      const memos = config.memos ?? (yield* readDevNotebook(config));
-      const paths = [
-        config.work_database,
-        config.repository_root,
-        ...config.repositories.flatMap((r) => (r.path ? [r.path] : [])),
-        ...(config.memory?.enabled ? [config.memory.directory] : []),
-        ...(memos && "token_file" in memos ? [memos.token_file] : []),
-      ];
-      yield* Effect.try({
-        try: () => {
-          if (statSync(config.work_database).nlink !== 1) throw Error("Aliased work database");
-          for (const path of paths) {
-            let parent = resolve(path);
-            while (!existsSync(parent)) parent = dirname(parent);
-            if (!resolve(path).startsWith(team.home + sep) || realpathSync(parent) !== parent)
-              throw Error("Team data must be under its own controller home");
-          }
-          if (memos) {
-            const instance = new URL(memos.instance).origin;
-            if (notebooks.has(instance)) throw Error("Shared notebook");
-            notebooks.add(instance);
-          }
-        },
-        catch: () =>
-          new CrewError(
-            "TEAM_CONFIG",
-            "Expected team-private repository, work, memory and notebook settings",
-          ),
-      });
-      const discover = Service.discover({ file: team.service, version: OPENCODE_VERSION }).pipe(
+      const directory = directories.get(team.home)!;
+      const discover = teamServiceFile(team.home).pipe(
+        Effect.flatMap((file) => Service.discover({ file, version: OPENCODE_VERSION })),
         Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.filterOrFail(
+          (endpoint): endpoint is NonNullable<typeof endpoint> =>
+            !!endpoint?.auth && /^http:\/\/127\.0\.0\.1:[0-9]+$/.test(endpoint.url),
+          () =>
+            new CrewError(
+              "TEAM_SERVICE",
+              "Expected an authenticated team controller on private loopback",
+            ),
+        ),
       );
       const endpoint = yield* discover;
-      if (!endpoint?.auth || endpoint.url !== team.registration.url)
-        return yield* new CrewError("TEAM_SERVICE", "Team controller unavailable");
       const native = yield* makeClient(endpoint);
       const supervisor = yield* findSupervisor(native, team.home);
-      if (!supervisor || supervisor.agent !== "abra" || supervisor.location.directory !== team.home)
+      if (!supervisor)
         return yield* new CrewError("TEAM_SERVICE", "Expected the team's own Abra session");
-      if (
-        !(yield* native
-          .rpc(webGateway)
-          .teamWorkspace({ session_id: supervisor.id }, { location: { directory: team.home } }))
-      )
-        return yield* new CrewError(
-          "TEAM_SERVICE",
-          "Restart the dedicated controller in team mode",
-        );
+
+      const backend = new NativeWebBackend(
+        team.home,
+        supervisor.id,
+        discover,
+        (identity, { url }) =>
+          Effect.gen(function* () {
+            if (
+              identity.session_directory !== directory ||
+              !contains(team.home, identity.work_database) ||
+              !contains(team.home, identity.repository_root) ||
+              identity.memory_reservation !== reservedTeamMemory(team.home)
+            )
+              return yield* new CrewError("TEAM_CONFIG", "Expected private controller resources");
+
+            const paths = [identity.home, identity.memory_reservation];
+            for (const [home, peer] of admitted) {
+              if (home === team.home) continue;
+              const other = peer.identity;
+              if (
+                url === peer.url ||
+                identity.session_id === other.session_id ||
+                (identity.notebook_origin && identity.notebook_origin === other.notebook_origin) ||
+                paths.some(
+                  (path) => overlap(path, other.home) || overlap(path, other.memory_reservation),
+                )
+              )
+                return yield* new CrewError(
+                  "TEAM_CONFIG",
+                  "Team controllers have conflicting resources",
+                );
+            }
+            admitted.set(team.home, { identity, url });
+          }),
+      );
+      yield* backend.verifyConnection();
       const sessions = yield* Effect.acquireRelease(
-        Effect.try(() => new TeamSessions(team.directory)),
+        Effect.try(() => new TeamSessions(directory)),
         (s) => Effect.sync(() => s.close()),
       );
-      teams.push({
-        name: team.name,
-        group: team.group,
-        backend: new NativeWebBackend(team.home, supervisor.id, discover, true),
-        sessions,
-      });
+      teams.push({ name: team.name, group: team.group, backend, sessions });
     }
     return new TeamAccess(
       teams,
       new BrowserLogin(client, `http://web.abra.localhost:${port}${callbackPath}`),
+    );
+  });
+
+/** Startup failures release partial ownership even if the caller keeps its scope open. */
+export const teamInstallation = (file: string, clientSecret: string, port: number) =>
+  Effect.gen(function* () {
+    const scope = yield* Scope.fork(yield* Effect.scope);
+    return yield* install(file, clientSecret, port).pipe(
+      Scope.provide(scope),
+      Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
     );
   });

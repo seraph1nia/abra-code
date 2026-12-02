@@ -17,6 +17,12 @@ async function fixture(
   const gateway = new PreviewGateway(sessions);
   t.onTestFinished(() => gateway.close());
   const upstreams = new Set<Socket>();
+  const upgrades: import("node:http").IncomingHttpHeaders[] = [];
+  const forbiddenCookies = [
+    "__Host-abra-preview=fake; Path=/; Secure",
+    "abra-session=fake; Path=/",
+    "wide=fake; Domain=abra.localhost",
+  ];
   const server = createServer((req, res) => {
     if (req.url === "/stream") {
       res.write("first\n");
@@ -28,7 +34,10 @@ async function fixture(
       return;
     }
     if (req.url === "/redirect") {
-      res.writeHead(302, { location: "/deep/path", "set-cookie": "app=one; Path=/; SameSite=Lax" });
+      res.writeHead(302, {
+        location: "/deep/path",
+        "set-cookie": ["app=one; Path=/; SameSite=Lax", ...(sessions ? forbiddenCookies : [])],
+      });
       res.end();
       return;
     }
@@ -44,9 +53,21 @@ async function fixture(
     upstreams.add(socket);
     socket.on("close", () => upstreams.delete(socket));
   });
-  server.on("upgrade", (_req, socket) => {
+  server.on("upgrade", (req, socket) => {
+    if (req.url === "/decline") {
+      socket.end(
+        "HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nSet-Cookie: abra-reserved=private\r\n\r\n",
+      );
+      return;
+    }
+    upgrades.push(req.headers);
+    const cookies = sessions
+      ? ["app=two; Path=/", ...forbiddenCookies].map((c) => "Set-Cookie: " + c + "\r\n").join("")
+      : "";
     socket.write(
-      "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\nhello",
+      "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+        cookies +
+        "\r\nhello",
     );
     socket.on("data", (data) => socket.write(data));
   });
@@ -99,7 +120,28 @@ async function fixture(
       req.end(options.body);
     });
   }
-  return { gateway, target, call };
+  return { gateway, target, call, upgrades };
+}
+
+async function upgrade(target: string, headers: Record<string, string>, path = "/hmr") {
+  const url = new URL(target);
+  const socket = connect(Number(url.port), "127.0.0.1");
+  try {
+    await once(socket, "connect", { signal: AbortSignal.timeout(3000) });
+    const lines = Object.entries(headers)
+      .map(([name, value]) => `${name}: ${value}\r\n`)
+      .join("");
+    socket.write(
+      `GET ${path} HTTP/1.1\r\nHost: ${url.host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nOrigin: ${url.origin}\r\n${lines}\r\n`,
+    );
+    const signal = AbortSignal.timeout(3000);
+    let response = "";
+    while (!response.includes("\r\n\r\n"))
+      response += String((await once(socket, "data", { signal }))[0]);
+    return response;
+  } finally {
+    socket.destroy();
+  }
 }
 
 test("preview origins forward root paths, arbitrary app methods and streaming without routing headers", async (t) => {
@@ -257,13 +299,35 @@ test("team preview listener requires a one-use handoff for its host and checks t
   assert.equal(grant.status, 303);
   assert.equal((await redeem(ticket, origin)).status, 403);
   const previewCookie = grant.headers["set-cookie"]![0]!.split(";")[0]!;
+  const guest = await f.call(target, "/redirect", { headers: { cookie: previewCookie } });
+  assert.deepEqual(guest.headers["set-cookie"], ["app=one; Path=/; SameSite=Lax"]);
+  const guestCookie = guest.headers["set-cookie"]![0]!.split(";")[0]!;
   const headers = {
-    cookie: previewCookie + "; __Host-abra-session=" + cookie,
+    cookie: [
+      previewCookie,
+      "__Host-abra-session=" + cookie,
+      "__Host-abra-login=private",
+      "abra-reserved=private",
+      guestCookie,
+    ].join("; "),
     authorization: "Bearer provider-only",
+    "x-abra-document": "private",
   };
   const result = await f.call(target, "/data", { headers });
   assert.equal(result.status, 200);
-  assert.doesNotMatch(result.body, /provider-only|__Host-abra|cookie|authorization|x-abra/i);
+  assert.equal(JSON.parse(result.body).headers.cookie, "app=one");
+  assert.doesNotMatch(result.body, /provider-only|__Host-abra|abra-reserved|authorization|x-abra/i);
+  const handshake = await upgrade(target, headers);
+  assert.match(handshake, /^HTTP\/1.1 101/);
+  assert.deepEqual(handshake.match(/^set-cookie:.*$/gim), ["set-cookie: app=two; Path=/"]);
+  assert.equal(f.upgrades[0]?.cookie, "app=one");
+  assert.doesNotMatch(
+    JSON.stringify(f.upgrades),
+    /provider-only|__Host-abra|abra-reserved|authorization|x-abra/i,
+  );
+  const declined = await upgrade(target, headers, "/decline");
+  assert.match(declined, /^HTTP\/1.1 401/);
+  assert.doesNotMatch(declined, /set-cookie/i);
   assert.equal(
     (await f.call(await f.gateway.address(f.target("other")), "/", { headers })).status,
     403,
@@ -279,4 +343,15 @@ test("team preview listener requires a one-use handoff for its host and checks t
   );
   sessions.revoke(session.digest);
   assert.equal((await f.call(target, "/", { headers })).status, 403);
+  assert.match(await upgrade(target, headers), /^HTTP\/1.1 403/);
+  assert.equal(f.upgrades.length, 1);
+  const other = sessions.lookup(
+    sessions.issue({ issuer: "fixture", subject: "bob", name: "Bob", groups: ["Payments"] }),
+  )!;
+  const otherGrant = await redeem(sessions.ticket(other.digest, host, origin), origin);
+  const retained = { cookie: otherGrant.headers["set-cookie"]![0]!.split(";")[0] + "; app=one" };
+  f.gateway.revoke("writer");
+  assert.equal((await f.call(target, "/", { headers: retained })).status, 404);
+  assert.match(await upgrade(target, retained), /^HTTP\/1.1 404/);
+  assert.equal(f.upgrades.length, 1);
 });

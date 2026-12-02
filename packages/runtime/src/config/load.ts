@@ -12,6 +12,7 @@ import { ConfigInputSchema, ConfigSchema, parseYaml } from "./contracts.ts";
 import { resolveConfigurationPath, modelRoles } from "./identity.ts";
 import { remoteIdentity } from "../git/source.ts";
 import { readDevNotebook } from "./memos.ts";
+import { teamControllerResources, teamDirectory } from "./team-resources.ts";
 
 export const configDigest = (content: string) => sha256(content);
 
@@ -149,4 +150,14 @@ export const loadConfig = (home: string) =>
     const config = yield* loadPersonalConfig(home);
     if (!config.memos) config.memos = yield* readDevNotebook(config);
     return config;
+  });
+
+/** Both the CLI bootstrap and native plugin validate the selected data before opening it. */
+export const loadControllerConfig = (home: string) =>
+  Effect.gen(function* () {
+    const config = yield* loadPersonalConfig(home);
+    const team = yield* teamDirectory(config.home);
+    if (team) yield* teamControllerResources(config);
+    if (!config.memos) config.memos = yield* readDevNotebook(config);
+    return { config, team };
   });

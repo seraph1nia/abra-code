@@ -238,7 +238,12 @@ export class Onboarding {
       };
     },
   );
-  register = (input: OnboardInput) =>
+  register = (input: OnboardInput) => this.registerInput(input, true);
+
+  /** Apply an already selected declaration without importing a second YAML snapshot. */
+  reconcileDeclaration = (input: OnboardInput) => this.registerInput(input, false);
+
+  private registerInput = (input: OnboardInput, save: boolean) =>
     Effect.gen({ self: this }, function* () {
       const existing = yield* this.records.project(input.id);
       if (
@@ -257,7 +262,9 @@ export class Onboarding {
           "Stable repository IDs cannot be rebound to another checkout",
         );
       const declaration =
-        this.config && this.locks ? yield* saveDeclaration(this.config, input, this.locks) : input;
+        save && this.config && this.locks
+          ? yield* saveDeclaration(this.config, input, this.locks)
+          : input;
       const digest = declarationDigest(declaration);
       if (this.config)
         yield* saveDeclarationOutcome(this.records, {

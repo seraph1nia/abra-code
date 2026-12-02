@@ -7,7 +7,9 @@ import { realpath } from "../filesystem.ts";
 import { makeClient, OPENCODE_VERSION } from "./client.ts";
 import { findSupervisor } from "./supervisor.ts";
 import { FileLocks } from "../storage/lock.ts";
-import { loadConfig } from "../config/load.ts";
+import { loadControllerConfig } from "../config/load.ts";
+import { verifyTeamRepositories } from "../config/team-resources.ts";
+import { Git } from "../git/repository.ts";
 import { ProcessRunner } from "../process.ts";
 import { openWorkGraph } from "../work/graph.ts";
 import { generateHostConfiguration, assertFreshPaths } from "../config/host.ts";
@@ -22,9 +24,10 @@ export const bootstrapService = Effect.gen(function* () {
       "AbraCode requires Linux or macOS, Git and the fs-ext native binding.",
     );
   const home = yield* realpath(yield* resolveInstallationHome);
-  const config = yield* loadConfig(home);
+  const { config, team } = yield* loadControllerConfig(home);
   yield* assertFreshPaths(config);
   const runner = new ProcessRunner();
+  if (team) yield* verifyTeamRepositories(config, config.repositories, [], new Git(runner));
   for (const bin of [config.commands.openspec]) {
     yield* runner
       .run(bin, ["--version"], home)

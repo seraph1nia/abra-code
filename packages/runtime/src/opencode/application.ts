@@ -36,12 +36,19 @@ import { Scheduler } from "../scheduler/scheduler.ts";
 import { ConfigApplication } from "../config/application.ts";
 import { invalidationsLayer } from "../invalidations.ts";
 import { readBindings } from "../visibility/bindings.ts";
-import { AbsolutePath, IssueId } from "@abracode/contracts/identities";
+import { AbsolutePath, IssueId, SessionId } from "@abracode/contracts/identities";
 import type { BindingSelection } from "@abracode/contracts/web/bindings";
 import { Context, Effect, Layer } from "effect";
 import { type Context as PluginContext } from "@opencode/plugin/effect/plugin";
 import { join } from "node:path";
-import { loadConfig } from "../config/load.ts";
+import { loadControllerConfig } from "../config/load.ts";
+import {
+  teamControllerResources,
+  teamDirectory,
+  teamMemoryReservation,
+  verifyTeamRepositories,
+} from "../config/team-resources.ts";
+import type { TeamControllerIdentity } from "../web/protocol.ts";
 import { ProcessRunner } from "../process.ts";
 import { NativeStore, Records } from "../storage/store.ts";
 import { FileLocks, type Locks } from "../storage/lock.ts";
@@ -57,7 +64,7 @@ import { Workspaces } from "../git/workspaces.ts";
 import { Controller } from "../workflow/controller.ts";
 import { Coordination } from "../workflow/coordination.ts";
 import { PlanningBaselines } from "../workflow/planning.ts";
-import { type Config } from "../domain.ts";
+import { CrewError, type Config } from "../domain.ts";
 import { platformLayer } from "../platform.ts";
 import { Agents } from "@abracode/agents";
 import { AgentsLive, sourcesLayer, bundledAssets, bundledSkills } from "@abracode/agents/bundled";
@@ -65,13 +72,14 @@ import { OpenCodeAgentsLive } from "@abracode/agents/native";
 import { StaticProfile } from "@abracode/agents/contracts";
 import { contributionAuthorization } from "./agent-contributions.ts";
 import { TeamSessions } from "../web/team-sessions.ts";
-import { realpath, pathExists } from "../filesystem.ts";
+import { realpath } from "../filesystem.ts";
 
 interface WorkflowResources {
   readonly details?: InboxDetailCache;
   readonly operations?: Operations;
   readonly thoughts?: PersonalThoughts;
   readonly memory?: AgentMemory;
+  readonly team?: boolean;
 }
 
 function createInfrastructure(
@@ -408,6 +416,7 @@ function createConfigurationServices(
   locks: Locks,
   infra: Infrastructure,
   controller: Controller,
+  team: boolean,
 ) {
   const onboarding = new Onboarding(records, git, config.repository_root, locks, config);
   const setup = new ProjectSetup({
@@ -424,7 +433,7 @@ function createConfigurationServices(
   return {
     onboarding,
     setup,
-    configuration: new ConfigApplication(config, records, onboarding),
+    configuration: new ConfigApplication(config, records, onboarding, team ? git : undefined),
     scheduler: new Scheduler(controller, records, setup),
   };
 }
@@ -517,6 +526,7 @@ export function createWorkflow(
       locks,
       infra,
       controller,
+      resources?.team === true,
     );
     return {
       surfaces: reports.surfaces,
@@ -537,6 +547,9 @@ export class Crew extends Context.Service<
     readonly runtime: NativeRuntime;
     readonly central: boolean;
     readonly teamWorkspace: boolean;
+    readonly teamIdentity?: (
+      session: SessionId,
+    ) => Effect.Effect<TeamControllerIdentity, CrewError>;
     readonly locks: FileLocks;
   }
 >()("abracode/Crew") {}
@@ -545,20 +558,21 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
   Layer.effect(
     Crew,
     Effect.gen(function* () {
-      const config = yield* loadConfig(home);
+      const { config, team } = yield* loadControllerConfig(home);
       const runner = new ProcessRunner();
       const git = new Git(runner);
       const catalog = yield* Agents;
       const store = new NativeStore(ctx.storage);
-      const work = yield* openWorkGraph(config);
       const locks = new FileLocks(AbsolutePath.make(join(config.home, ".abracode/locks")));
       const coordination = new Coordination(locks);
       const records = new Records(store, coordination);
+      if (team)
+        yield* verifyTeamRepositories(config, config.repositories, yield* records.projects, git);
+      const work = yield* openWorkGraph(config);
       const nativeRuntime = new NativeRuntime(ctx, config, records);
-      const directory = join(config.home, ".abracode/team-web");
-      const viewers = (yield* pathExists(directory))
+      const viewers = team
         ? yield* Effect.acquireRelease(
-            Effect.try(() => new TeamSessions(directory)),
+            Effect.try(() => new TeamSessions(team)),
             (s) => Effect.sync(() => s.close()),
           )
         : undefined;
@@ -571,7 +585,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
         (ops) => ops.close,
       );
       const memory = yield* Effect.acquireRelease(
-        Effect.sync(() => new AgentMemory(config, records, thoughts)),
+        Effect.sync(() => new AgentMemory(config, records, thoughts, !!team)),
         (service) => service.close,
       );
       const application = yield* createWorkflow(
@@ -589,6 +603,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
           operations,
           thoughts,
           memory,
+          team: !!team,
         },
       );
       yield* Effect.addFinalizer(() => application.controller.inbox.close);
@@ -608,11 +623,35 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
           ),
         }).pipe(Layer.provide(Layer.succeed(Agents, catalog))),
       );
+      const teamIdentity = team
+        ? (session_id: SessionId) =>
+            Effect.gen(function* () {
+              if ((yield* teamDirectory(config.home)) !== team)
+                return yield* new CrewError("TEAM_CONFIG", "Team session directory is unavailable");
+              yield* teamControllerResources(config);
+              yield* verifyTeamRepositories(
+                config,
+                config.repositories,
+                yield* records.projects,
+                git,
+              );
+              return {
+                home: AbsolutePath.make(config.home),
+                session_id,
+                session_directory: AbsolutePath.make(team),
+                work_database: config.work_database,
+                repository_root: config.repository_root,
+                memory_reservation: yield* teamMemoryReservation(config),
+                ...(config.memos && { notebook_origin: new URL(config.memos.instance).origin }),
+              };
+            })
+        : undefined;
       return {
         ...application,
         store,
         runtime: nativeRuntime,
         teamWorkspace: !!viewers,
+        ...(teamIdentity && { teamIdentity }),
         sandbox,
         central,
         locks,

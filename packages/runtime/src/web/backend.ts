@@ -41,7 +41,7 @@ import { WorkSnapshotSchema } from "@abracode/contracts/web/wire";
 import { WorkspaceSnapshotSchema } from "@abracode/contracts/web/workspace-wire";
 import { decode } from "../decode.ts";
 import { visibility } from "../visibility/protocol.ts";
-import { webGateway } from "./protocol.ts";
+import { webGateway, type TeamControllerIdentity } from "./protocol.ts";
 import type { AttentionForm, WebBackend, WorkQueries, WorkspaceSnapshot } from "./contracts.ts";
 import type { ResourceSelection } from "@abracode/contracts/web/resources";
 import { toolPresentation } from "../presentation/tool-presentation.ts";
@@ -62,7 +62,10 @@ export class NativeWebBackend implements WebBackend {
     private home: AbsolutePath,
     sessionID: string,
     private discover: Effect.Effect<Endpoint | undefined, CrewError>,
-    private requireTeam = false,
+    private admitTeam?: (
+      identity: TeamControllerIdentity,
+      endpoint: Endpoint,
+    ) => Effect.Effect<void, CrewError>,
   ) {
     this.sessionID = SessionId.make(sessionID);
     this.reader = new NativeSessionReader(
@@ -100,19 +103,27 @@ export class NativeWebBackend implements WebBackend {
         return yield* new CrewError("WEB_SERVICE", "Expected this installation's local service");
       const client = yield* makeClient(endpoint);
       const session = yield* this.verifySession(client);
-      if (
-        this.requireTeam &&
-        (!endpoint.auth ||
-          !(yield* client
-            .rpc(webGateway)
-            .teamWorkspace({ session_id: this.sessionID }, this.location())))
-      )
-        return yield* new CrewError("TEAM_SERVICE", "The native service must run in team mode");
+      if (this.admitTeam) {
+        const unavailable = () =>
+          new CrewError(
+            "TEAM_SERVICE",
+            "Expected an authenticated controller with a verifiable team identity",
+          );
+        if (!endpoint.auth) return yield* unavailable();
+        const identity = yield* client
+          .rpc(webGateway)
+          .teamIdentity({ session_id: this.sessionID }, this.location())
+          .pipe(Effect.mapError(unavailable));
+        if (identity.home !== this.home || identity.session_id !== this.sessionID)
+          return yield* unavailable();
+        yield* this.admitTeam(identity, endpoint);
+      }
       this.cachedClient = client;
       return { client, session };
     });
   private discovery = memoSuccessful(Effect.suspend(() => this.createConnection()));
   private discoverConnection = () => this.discovery.read;
+  verifyConnection = () => this.discoverConnection().pipe(Effect.asVoid);
   private forget(client: OpenCodeClient) {
     return Effect.suspend(() => {
       if (this.cachedClient !== client) return Effect.void;

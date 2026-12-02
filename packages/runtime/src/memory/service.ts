@@ -13,6 +13,7 @@ import { FileLocks } from "../storage/lock.ts";
 import type { Records } from "../storage/store.ts";
 import type { PersonalThoughts } from "../work/thoughts.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
+import { teamMemoryReservation } from "../config/team-resources.ts";
 import { MemoryProvider, memoryDirectoryEffect, memoryError } from "./provider.ts";
 import { MemoryCollections, type Collection, hash, sameScope, conflict } from "./collections.ts";
 
@@ -79,11 +80,12 @@ export class AgentMemory {
   private readonly providerLock = Semaphore.makeUnsafe(1);
   private receiptDb?: { root: string; db: DatabaseSync };
   private locks?: { root: string; locks: FileLocks };
+  private provider?: MemoryProvider;
   constructor(
     private config: Config,
     private records: Pick<Records, "projects">,
     private thoughts: Pick<PersonalThoughts, "get">,
-    private provider?: MemoryProvider,
+    private team = false,
   ) {}
   get enabled() {
     return this.config.memory?.enabled === true;
@@ -129,6 +131,7 @@ export class AgentMemory {
       const settings = this.config.memory;
       if (!settings?.enabled)
         return yield* new CrewError("MEMORY_DISABLED", "Enable memory in personal settings.");
+      if (this.team) yield* teamMemoryReservation(this.config);
       const projects = yield* this.records.projects;
       if (repo && !projects.some((p) => p.id === repo))
         return yield* new CrewError("MEMORY_SCOPE", "Select a registered repository.");

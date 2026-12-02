@@ -30,13 +30,37 @@ JS
 
 ## Session and preview lifetime
 
-Stop the manual pilot before running the browser test. The test owns its Compose project, temporarily uses the registered callback port 4097 and issuer port 5556, and deletes its account database on exit.
+The browser test starts its own Compose project with a disposable TLS certificate, issuer port, callback port, and account database. It can run alongside the manual pilot.
 
 ```sh
 pnpm web:build
 ABRACODE_TEST_DEX=1 pnpm test:one packages/runtime/tests/extended/team-dex.test.ts
 ```
 
-Chrome signed Alice and Bob into the same preview through the production HTTP and WebSocket gateway. The test used a disposable guest server and a controlled worker connection. Alice’s socket closed on logout while Bob’s stayed connected. A signed-out browser and Carol both received HTTP 403 at the copied preview address. Removing Bob’s Dex group and restarting Dex denied his next login. Advancing his existing session to its deadline closed his socket and denied new requests.
+Chrome signed Alice and Bob into the same preview through the production HTTP and WebSocket gateway. The test used a disposable guest server and a controlled worker connection. The guest received its application cookie on HTTP and WebSocket traffic. A neighboring preview received none of that cookie. Alice’s socket closed on logout while Bob’s stayed connected. A signed-out browser and Carol both received HTTP 403 at the copied preview address. Removing Bob’s Dex group and restarting Dex denied his next login. Advancing his existing session to its deadline closed his socket and denied new requests.
+
+Bob opened Alice’s copied Payments issue link in a fresh tab. The selected Diff view, query, and fragment survived reload. The restored Alice tab cleared her draft and selection after Carol signed in. Back showed Carol’s workspace, and her Search returned no Payments task.
 
 The test checks the actual cookie attributes, browser storage, console, Dex logs and guest request headers for exposed Abra credentials or signed provider tokens. The focused integration tests also cover invalid OIDC exchanges, both callback site classifications, wrong-team approvals and reports, and raw stream revocation. Live worker provisioning has a separate [native AX verification recipe](sandbox-previews.md).
+
+## Controller and listener boundaries
+
+The controller tests use alternate YAML, reject foreign or aliased resources before startup and before registering a mixed batch, and compare live controller identities after reconnect. The listener test uses independent web processes and covers competing launches, partial ownership cleanup, logout across workspace and preview streams, and succession after normal exit and SIGKILL.
+
+```sh
+pnpm test:one packages/runtime/tests/integration/team-controller.test.ts \
+  packages/runtime/tests/integration/team-listener.test.ts \
+  packages/runtime/tests/integration/preview-gateway.test.ts
+
+ABRACODE_TEST_BM=/absolute/path/to/venv/bin/bm \
+  pnpm test:one packages/runtime/tests/integration/team-controller.test.ts -t 'team memory'
+```
+
+The memory test publishes a note through Payments with Basic Memory 1.0.0, restarts both controllers, and checks that Bob can find and read the note while Carol’s Search and direct read reveal none of its contents.
+
+## Verification results
+
+- `pnpm check` passed.
+- `pnpm test:all` passed across 181 files with 794 tests passed and 3 skipped.
+- The focused run with Basic Memory 1.0.0 passed all 38 tests, including the opt-in memory scenarios.
+- The disposable Dex journey and single-operator browser preview each passed.

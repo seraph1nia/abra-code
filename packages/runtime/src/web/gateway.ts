@@ -32,7 +32,7 @@ import { type Locks } from "../storage/lock.ts";
 import { NativeRuntime } from "../opencode/runtime.ts";
 import { type Controller } from "../workflow/controller.ts";
 import { decode } from "../decode.ts";
-import { webGateway } from "./protocol.ts";
+import { webGateway, type TeamControllerIdentity } from "./protocol.ts";
 
 import {
   selectionMarker,
@@ -187,7 +187,7 @@ export class WebAdmissions {
 export function registerWebGateway(
   ctx: Context,
   services: {
-    teamWorkspace?: boolean;
+    teamIdentity?: (session: SessionId) => Effect.Effect<TeamControllerIdentity, CrewError>;
     store: NativeStore;
     locks: Locks;
     runtime: Pick<NativeRuntime, "prompt" | "promptAdmission" | "client">;
@@ -305,7 +305,11 @@ export function registerWebGateway(
       memoryPublish: sessionHandler(({ session_id: _session, ...input }) =>
         controller.memory.publish(input),
       ),
-      teamWorkspace: sessionHandler(() => Effect.succeed(services.teamWorkspace === true)),
+      teamIdentity: sessionHandler(
+        ({ session_id }) =>
+          services.teamIdentity?.(session_id) ??
+          Effect.fail(new CrewError("TEAM_SERVICE", "The controller must run in team mode")),
+      ),
       memoryEnabled: sessionHandler(() => Effect.succeed(controller.memory.enabled)),
       workerHistory: sessionHandler(({ query }) =>
         Effect.gen(function* () {

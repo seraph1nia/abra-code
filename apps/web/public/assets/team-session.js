@@ -14,13 +14,18 @@
     if (sessionStorage.getItem(key) === tag) sessionStorage.clear();
     reset();
   };
-  if (localStorage.getItem(key) !== tag || sessionStorage.getItem(key) !== tag) {
-    if (localStorage.getItem(key) !== tag) localStorage.clear();
-    sessionStorage.clear();
+  const browserTag = localStorage.getItem(key);
+  const tabTag = sessionStorage.getItem(key);
+  const stale = (browserTag !== null && browserTag !== tag) || (tabTag !== null && tabTag !== tag);
+  if (browserTag !== tag) {
+    localStorage.clear();
     localStorage.setItem(key, tag);
-    sessionStorage.setItem(key, tag);
-    if (location.pathname !== "/" || location.search || location.hash) reset();
   }
+  if (tabTag !== tag || stale) {
+    sessionStorage.clear();
+    sessionStorage.setItem(key, tag);
+  }
+  if (stale && (location.pathname !== "/" || location.search || location.hash)) reset();
   const currentFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input, location.href);
