@@ -27,6 +27,7 @@ export function registerTools(
   reviews: NativeReviewOwner,
   provide: <A, E>(effect: Effect.Effect<A, E>) => Effect.Effect<A, E> = (effect) => effect,
   configuration?: ConfigApplication,
+  teamWorkspace = false,
 ) {
   return Effect.gen(function* () {
     const definitions = [
@@ -51,7 +52,7 @@ export function registerTools(
       for (const d of definitions.filter(
         (d) => central || d.audience === "worker" || d.audience === "supervisor_or_worker",
       ))
-        d.register(editor, authorize, provide);
+        if (!teamWorkspace || d.name !== "project_onboard") d.register(editor, authorize, provide);
     });
   });
 }

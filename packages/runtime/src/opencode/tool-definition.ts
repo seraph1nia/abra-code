@@ -44,6 +44,7 @@ export function defineTool<I, O>(
     result: Schema.optional(d.output),
   });
   return {
+    name: d.name,
     audience: d.access ?? "supervisor",
     register(
       editor: ToolEditor,

@@ -1,6 +1,10 @@
 import { workCatalogDocument } from "@abracode/contracts/web/catalog";
 import "./telemetry.ts";
 import { createServer } from "node:http";
+import { readFile } from "../filesystem.ts";
+import { TeamAccess, teamDocument } from "./team-access.ts";
+import { callbackPath } from "./team-auth.ts";
+import { Context } from "effect";
 import { join } from "node:path";
 import { sourceInstallationRoot } from "../installation.ts";
 import { ByteSize, Effect, Layer } from "effect";
@@ -31,13 +35,16 @@ const securityHeaders = {
 };
 const json = (value: unknown, status: number) => HttpServerResponse.jsonUnsafe(value, { status });
 
-export interface WorkspaceServerOptions {
-  port: number;
-  backend: WebBackend;
-  assets?: string;
-}
-/** Owns the loopback listener and observer fibers, never native sessions or work. */
-export const workspaceServer = (options: WorkspaceServerOptions) =>
+type Viewer = NonNullable<ReturnType<TeamAccess["session"]>>;
+const ViewerContext = Context.Reference<Viewer | undefined>("abra/web/Viewer", {
+  defaultValue: () => undefined,
+});
+type WorkspaceServerOptions = { port: number; assets?: string } & (
+  | { backend: WebBackend; teams?: never }
+  | { teams: TeamAccess; backend?: never }
+);
+
+const workspaceApp = (options: { backend: WebBackend; assets?: string }, origin: string) =>
   Effect.gen(function* () {
     const feed = yield* WorkspaceFeed.make(options.backend);
     const runner = new AbraRunner(options.backend, feed, yield* Effect.context<never>());
@@ -88,14 +95,6 @@ export const workspaceServer = (options: WorkspaceServerOptions) =>
       },
     });
     const assets = options.assets ?? join(sourceInstallationRoot(), "apps/web/dist");
-    const server = yield* NodeHttpServer.make(() => createServer(), {
-      port: options.port,
-      host: "127.0.0.1",
-      gracefulShutdownTimeout: "1 second",
-    });
-    if (!("port" in server.address))
-      return yield* new CrewError("WEB_LISTEN", "Expected a loopback TCP listener");
-    const origin = `http://127.0.0.1:${server.address.port}`;
     const copilotRoute = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const url = new URL(request.url, origin);
@@ -125,13 +124,23 @@ export const workspaceServer = (options: WorkspaceServerOptions) =>
       });
       return HttpServerResponse.fromWeb(response);
     }).pipe(Effect.catchTag("WorkspaceUnavailable", (error) => Effect.succeed(json(error, 503))));
-    const frontend = HttpServerResponse.file(join(assets, "index.html"), {
+    const localFrontend = HttpServerResponse.file(join(assets, "index.html"), {
       contentType: "text/html; charset=utf-8",
     }).pipe(
       Effect.orElseSucceed(() =>
         json({ error: "Frontend build missing. Run pnpm web:build." }, 503),
       ),
     );
+    const frontend = Effect.gen(function* () {
+      const viewer = yield* ViewerContext;
+      if (!viewer) return yield* localFrontend;
+      return yield* readFile(join(assets, "index.html"), "utf8").pipe(
+        Effect.map((html) => HttpServerResponse.html(teamDocument(html, viewer))),
+        Effect.orElseSucceed(() =>
+          json({ error: "Frontend build missing. Run pnpm web:build." }, 503),
+        ),
+      );
+    });
     const spaFallback = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const pathname = request.url.split("?")[0] ?? "/";
@@ -155,8 +164,10 @@ export const workspaceServer = (options: WorkspaceServerOptions) =>
           const req = yield* HttpServerRequest.HttpServerRequest;
           const params = new URL(req.url, origin).searchParams;
           const issue = params.get("issue_id");
+          const viewer = yield* ViewerContext;
+          const open = !!viewer && params.getAll("open").length === 1 && params.get("open") === "1";
           if (
-            [...params.keys()].some((k) => k !== "issue_id") ||
+            [...params.keys()].some((k) => k !== "issue_id" && !(open && k === "open")) ||
             params.getAll("issue_id").length !== 1 ||
             !Schema.is(IssueId)(issue)
           )
@@ -170,9 +181,13 @@ export const workspaceServer = (options: WorkspaceServerOptions) =>
             })),
           );
           if (!status.url) return HttpServerResponse.text(status.message, { status: 503 });
-          const frame = yield* Effect.try(() => previewFrame(status.url!)).pipe(
-            Effect.orElseSucceed(() => undefined),
-          );
+          const frame = yield* Effect.try(() =>
+            previewFrame(
+              status.url!,
+              viewer && ((host) => viewer.team.sessions.ticket(viewer.digest, host, origin)),
+              open,
+            ),
+          ).pipe(Effect.orElseSucceed(() => undefined));
           if (!frame) return json({ error: "Invalid preview address" }, 503);
           return HttpServerResponse.text(frame.html, {
             contentType: "text/html; charset=utf-8",
@@ -216,65 +231,96 @@ export const workspaceServer = (options: WorkspaceServerOptions) =>
       HttpRouter.add("GET", "/", frontend),
       HttpRouter.add("GET", "/*", spaFallback),
     ).pipe(Layer.provide(NodeHttpServer.layerHttpServices));
-    const security = HttpRouter.middleware(
-      (app) =>
+    return yield* HttpRouter.toHttpEffect(routes);
+  });
+
+export const workspaceServer = (options: WorkspaceServerOptions) =>
+  Effect.gen(function* () {
+    const server = yield* NodeHttpServer.make(() => createServer(), {
+      port: options.port,
+      host: "127.0.0.1",
+      gracefulShutdownTimeout: "1 second",
+    });
+    if (!("port" in server.address))
+      return yield* new CrewError("WEB_LISTEN", "Expected a loopback TCP listener");
+    const origin = `http://${options.teams ? "web.abra.localhost" : "127.0.0.1"}:${server.address.port}`;
+    const teams = options.teams;
+    const routes = new Map<WebBackend, Effect.Success<ReturnType<typeof workspaceApp>>>();
+    for (const backend of teams ? teams.teams.map((t) => t.backend) : [options.backend!]) {
+      routes.set(backend, yield* workspaceApp({ backend, assets: options.assets }, origin));
+    }
+    const guarded = Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const path = request.originalUrl.split("?")[0];
+      const callback = teams && path === origin + callbackPath;
+      if (
+        callback &&
+        (request.method !== "GET" ||
+          request.headers["sec-fetch-mode"] !== "navigate" ||
+          request.headers["sec-fetch-dest"] !== "document")
+      )
+        return json({ error: "Expected a browser navigation" }, 403);
+      if (
+        request.headers.host !== new URL(origin).host ||
+        (request.headers.origin !== undefined && request.headers.origin !== origin) ||
+        (!callback && ["cross-site", "same-site"].includes(request.headers["sec-fetch-site"] ?? ""))
+      )
+        return json({ _tag: "WorkspaceForbidden", message: "Use the local AbraCode URL" }, 403);
+      if (!["GET", "HEAD", "POST"].includes(request.method))
+        return json({ error: "Method not allowed" }, 405);
+      if (request.method === "POST" && request.headers.origin !== origin)
+        return json(
+          { _tag: "WorkspaceForbidden", message: "Same-origin requests are required" },
+          403,
+        );
+      const raw = request.originalUrl.startsWith(origin + "/")
+        ? request.originalUrl.slice(origin.length).split("?")[0]
+        : "";
+      if (
+        !/^\/(?:[a-zA-Z0-9_.-]+\/?)*$/.test(raw) ||
+        raw.split("/").some((part) => part === "." || part === "..")
+      )
+        return json({ error: "Invalid request path" }, 400);
+      if (!teams) return yield* routes.get(options.backend!)!;
+      const result = yield* teams.route(request, new URL(request.originalUrl));
+      if (HttpServerResponse.isHttpServerResponse(result)) return result;
+      teams.observe(result, request);
+      return yield* routes
+        .get(result.team.backend)!
+        .pipe(Effect.provideService(ViewerContext, result));
+    }).pipe(
+      Effect.flatMap((response) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
-          if (
-            request.headers.host !== new URL(origin).host ||
-            (request.headers.origin !== undefined && request.headers.origin !== origin) ||
-            ["cross-site", "same-site"].includes(request.headers["sec-fetch-site"] ?? "")
-          )
-            return json({ _tag: "WorkspaceForbidden", message: "Use the local AbraCode URL" }, 403);
-          if (!["GET", "HEAD", "POST"].includes(request.method))
-            return json({ error: "Method not allowed" }, 405);
-          if (request.method === "POST" && request.headers.origin !== origin)
-            return json(
-              { _tag: "WorkspaceForbidden", message: "Same-origin requests are required" },
-              403,
-            );
-          const raw = request.originalUrl.startsWith(origin + "/")
-            ? request.originalUrl.slice(origin.length).split("?")[0]
-            : "";
-          if (
-            !/^\/(?:[a-zA-Z0-9_.-]+\/?)*$/.test(raw) ||
-            raw.split("/").some((part) => part === "." || part === "..")
-          )
-            return json({ error: "Invalid request path" }, 400);
-          return yield* app;
-        }).pipe(
-          Effect.flatMap((response) =>
-            Effect.gen(function* () {
-              const request = yield* HttpServerRequest.HttpServerRequest;
-              const preview = request.url.split("?")[0] === "/api/report/export/preview";
-              const liveFrame = request.url.split("?")[0] === "/api/preview/frame";
-              return HttpServerResponse.setHeaders(response, {
-                ...securityHeaders,
-                ...(liveFrame && response.headers["content-security-policy"]
-                  ? { "content-security-policy": response.headers["content-security-policy"] }
-                  : {}),
-                ...(response.status === 200 &&
-                /^(?:GET|HEAD)$/.test(request.method) &&
-                /^\/assets\/[a-zA-Z0-9_.-]+-[a-zA-Z0-9_-]{8,}\.(?:js|css|svg|woff2?|ttf)$/.test(
-                  request.url.split("?")[0]!,
-                )
-                  ? { "cache-control": "public, max-age=31536000, immutable" }
-                  : {}),
-                ...(preview
-                  ? {
-                      "content-security-policy":
-                        "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
-                    }
-                  : {}),
-              });
-            }),
-          ),
-          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(maximumBodyBytes)),
-          Effect.interruptible,
-        ),
-      { global: true },
+          const preview = request.url.split("?")[0] === "/api/report/export/preview";
+          const liveFrame = request.url.split("?")[0] === "/api/preview/frame";
+          return HttpServerResponse.setHeaders(response, {
+            ...securityHeaders,
+            ...(liveFrame && response.headers["content-security-policy"]
+              ? {
+                  "content-security-policy": response.headers["content-security-policy"],
+                  ...(teams && { "referrer-policy": "origin" }),
+                }
+              : {}),
+            ...(response.status === 200 &&
+            /^(?:GET|HEAD)$/.test(request.method) &&
+            /^\/assets\/[a-zA-Z0-9_.-]+-[a-zA-Z0-9_-]{8,}\.(?:js|css|svg|woff2?|ttf)$/.test(
+              request.url.split("?")[0]!,
+            )
+              ? { "cache-control": "public, max-age=31536000, immutable" }
+              : {}),
+            ...(preview
+              ? {
+                  "content-security-policy":
+                    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+                }
+              : {}),
+          });
+        }),
+      ),
+      Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(maximumBodyBytes)),
+      Effect.interruptible,
     );
-    const guarded = yield* HttpRouter.toHttpEffect(Layer.merge(routes, security));
     yield* server.serve(guarded).pipe(Effect.provide(NodeHttpServer.layerHttpServices));
     return { origin, url: origin };
   });

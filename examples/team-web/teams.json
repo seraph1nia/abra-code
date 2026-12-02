@@ -1,0 +1,8 @@
+{
+  "issuer": "http://dex.localhost:5556/dex",
+  "clientId": "abra-web",
+  "teams": [
+    { "name": "Payments", "group": "Payments", "home": "../../.abracode/team-pilot/payments" },
+    { "name": "Search", "group": "Search", "home": "../../.abracode/team-pilot/search" }
+  ]
+}

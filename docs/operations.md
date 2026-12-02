@@ -6,6 +6,8 @@ Abra is the only conversational agent. Worker selections open read-only inspecti
 
 # Operations
 
+The [local team pilot](../examples/team-web/README.md) runs separate Payments and Search controllers with Dex sign-in.
+
 ## Persistent service and Supervisor
 
 Abra requests native compaction when a completed model step in the retained Supervisor session reports at least 200,000 tokens, including cached tokens. OpenCode processes the request at a step boundary. A step can cross the threshold, and a model with a smaller usable window can compact earlier.

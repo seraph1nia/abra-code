@@ -47,7 +47,7 @@ export const createPlugin = (
         const { config, central, locks } = application;
         const reviews = nativeReviews(c, application.store, locks, application.surfaces);
         if (central) yield* locks.acquire(LockKey.make("scheduler-leader"));
-        yield* installGuards(ctx, c, provide);
+        yield* installGuards(ctx, c, provide, application.teamWorkspace);
         yield* installReaderGuards(ctx, c, provide);
         yield* registerTools(
           ctx,
@@ -58,6 +58,7 @@ export const createPlugin = (
           reviews,
           provide,
           application.configuration,
+          application.teamWorkspace,
         );
         if (central)
           yield* nativeRpcRegister(ctx, configuration, {

@@ -1,0 +1,29 @@
+issuer: http://dex.localhost:5556/dex
+storage:
+  type: memory
+web:
+  http: 0.0.0.0:5556
+oauth2:
+  skipApprovalScreen: true
+enablePasswordDB: true
+staticClients:
+  - id: abra-web
+    name: Abra team pilot
+    secret: local-abra-demo-client
+    redirectURIs: [http://web.abra.localhost:4097/auth/callback]
+staticPasswords:
+  - email: alice@example.test
+    username: Alice
+    userID: 2b653f23-ce94-4bcc-af05-76b345eb18d1
+    hash: &demo "$2b$12$d4T.XM38zV6xP6RsF1Htqe/aKjLjtKLZKoAy7YG85/HqmYhf6b9/2"
+    groups: [Payments]
+  - email: bob@example.test
+    username: Bob
+    userID: f7047a26-17ff-4131-9924-170ee1842ee2
+    hash: *demo
+    groups: [Payments]
+  - email: carol@example.test
+    username: Carol
+    userID: 1cd0a936-d622-4592-a7f5-99102226e829
+    hash: *demo
+    groups: [Search]

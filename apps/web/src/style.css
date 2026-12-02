@@ -1901,3 +1901,46 @@
 .task-summary dd {
   text-transform: capitalize;
 }
+
+/* Team sign-in adds an account bar above the existing viewport-sized shell. */
+body:has(.team-account) {
+  --team-account-height: 36px;
+}
+.team-account {
+  height: var(--team-account-height);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding-inline: 1rem;
+  background: var(--surface-0);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+  font-size: 13px;
+}
+.team-account span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-account button {
+  text-decoration: underline;
+  cursor: pointer;
+}
+body:has(.team-account) .workspace-shell {
+  height: calc(var(--phone-height, 100dvh) - var(--team-account-height));
+}
+body:has(.team-account) :is(.workspace-host > .workspace, .workspace-shell > .settings-page) {
+  height: 100%;
+  min-height: 0;
+}
+@media (max-width: 760px) {
+  .team-account {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--phone-top, 0px);
+  }
+  body:has(.team-account) .workspace-shell {
+    top: calc(var(--phone-top, 0px) + var(--team-account-height));
+  }
+}

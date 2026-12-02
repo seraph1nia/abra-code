@@ -214,6 +214,11 @@ Fixtures use disposable Git repositories/recording forges and never push to user
 remotes. Source-bound evidence and cleanup inventories stay outside credentials.
 Historical direct-platform and adapter evidence remains historical.
 
+Acceptance sets `reasoningEffort: "low"` in its private enrollment and qualification
+inputs for the small parser task. The selected model and operator defaults stay
+unchanged. The gateway fixture still deliberately sleeps for 75 seconds to give
+the observer time to exercise pause/resume.
+
 The TypeScript runner enters a private Linux user/PID/mount namespace using
 `unshare`, with its own `/proc` and the caller's UID/GID. Its child cleanup cannot
 inspect or signal desktop applications. Temporary fixtures and browser sockets

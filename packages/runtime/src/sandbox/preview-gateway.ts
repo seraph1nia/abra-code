@@ -1,3 +1,4 @@
+import { cookieValue, secret, type TeamSessions } from "../web/team-sessions.ts";
 import { randomUUID } from "node:crypto";
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage } from "node:http";
 import { type Socket } from "node:net";
@@ -32,10 +33,52 @@ const timeout = 6000;
 
 /** Ephemeral loopback routes; revocation is synchronous, including pending admission. */
 export class PreviewGateway {
+  private readonly probe = secret();
   private readonly entries = new Map<string, Entry>();
   private readonly keys = new Map<string, Entry>();
   private readonly sockets = new Set<Socket>();
   private readonly server = createServer((req, res) => {
+    if (this.sessions && req.url === "/.abra/login") {
+      const host = req.headers.host ?? "";
+      if (
+        !this.entries.has(host) ||
+        req.method !== "POST" ||
+        !/^http:\/\/web\.abra\.localhost:[0-9]+$/.test(req.headers.origin ?? "") ||
+        req.headers["content-type"] !== "application/x-www-form-urlencoded" ||
+        Number(req.headers["content-length"]) !== 50
+      ) {
+        res.writeHead(403).end();
+        return;
+      }
+      let body = "";
+      req.on("error", () => res.destroy());
+      req.on("data", (chunk) => {
+        if (body.length <= 50) body += chunk.toString();
+      });
+      req.on("end", () => {
+        const match = /^ticket=([A-Za-z0-9_-]{43})$/.exec(body);
+        let value: string | undefined;
+        try {
+          if (match) value = this.sessions!.redeem(match[1]!, host, req.headers.origin!);
+        } catch {
+          res.writeHead(503, { "cache-control": "no-store" }).end();
+          return;
+        }
+        if (!value) {
+          res.writeHead(403).end();
+          return;
+        }
+        res
+          .writeHead(303, {
+            "set-cookie":
+              "__Host-abra-preview=" + value + "; Path=/; HttpOnly; Secure; SameSite=Lax",
+            location: "/",
+            "cache-control": "no-store",
+          })
+          .end();
+      });
+      return;
+    }
     void this.forward(
       req,
       false,
@@ -54,6 +97,15 @@ export class PreviewGateway {
           signal,
         });
         upstream.on("response", (response) => {
+          if (this.sessions) {
+            response.headers["cache-control"] = "no-store";
+            delete response.headers["clear-site-data"];
+            const cookies = response.headers["set-cookie"]?.filter(
+              (value) => !/^(__Host-abra-|abra-)/i.test(value) && !/;\s*domain=/i.test(value),
+            );
+            if (cookies?.length) response.headers["set-cookie"] = cookies;
+            else delete response.headers["set-cookie"];
+          }
           res.writeHead(response.statusCode ?? 502, response.headers);
           response.pipe(res);
           response.on("error", () => res.destroy());
@@ -70,7 +122,7 @@ export class PreviewGateway {
   });
   private listening?: Promise<number>;
   private closed = false;
-  constructor() {
+  constructor(private readonly sessions?: TeamSessions) {
     this.server.on("connection", (socket) => {
       this.sockets.add(socket);
       socket.once("close", () => this.sockets.delete(socket));
@@ -130,7 +182,7 @@ export class PreviewGateway {
     if (!entry) {
       entry = {
         target,
-        host: randomUUID() + ".localhost:" + port,
+        host: randomUUID() + (this.sessions ? ".abra.localhost:" : ".localhost:") + port,
         revoked: false,
         active: new Set(),
       };
@@ -148,7 +200,7 @@ export class PreviewGateway {
           port: address.port,
           path: "/",
           method: "HEAD",
-          headers: { host: address.host },
+          headers: { host: address.host, "x-abra-probe": this.probe },
           signal,
         },
         (res) => {
@@ -169,6 +221,14 @@ export class PreviewGateway {
     for (const active of entry.active) active.abort();
     entry.active.clear();
   }
+  private viewer(credential: string | undefined, host: string) {
+    try {
+      return credential ? this.sessions?.viewer(credential, host) : undefined;
+    } catch {
+      // A closed or unavailable session database also terminates active viewers.
+      return undefined;
+    }
+  }
   private async forward(
     req: IncomingMessage,
     upgrade: boolean,
@@ -188,7 +248,37 @@ export class PreviewGateway {
       fail(503);
       return;
     }
+    const probe =
+      !upgrade &&
+      req.method === "HEAD" &&
+      req.url === "/" &&
+      req.headers["x-abra-probe"] === this.probe;
+    delete req.headers["x-abra-probe"];
+    const credential = cookieValue(req.headers.cookie, "__Host-abra-preview");
+    const viewer = this.viewer(credential, entry.host);
+    if (this.sessions) {
+      if (
+        (!probe && !viewer) ||
+        req.headers["service-worker"] ||
+        ((upgrade || !["GET", "HEAD"].includes(req.method ?? "")) &&
+          req.headers.origin !== "http://" + entry.host)
+      ) {
+        fail(403);
+        return;
+      }
+      delete req.headers.authorization;
+      delete req.headers.cookie;
+    }
     const controller = new AbortController();
+    // The web listener can revoke this viewer from another process.
+    const expiry = viewer
+      ? setTimeout(() => controller.abort(), Math.max(0, viewer.expires - Date.now()))
+      : undefined;
+    const revoked = viewer
+      ? setInterval(() => {
+          if (!this.viewer(credential, entry.host)) controller.abort();
+        }, 100)
+      : undefined;
     entry.active.add(controller);
     let tunnel: PreviewTunnel | undefined;
     const abort = () => {
@@ -221,11 +311,18 @@ export class PreviewGateway {
       clearTimeout(timer);
       if (entry.revoked) throw new Error("Preview revoked");
       if (!upgrade) tunnel!.socket.setTimeout(0);
+      if (viewer && !this.viewer(credential, entry.host)) {
+        controller.abort();
+        fail(403);
+        return;
+      }
       await use(tunnel!.socket, controller.signal);
     } catch {
       if (!controller.signal.aborted) this.revoke(entry.target.key);
       fail(503);
     } finally {
+      clearInterval(revoked);
+      clearTimeout(expiry);
       clearTimeout(timer);
       controller.abort();
       tunnel?.close();

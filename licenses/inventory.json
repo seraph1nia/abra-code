@@ -1,7 +1,7 @@
 {
   "version": 1,
   "distribution": "source clone; dependencies downloaded by the operator from their suppliers",
-  "lock_sha256": "9cd4df625c62c6b3c31b633ae690c5cc290c4bfad23d0283ec215b882f3e5ffa",
+  "lock_sha256": "4bdcc2ce56e490a0216ecd14b63aeb3a584a986625cbe20aee78d2d59a31ca34",
   "packages": [
     {
       "id": "@0no-co/graphql.web@1.3.4",
@@ -19306,6 +19306,28 @@
       "disposition": "reviewed: MIT supplier grants; retained full terms and attribution in source inventory and generated web-client notices"
     },
     {
+      "id": "jose@6.2.19",
+      "license": "MIT",
+      "repository": "https://github.com/panva/jose",
+      "author": {
+        "name": "Filip Skokan",
+        "email": "panva.ip@gmail.com"
+      },
+      "registry": "https://registry.npmjs.org/jose/6.2.19",
+      "integrity": "sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==",
+      "installed": true,
+      "category": "dependency-installation",
+      "evidence": [
+        {
+          "source": "npm:jose@6.2.19/LICENSE.md",
+          "sha256": "8078b0829d6c3e9ecde2f003e1966e4cad3efc6e7a640efbab0313cc166b1af1"
+        }
+      ],
+      "uses": ["application-runtime"],
+      "fingerprint": "fc6770d743e2d6224f050a3a7694622c07abd46e17309d568a1dd83f0a23b467",
+      "disposition": "reviewed: MIT supplier terms and author attribution retained for the server-side OIDC client"
+    },
+    {
       "id": "joycon@3.1.1",
       "license": "MIT",
       "repository": "https://github.com/egoist/joycon",
@@ -23527,6 +23549,28 @@
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
     {
+      "id": "oauth4webapi@3.8.9",
+      "license": "MIT",
+      "repository": "https://github.com/panva/oauth4webapi",
+      "author": {
+        "name": "Filip Skokan",
+        "email": "panva.ip@gmail.com"
+      },
+      "registry": "https://registry.npmjs.org/oauth4webapi/3.8.9",
+      "integrity": "sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==",
+      "installed": true,
+      "category": "dependency-installation",
+      "evidence": [
+        {
+          "source": "npm:oauth4webapi@3.8.9/LICENSE.md",
+          "sha256": "81e7b4b0196e8caa43cf243131512e5e4ab04fc312623335e783abae6ff46d79"
+        }
+      ],
+      "uses": ["application-runtime"],
+      "fingerprint": "72f186cdfc91158a19ea63794c84adb6a24708f477ec0ef8b2c99ac1d78b22d9",
+      "disposition": "reviewed: MIT supplier terms and author attribution retained for the server-side OIDC client"
+    },
+    {
       "id": "object-assign@4.1.1",
       "license": "MIT",
       "repository": "https://github.com/sindresorhus/object-assign",
@@ -23764,6 +23808,28 @@
       "uses": ["application-runtime"],
       "fingerprint": "e8bcbeaf139a750c87d615b6933c6621650805a388f8300e22f2620f89fc0c36",
       "disposition": "reviewed: Apache-2.0 supplier grants; retained full terms and attribution in source inventory and generated web-client notices"
+    },
+    {
+      "id": "openid-client@6.9.1",
+      "license": "MIT",
+      "repository": "https://github.com/panva/openid-client",
+      "author": {
+        "name": "Filip Skokan",
+        "email": "panva.ip@gmail.com"
+      },
+      "registry": "https://registry.npmjs.org/openid-client/6.9.1",
+      "integrity": "sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA==",
+      "installed": true,
+      "category": "dependency-installation",
+      "evidence": [
+        {
+          "source": "npm:openid-client@6.9.1/LICENSE.md",
+          "sha256": "14c5cc0dc21f44add6d88a5621c65813d40bf382550c978430096db3df0cf68c"
+        }
+      ],
+      "uses": ["application-runtime"],
+      "fingerprint": "c6c8b8c43e1d2d57795159ffe6471d31b873933abc928d5884fb3b8b2e976031",
+      "disposition": "reviewed: MIT supplier terms and author attribution retained for the server-side OIDC client"
     },
     {
       "id": "ora@9.4.1",
@@ -30231,7 +30297,7 @@
     },
     {
       "file": "THIRD_PARTY_NOTICES.md",
-      "sha256": "dd0fde963154ed44dc56f28f276f5ce0c48e2fd50e2544d6cfb5c9238cf6dd42"
+      "sha256": "38800694b95a8a80ac9d29c3b47e67d16a75f34777c9195857020d43af612847"
     },
     {
       "file": "licenses/openspec.txt",

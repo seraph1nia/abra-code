@@ -37,6 +37,21 @@ test("all original native case selections are retained", () => {
     "sandbox-issue",
   ]);
 });
+test("acceptance enrolls and qualifies the same model with low reasoning effort", async (t) => {
+  const { run } = await fixture(t);
+  const example = new URL("./ax/plan.example.json", import.meta.url);
+  const original = await readFile(example, "utf8");
+  const plan = await run.prepareModelInputs();
+  const command = vi.spyOn(run.commands, "run").mockResolvedValue("");
+  await run.qualify("fixture-qualification", "qualification");
+  const args = command.mock.calls[0]![1];
+  const probes = await json(args[3]!);
+  expect(probes.providers).toEqual(plan.providers);
+  expect(plan.providers["abra-gateway"].models["abra-apply"].settings).toEqual({
+    reasoningEffort: "low",
+  });
+  expect(await readFile(example, "utf8")).toBe(original);
+});
 test("secret scans reject raw, base64 and JSON-escaped values without echoing them", async (t) => {
   const { root, evidence } = await fixture(t),
     state = join(root, "state");

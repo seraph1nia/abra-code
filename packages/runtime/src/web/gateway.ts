@@ -187,6 +187,7 @@ export class WebAdmissions {
 export function registerWebGateway(
   ctx: Context,
   services: {
+    teamWorkspace?: boolean;
     store: NativeStore;
     locks: Locks;
     runtime: Pick<NativeRuntime, "prompt" | "promptAdmission" | "client">;
@@ -304,6 +305,7 @@ export function registerWebGateway(
       memoryPublish: sessionHandler(({ session_id: _session, ...input }) =>
         controller.memory.publish(input),
       ),
+      teamWorkspace: sessionHandler(() => Effect.succeed(services.teamWorkspace === true)),
       memoryEnabled: sessionHandler(() => Effect.succeed(controller.memory.enabled)),
       workerHistory: sessionHandler(({ query }) =>
         Effect.gen(function* () {

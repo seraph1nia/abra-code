@@ -1,4 +1,13 @@
 services:
+  dex:
+    profiles: [team-web]
+    image: ghcr.io/dexidp/dex:v2.46.1
+    command: ["dex", "serve", "/etc/dex/abra.yaml"]
+    ports:
+      - "127.0.0.1:5556:5556"
+    volumes:
+      - ./examples/team-web/dex.yaml:/etc/dex/abra.yaml:ro
+
   memos:
     image: neosmemo/memos:26.11.1
     restart: unless-stopped

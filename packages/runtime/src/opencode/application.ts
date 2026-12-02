@@ -64,7 +64,8 @@ import { AgentsLive, sourcesLayer, bundledAssets, bundledSkills } from "@abracod
 import { OpenCodeAgentsLive } from "@abracode/agents/native";
 import { StaticProfile } from "@abracode/agents/contracts";
 import { contributionAuthorization } from "./agent-contributions.ts";
-import { realpath } from "../filesystem.ts";
+import { TeamSessions } from "../web/team-sessions.ts";
+import { realpath, pathExists } from "../filesystem.ts";
 
 interface WorkflowResources {
   readonly details?: InboxDetailCache;
@@ -535,6 +536,7 @@ export class Crew extends Context.Service<
     readonly sandbox: SandboxServices;
     readonly runtime: NativeRuntime;
     readonly central: boolean;
+    readonly teamWorkspace: boolean;
     readonly locks: FileLocks;
   }
 >()("abracode/Crew") {}
@@ -553,7 +555,14 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
       const coordination = new Coordination(locks);
       const records = new Records(store, coordination);
       const nativeRuntime = new NativeRuntime(ctx, config, records);
-      const sandbox = sandboxServices(records);
+      const directory = join(config.home, ".abracode/team-web");
+      const viewers = (yield* pathExists(directory))
+        ? yield* Effect.acquireRelease(
+            Effect.try(() => new TeamSessions(directory)),
+            (s) => Effect.sync(() => s.close()),
+          )
+        : undefined;
+      const sandbox = sandboxServices(records, undefined, viewers);
       yield* Effect.addFinalizer(() => sandbox.close);
       const routedRuntime = sandboxRuntime(nativeRuntime, sandbox, config);
       const thoughts = new PersonalThoughts(config, work);
@@ -603,6 +612,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
         ...application,
         store,
         runtime: nativeRuntime,
+        teamWorkspace: !!viewers,
         sandbox,
         central,
         locks,

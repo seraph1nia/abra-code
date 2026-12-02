@@ -15,6 +15,7 @@ export async function installSource(home: string, options: { buildWeb?: boolean 
   for (const path of [
     "package.json",
     "compose.yaml",
+    "examples/team-web",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
     "tsconfig.json",

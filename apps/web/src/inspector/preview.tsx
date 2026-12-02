@@ -22,7 +22,11 @@ export function PreviewPanel({ issue }: { issue: string }) {
                 </Button>
                 <a
                   className="underline"
-                  href={preview.url}
+                  href={
+                    new URL(preview.url).hostname.endsWith(".abra.localhost")
+                      ? "/api/preview/frame?open=1&issue_id=" + encodeURIComponent(issue)
+                      : preview.url
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
                 >

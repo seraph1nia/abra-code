@@ -6,10 +6,14 @@ import type { Context } from "@opencode/plugin/effect/plugin";
 import type { Controller } from "../workflow/controller.ts";
 import { nativeSession } from "./native-call.ts";
 import { assertActiveLead } from "./session-authority.ts";
+// These controller tools take arbitrary host paths. Team controllers use the
+// operator's repository declarations and the scoped work, report and search APIs.
+const hostSources = new Set(["read", "glob", "grep", "list"]);
 export function installGuards(
   ctx: Context,
   controller: Controller,
   provide: <A, E>(effect: Effect.Effect<A, E>) => Effect.Effect<A, E> = (effect) => effect,
+  teamWorkspace = false,
 ) {
   return Effect.gen(function* () {
     yield* ctx.session.hook("prompt", (event) =>
@@ -52,6 +56,9 @@ export function installGuards(
     );
     yield* ctx.session.hook("context", (event) =>
       Effect.gen(function* () {
+        if (teamWorkspace) {
+          for (const name of hostSources) delete event.tools[name];
+        }
         const lead = yield* controller.leads.principal(event.sessionID);
         if (lead || event.agent === "project-lead") {
           const activeLead = yield* assertActiveLead(controller, event.sessionID, event.agent, {
@@ -121,6 +128,11 @@ export function installGuards(
     );
     yield* ctx.tool.hook("execute.before", (event) =>
       Effect.gen(function* () {
+        if (teamWorkspace && hostSources.has(event.tool))
+          return yield* new NativeAccessError(
+            "TEAM_SOURCE",
+            "Use this team's configured repositories and scoped work tools",
+          );
         const lead = yield* controller.leads.principal(event.sessionID);
         if (lead || event.agent === "project-lead") {
           yield* assertActiveLead(controller, event.sessionID, event.agent, {

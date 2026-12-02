@@ -66,6 +66,7 @@ export const webGateway = Rpc.define({
   id: "abracode-web",
   events: {},
   methods: {
+    teamWorkspace: method(Schema.Struct({ session_id: SessionId }), Schema.Boolean),
     preview: method(
       Schema.Struct({ session_id: SessionId, ...PreviewQuery.fields }),
       PreviewStatus,

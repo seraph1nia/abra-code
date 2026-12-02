@@ -253,7 +253,7 @@ export class Acceptance {
     this.tag = "localhost:5001/abra-worker:" + this.cluster;
     const image = await publishWorker((name, argv) => run(name, argv, { timeout: 1200 }), this.tag);
     await privateJson(join(this.evidence, "worker-image.json"), { image });
-    const plan = await json(join(acceptanceRepo, "scripts/sandbox/ax/plan.example.json"));
+    const plan = await this.prepareModelInputs();
     Object.assign(plan, {
       admin_kubeconfig: this.admin,
       ax_cli: this.ax,
@@ -394,6 +394,17 @@ export class Acceptance {
     const failures = this.results.filter((result) => !result.passed).map((result) => result.case);
     if (failures.length) throw Error("Native cases failed: " + failures.join(", "));
   }
+  async prepareModelInputs() {
+    const plan = await json(join(acceptanceRepo, "scripts/sandbox/ax/plan.example.json"));
+    const probes = await json(join(acceptanceRepo, "scripts/sandbox/ax/probes.example.json"));
+    // The fixture asks for a tiny parser fix. Keep enrollment and qualification
+    // consistent without changing the operator's production model configuration.
+    const model = plan.providers["abra-gateway"].models["abra-apply"];
+    model.settings = { ...model.settings, reasoningEffort: "low" };
+    probes.providers = plan.providers;
+    await privateJson(join(this.root, "qualification-probes.json"), probes);
+    return plan;
+  }
   async qualify(name: string, directory: string) {
     await this.commands.run(
       name,
@@ -401,7 +412,7 @@ export class Acceptance {
         "pnpm",
         "ax:qualify",
         join(this.state, "coding-execution.json"),
-        join(acceptanceRepo, "scripts/sandbox/ax/probes.example.json"),
+        join(this.root, "qualification-probes.json"),
         join(this.evidence, directory),
       ],
       { timeout: 600 },

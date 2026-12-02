@@ -1,3 +1,4 @@
+import type { TeamSessions } from "../web/team-sessions.ts";
 import { tryDomainValue } from "../effect.ts";
 import { sandboxIdentity, selectAssignment, assignmentRole, type Route } from "./assignments.ts";
 import { Effect } from "effect";
@@ -11,12 +12,15 @@ import { PreviewGateway } from "./preview-gateway.ts";
 
 /** Observes current writers; owns no process or native lifecycle authority. */
 export class SandboxPreviews {
-  private readonly gateway = new PreviewGateway();
+  private readonly gateway: PreviewGateway;
   constructor(
     private readonly records: Records,
     private readonly stopping: (session: SessionId) => boolean,
     private readonly tasks: (environment: Route["environment"]) => Ax,
-  ) {}
+    viewers?: TeamSessions,
+  ) {
+    this.gateway = new PreviewGateway(viewers);
+  }
   close() {
     return this.gateway.close();
   }

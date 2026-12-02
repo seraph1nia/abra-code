@@ -1,3 +1,8 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { TeamSessions } from "../../src/web/team-sessions.ts";
+import { sha256 } from "../../src/digest.ts";
 import assert from "node:assert/strict";
 import { createServer, request } from "node:http";
 import { connect, type Socket } from "node:net";
@@ -5,8 +10,11 @@ import { once } from "node:events";
 import { test } from "vite-plus/test";
 import { PreviewGateway, type PreviewTarget } from "../../src/sandbox/preview-gateway.ts";
 
-async function fixture(t: { onTestFinished(fn: () => Promise<void>): void }) {
-  const gateway = new PreviewGateway();
+async function fixture(
+  t: { onTestFinished(fn: () => Promise<void>): void },
+  sessions?: TeamSessions,
+) {
+  const gateway = new PreviewGateway(sessions);
   t.onTestFinished(() => gateway.close());
   const upstreams = new Set<Socket>();
   const server = createServer((req, res) => {
@@ -205,4 +213,70 @@ test("detected generation or actor drift fails closed and old addresses cannot r
   valid = true;
   assert.equal((await f.call(url)).status, 404);
   assert.notEqual(await f.gateway.address(target), url);
+});
+
+test("team preview listener requires a one-use handoff for its host and checks the session on HTTP and WebSocket admission", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "abra-preview-"));
+  const sessions = new TeamSessions(dir);
+  t.onTestFinished(() => {
+    sessions.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const f = await fixture(t, sessions);
+  const target = await f.gateway.address(f.target("writer"));
+  const host = new URL(target).host;
+  const origin = "http://web.abra.localhost:4097";
+  const cookie = sessions.issue({
+    issuer: "fixture",
+    subject: "alice",
+    name: "Alice",
+    groups: ["Payments"],
+  });
+  const session = sessions.lookup(cookie)!;
+  const ticket = sessions.ticket(session.digest, host, origin);
+  const redeem = (value: string, source: string) =>
+    f.call(target, "/.abra/login", {
+      method: "POST",
+      headers: {
+        origin: source,
+        "content-type": "application/x-www-form-urlencoded",
+        "content-length": "50",
+      },
+      body: "ticket=" + value,
+    });
+  assert.equal((await f.call(target)).status, 403);
+  const unauthorizedUpgrade = await f.call(target, "/hmr", {
+    headers: { connection: "Upgrade", upgrade: "websocket", origin: target },
+  });
+  assert.equal(unauthorizedUpgrade.status, 403);
+  assert.equal((await redeem(ticket, "http://web.abra.localhost:9999")).status, 403);
+  const expired = sessions.ticket(session.digest, host, origin);
+  sessions.db.prepare("UPDATE preview_grants SET expires=0 WHERE digest=?").run(sha256(expired));
+  assert.equal((await redeem(expired, origin)).status, 403);
+  const grant = await redeem(ticket, origin);
+  assert.equal(grant.status, 303);
+  assert.equal((await redeem(ticket, origin)).status, 403);
+  const previewCookie = grant.headers["set-cookie"]![0]!.split(";")[0]!;
+  const headers = {
+    cookie: previewCookie + "; __Host-abra-session=" + cookie,
+    authorization: "Bearer provider-only",
+  };
+  const result = await f.call(target, "/data", { headers });
+  assert.equal(result.status, 200);
+  assert.doesNotMatch(result.body, /provider-only|__Host-abra|cookie|authorization|x-abra/i);
+  assert.equal(
+    (await f.call(await f.gateway.address(f.target("other")), "/", { headers })).status,
+    403,
+  );
+  assert.equal(
+    (
+      await f.call(target, "/save", {
+        method: "POST",
+        headers: { ...headers, origin: "http://other.abra.localhost" },
+      })
+    ).status,
+    403,
+  );
+  sessions.revoke(session.digest);
+  assert.equal((await f.call(target, "/", { headers })).status, 403);
 });

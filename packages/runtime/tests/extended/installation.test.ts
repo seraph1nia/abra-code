@@ -149,7 +149,7 @@ test(
     await assert.rejects(run("serve"), /another configuration|CONFIG_RESTART|Restart/);
     await assert.rejects(run("config apply"), /another configuration|CONFIG_RESTART|Restart/);
     await assert.rejects(
-      run("attach", ["--auth", "--help"]),
+      run("attach", ["--auth", "--", "--help"]),
       /another configuration|CONFIG_RESTART|Restart/,
     );
     assert.equal(
@@ -162,7 +162,7 @@ test(
     );
     assert.equal(host.default_agent, "abra");
     assert.deepEqual(host.plugins, [join(home, ".opencode/plugins/abracode")]);
-    const auth = await run("attach", ["--auth", "--help"]);
+    const auth = await run("attach", ["--auth", "--", "--help"]);
     assert.match(auth.stdout, /auth login|provider|server/i);
     assert.deepEqual(JSON.parse((await run("config apply", ["--json"])).stdout).outcomes, []);
     const selection = /Abra\s*·\s*supervisor-configured\s*\(unavailable\)\s*example/;

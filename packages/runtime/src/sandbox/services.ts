@@ -1,3 +1,4 @@
+import type { TeamSessions } from "../web/team-sessions.ts";
 import { SandboxAccess } from "./access.ts";
 import { verifyRemote, reconcileVerifier } from "./verifier.ts";
 import { initializeProject } from "./project.ts";
@@ -15,10 +16,14 @@ import { SandboxPreviews } from "./previews.ts";
 import { SandboxReports } from "./reports.ts";
 
 /** Composition only: each operation remains bound to its policy/resource owner. */
-export function sandboxServices(records: Records, access = new SandboxAccess()) {
+export function sandboxServices(
+  records: Records,
+  access = new SandboxAccess(),
+  viewers?: TeamSessions,
+) {
   const resolver = new AssignmentResolver(records);
   const connections = new AssignmentConnections(resolver, access);
-  const previews = new SandboxPreviews(records, connections.stopping, connections.tasks);
+  const previews = new SandboxPreviews(records, connections.stopping, connections.tasks, viewers);
   const evidence = new SandboxEvidence(records, connections);
   const lifecycle = new AssignmentLifecycle(records, connections, previews, evidence);
   const workspace = new CodingWorkspace(records, connections, lifecycle);

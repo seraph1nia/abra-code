@@ -62,6 +62,7 @@ export class NativeWebBackend implements WebBackend {
     private home: AbsolutePath,
     sessionID: string,
     private discover: Effect.Effect<Endpoint | undefined, CrewError>,
+    private requireTeam = false,
   ) {
     this.sessionID = SessionId.make(sessionID);
     this.reader = new NativeSessionReader(
@@ -99,6 +100,14 @@ export class NativeWebBackend implements WebBackend {
         return yield* new CrewError("WEB_SERVICE", "Expected this installation's local service");
       const client = yield* makeClient(endpoint);
       const session = yield* this.verifySession(client);
+      if (
+        this.requireTeam &&
+        (!endpoint.auth ||
+          !(yield* client
+            .rpc(webGateway)
+            .teamWorkspace({ session_id: this.sessionID }, this.location())))
+      )
+        return yield* new CrewError("TEAM_SERVICE", "The native service must run in team mode");
       this.cachedClient = client;
       return { client, session };
     });
