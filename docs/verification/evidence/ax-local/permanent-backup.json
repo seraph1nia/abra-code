@@ -1,0 +1,10 @@
+{
+  "backup_name": "final-qualified-006ba0a2f450",
+  "retained_outside_cluster": true,
+  "current_login_and_key_state": true,
+  "checksum_verified": true,
+  "private_file_permissions": true,
+  "active_tasks_before_backup": 0,
+  "gateway_restarted_from_existing_pvc": true,
+  "initial_seed_reapplied": false
+}

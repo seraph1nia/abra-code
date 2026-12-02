@@ -1,13 +1,13 @@
 {
   "providers": {
-    "model": {
+    "abra-gateway": {
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "https://models.example/v1",
+        "baseURL": "https://litellm.abra-model.svc.cluster.local/v1",
         "apiKey": "ax-placeholder"
       },
       "models": {
-        "your-model": {
+        "abra-apply": {
           "capabilities": {
             "tools": true
           }
@@ -18,7 +18,7 @@
   "preparation_marker": "/opt/abra-workspace-prepared",
   "requests": [
     {
-      "url": "https://models.example/v1/models",
+      "url": "https://litellm.abra-model.svc.cluster.local/v1/models",
       "status": 200
     }
   ]

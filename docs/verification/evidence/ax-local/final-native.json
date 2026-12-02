@@ -1,0 +1,146 @@
+{
+  "all_native_scenarios_proved": true,
+  "scenario_count": 14,
+  "source_manifests_identical": true,
+  "source_manifest_sha256": "98262f9abdb61f27c738b01b7ab565f1071c8319d80a0251e7ab619fcfe03a47",
+  "cases": [
+    {
+      "case": "ax-local-operation",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/ax-local-operation",
+      "seconds": 67.57,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "ax-operations",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/ax-operations",
+      "seconds": 46.47,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "sandbox-continuity",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/sandbox-continuity",
+      "seconds": 275.43,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "sandbox-policy",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/sandbox-policy",
+      "seconds": 40.49,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "actor-connection",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/actor-connection",
+      "seconds": 11.62,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "sandbox-history",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/sandbox-history",
+      "seconds": 6.28,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "verifier-custody",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/verifier-custody",
+      "seconds": 12.33,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "sandbox-research",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/sandbox-research",
+      "seconds": 86.86,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "preview-ingress",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/preview-ingress",
+      "seconds": 7.86,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "sandbox-previews",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/sandbox-previews",
+      "seconds": 37.47,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "sandbox-setup",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/sandbox-setup",
+      "seconds": 20.06,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "sandbox-gateway",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance5/sandbox-gateway",
+      "seconds": 206.7,
+      "worker_image": "localhost:5001/abra-worker@sha256:c927814d032c9282625f3c94a905b383038f7a8951bcc451a5ae8978b49793ba"
+    },
+    {
+      "case": "sandbox-repair",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/sandbox-repair",
+      "seconds": 191.73,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    },
+    {
+      "case": "sandbox-issue",
+      "passed": true,
+      "evidence": "/tmp/abra-native-final-acceptance4/sandbox-issue",
+      "seconds": 545.98,
+      "worker_image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6"
+    }
+  ],
+  "uninterrupted_full_run_passed": false,
+  "original_run_summaries_preserved": true,
+  "run_disposition": [
+    {
+      "evidence": "/tmp/abra-native-final-acceptance4",
+      "original_result": "Native cases failed: sandbox-gateway",
+      "passed_scenarios": 13,
+      "cleanup_complete": true
+    },
+    {
+      "evidence": "/tmp/abra-native-final-acceptance5",
+      "original_result": "Native acceptance interrupted by signal 15",
+      "passed_scenarios": 1,
+      "explicit_recovery_and_cleanup": "interrupted-run-finalization.json"
+    }
+  ],
+  "owned_cleanup_confirmed": true,
+  "credentials_in_retained_evidence": false,
+  "direct_access_litellm_absent": true,
+  "native_default_credential_grants_preserved": true,
+  "machine_qualification_complete": true,
+  "single_original_tool_across_native_stop_start": true,
+  "accepted_prompts": 1,
+  "candidates": 1,
+  "recreation": [
+    {
+      "old_installation": "8297a5b6-ec16-488a-b4fd-cab9ca274176",
+      "new_installation": "ba461e5c-70fa-4774-9a35-cffe9eb1e6fd",
+      "old_custody_refused": true,
+      "latest_login_and_keys_restored": true,
+      "new_qualification_required": true
+    },
+    {
+      "old_installation": "c38547ed-b671-47d2-b115-f46162440f1a",
+      "new_installation": "ac47c609-b15f-4fc3-840f-d9aa8df941e8",
+      "old_custody_refused": true,
+      "latest_login_and_keys_restored": true,
+      "new_qualification_required": true
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "model": "chatgpt/gpt-6.1-sol",
+  "https_service": "litellm.abra-model.svc.cluster.local",
+  "streaming_tool_request": true,
+  "forced_token_refresh_persisted": true,
+  "writer_processes": 1,
+  "compose_writer_stopped_before_copy": true,
+  "native_qualification": "/tmp/abra-native-subscription-qualification",
+  "development_evidence": true
+}

@@ -67,6 +67,7 @@ export class SandboxPreviews {
       const validate = async () => {
         const current = await Effect.runPromiseWith(context)(this.records.execution(issue));
         if (!eligible(current)) throw new Error("Writer assignment no longer eligible");
+        await tasks.assertRunning(actor);
       };
       const result = yield* Effect.tryPromise(async (signal) => {
         await validate();

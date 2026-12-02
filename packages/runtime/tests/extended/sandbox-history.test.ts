@@ -22,7 +22,7 @@ import { FileStore } from "../helpers/file-store.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 import { removeFixture } from "../helpers/resources.ts";
 
-const state = process.env.ABRA_SANDBOX_STATE;
+const state = process.env.ABRA_CODING_ENVIRONMENT ? nativeEnvironment().state_directory : undefined;
 const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "native history survives failed page capture, durable restart and actor retirement",

@@ -32,6 +32,7 @@ def source_manifest():
 
 MARKER = "ABRACODE_ACCEPTANCE_RUN"
 CASES = [
+    ("ax-local-operation", "ax-local-operation.test.ts", None),
     ("ax-operations", "ax-operations.test.ts", None),
     ("sandbox-continuity", "sandbox-continuity.test.ts", None),
     ("sandbox-policy", "sandbox-policy.test.ts", None),
@@ -45,7 +46,7 @@ CASES = [
     ("sandbox-gateway", "native.test.ts", "sandbox-gateway"),
     ("sandbox-repair", "native.test.ts", "sandbox-repair"),
     ("sandbox-issue", "native.test.ts", "sandbox-issue"),
-    ("ax-native-qualification", "ax-native-qualification.test.ts", None),
+
 ]
 
 
@@ -58,8 +59,20 @@ def write_json(path, value):
 
 def assert_sanitized_evidence(evidence, state):
     """Check retained text without printing or persisting any credential values."""
-    profile = json.loads((state / "client/provider.json").read_text())
-    secrets = [value.get("settings", {}).get("apiKey") for value in profile.get("providers", {}).values()]
+    import base64,tarfile
+    secrets=[]
+    if (state/"private.json").exists():
+        private=json.loads((state/"private.json").read_text());secrets += [private[k] for k in ['master_key','db_password','database_url']]
+    if (state/"scoped.key").exists():secrets.append((state/"scoped.key").read_text().strip())
+    if (state/"login.tar").exists():
+        with tarfile.open(state/"login.tar") as archive:
+            member=next(m for m in archive.getmembers() if m.name.lstrip('./')=='auth.json')
+            auth=json.load(archive.extractfile(member));secrets += [auth[k] for k in ['access_token','refresh_token','id_token'] if auth.get(k)]
+    # Fixtures can also supply explicit key material for the scan regression.
+    if (state/"client/provider.json").exists():
+        profile=json.loads((state/"client/provider.json").read_text());secrets += [v.get('settings',{}).get('apiKey') for v in profile.get('providers',{}).values()]
+    secrets=[v for v in secrets if v and len(v)>=8 and v!='ax-placeholder']
+    secrets += [base64.b64encode(v.encode()).decode() for v in list(secrets)]
     texts = [(path, path.read_text(errors="replace")) for path in evidence.rglob("*") if path.is_file() and path.suffix in [".json", ".log", ".txt"]]
     findings = [str(path.relative_to(evidence)) for path, content in texts if any(secret and len(secret) >= 8 and secret in content for secret in secrets)]
     write_json(evidence / "secret-scan.json", {"text_files_checked": len(texts), "findings": findings})
@@ -109,28 +122,14 @@ def stop_owned_processes(marker):
     return live
 
 
-def preflight(profile, k3d):
-    if sys.platform != "linux" or not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
-        raise RuntimeError("Disposable k3d acceptance requires Linux with pidfd support")
-    for tool in ["bash", "docker", "kubectl", "go", "git", "openssl", "jq", "flock", "pnpm", k3d]:
-        if not shutil.which(tool):
-            raise RuntimeError("Missing prerequisite: " + tool)
-    data = json.loads(profile.read_text())
-    provider = data.get("providers", {}).get("abra-gateway", {})
-    if "abra-apply" not in provider.get("models", {}):
-        raise RuntimeError("Select an existing provider.json containing abra-gateway/abra-apply")
-    if not (REPO / "node_modules/.bin/vp").is_file():
-        raise RuntimeError("Install frozen pnpm dependencies before acceptance")
-    subprocess.run(["docker", "info"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    version = subprocess.check_output([k3d, "version"], text=True)
-    if "k3d version v5.9.0" not in version:
-        raise RuntimeError("Use pinned k3d v5.9.0")
-    gateway = subprocess.check_output([
-        "docker", "ps", "-q", "--filter", "label=com.docker.compose.project=abracode-llm",
-        "--filter", "label=com.docker.compose.service=litellm", "--filter", "label=com.docker.compose.oneoff=False",
-    ], text=True).split()
-    if len(gateway) != 1:
-        raise RuntimeError("Start the existing local model gateway before acceptance (scripts/sandbox/gateway/manage.sh up)")
+def preflight(state, ax):
+    if sys.platform != "linux" or not hasattr(os,"pidfd_open"): raise RuntimeError("Native acceptance requires Linux pidfds")
+    for tool in ["docker","kubectl","git","openssl","pnpm",ax]:
+        if not shutil.which(tool): raise RuntimeError("Missing prerequisite: "+tool)
+    if not (state/"private.json").is_file() or not (state/"scoped.key").is_file(): raise RuntimeError("Select the private current native gateway state")
+    subprocess.run(["docker","info"],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    from ax_worker import RELEASE
+    if ("ax version "+RELEASE["ax_tag"]) not in subprocess.check_output([ax,"version"],text=True):raise RuntimeError("Use the supported stock AX executable before native acceptance")
 
 
 def docker_present(kind, name):
@@ -143,17 +142,27 @@ def docker_present(kind, name):
 
 
 class Acceptance:
-    def __init__(self, evidence, k3d, cases=None):
+    def __init__(self, evidence, ax, cases=None):
         self.marker = uuid.uuid4().hex
         self.cluster = "abra-accept-" + self.marker[:10]
         self.root = Path(tempfile.mkdtemp(prefix=self.cluster + "-"))
         self.state = self.root / "state"
         self.evidence = evidence
-        self.k3d = k3d
+        self.ax = ax
+        self.admin = self.root / "admin.kubeconfig"
+        self.context = "kind-"+self.cluster
+        self.gateway = self.root / "gateway"
+        self.gateway_source = None
+        self.gateway_source_config = None
+        self.gateway_transferred = False
+        self.gateway_returned = False
         fixtures = self.root / "fixtures"
         fixtures.mkdir(mode=0o700)
         self.env = {**os.environ, MARKER: self.marker, "TMPDIR": str(fixtures), "ABRACODE_TEST_INSTALL_ROOT": str(fixtures)}
-        self.env["PATH"] = str(Path(shutil.which(k3d) or k3d).resolve().parent) + os.pathsep + self.env["PATH"]
+        self.env["PATH"] = str(Path(ax).resolve().parent) + os.pathsep + self.env["PATH"]
+        self.env["KUBECONFIG"] = str(self.admin)
+        self.env["ABRA_AX_BIN"] = str(Path(ax).resolve())
+        self.env["ABRA_AX_ADMIN_KUBECONFIG"] = str(self.admin)
         # Never inherit another deployment's route or harness selection.
         for name in ["ABRA_SANDBOX_STATE", "ABRA_WORKER_TEMPLATE", "ABRA_DIRECT_WORKER_TEMPLATE", "ABRA_API_PORT", "ABRA_ROUTER_PORT", "ABRACODE_TEST_JOURNEY", "ABRACODE_TEST_EVIDENCE_DIR", "ABRA_CODING_ENVIRONMENT"]:
             self.env.pop(name, None)
@@ -199,7 +208,7 @@ class Acceptance:
         return (directory / "run.log").read_text()
 
     def kubectl(self, *args):
-        return ["kubectl", "--kubeconfig", self.state / "admin/kubeconfig", *args]
+        return ["kubectl", "--kubeconfig", self.admin, *args]
 
     def forward(self, name, namespace, target, remote):
         with socket.socket() as sock:
@@ -218,37 +227,49 @@ class Acceptance:
             time.sleep(0.1)
         raise RuntimeError(name + " did not listen")
 
-    def run(self, profile):
-        self.command("browser-build", ["pnpm", "web:build"])
-        clusters = json.loads(subprocess.check_output([self.k3d, "cluster", "list", "-o", "json"], text=True))
-        if any(c["name"] == self.cluster for c in clusters):
-            raise RuntimeError("Generated acceptance cluster name is already in use")
-        self.allocated = True  # Register cleanup before bootstrap can allocate anything.
-        self.env["ABRA_CREDENTIAL_PROVIDER"] = '{"name":"k8s.io"}'
-        self.command("bootstrap", ["bash", REPO / "scripts/sandbox/bootstrap.sh", self.cluster, self.state], timeout=1200)
-        self.env["KUBECONFIG"] = str(self.state / "admin/kubeconfig")
-        self.command("four-workers", self.kubectl("-n", "abra-workers", "patch", "workerpool/lightweight", "--type=merge", '-p={"spec":{"replicas":4}}'))
-        self.command("workers-ready", self.kubectl("-n", "abra-workers", "wait", "--for=jsonpath={.status.readyReplicas}=4", "workerpool/lightweight", "--timeout=5m"))
-        # Only network plumbing in this run's cluster; configure_provider would mint a key.
-        code = "import importlib.util; from pathlib import Path; s=importlib.util.spec_from_file_location('gateway', 'scripts/sandbox/gateway/connect.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.connect_cluster(Path(__import__('sys').argv[1]))"
-        self.command("gateway-route", [sys.executable, "-B", "-c", code, self.state])
-        shutil.copyfile(profile, self.state / "client/provider.json")
-        (self.state / "client/provider.json").chmod(0o600)
-        api = self.forward("api-forward", "abra-client", "pod/controller-tunnel", 8443)
-        router = self.forward("router-forward", "ate-system", "service/atenet-router", 8444)
-        registry = self.forward("registry-forward", "ate-system", "service/kind-registry", 5000)
-        self.env.update(ABRA_SANDBOX_STATE=str(self.state), ABRA_API_PORT=str(api), ABRA_ROUTER_PORT=str(router))
-        self.tag = f"localhost:{registry}/abra-worker:{self.cluster}"
-        self.command("worker-build", ["docker", "build", "-f", "scripts/sandbox/worker/Dockerfile", "-t", self.tag, "."], timeout=1200)
-        pushed = self.command("worker-push", ["docker", "push", self.tag])
-        import re
-        match = re.search(r"digest: (sha256:[a-f0-9]{64})", pushed)
-        if not match:
-            raise RuntimeError("Image push did not report its immutable digest")
-        from ax_install import install
-        install(self, self.tag + "@" + match[1])
-        if source_manifest() != self.source:
-            raise RuntimeError("Source changed during installation; retain this development evidence and rerun against the finished source")
+    def model(self, action, state=None, kubeconfig=None, backup=None):
+        argv=["pnpm","ax:gateway",action,"--kubeconfig",kubeconfig or self.admin,"--context",self.context if not kubeconfig else "ax-local","--state",state or self.gateway]
+        if backup: argv += ["--backup",backup]
+        return self.command("gateway-"+action,argv,timeout=600)
+
+    def run(self, source, source_config):
+        self.gateway_source,self.gateway_source_config=source,source_config
+        self.command("browser-build",["pnpm","web:build"])
+        nodes=subprocess.check_output(["docker","ps","-a","--filter","label=io.x-k8s.kind.cluster="+self.cluster,"--format","{{.ID}}"],text=True).strip()
+        if nodes: raise RuntimeError("Generated native cluster identity already exists")
+        self.allocated=True
+        self.command("native-start",[self.ax,"local","start","--name",self.cluster],timeout=900)
+        from ax_worker import registry,publish
+        registry()
+        self.tag="localhost:5001/abra-worker:"+self.cluster
+        self.extra_tags=[self.tag+"-base"]
+        image=publish(lambda n,a:self.command(n,a,timeout=1200),self.tag)
+        write_json(self.evidence/"worker-image.json",{"image":image})
+        plan=json.loads((REPO/"scripts/sandbox/ax/plan.example.json").read_text())
+        plan.update(admin_kubeconfig=str(self.admin),ax_cli=self.ax,ate_cli=str(Path(self.ax).parent/"kubectl-ate"),owner=self.cluster,cluster=self.cluster,context=self.context)
+        plan["profile"]["containers"][0]["image"]=image
+        for key in ["ax_port","api_port","router_port"]:
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1",0));plan["ports"][key]=sock.getsockname()[1]
+        plan.pop("model_access")
+        plan_path=self.root/"enrollment.json";write_json(plan_path,plan)
+        self.env["ABRA_AX_ENROLLMENT_PLAN"]=str(plan_path)
+        self.env["ABRA_AX_GATEWAY_STATE"]=str(self.gateway)
+        self.command("native-enroll",["pnpm","ax:enroll",plan_path,"--state",self.state],timeout=300)
+        self.env["ABRA_CODING_ENVIRONMENT"]=(self.state/"coding-execution.json").read_text()
+        self.env["ABRA_ROUTER_PORT"]=str(plan["ports"]["router_port"])
+        # Prove direct credential injection in the fresh installation before LiteLLM exists.
+        self.command("direct-api-without-litellm",["pnpm","test:one","packages/runtime/tests/extended/ax-native-qualification.test.ts","--maxWorkers=1"],env={**self.env,"ABRACODE_TEST_EVIDENCE_DIR":str(self.evidence/"direct-api")},timeout=600)
+        direct=json.loads((self.evidence/"direct-api/ax-native-qualification.json").read_text())
+        if not direct['litellm_absent_during_direct_probe'] or not direct['native_default_credential_policy_preserved']:raise RuntimeError("Direct API injection was not proved without LiteLLM and preserved native grants")
+        self.model("export",state=source,kubeconfig=source_config,backup=self.root/"gateway-before")
+        self.gateway_transferred=True
+        self.model("restore",backup=self.root/"gateway-before")
+        self.model("probe")
+        plan["model_access"]="subscription";write_json(plan_path,plan)
+        self.command("subscription-enroll",["pnpm","ax:enroll",plan_path,"--state",self.state],timeout=300)
+        self.command("subscription-qualify",["pnpm","ax:qualify",self.state/"coding-execution.json",REPO/"scripts/sandbox/ax/probes.example.json",self.evidence/"qualification"],timeout=600)
+        if source_manifest()!=self.source: raise RuntimeError("Source changed during installation; rerun final acceptance")
         for name, file, journey in self.cases:
             directory = self.evidence / name
             directory.mkdir()
@@ -271,76 +292,80 @@ class Acceptance:
             self.results.append(result)
         if source_manifest() != self.source:
             raise RuntimeError("Source changed during native cases; rerun the affected verification")
-        remaining = self.command("remaining-actors", [self.state / "bin/kubectl-ate", "--kubeconfig", self.state / "client/kubeconfig", "--token-file", self.state / "client/api.token", "--endpoint", "127.0.0.1:" + str(api), "get", "actors", "-a", "abra-lightweight", "-o", "json"])
-
-        if json.loads(remaining).get("actors"):
-            raise RuntimeError("Fixture actors remain after native tests")
-        environment = json.loads(self.env["ABRA_CODING_ENVIRONMENT"])
-        final_port = self.forward("ax-final-api-forward", "ax-system", "service/ax-server", 8080)
-        tasks = self.command("remaining-ax-tasks", [self.state / "bin/ax", "--server", f"127.0.0.1:{final_port}", "-a", environment["atespace"], "get", "tasks"])
-        if len(tasks.strip().splitlines()) != 1:
-            raise RuntimeError("Fixture AX Tasks remain after native tests")
-        write_json(self.evidence / "final-inventory.json", {"actors": [], "tasks": [], "shared_workspace": environment["workspace"], "shared_gateway": environment["gateway"], "shared_template": "installation-owned shared profile"})
-        assert_sanitized_evidence(self.evidence, self.state)
+        tasks=self.command("remaining-ax-tasks",[self.ax,"--context",self.context,"get","tasks"])
+        if len(tasks.strip().splitlines())!=1: raise RuntimeError("Fixture Tasks remain after acceptance")
+        write_json(self.evidence/"final-inventory.json",{"tasks":[],"cluster":self.cluster})
+        self.recreate()
+        self.return_gateway()
         failures = [result["case"] for result in self.results if not result["passed"]]
         if failures:
             raise RuntimeError("Native cases failed: " + ", ".join(failures))
 
+    def recreate(self):
+        custody=self.root/"original-custody.json"
+        self.command("capture-before-recreation",["pnpm","exec","tsx","packages/runtime/tests/helpers/ax-recreation.ts","capture",custody],timeout=180)
+        self.model("export",backup=self.root/"gateway-before-recreation")
+        self.command("native-delete-for-recovery",[self.ax,"local","delete","--name",self.cluster],timeout=180)
+        self.command("native-recreate",[self.ax,"local","start","--name",self.cluster],timeout=900)
+        self.command("refuse-old-custody",["pnpm","exec","tsx","packages/runtime/tests/helpers/ax-recreation.ts","refuse",custody],timeout=180)
+        empty=self.command("new-installation-empty",[self.ax,"get","tasks"])
+        if len(empty.strip().splitlines())!=1: raise RuntimeError("Old custody caused successor allocation")
+        old=json.loads((self.state/"coding-execution.json").read_text())
+        self.gateway=self.root/"gateway-recreated"
+        self.model("restore",backup=self.root/"gateway-before-recreation")
+        self.model("probe")
+        self.state=self.root/"state-recreated"
+        self.command("reenroll-new-installation",["pnpm","ax:enroll",self.root/"enrollment.json","--state",self.state],timeout=300)
+        current=json.loads((self.state/"coding-execution.json").read_text())
+        if current['installation_uid']==old['installation_uid']: raise RuntimeError("Recreated cluster did not establish a fresh installation identity")
+        self.env["ABRA_CODING_ENVIRONMENT"]=json.dumps(current)
+        self.env["ABRA_AX_GATEWAY_STATE"]=str(self.gateway)
+        self.command("requalify-new-installation",["pnpm","ax:qualify",self.state/"coding-execution.json",REPO/"scripts/sandbox/ax/probes.example.json",self.evidence/"recreated-qualification"],timeout=600)
+        write_json(self.evidence/"recreation.json",{"old_installation":old['installation_uid'],"new_installation":current['installation_uid'],"old_custody_refused":True,"latest_login_and_keys_restored":True,"new_qualification_required":True})
+
+    def return_gateway(self):
+        if not self.gateway_transferred or self.gateway_returned: return
+        self.model("export",backup=self.root/"gateway-after")
+        self.model("recover",state=self.gateway_source,kubeconfig=self.gateway_source_config,backup=self.root/"gateway-after")
+        self.gateway_returned=True
+        assert_sanitized_evidence(self.evidence,self.root/"gateway-before")
+        assert_sanitized_evidence(self.evidence,self.root/"gateway-after")
+        write_json(self.evidence/"gateway-transfer.json",{"single_writer":True,"latest_state_returned":True,"keys_preserved":True})
+
     def cleanup(self):
-        if self.allocated:
-            try:
-                self.command("ax-final-server-observation", self.kubectl("-n", "ax-system", "logs", "deployment/ax-server", "--tail=200"), timeout=15)
-            except Exception as error:
-                write_json(self.evidence / "ax-final-observation.json", {"unavailable": str(error)})
-        live = stop_owned_processes(self.marker)
+        failures=[]
+        if self.gateway_transferred and not self.gateway_returned:
+            try: self.return_gateway()
+            except Exception: failures.append("Current gateway state could not be returned; preserve private cluster/state for explicit recovery")
+        live=stop_owned_processes(self.marker)
         for child in self.children:
-            try:
-                child.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                live.append(child.pid)
-        failures = []
-        def clean(name, args):
-            try:
-                self.command(name, args, timeout=120)
-            except Exception as error:
-                failures.append(str(error))
-        if self.allocated:
-            clean("delete-cluster", [self.k3d, "cluster", "delete", self.cluster])
-            # k3d intentionally preserves named user volumes.
-            volume = "abra-" + self.cluster + "-ate"
-            if docker_present("volume", volume):
-                clean("delete-actor-volume", ["docker", "volume", "rm", volume])
-        if self.tag and docker_present("image", self.tag):
-            clean("delete-worker-tag", ["docker", "image", "rm", self.tag])
-        for tag in self.extra_tags:
-            if docker_present("image", tag):
-                clean("delete-ax-tag", ["docker", "image", "rm", tag])
-        ports_closed = True
-        for port in self.ports:
-            with socket.socket() as sock:
-                ports_closed &= sock.connect_ex(("127.0.0.1", port)) != 0
-        remaining = subprocess.check_output([self.k3d, "cluster", "list", "-o", "json"], env=self.env, text=True)
-        absent = all(c["name"] != self.cluster for c in json.loads(remaining))
-        volume_absent = not docker_present("volume", "abra-" + self.cluster + "-ate")
-        image_absent = (not self.tag or not docker_present("image", self.tag)) and all(not docker_present("image", tag) for tag in self.extra_tags)
-        if not failures and absent and volume_absent and image_absent and not live and ports_closed:
-            shutil.rmtree(self.root)
-        result = {"cluster_absent": absent, "actor_volume_absent": volume_absent, "image_tag_removed": image_absent, "owned_children_not_live": not live, "forward_ports_closed": ports_closed, "private_state_removed": not self.root.exists(), "errors": failures}
-        write_json(self.evidence / "cleanup.json", result)
-        return all(value for key, value in result.items() if key != "errors") and not failures
+            try:child.wait(timeout=5)
+            except subprocess.TimeoutExpired:live.append(child.pid)
+        if self.allocated and not failures:
+            try:self.command("delete-cluster",[self.ax,"local","delete","--name",self.cluster],timeout=180)
+            except Exception as error:failures.append(str(error))
+        absent=not subprocess.check_output(["docker","ps","-a","--filter","label=io.x-k8s.kind.cluster="+self.cluster,"--format","{{.ID}}"],text=True).strip()
+        for tag in [self.tag,*self.extra_tags]:
+            if tag and docker_present("image",tag) and absent:
+                try:self.command("delete-worker-tag",["docker","image","rm",tag],timeout=60)
+                except Exception as error:failures.append(str(error))
+        if not failures and absent and not live: shutil.rmtree(self.root)
+        result={"cluster_absent":absent,"owned_children_not_live":not live,"private_state_removed":not self.root.exists(),"gateway_current_state_preserved":not self.gateway_transferred or self.gateway_returned,"errors":failures}
+        write_json(self.evidence/"cleanup.json",result)
+        return all(v for k,v in result.items() if k!="errors") and not failures
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider-profile", type=Path, required=True, help="Existing private provider.json with abra-gateway/abra-apply; copied, never modified")
-    parser.add_argument("--k3d", help="Pinned k3d v5.9.0 executable")
+    parser.add_argument("--gateway-state",type=Path,required=True,help="Current private native gateway state, quiesced during acceptance")
+    parser.add_argument("--gateway-kubeconfig",type=Path,required=True)
+    parser.add_argument("--ax",default=str(Path.home()/".ax/bin/ax"))
     parser.add_argument("--evidence", type=Path, help="New directory outside private state; retained after cleanup")
     parser.add_argument("--case", action="append", choices=[case[0] for case in CASES], help="Run only these cases; repeat to select several (default: all)")
     parser.add_argument("--check", action="store_true", help="Read-only prerequisite check")
     args = parser.parse_args()
-    profile = args.provider_profile.resolve(strict=True)
-    k3d = args.k3d or shutil.which("k3d") or str(profile.parent.parent / "bin/k3d")
-    preflight(profile, k3d)
+    source=args.gateway_state.resolve(strict=True);source_config=args.gateway_kubeconfig.resolve(strict=True)
+    preflight(source,args.ax)
     if args.check:
         print("Native acceptance prerequisites passed")
         return 0
@@ -349,7 +374,7 @@ def main():
     if args.evidence:
         evidence.mkdir(parents=True, exist_ok=False)
     cases = [case for case in CASES if not args.case or case[0] in args.case]
-    run = Acceptance(evidence, k3d, cases)
+    run = Acceptance(evidence, args.ax, cases)
     print("Evidence: " + str(evidence), flush=True)
     def interrupted(signum, _frame):
         raise InterruptedError("Native acceptance interrupted by signal " + str(signum))
@@ -357,7 +382,7 @@ def main():
         signal.signal(sig, interrupted)
     error = None
     try:
-        run.run(profile)
+        run.run(source,source_config)
     except (Exception, SystemExit) as failure:
         error = str(failure)
     finally:

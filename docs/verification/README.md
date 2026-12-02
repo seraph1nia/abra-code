@@ -23,7 +23,7 @@ For current persistent AX setup, qualification, diagnostics and recovery, see
 
 ## Actor acceptance
 
-Use the [AX-native disposable acceptance runner](ax-native-execution.md#verification).
+Use the [AX-native disposable acceptance runner](ax-native-execution.md#studio-and-verification).
 It installs the pinned platform and shared memory Workspace, supplies qualified
 `ABRA_CODING_ENVIRONMENT`, runs the existing fixtures and retains sanitized evidence.
 The fixtures use disposable repositories and a recording forge.

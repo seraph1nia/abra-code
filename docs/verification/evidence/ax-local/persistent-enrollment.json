@@ -1,0 +1,12 @@
+{
+  "installation_uid": "4802b91e-5a6b-4882-bdda-caba5afbdb4a",
+  "workspace": "abra-workspace-v3",
+  "workspace_uid": "d6227320-36b4-42c6-9e5e-0f1784ff7723",
+  "image": "localhost:5001/abra-worker@sha256:78575fe838735a7f7d51e5afa04e290c8ae8839e2906508b501158ef2403afe6",
+  "machine_qualified": {
+    "writer": true,
+    "commands": true
+  },
+  "routine_admin_or_model_secret_copies": false,
+  "old_workspace_identities_preserved": true
+}

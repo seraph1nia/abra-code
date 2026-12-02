@@ -6,19 +6,20 @@ OpenSpec workflows use one shared skill tree; see [instruction ownership and ref
 
 Each issue gets an AX Task with an independent workspace with one checkout at `/workspace` and one OpenCode server. Explore and Apply use separate sessions on that server. Independent checks and Review each start on a fresh AX Task at the submitted commit. Abra retains Git objects, approvals and delivery receipts on the controller. The central Abra session survives suspension and retirement of task actors.
 
-Use `pnpm ax:setup` and `pnpm ax:qualify` to prepare persistent access. Configure the repository’s qualified AX Workspace and authenticated controller route before starting an issue. The Diff tab shows live workspace edits, the last observation while paused, the submitted candidate during review and the delivered revision after publication. [AX setup and acceptance](docs/verification/ax-native-execution.md) · [Reset disposable task state](docs/verification/actor-work-reset.md)
+Use stock `ax local start`, then `pnpm ax:enroll` and `pnpm ax:qualify` to prepare persistent access. AX owns its bundled platform; the primary subscription gateway runs inside the same cluster. Configure the repository’s qualified AX Workspace and authenticated controller route before starting an issue. The Diff tab shows live workspace edits, the last observation while paused, the submitted candidate during review and the delivered revision after publication. [AX setup and acceptance](docs/verification/ax-native-execution.md) · [Reset disposable task state](docs/verification/actor-work-reset.md)
 
 ## Requirements
 
 AbraCode targets **Linux and macOS**. The tested environment is Linux x86-64 with glibc, Node **26.13.0**, pnpm **12.21.0**, Git **2.56.0** and `fs-ext` **2.1.1**. OpenTUI requires Node 26.4 or newer. Full macOS acceptance and other Linux combinations remain unverified; Windows is unsupported.
 
-| Capability                    | Requirements                                                                                                                                |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Core application              | Linux or macOS, supported Node, pinned pnpm, Git, native build tools for `fs-ext`, an authenticated model provider with tool-capable models |
-| Commits and repository access | Git user name/email and credentials/access for the selected remotes                                                                         |
-| GitHub PR delivery            | GitHub CLI (`gh`, tested 2.102.0), `gh auth login`, repository/PR permissions; CI/review permissions as applicable                          |
-| Browser assignments           | Chrome for Testing via `mise run setup`, or explicit browser setup; Linux browser libraries                                                 |
-| Managed project checks        | That project's own languages, package managers and verification tools                                                                       |
+| Capability                    | Requirements                                                                                                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core application              | Linux or macOS, supported Node, pinned pnpm, Git, native build tools for `fs-ext`, an authenticated model provider with tool-capable models              |
+| Commits and repository access | Git user name/email and credentials/access for the selected remotes                                                                                      |
+| GitHub PR delivery            | GitHub CLI (`gh`, tested 2.102.0), `gh auth login`, repository/PR permissions; CI/review permissions as applicable                                       |
+| Browser assignments           | Chrome for Testing via `mise run setup`, or explicit browser setup; Linux browser libraries                                                              |
+| Managed AX execution          | Stock AX v0.4.0-rc.2 with bundled Substrate v1.0.0, rootful Docker on supported Linux, explicit enrollment/qualification; Studio v0.4.0-rc.2 is optional |
+| Managed project checks        | That project's own languages, package managers and verification tools                                                                                    |
 
 `fs-ext` builds during dependency installation through `node-gyp`. Install Python and a C/C++ toolchain (`make` and a compiler on Linux; Xcode Command Line Tools on macOS). Node callers lock directly; the embedded OpenCode runtime uses a scoped Node holder for native-addon compatibility. No `flock` executable is required. After changing Node versions, reinstall or rebuild `fs-ext` for the new native ABI.
 

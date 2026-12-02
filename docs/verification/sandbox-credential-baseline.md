@@ -1,7 +1,9 @@
 # Sandbox controller credential refresh
 
+Historical direct-platform issuer evidence. Current setup and scoped native renewal use [AX local operation](ax-native-execution.md). The retained seven concurrency/expiry/outage regressions now exercise the native renewal helper; the old bootstrap and publisher authority below are retired.
+
 The change is limited to refreshing existing controller credentials on demand.
-Bootstrap installs [one helper](../../scripts/sandbox/credentials.py). Before an
+Bootstrap installs one helper (retired source `scripts/sandbox/credentials.py`, available in Git history). Before an
 authenticated operation or a new connection, the runtime asks it to ensure the
 existing credentials are current. There is no maintenance daemon.
 

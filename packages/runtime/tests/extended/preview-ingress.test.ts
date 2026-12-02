@@ -11,7 +11,7 @@ import { SessionId } from "@abracode/contracts/identities";
 import { Ax } from "../../src/sandbox/ax.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 
-const state = process.env.ABRA_SANDBOX_STATE;
+const state = process.env.ABRA_CODING_ENVIRONMENT ? nativeEnvironment().state_directory : undefined;
 const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "pinned ingress forwards an app port, streams, upgrades and wakes on reused CONNECT",
@@ -33,7 +33,10 @@ test.skipIf(!state || !template)(
       const target = actor.name + ":3000";
       const result = await router.connect({
         path: target,
-        headers: { host: target, "ate-target-actor": "abra-lightweight/" + actor.name },
+        headers: {
+          host: target,
+          "ate-target-actor": nativeEnvironment().atespace + "/" + actor.name,
+        },
         signal: AbortSignal.timeout(15000),
       });
       assert.equal(result.statusCode, 200);

@@ -1,0 +1,12 @@
+{
+  "independent_task": "studio-sentinel-d4bd2361",
+  "task_uid": "ac986d94-cee3-4ffc-9fb7-f7b2cad8da45",
+  "actor_uid": "048af0f6-c7d0-4a85-9399-8eed0f6470e0",
+  "credential_preserved": true,
+  "failed_probes_preserved_receipt": true,
+  "forced_native_reconciliation": true,
+  "stale_qualification_refused": true,
+  "native_inputs_preserved": false,
+  "explicit_reenrollment_requalification": true,
+  "development_evidence": true
+}

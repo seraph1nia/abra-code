@@ -8,7 +8,7 @@ const run = promisify(execFile);
 /** Only the exclusively owned acceptance cluster uses this origin/trust fixture. */
 export async function continuityOrigin(
   root: string,
-  state: string,
+  _state: string,
   namespace: string,
   host: string,
   k: (...args: string[]) => Promise<string>,
@@ -50,14 +50,14 @@ export async function continuityOrigin(
   );
   const key = randomUUID();
   cleanup.push(() =>
-    k("-n", "abra-client", "delete", "secret", namespace, "--ignore-not-found").then(() => {}),
+    k("-n", "ax-system", "delete", "secret", namespace, "--ignore-not-found").then(() => {}),
   );
-  for (const ns of [namespace, "abra-client"])
+  for (const ns of [namespace, "ax-system"])
     await apply(
       {
         apiVersion: "v1",
         kind: "Secret",
-        metadata: { name: namespace, namespace: ns },
+        metadata: { name: namespace, namespace: ns, labels: { "ax.io/credential": "true" } },
         stringData: { key },
       },
       "key-" + ns,
@@ -65,9 +65,10 @@ export async function continuityOrigin(
   const original = JSON.parse(
     await k("-n", "ate-system", "get", "deployment/atenet-egress", "-o", "json"),
   );
-  const trust = namespace + "-roots";
-  const enrollmentPath = join(state, "client/ax-enrollment.json");
-  const enrollmentBytes = await readFile(enrollmentPath);
+  const trust = "abra-model-origin";
+  const priorTrust = JSON.parse(
+    await k("-n", "ate-system", "get", "configmap", trust, "-o", "json"),
+  );
   cleanup.push(async () => {
     await k(
       "-n",
@@ -78,25 +79,32 @@ export async function continuityOrigin(
       "--patch",
       JSON.stringify([{ op: "replace", path: "/spec", value: original.spec }]),
     );
+    await k(
+      "-n",
+      "ate-system",
+      "patch",
+      "configmap",
+      trust,
+      "--type=merge",
+      "--patch",
+      JSON.stringify({ data: priorTrust.data }),
+    );
     await k("-n", "ate-system", "rollout", "status", "deployment/atenet-egress", "--timeout=120s");
-    await k("-n", "ate-system", "delete", "configmap", trust, "--ignore-not-found");
-    await writeFile(enrollmentPath, enrollmentBytes, { mode: 0o600 });
   });
-  // Preserve all previously trusted origin roots in this exclusive fixture.
-  const profile = JSON.parse(
-    await readFile(join(process.env.ABRA_SANDBOX_STATE!, "client/provider.json"), "utf8"),
-  );
-  await apply(
-    {
-      apiVersion: "v1",
-      kind: "ConfigMap",
-      metadata: { name: trust, namespace: "ate-system" },
+  await k(
+    "-n",
+    "ate-system",
+    "patch",
+    "configmap",
+    trust,
+    "--type=merge",
+    "--patch",
+    JSON.stringify({
       data: {
         "ca.pem":
-          (profile.tls_ca_pem ?? "") + "\n" + (await readFile(join(root, "tls.crt"), "utf8")),
+          priorTrust.data["ca.pem"] + "\n" + (await readFile(join(root, "tls.crt"), "utf8")),
       },
-    },
-    "trust",
+    }),
   );
   const envoy = original.spec.template.spec.containers.find(
     (c: { name: string }) => c.name === "envoy",
@@ -150,35 +158,5 @@ export async function continuityOrigin(
     }),
   );
   await k("-n", "ate-system", "rollout", "status", "deployment/atenet-egress", "--timeout=120s");
-  const enrollment = JSON.parse(enrollmentBytes.toString());
-  enrollment.declarations.push({
-    key: "continuity-trust",
-    kind: "configmap",
-    name: trust,
-    namespace: "ate-system",
-  });
-  // Named routine reads for the new disposable public root; restore this policy after the fixture.
-  const role = JSON.parse(await k("get", "clusterrole/abra-ax-observations", "-o", "json"));
-  cleanup.push(async () => {
-    await k(
-      "patch",
-      "clusterrole/abra-ax-observations",
-      "--type=json",
-      "--patch",
-      JSON.stringify([{ op: "replace", path: "/rules", value: role.rules }]),
-    );
-  });
-  const rules = structuredClone(role.rules);
-  rules
-    .find((r: { resources: string[] }) => r.resources.includes("configmaps"))
-    .resourceNames.push(trust);
-  await k(
-    "patch",
-    "clusterrole/abra-ax-observations",
-    "--type=json",
-    "--patch",
-    JSON.stringify([{ op: "replace", path: "/rules", value: rules }]),
-  );
-  await writeFile(enrollmentPath, JSON.stringify(enrollment), { mode: 0o600 });
   return namespace;
 }

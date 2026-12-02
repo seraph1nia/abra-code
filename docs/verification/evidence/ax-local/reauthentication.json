@@ -1,0 +1,6 @@
+{
+  "event_loop_reauthentication": true,
+  "worker_thread_reauthentication": true,
+  "unattended_login": false,
+  "fixture_tokens_only": true
+}

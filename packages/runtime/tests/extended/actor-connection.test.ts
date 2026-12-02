@@ -20,7 +20,7 @@ async function retainProbe(name: string, proof: object) {
   await writeFile(join(directory, name), JSON.stringify(proof, null, 2) + "\n");
 }
 
-const state = process.env.ABRA_SANDBOX_STATE;
+const state = process.env.ABRA_CODING_ENVIRONMENT ? nativeEnvironment().state_directory : undefined;
 const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "pinned actor imports Git before location reload and keeps its role binding",

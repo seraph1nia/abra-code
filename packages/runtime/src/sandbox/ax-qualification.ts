@@ -62,6 +62,8 @@ export async function qualifyAx(
   };
   let receipt: typeof AxQualification.Type | undefined;
   let failed = false;
+  let failureCode = "AX_PROBE_UNCONFIRMED";
+  let cleanupComplete = true;
   const cleanup = async () => {
     for (const entry of owned) {
       try {
@@ -82,12 +84,12 @@ export async function qualifyAx(
           if (await access.actorExists(e, entry.name)) throw Error("Probe deletion is incomplete");
         }
       } catch (error) {
-        if (ConnectError.from(error).code !== Code.NotFound) failed = true;
+        if (ConnectError.from(error).code !== Code.NotFound) cleanupComplete = false;
         else {
           try {
-            if (await access.actorExists(e, entry.name)) failed = true;
+            if (await access.actorExists(e, entry.name)) cleanupComplete = false;
           } catch {
-            failed = true;
+            cleanupComplete = false;
           }
         }
       }
@@ -311,10 +313,22 @@ export async function qualifyAx(
       providers: options.providers,
       workloads: { writer: true, commands: true },
     });
-  } catch {
+  } catch (error) {
     failed = true;
+    failureCode = signal.aborted
+      ? "AX_PROBE_INTERRUPTED"
+      : error instanceof CrewError
+        ? error.code
+        : "AX_PROBE_UNCONFIRMED";
   } finally {
     await cleanup();
+    if (!cleanupComplete) {
+      failed = true;
+      failureCode = "AX_CLEANUP_UNCONFIRMED";
+    }
+    proof.cleanup_complete = cleanupComplete;
+    if (failed)
+      proof.failure = { code: failureCode, after_stage: stages.at(-1) ?? "initial observations" };
     proof.complete = !failed && !!receipt && !signal.aborted;
     await retain();
     access.close();
@@ -322,7 +336,9 @@ export async function qualifyAx(
   if (failed || !receipt)
     throw new CrewError(
       "AX_QUALIFICATION_FAILED",
-      "AX qualification did not pass or cleanup is unconfirmed. Inspect the sanitized probe ledger; no new receipt was issued.",
+      "AX qualification did not pass (" +
+        failureCode +
+        ") or cleanup is unconfirmed. Inspect the sanitized probe ledger; no new receipt was issued.",
     );
   check();
   const directory = join(e.state_directory, "ax/native");

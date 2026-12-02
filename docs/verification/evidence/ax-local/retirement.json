@@ -1,0 +1,34 @@
+{
+  "selected_resources": [
+    {
+      "name": "k3d-abra-llm-dev-server-0",
+      "id": "44ef78870ddc58c064ca71cea72f04b99a70354890f847aa50348b21966016c3",
+      "ownership": {
+        "k3d.cluster": "abra-llm-dev"
+      },
+      "stopped": true,
+      "volumes_preserved": [
+        "k3d-abra-llm-dev-images",
+        "720229001fa78c41947dd8ce8609c2649f4e8bbd4a45433f37626875ee745c3e",
+        "abra-abra-llm-dev-ate",
+        "32fc415a3c6ca1611a06ed9f6cc402aac30ace9ebb88d68d83eca98af3543b59",
+        "73ad88b72867e0584b05cbaabe82ee2058e5aea855d246f4baeddce41c2547ff",
+        "499ccc2c7a6d008dec6f66774ba5a84db515c1e0b633b763d67ff5c6db7cf01c"
+      ]
+    },
+    {
+      "name": "abracode-llm-litellm-db-1",
+      "id": "9d24d6ddd1c21cf19e59978764308bb949b0116f527ba25a90d2f898c9ce5a39",
+      "ownership": {
+        "com.docker.compose.project": "abracode-llm",
+        "com.docker.compose.service": "litellm-db"
+      },
+      "stopped": true,
+      "volumes_preserved": ["abracode-llm_litellm-db"]
+    }
+  ],
+  "old_proxy_remained_stopped": true,
+  "unrelated_services_running": true,
+  "volumes_or_backups_deleted": false,
+  "k3d_executable_available": false
+}

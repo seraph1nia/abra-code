@@ -1,20 +1,17 @@
 # Sandbox preview verification
 
-Read [local Substrate setup](sandbox-lightweight.md) and [preview configuration](../sandbox-previews.md).
-The native suite requires the pinned worker template, authenticated API and CONNECT
-routes, and four free actor slots. It fails with an insufficient-evidence message
-when fewer than four ready workers are present. Never substitute four serial apps.
+Use [native AX setup](ax-native-execution.md) and [preview configuration](../sandbox-previews.md).
+The suite requires capacity for four simultaneous independent Task VMs on the
+native pool. Worker pod count is not an actor-slot count; all four actual apps
+must remain live and independently reachable. Serial substitutes do not pass.
 
 ```sh
-ABRA_SANDBOX_STATE=/absolute/private/state \
-ABRA_WORKER_TEMPLATE=worker-REPLACE_WITH_DEPLOYED_DIGEST \
-ABRA_ROUTER_PORT=18444 \
-ABRACODE_TEST_EVIDENCE_DIR=/absolute/evidence \
-pnpm test:one packages/runtime/tests/extended/sandbox-previews.test.ts
+pnpm sandbox:acceptance --gateway-state /private/gateway --gateway-kubeconfig /private/kubeconfig \
+  --case preview-ingress --case sandbox-previews --evidence /tmp/NEW-preview-proof
 ```
 
-The fixture creates four independent actors from the configured immutable worker
-template. Each starts the same file-watching Node app on `0.0.0.0:3000`, with a
+The fixture creates four independent actors from the qualified shared memory
+Workspace. Each starts the same file-watching Node app on `0.0.0.0:3000`, with a
 different identity. The test opens the first app in Abra's iframe and its peers
 in the same browser context, checks independent storage/cookies, inspects the
 upstream headers for infrastructure identity leakage, edits a file through the
@@ -27,9 +24,9 @@ Explicit native resume obtains a fresh address. Recreating the preview owner,
 then restarting disposable controller processes with the same retained assignment
 snapshot, checks listener disposal and new addresses. Retiring and recreating an
 actual actor under the same name checks detected UID drift. These processes use
-the production `SandboxWorkers` preview owner and validated fixture records;
+the production sandbox preview owner and validated fixture records;
 this journey does not invoke a model or repeat a complete issue/delivery workflow.
-The fixture retires its actors/templates and closes its browser, child processes
+The fixture retires its owned Tasks and closes its browser, child processes
 and listeners. It never pushes to a repository remote.
 
 `native-previews.json`, `native-preview.snapshot.txt` and `native-preview-four.png`

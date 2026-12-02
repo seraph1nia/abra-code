@@ -23,7 +23,7 @@ import { removeFixture } from "../helpers/resources.ts";
 import { eventually } from "../e2e/native-timing.ts";
 import { run } from "../effects.ts";
 
-const state = process.env.ABRA_SANDBOX_STATE,
+const state = process.env.ABRA_CODING_ENVIRONMENT ? nativeEnvironment().state_directory : undefined,
   template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "native verifier interruption and lost retirement acknowledgement retain restart custody",

@@ -1,13 +1,13 @@
 # Preview a sandbox app
 
-Add one optional port to the repository's personal configuration:
+Complete [native AX enrollment and qualification](verification/ax-native-execution.md), copy its generated `coding_execution` settings into personal configuration, then add one optional port. For example:
 
 ```yaml
 coding_execution:
   mode: ax
   state_directory: /private/qualified-ax-installation
   installation_uid: 00000000-0000-4000-8000-000000000001
-  atespace: abra-lightweight
+  atespace: default
   workspace: abra-workspace-v1
   gateway: abra-model-v1
   access_boundary: isolated-installation
@@ -32,8 +32,8 @@ The controller maps an unpredictable, per-preview `.localhost` hostname to the
 current writer through authenticated Substrate CONNECT. The loopback gateway
 serves each app at `/`, with root assets, deep links, normal HTTP methods,
 streaming and WebSocket upgrades. Four actors may all listen on 3000 without
-host-port collisions. Each needs an available worker slot: the default local
-verification pool has only one. Use disposable capacity for four-app acceptance.
+host-port collisions. The native pool can host multiple Tasks on one worker;
+four-app acceptance runs four live Tasks against that pool.
 
 Allow the generated hostname in your dev server's trusted-host configuration and
 use the preview's public host/port for hot reload. Prefer same-origin WebSocket
@@ -62,18 +62,19 @@ Abra revokes the writer's address and closes pending HTTP/WebSocket traffic
 before its own pause, handoff or retirement. Old addresses cannot resume paused
 work. Explicit resume and controller restart require fresh validation and a new
 address; refresh Preview after resuming. Verifier, Review and historical actors
-are never exposed. A detected UID/state mismatch fails closed. Check the actor,
+are never exposed. A detected UID/state mismatch fails closed. Check the Task and actor,
 reconcile the retained assignment and retry rather than retargeting a replacement.
 
 Native ingress routes by actor name and may resume it on each inner HTTP request,
 including a reused CONNECT. It cannot atomically exclude an administrator
 concurrently suspending or recreating the actor outside Abra after preflight.
-The no-wake guarantee covers Abra-managed lifecycle transitions. Coordinate
-external maintenance with the controller and reacquire previews afterward.
+Abra also refuses a suspension observed before request validation. Coordinate
+external maintenance with the controller and reacquire previews afterward;
+concurrent native changes after validation remain outside this guarantee.
 
 This release supports the existing local HTTP workspace only. The gateway binds
 to loopback and keeps infrastructure credentials on the controller. Public
 sharing and a hosted HTTPS parent require a separate deployment design. The
 router port forward must use the CONNECT listener at service port 8444; forwarding
-the regular HTTPS listener at 443 produces CONNECT 404. See [native API evidence](supported-apis.md#substrate-application-previews-v101)
-and the [local verification recipe](verification/sandbox-lightweight.md).
+the regular HTTPS listener at 443 produces CONNECT 404. See [current native API evidence](supported-apis.md#supported-ax-local-platform-contract)
+and the [native verification recipe](verification/ax-native-execution.md).

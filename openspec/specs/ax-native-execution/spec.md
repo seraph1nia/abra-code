@@ -102,22 +102,22 @@ Abra SHALL expose the current running writer's declared application port through
 
 ### Requirement: Provide persistent AX enrollment
 
-Explicit administrator setup SHALL install or reuse the qualified AX version and publish owned shared definitions on a prepared isolated cluster. Routine enrollment SHALL emit persistent repository configuration. Setup SHALL check ownership and conflicts before writes. Shared credential-provider policy and HTTPS trust SHALL be verified operator prerequisites. Startup and offline configuration commands MUST NOT enroll implicitly.
+Explicit Abra enrollment SHALL publish or reuse owned application definitions against the supported native AX-local installation. AX SHALL own platform installation, lifecycle and bundled versions. Enrollment SHALL emit private persistent configuration, check ownership/conflicts before writes and preserve native default credential/access grants. Startup and offline commands MUST NOT enroll or start infrastructure implicitly.
 
 #### Scenario: An operator prepares a persistent installation
 
-- **WHEN** the operator supplies the supported prepared cluster, immutable worker image and private setup inputs
-- **THEN** setup reports captured installation and shared-resource identities, persistent local access material and configuration usable after restart, without depending on an acceptance fixture's temporary directory
+- **WHEN** the operator starts the supported stock AX-local platform and supplies the approved immutable worker image and private enrollment inputs
+- **THEN** enrollment reports captured installation/shared-resource identities, scoped persistent access and configuration usable after restart, without a second platform or acceptance-fixture dependency
 
-#### Scenario: Setup is repeated or conflicts
+#### Scenario: Enrollment is repeated or conflicts
 
-- **WHEN** setup encounters existing matching definitions or different resources under the intended identities
+- **WHEN** enrollment encounters existing matching definitions or different resources under the intended identities
 - **THEN** it respectively reuses them or reports the conflict without rotating credentials, replacing active resources or claiming success for unverified inputs
 
-#### Scenario: Shared cluster prerequisites are absent
+#### Scenario: Shared defaults or prerequisites differ
 
-- **WHEN** credential-provider policy or origin trust does not support the intended configuration
-- **THEN** setup reports the required administrator action without overwriting shared policy, restarting the provider or patching shared egress trust implicitly
+- **WHEN** required credential-provider policy, HTTPS trust or native access declarations are unavailable or differ from relied-upon inputs
+- **THEN** enrollment or diagnosis reports the explicit required action, preserves native default grants and unrelated Studio workloads, and grants no qualification through a whole-policy replacement or implicit runtime repair
 
 ### Requirement: Issue qualification only from applicable evidence
 

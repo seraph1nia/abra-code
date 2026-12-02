@@ -1,0 +1,123 @@
+- button "Skip to main content" [ref=e1]
+- generic
+  - complementary "Primary"
+    - link "AX Studio home" [ref=e2]
+      - StaticText "AX "
+      - StaticText "Studio"
+    - link "New task" [ref=e3]
+      - StaticText "New task"
+    - navigation "Main" [ref=e4]
+      - link "Home" [ref=e6] hint="id:nav-home"
+        - StaticText "Home"
+      - link "Tasks" [ref=e7] hint="id:nav-tasks"
+        - StaticText "Tasks"
+      - link "Local cluster" [ref=e8]
+        - StaticText "Local cluster"
+      - link "Settings" [ref=e9]
+        - StaticText "Settings"
+    - navigation "Tasks" [ref=e5]
+      - StaticText "RECENT"
+      - link "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9 , Running" [ref=e58]
+        - StaticText "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9"
+        - StaticText ", Running"
+    - link "This computer: Connected · 1 running. Open Local cluster." [ref=e56]
+      - StaticText "This computer"
+      - StaticText "Connected · 1 running"
+  - generic
+    - banner
+      - navigation "Breadcrumb" [ref=e11]
+        - link "Home" [ref=e59]
+        - link "Tasks" [ref=e60]
+        - StaticText "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9"
+      - button "Search or run a command (CtrlK)" [ref=e12]
+        - StaticText "Search or run a command"
+      - button "Switch to dark theme" [ref=e13]
+      - button "Keyboard shortcuts" [ref=e14]
+    - main
+      - heading "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9" [level=1, ref=e61]
+      - StaticText "Running"
+      - StaticText "No image"
+      - StaticText "abra-workspace-v2"
+      - StaticText "Created 2 min ago"
+      - button "Copy a link to this task" [ref=e62]
+      - button "Suspend" [ref=e63]
+      - button "Delete…" [ref=e64]
+      - tablist "Task views"
+        - tab "Activity" [selected, ref=e65]
+        - tab "Logs" [ref=e66]
+        - tab "Terminal" [ref=e67]
+        - tab "YAML" [ref=e68]
+      - tabpanel "Activity" [ref=e57] focusable [tabindex]
+        - heading "Activity" [level=2, ref=e69]
+        - list "Activity"
+          - listitem [level=1]
+            - StaticText "AX"
+            - StaticText "created the task"
+            - time
+              - StaticText "01:07 AM"
+          - listitem [level=1]
+            - StaticText "AX"
+            - StaticText "set up the workspace"
+            - time
+              - StaticText "01:07 AM"
+            - StaticText "Workspace seeded from snapshot tag ws-2914f2e095da0aed-f63a76841c6084fa-r1"
+          - listitem [level=1]
+            - StaticText "AX"
+            - StaticText "started the task in its sandbox"
+            - time
+              - StaticText "01:09 AM"
+            - StaticText "Task is running and its workspace is ready"
+        - paragraph
+          - StaticText "These are the steps AX records. What the task printed is in "
+          - link "Logs" [ref=e72]
+          - StaticText ". It was started without debug access, so it has no shell."
+        - region "DETAILS" [ref=e70]
+          - heading "DETAILS" [level=2, ref=e73]
+          - DescriptionList
+            - term "Task name"
+            - definition
+              - StaticText "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9"
+              - button "Copy the task name" [ref=e78]
+            - term "Command"
+            - definition
+              - StaticText "/bin/sh -ec umask 077; printf %s \"$ABRA_CONFIG\" > /tmp/abra-worker.json; exec opencode serve --hostname 0.0.0.0 --port 4096"
+            - term "Debug access"
+            - definition
+              - StaticText "Off, so there is no shell into the sandbox"
+            - term "Session"
+            - definition
+              - StaticText "b19a6916-df73-4320-897d-77f585ad5fad"
+            - term "Sandbox"
+            - definition
+              - StaticText "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9 · uid 55ca9ffe-2b06-4e23-b39a-a06222d66b76"
+              - button "Copy the sandbox uid" [ref=e79]
+            - term "Created"
+            - definition
+              - StaticText "12/2/2026, 1:07:05 AM"
+          - group
+            - DisclosureTriangle "AX's conditions, as recorded (2)" [expanded=false]
+      - complementary "Task details"
+        - region "STATE" [ref=e71]
+          - heading "STATE" [level=2, ref=e74]
+          - paragraph
+            - StaticText "Running in its sandbox"
+          - paragraph
+            - link "Logs" [ref=e77]
+            - StaticText " has what it prints."
+        - generic
+          - heading "WHERE IT RUNS" [level=2, ref=e75]
+          - StaticText "On this computer"
+          - StaticText "In its own sandbox on ax-local"
+          - DescriptionList
+            - term "Attempt"
+            - definition
+              - StaticText "1"
+        - generic
+          - heading "WHAT IT CAN REACH · NOTHING" [level=2, ref=e76]
+          - image "Traffic from the isolated sandbox passes through Guardrails. 0 sites allowed, 1 blocked."
+            - StaticText "All outbound network"
+            - StaticText "SANDBOX"
+            - StaticText "GUARDRAILS"
+          - paragraph
+            - StaticText "It has no Gateway, so it can't reach the network."
+- status

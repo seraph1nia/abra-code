@@ -280,6 +280,29 @@ export class ExecutionTransitions {
         ["STALE_OPERATION", "STALE_REVISION", "STOP_REQUESTED"].includes(error.code)
       )
         return yield* this.queries.get(e.issue_id);
+      const current = e.sandbox_actor?.current;
+      if (
+        error instanceof CrewError &&
+        error.code === "AX_TASK_SUSPENDED" &&
+        current &&
+        !current.retired &&
+        !current.stopped &&
+        e.active_role &&
+        !e.session_intent &&
+        current.assignment.session_id === e[`${e.active_role}_session_id`] &&
+        current.assignment.prompt_id === e.prompt_id
+      ) {
+        // Native suspension is a checkpoint, not a failed model turn. Reuse the
+        // normal pause disposition so explicit resume retains prompt/approvals.
+        e = yield* this.records.commitOwned(e, {
+          paused_session_id: current.assignment.session_id,
+          stop_status: "requested",
+          current_phase: "interrupted",
+          resume_phase: e.resume_phase ?? e.current_phase,
+          error_or_recovery_reason: error.message,
+        });
+        return yield* this.confirmStop(e);
+      }
       const reason = CrewError.from(error).message;
       yield* this.coordination.with(() =>
         Effect.gen({ self: this }, function* () {

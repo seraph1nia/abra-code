@@ -208,6 +208,11 @@ export class Ax {
   }
   async assertRunning(actor: ActorIdentity) {
     const { task } = await this.custody(actor);
+    if (task.status.state === "TASK_STATE_SUSPENDED")
+      throw new CrewError(
+        "AX_TASK_SUSPENDED",
+        "The original AX Task is stopped (suspended). Resume its retained assignment explicitly; no input was admitted.",
+      );
     if (task.status.state !== "TASK_STATE_RUNNING")
       throw new CrewError(
         "SANDBOX_STOPPED",

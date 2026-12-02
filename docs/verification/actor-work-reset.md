@@ -15,4 +15,4 @@ This command accepts current validated AX records and retains uncertain verifier
 custody until it can be reconciled. It cannot drain or migrate removed experimental
 execution formats. For those, preserve old state, start a fresh supported installation
 and have the administrator explicitly inspect/retire the original external resources.
-See [AX recovery](ax-native-execution.md#recovery-and-compatibility).
+See [AX recovery](ax-native-execution.md#stop-restart-and-recover).

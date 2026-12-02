@@ -1,0 +1,31 @@
+{
+  "source_manifest_sha256": "98262f9abdb61f27c738b01b7ab565f1071c8319d80a0251e7ab619fcfe03a47",
+  "checks": {
+    "pnpm check": {
+      "passed": true,
+      "log": "/tmp/abra-ax-final-check5.log",
+      "log_sha256": "ce68b3e42fe3937eb3a3d11efc25b4a54713c8db1165ddc2dd8bb3fe4f5ae399"
+    },
+    "pnpm test:all": {
+      "passed": true,
+      "log": "/tmp/abra-ax-final-testall6.log",
+      "log_sha256": "8401cd775e60bcd0c7128e06f251642335216f19a41923655c2c9666f39d2483"
+    },
+    "python sandbox helpers": {
+      "passed": true,
+      "log": "/tmp/abra-ax-final-python4.log",
+      "log_sha256": "d66faf36e496d1b3b34052175ef108a37ae5b542c327d7c8af2316b5a299a391"
+    },
+    "browser protocol regression": {
+      "passed": true,
+      "log": "/tmp/abra-ax-browser-protocol-check.log",
+      "log_sha256": "7bc383bee3b582daffb89011f735d52a6047c4ac5d1e57731be038b87f1a9e44"
+    }
+  },
+  "test_files": 164,
+  "tests_passed": 733,
+  "tests_skipped": 2,
+  "python_tests": 11,
+  "native_acceptance": "All 14 native scenarios proved across source-identical runs; see final-native.json for original timeout/interruption and explicit recovery disposition.",
+  "browser_flake": "A previous broad rerun timed out waiting for an iframe form response; the same test passed in isolation and the subsequent full suite passed."
+}

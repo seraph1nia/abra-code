@@ -1,0 +1,12 @@
+{
+  "original_summary_preserved": true,
+  "interruption": "signal 15 during gateway return",
+  "explicit_latest_state_recovery": true,
+  "permanent_private_backup": true,
+  "cluster_absent": true,
+  "owned_children_not_live": true,
+  "private_state_removed": true,
+  "gateway_current_state_preserved": true,
+  "worker_tags_removed": true,
+  "errors": []
+}

@@ -52,32 +52,25 @@ Already deleted legacy actors cannot be reconstructed from excerpts.
 
 ## One-command native acceptance
 
-Prerequisites: Linux with pidfds, Docker with resources for a disposable four-worker
-k3d cluster, pinned k3d **5.9.0**, kubectl, Go, Git, OpenSSL, jq, flock, Python 3,
-Bash, pnpm frozen dependencies and the existing local Compose model gateway. Install
-Chromium using the repository's normal browser prerequisites. The selected private
-`provider.json` must contain the existing `abra-gateway/abra-apply` model. The command
-copies it into private temporary state; it does not mint keys, change gateway
-configuration, scale a shared cluster or push to user Git remotes.
+Use Linux with pidfds, rootful Docker, stock AX v0.4.0-rc.2 and its bundled
+Substrate v1.0.0, kubectl, Git, OpenSSL, Python 3, frozen pnpm dependencies and
+Chromium. See [current installation and gateway recovery](ax-native-execution.md).
+The selected native subscription gateway is quiesced during acceptance. Its latest
+OAuth/key state is transferred privately to the owned disposable installation and
+returned before teardown; no concurrent token writer or automatic paid fallback
+is allowed. Failed transfer preserves recovery state and leaves the source stopped.
 
 ```sh
-pnpm sandbox:acceptance --provider-profile /absolute/sandbox/client/provider.json --check
-pnpm sandbox:acceptance --provider-profile /absolute/sandbox/client/provider.json --evidence /tmp/abra-native-proof
+pnpm sandbox:acceptance --gateway-state /private/gateway --gateway-kubeconfig /private/kubeconfig --check
+pnpm sandbox:acceptance --gateway-state /private/gateway --gateway-kubeconfig /private/kubeconfig --evidence /tmp/NEW-native-proof
 ```
 
-`--evidence` must name a new directory. Omit it for an automatically allocated,
-retained evidence directory. `--k3d /absolute/path/to/k3d` selects the pinned binary;
-otherwise the command uses PATH or the selected profile's sibling `bin/k3d`.
-The command prints its evidence path and each current step.
-
-For a focused rerun, repeat `--case`, for example `--case sandbox-gateway --case sandbox-issue`.
-The summary lists selected cases explicitly; a focused success does not claim full acceptance.
-The default remains all cases, with no automatic retries.
-
-The runner builds the browser, bootstraps a uniquely named cluster/private state,
-starts four workers, joins only its own node to the existing model gateway network,
-opens owned loopback forwards, builds/pushes the checkout's pinned worker image and
-publishes its digest-bound template. It then runs serially:
+`--evidence` names a new retained directory. `--ax` selects the qualified stock
+executable. Repeat `--case` for a focused run; its summary names the selected
+cases and does not claim full acceptance. The runner builds the checkout's worker
+image, uses native `ax local` start/delete and explicit enrollment/qualification,
+first verifies direct credential injection with LiteLLM absent, then runs the
+configured subscription service and serial native journeys:
 
 - Actor Git/location binding and same-name replacement.
 - Preview ingress, streaming and WebSocket behavior.

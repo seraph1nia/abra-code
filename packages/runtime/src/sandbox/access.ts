@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { join } from "node:path";
 import { Schema } from "effect";
 import { observeAxInputs } from "./ax-observations.ts";
+import { observeLocal } from "./ax-local.ts";
 const run = promisify(execFile);
 
 type Environment = Pick<typeof AxEnvironment.Type, "state_directory" | "api_port" | "router_port">;
@@ -44,7 +45,14 @@ export class SandboxAccess {
     await route.ensure(await material.identity());
   }
   async axReady(environment: typeof AxEnvironment.Type) {
-    await this.ready(environment);
+    try {
+      await this.ready(environment);
+    } catch (error) {
+      // On transport failure, distinguish native stop/deletion/recreation using
+      // bounded host observations. Successful calls do not poll Docker.
+      await observeLocal(environment);
+      throw error;
+    }
     const key = JSON.stringify([
       environment.state_directory,
       environment.installation_uid,
@@ -144,9 +152,9 @@ export class SandboxAccess {
         "get",
         "pods",
         "-n",
-        "abra-workers",
+        "ate-workers",
         "-l",
-        "ate.dev/worker-pool",
+        "ate.dev/worker-pool=ax-workers",
         "-o",
         "json",
       ],

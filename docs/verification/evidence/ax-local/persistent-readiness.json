@@ -1,0 +1,46 @@
+{
+  "workspace": "abra-workspace-v3",
+  "all_ready": true,
+  "checks": [
+    {
+      "check": "persistent setup",
+      "ready": true,
+      "message": "Observed; provider-request success is untested by doctor"
+    },
+    {
+      "check": "authenticated installation access/identity",
+      "ready": true,
+      "message": "Observed; provider-request success is untested by doctor"
+    },
+    {
+      "check": "enrollment/profile/access declarations",
+      "ready": true,
+      "message": "Observed; provider-request success is untested by doctor"
+    },
+    {
+      "check": "Workspace/Gateway identity",
+      "ready": true,
+      "message": "Observed; provider-request success is untested by doctor"
+    },
+    {
+      "check": "writer qualification",
+      "ready": true,
+      "message": "Observed; provider-request success is untested by doctor"
+    },
+    {
+      "check": "command qualification",
+      "ready": true,
+      "message": "Observed; provider-request success is untested by doctor"
+    },
+    {
+      "check": "native worker capacity",
+      "ready": true,
+      "message": "Observed; provider-request success is untested by doctor"
+    },
+    {
+      "check": "configured model service",
+      "ready": true,
+      "message": "Observed; provider-request success is untested by doctor"
+    }
+  ]
+}

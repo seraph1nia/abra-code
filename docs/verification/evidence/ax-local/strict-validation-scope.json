@@ -1,0 +1,13 @@
+{
+  "strict_changes": ["finish-ax-native-migration", "adopt-ax-local-lifecycle"],
+  "strict_affected_specs": [
+    "ax-native-execution",
+    "ax-local-operation",
+    "repository-configuration"
+  ],
+  "all_specs_non_strict": {
+    "passed": 22,
+    "failed": 0
+  },
+  "preexisting_unrelated_strict_warnings": "Other main specifications retain preexisting requirement-length (>500 character) warnings; they are outside this migration."
+}

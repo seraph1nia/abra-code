@@ -1,0 +1,156 @@
+- button "Skip to main content" [ref=e1]
+- generic
+  - complementary "Primary"
+    - link "AX Studio home" [ref=e2]
+      - StaticText "AX "
+      - StaticText "Studio"
+    - link "New task" [ref=e3]
+      - StaticText "New task"
+    - navigation "Main" [ref=e4]
+      - link "Home" [ref=e6] hint="id:nav-home"
+        - StaticText "Home"
+      - link "Tasks" [ref=e7] hint="id:nav-tasks"
+        - StaticText "Tasks"
+      - link "Local cluster" [ref=e8]
+        - StaticText "Local cluster"
+      - link "Settings" [ref=e9]
+        - StaticText "Settings"
+    - navigation "Tasks" [ref=e5]
+      - StaticText "RECENT"
+      - link "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9 , Suspended" [ref=e180]
+        - StaticText "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9"
+        - StaticText ", Suspended"
+    - link "This computer: Connected · 0 running. Open Local cluster." [ref=e178]
+      - StaticText "This computer"
+      - StaticText "Connected · 0 running"
+  - generic
+    - banner
+      - navigation "Breadcrumb" [ref=e11]
+        - link "Home" [ref=e181]
+        - link "Tasks" [ref=e182]
+        - StaticText "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9"
+      - button "Search or run a command (CtrlK)" [ref=e12]
+        - StaticText "Search or run a command"
+      - button "Switch to dark theme" [ref=e13]
+      - button "Keyboard shortcuts" [ref=e14]
+    - main
+      - heading "abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9" [level=1, ref=e183]
+      - StaticText "Suspended"
+      - StaticText "No image"
+      - StaticText "abra-workspace-v2"
+      - StaticText "Created 3 min ago"
+      - button "Copy a link to this task" [ref=e184]
+      - button "Resume" [ref=e185]
+      - button "Delete…" [ref=e186]
+      - tablist "Task views"
+        - tab "Activity" [ref=e187]
+        - tab "Logs" [selected, ref=e188]
+          - StaticText "Logs"
+        - tab "Terminal" [ref=e189]
+        - tab "YAML" [ref=e190]
+      - tabpanel "Logs" [ref=e179] focusable [tabindex]
+        - region "Logs" [ref=e191]
+          - heading "Logs" [level=2, ref=e193]
+          - StaticText "What the task and its sandbox printed."
+          - checkbox "Sandbox start-up (27)" [checked=true, ref=e194]
+          - button "Copy" [ref=e195]
+          - button "Refresh" [ref=e196]
+          - StaticText "34 lines"
+          - generic "Logs" [ref=e197] focusable [tabindex]
+            - StaticText "01:07:05"
+            - StaticText "Resuming from the checkpoint"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.875707    1673 cli.go:282] **************** gVisor ****************"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.875729    1673 cli.go:283] Version release-20261102.0, go1.27.3, amd64, 12 CPUs, linux, PID 1673, PPID 22, UID 0, GID 0"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.875737    1673 cli.go:285] Args: [/var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/sandbox-assets/gvisor/runsc -log-format json --alsologtostderr --allow-suid --host-settings=ignore --cpu-num-from-quota --enable-core-tags -root /var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/runsc-state create -bundle /var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/bundles/guest -pid-file /var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/pidfiles/guest.pid guest]"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.875772    1673 config.go:661] Platform: systrap"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.875783    1673 config.go:662] RootDir: /var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/runsc-state"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.875786    1673 config.go:663] FileAccess: exclusive / Directfs: true / Overlay: root:self"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.875791    1673 config.go:664] Network: sandbox"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.875795    1673 config.go:665] UseCPUNums: false"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.875798    1673 cli.go:294] **************** gVisor ****************"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.877105    1673 cli.go:323] Exiting with status: 0"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.879922    1679 cli.go:282] **************** gVisor ****************"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.879936    1679 cli.go:283] Version release-20261102.0, go1.27.3, amd64, 12 CPUs, linux, PID 1679, PPID 22, UID 0, GID 0"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.879943    1679 cli.go:285] Args: [/var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/sandbox-assets/gvisor/runsc -log-format json --alsologtostderr --allow-suid --host-settings=ignore --cpu-num-from-quota --enable-core-tags -root /var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/runsc-state restore -background -detach -bundle /var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/bundles/guest -image-path /var/lib/ate/snapshots/55ca9ffe-2b06-4e23-b39a-a06222d66b76/restore-state -pid-file /var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/pidfiles/guest.pid guest]"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.879952    1679 config.go:661] Platform: systrap"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.879959    1679 config.go:662] RootDir: /var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/runsc-state"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.879962    1679 config.go:663] FileAccess: exclusive / Directfs: true / Overlay: root:self"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.879966    1679 config.go:664] Network: sandbox"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.879969    1679 config.go:665] UseCPUNums: false"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.879972    1679 cli.go:294] **************** gVisor ****************"
+            - StaticText "01:07:05"
+            - StaticText "W1202 00:07:05.880290    1679 container.go:2097] gVisor startup is slower if `--root` (or `--shared-root`) is not reused across multiple sandboxes. You can speed up sandbox startup by setting `--shared-root` to a shared system-wide directory so that the null gofer network namespace is reused across sandboxes."
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.880303    1679 namespace.go:201] Mapping host uid 0 to container uid 0 (size=4294967295)"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.880308    1679 namespace.go:209] Mapping host gid 0 to container gid 0 (size=4294967295)"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.880319    1679 container.go:2024] Starting gofer with command: [runsc-gofer --allow-suid=true --root=/var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/runsc-state --log-format=json --host-settings=ignore --enable-core-tags=true --alsologtostderr=true --cpu-num-from-quota=true gofer --bundle /var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/bundles/guest --gofer-mount-confs=lisafs:self,none:self,lisafs:none --spec-fd=3 --mounts-fd=4 --io-fds=5 --io-fds=6 --sync-chroot-fd=7 guest]"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.881472    1679 container.go:2033] Gofer started, PID: 1687"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.881536    1679 container.go:2047] Pinned null network namespace at \"/var/lib/ate/actors/55ca9ffe-2b06-4e23-b39a-a06222d66b76/runsc-state/null-netns\""
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.895425    1679 cpulimits.go:159] [Lifecycle CPU] Applied application CPU limit: quota=200000 period=100000"
+            - StaticText "01:07:05"
+            - StaticText "I1202 00:07:05.896011    1679 cli.go:323] Exiting with status: 0"
+            - StaticText "01:07:05"
+            - StaticText "Resumed"
+            - StaticText "01:07:05"
+            - StaticText "running pushed task task=abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9"
+            - StaticText "01:07:05"
+            - StaticText "workspace already initialized; skipping maiden run setup path=/workspace"
+            - StaticText "01:07:05"
+            - StaticText "started task command pid=13 command=\"[/bin/sh -ec umask 077; printf %s \\\"$ABRA_CONFIG\\\" > /tmp/abra-worker.json; exec opencode serve --hostname 0.0.0.0 --port 4096]\""
+            - StaticText "01:07:05"
+            - StaticText "workspace maiden run setup marked ready path=/workspace"
+            - StaticText "01:07:06"
+            - StaticText "server listening on http://0.0.0.0:4096"
+          - paragraph
+            - StaticText " Every sandbox on the worker, unfiltered: "
+            - code
+              - StaticText "kubectl --context ax-local -n ate-workers logs -l ate.dev/worker-pool --all-containers --prefix=false --since=24h"
+      - complementary "Task details"
+        - region "STATE" [ref=e192]
+          - heading "STATE" [level=2, ref=e198]
+          - paragraph
+            - StaticText "Suspended"
+          - paragraph
+            - StaticText "Its sandbox is checkpointed and nothing is running. Resume it when you're ready."
+        - generic
+          - heading "WHERE IT RUNS" [level=2, ref=e199]
+          - StaticText "On this computer"
+          - StaticText "In its own sandbox on ax-local"
+          - DescriptionList
+            - term "Attempt"
+            - definition
+              - StaticText "1"
+        - generic
+          - heading "WHAT IT CAN REACH · NOTHING" [level=2, ref=e200]
+          - image "Traffic from the isolated sandbox passes through Guardrails. 0 sites allowed, 1 blocked."
+            - StaticText "All outbound network"
+            - StaticText "SANDBOX"
+            - StaticText "GUARDRAILS"
+          - paragraph
+            - StaticText "It has no Gateway, so it can't reach the network."
+- status
+- StaticText "Suspending abra-0caeefb38bcc0f302600a689fb6e39a480deb6833bf9"

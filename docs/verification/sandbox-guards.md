@@ -19,10 +19,10 @@ Controller tests exercise actual Review acceptance with the workspace adapter, d
 Use the [disposable acceptance recipe](README.md) with a worker image built from this checkout:
 
 ```sh
-python scripts/sandbox/acceptance.py --provider-profile /path/to/private/provider.json --case sandbox-policy --evidence /path/to/new/evidence
+pnpm sandbox:acceptance --gateway-state /private/ax-local/gateway --gateway-kubeconfig /private/ax-local/kubeconfig --case sandbox-policy --evidence /path/to/new/evidence
 ```
 
-The `sandbox-policy` case runs `packages/runtime/tests/extended/sandbox-policy.test.ts`. Guard tests belong in the existing extended suite; the native run must retain image/template identity, exact commands, observed outcomes and cleanup evidence. Model turns use synthetic fixture content. Tests never push to user remotes or mutate an operator's active service.
+The `sandbox-policy` case runs `packages/runtime/tests/extended/sandbox-policy.test.ts`. Guard tests belong in the existing extended suite; the native run must retain image/profile identity, exact commands, observed outcomes and cleanup evidence. Model turns use synthetic fixture content. Tests never push to user remotes or mutate an operator's active service.
 
 Verification on November 30, 2026:
 
@@ -50,7 +50,7 @@ Check and full-suite logs are retained at `/tmp/abra-sandbox-guards-check.log` a
 
 Runtime procedures remain in `abra-openspec-execution`. The contributor [guard-policy skill](../../.agents/skills/guard-policy/SKILL.md) maps enforcement owners without becoming a bundled runtime prerequisite.
 
-Repository template selection is captured for new executions. Retrying an existing execution preserves its pinned template; updating the repository declaration does not rebind that actor. Preserve incompatible work and ask Abra to inspect the available recovery or explicitly authorized replacement-work route rather than repeatedly retrying an old image.
+Repository Workspace/profile selection is captured for new executions. Retrying an existing execution preserves its captured identity; updating the repository declaration does not rebind that actor. Preserve incompatible work and ask Abra to inspect the available recovery or explicitly authorized replacement-work route rather than repeatedly retrying an old image.
 
 ## Native acceptance result
 

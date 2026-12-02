@@ -27,7 +27,7 @@ import { CrewError } from "../../src/domain.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 import { run } from "../effects.ts";
 
-const state = process.env.ABRA_SANDBOX_STATE;
+const state = process.env.ABRA_CODING_ENVIRONMENT ? nativeEnvironment().state_directory : undefined;
 const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "sandbox workers investigate freely while native edits and accepted reports stay scoped",

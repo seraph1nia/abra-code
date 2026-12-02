@@ -62,8 +62,10 @@
     "test:core": "vp test run --project fast --project unit",
     "sandbox:acceptance": "python3 -B scripts/sandbox/acceptance.py",
     "test:extended": "vp test run --project extended",
-    "ax:setup": "python3 -B scripts/sandbox/ax_setup.py",
-    "ax:qualify": "tsx scripts/sandbox/ax-qualify.ts"
+    "ax:qualify": "tsx scripts/sandbox/ax-qualify.ts",
+    "ax:enroll": "python3 -B scripts/sandbox/ax_enroll.py",
+    "ax:gateway": "python3 -B scripts/sandbox/ax_gateway.py",
+    "ax:worker": "python3 -B scripts/sandbox/ax_worker.py"
   },
   "dependencies": {
     "@abracode/runtime": "workspace:*"

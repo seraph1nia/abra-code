@@ -12,7 +12,8 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path("scripts/sandbox").resolve()))
-from credentials import Manager, CredentialError, read_json, validate, write_json
+from ax_credentials import Manager
+from credential_material import CredentialError,read_json,validate,write_json
 
 
 def token(principal, audience, now):
@@ -43,9 +44,8 @@ class Issuer:
                       "proxy-url": "private-admin-secret"}}],
                       "users": [{"user": {"client-key-data": "private-admin-secret"}}]}).encode()}
         for file, role, audience in [("kube.token", "controller", "kube"),
-                                     ("api.token", "controller", "api.ate-system.svc"),
-                                     ("publisher.token", "worker-publisher", "kube")]:
-            result[file] = token(enrollment["accounts"][role]["principal"], audience, self.clock())
+                                     ("api.token", "controller", "api.ate-system.svc")]:
+            result[file] = token(enrollment["principal"], audience, self.clock())
         if self.candidate_override:
             result.update(self.candidate_override)
         return result
@@ -56,7 +56,7 @@ def concurrent_ensure(state, root):
 
 
 def hold_lock(state, ready):
-    with (Path(state) / "admin/credentials.lock").open("a") as lock:
+    with (Path(state) / "client/credentials.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         ready.send(True)
         time.sleep(60)
@@ -78,10 +78,8 @@ class Credentials(unittest.TestCase):
         (self.root / "client.pem").write_bytes((self.root / "key").read_bytes() + (self.root / "ca.pem").read_bytes())
         self.enrollment = {"cluster_uid": "cluster-one", "kube_audience": "kube",
                            "router_identity": "spiffe://fixture/controller",
-                           "accounts": {role: {"principal": "system:serviceaccount:abra-client:" + role}
-                                        for role in ["controller", "worker-publisher"]}}
-        write_json(self.state / "admin/credential-enrollment.json", self.enrollment)
-        write_json(self.state / "client/credential-enrollment.json", {"schema_version": 1, "cluster_uid": "cluster-one"})
+                           "principal":"system:serviceaccount:abra-client:controller"}
+        write_json(self.state / "client/credential-enrollment.json", self.enrollment)
         self.issuer = Issuer(self.root, self.clock)
         self.manager = Manager(self.state, self.issuer, self.clock)
 
@@ -100,7 +98,7 @@ class Credentials(unittest.TestCase):
         for path in (self.state / "client").iterdir():
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             self.assertNotIn(b"private-admin-secret", path.read_bytes())
-        for name in ["client", "publisher"]:
+        for name in ["client"]:
             config = read_json(self.state / name / "kubeconfig")
             self.assertEqual(list(config["users"][0]["user"]), ["tokenFile"])
             self.assertEqual(Path(config["users"][0]["user"]["tokenFile"]), self.state / name / "kube.token")
@@ -147,7 +145,7 @@ class Credentials(unittest.TestCase):
 
     def test_wrong_audience_or_private_key_never_publish(self):
         candidate = self.issuer.issue(self.enrollment)
-        candidate["api.token"] = token(self.enrollment["accounts"]["controller"]["principal"], "kube", self.clock())
+        candidate["api.token"] = token(self.enrollment["principal"], "kube", self.clock())
         with self.assertRaises(CredentialError):
             validate(candidate, self.enrollment, self.clock())
         candidate = self.issuer.issue(self.enrollment)
@@ -158,9 +156,9 @@ class Credentials(unittest.TestCase):
 
     def test_removed_enrollment_and_missing_principal_are_explicit_revocation(self):
         self.manager.ensure()
-        (self.state / "admin/credential-enrollment.json").unlink()
+        (self.state / "client/credential-enrollment.json").unlink()
         self.assertEqual(self.manager.ensure()["state"], "enrollment_revoked")
-        write_json(self.state / "admin/credential-enrollment.json", self.enrollment)
+        write_json(self.state / "client/credential-enrollment.json", self.enrollment)
         self.assertEqual(self.manager.ensure()["state"], "enrollment_revoked")
         self.issuer.failure = "enrollment_revoked"
         self.assertEqual(self.manager.ensure(force=True)["state"], "enrollment_revoked")

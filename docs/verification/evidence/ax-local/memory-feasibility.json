@@ -1,0 +1,50 @@
+{
+  "name": "abra-memory-3fbbe355",
+  "complete": true,
+  "created_default_atespace": true,
+  "before": "51983f35-be7d-4851-83f4-b40ca85c73fd 2",
+  "suspended": "TASK_STATE_SUSPENDED",
+  "stopped": {
+    "name": "ax-local",
+    "backend": "kind",
+    "state": "Stopped",
+    "kubeContext": "ax-local",
+    "nodes": ["ax-local-control-plane"],
+    "substrateStatus": "N/A",
+    "axStatus": "N/A",
+    "host": {
+      "runtime": "docker",
+      "kernelVersion": "7.3.6-3-cachyos",
+      "memTotalBytes": 33565794304,
+      "rootless": false,
+      "error": "",
+      "warning": ""
+    }
+  },
+  "owned": {
+    "profile": "4f9e3f78-5ef4-4420-b1bd-998c813a42b2",
+    "task": "6a24ffda-bd2c-4a12-a4ff-c14421b28e9b",
+    "actor": "b8ba0888-f224-4715-881d-f7b9b2fde954"
+  },
+  "recovery": {
+    "initial_start_transient_forbidden": true,
+    "explicit_native_start_after_observed_admin_readiness": true,
+    "original_task_still_suspended": true
+  },
+  "after": "51983f35-be7d-4851-83f4-b40ca85c73fd 4",
+  "original_invocation_completed_once": true,
+  "completed": ["51983f35-be7d-4851-83f4-b40ca85c73fd"],
+  "cleanup_complete": true,
+  "scope": "Upstream native memory feasibility only; does not qualify Abra workloads or prove managed prompt/approval continuity",
+  "release": {
+    "ax": "v0.4.0-rc.2",
+    "studio": "v0.4.0-rc.2",
+    "substrate": "v1.0.0",
+    "substrate_source": "b34fbee742906494b5eb4f1f36987176bf8770a4"
+  },
+  "binaries": {
+    "ax": "3a15c18fcaa21c7db8ff4c611139868e0324b61fd7a6204b95c8906792550cbd",
+    "ax-studio": "b6179c2dac94c63e48d711acb53d7e8598095bb21c94f8595a88c6482516aa9f",
+    "kubectl-ate": "f8eb6a8c6c50aedc2c1407a441e3ec5c2c39c8e4e84f9462e067825896150b19"
+  }
+}

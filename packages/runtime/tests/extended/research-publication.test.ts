@@ -11,7 +11,7 @@ import { eventually } from "../e2e/native-timing.ts";
 import { webGateway } from "../../src/web/protocol.ts";
 import { portableRpc } from "../helpers/portable-rpc.ts";
 
-const state = process.env.ABRA_SANDBOX_STATE;
+const state = process.env.ABRA_CODING_ENVIRONMENT ? nativeEnvironment().state_directory : undefined;
 const template = process.env.ABRA_CODING_ENVIRONMENT;
 test.skipIf(!state || !template)(
   "native research mailbox publishes immutable Markdown and reopens it after retirement and restart",

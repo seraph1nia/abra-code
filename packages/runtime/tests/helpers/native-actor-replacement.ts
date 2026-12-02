@@ -16,7 +16,7 @@ export async function replaceNativeActor(
   const invoke = promisify(execFile);
   const args = [
     "--kubeconfig",
-    join(environment.state_directory, "admin/kubeconfig"),
+    process.env.ABRA_AX_ADMIN_KUBECONFIG!,
     "--endpoint",
     "127.0.0.1:" + (environment.api_port ?? 18443),
   ];
@@ -34,7 +34,7 @@ export async function replaceNativeActor(
     (await ate("get", "actor", actor.name, "-a", environment.atespace, "-o", "json")).stdout,
   );
   // Keep the AX Task and shared Workspace profile; replace only the native incarnation.
-  await invoke(join(environment.state_directory, "bin/ax"), [
+  await invoke(process.env.ABRA_AX_BIN!, [
     "--server",
     "127.0.0.1:" + environment.ax_port,
     "-a",

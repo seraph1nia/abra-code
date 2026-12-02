@@ -5,6 +5,13 @@ import { ActorUid } from "@abracode/contracts/primitives";
 export const axRelease = Schema.decodeUnknownSync(
   Schema.Struct({
     ax_tag: Schema.String,
+    studio_tag: Schema.String,
+    ax_server_image: Schema.String,
+    runner_image: Schema.String,
+    worker_image: Schema.String,
+    api_server_image: Schema.String,
+    litellm_image: Schema.String,
+    runner_volume_image: Schema.String,
     protocol_substrate_tag: Schema.String,
     descriptor_sha256: Schema.String,
     ax_revision: Schema.String,

@@ -876,3 +876,45 @@ Current actors advertise `guard_version: 2` through the existing worker inventor
 Native editing preflights every path, parsed patch hunk and move destination. Contained symlink chains and missing leaves under linked directories are permitted; lexical and resolved control paths, escaping targets and loops are refused. Screenshot/trace capture retains its stricter no-symlink rules. Shell remains trusted actor execution; output validation does not detect every transient filesystem write or authorize external effects. Worker tool and permission refusals distinguish role, ownership and path failures; report recovery instructions remain in native `metadata.action`.
 
 Historical captured profiles remain validated against their recognized original baseline; authored denials are extracted after that baseline rather than today's rule count. New worker policy identities require explicit new-turn recovery for incompatible captures. Prompt identity, native admission reconciliation and policy evidence remain immutable. See [guard verification](verification/sandbox-guards.md) for current test commands and observed limits.
+
+## Supported AX-local platform contract
+
+The supported local stack is unmodified AX v0.4.0-rc.2, its embedded Substrate
+v1.0.0 and Studio v0.4.0-rc.2. The stock installer requires an explicit
+`AX_STUDIO_VERSION` override to avoid its rc.1 default. Release/image pins live in
+[`ax-release.json`](../packages/runtime/src/sandbox/ax-release.json); exact
+[AX installation source](https://github.com/google/ax/tree/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868/internal/install)
+owns Kind, native pool and platform reconciliation. Earlier v1.0.1 probes above
+are historical evidence, not the current platform version or its guarantees.
+
+Native `ate-workers/ax-workers` uses bundled gVisor workers. Its Kubernetes pods
+have `ate.dev/worker-pool` labels, but the native Worker resources observed in this
+release expose empty labels. Application memory profiles therefore do not select
+that Kubernetes label. Stock synthesized profiles default to ROOTFS; Abra publishes
+an explicit memory ActorTemplate and binds it through Workspace's `ateTemplate`.
+The real native stop/start memory probe retained the same Task, actor, nonce and
+running counter. [Feasibility evidence](verification/evidence/ax-local/memory-feasibility.json)
+
+The native credential provider preserves `default`/`ax-system` namespace grants
+and selects Secrets labeled `ax.io/credential: "true"`. Enrollment appends Abra's
+controller ingress/viewer grants, retaining independent Studio access. API-key
+workloads use native Gateway injection without LiteLLM. Subscription access uses
+a regular in-cluster LiteLLM 1.111.0 service with strict origin TLS, one process/
+worker, writable login PVC and PostgreSQL keys. An actual streaming/tool request,
+forced access-token refresh and Deployment rollout passed. Credentials stayed in
+operator/cluster state; public worker providers use `ax-placeholder`.
+
+AX's native recovery can reapply ingress/trust/isolation defaults. Content-bound
+qualification then refuses admission until explicit enrollment/trust restoration
+and fresh qualification. v1.0.0 does not supply v1.0.1's Secret cache, additional
+egress hardening, slow-resume detail or policy-status improvements. The rc.2 native
+restart also exposed a transient Kubernetes-admin Forbidden during RBAC startup;
+read-only readiness plus an explicit second native start recovered the original
+suspended Task. No application daemon patches or automatically repairs this.
+
+Stock Studio renders the actual Abra Task, its shared Workspace and worker logs.
+External suspension is observed as `AX_TASK_SUSPENDED`; eligible explicit resume
+retains Task/session/prompt and approval identities. Name-only native mutations
+still require administrator quiescence for destructive replacement; preflight
+observations do not provide atomic protection against concurrent administrators.
+See [operating procedure and evidence](verification/ax-native-execution.md).

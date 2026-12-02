@@ -78,7 +78,7 @@ The required full-spec and lightweight journeys use the disposable runner from
 
 ```sh
 pnpm sandbox:acceptance \
-  --provider-profile /home/bart/.local/state/abracode/sandbox/gateway/client/provider.json \
+  --gateway-state /private/gateway --gateway-kubeconfig /private/kubeconfig \
   --case sandbox-gateway --case sandbox-issue \
   --evidence /tmp/abra-controller-native-evidence
 ```

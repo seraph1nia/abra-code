@@ -5,6 +5,8 @@ import { connect } from "node:net";
 import type { AxEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../errors.ts";
 
+import { localEnrollment, observeLocal } from "./ax-local.ts";
+
 const run = promisify(execFile);
 type Environment = typeof AxEnvironment.Type;
 
@@ -45,6 +47,7 @@ export class AxAccess {
 
   private async open() {
     const e = this.environment;
+    await localEnrollment(e);
     const args = ["--kubeconfig", join(e.state_directory, "client/kubeconfig")];
     let uid: string;
     try {
@@ -64,6 +67,7 @@ export class AxAccess {
         )
       ).stdout.trim();
     } catch {
+      await observeLocal(e);
       throw new CrewError(
         "AX_CREDENTIAL_WAIT",
         "Cannot validate the AX installation with its routine identity. Check enrollment and namespace-read permission.",

@@ -1,6 +1,0 @@
-metadata:
-  name: default
-bindings:
-  - role: viewer
-    members:
-      - user:system:serviceaccount:abra-client:controller

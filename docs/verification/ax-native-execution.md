@@ -1,153 +1,215 @@
-# AX execution and persistent setup
+# AX local execution
 
-AX is Abra's only supported execution layer. AX owns Tasks, lifecycle, shared
-Workspace preparation and Gateway binding. Abra owns source import, assignments,
-prompt admission, checks, independent Review, approval and delivery evidence.
-The supported boundary is one trusted controller on an isolated installation.
+AX owns the local Kind cluster, its bundled platform, native worker pool, Tasks,
+Workspace preparation and Gateway binding. Abra owns issue state, source import,
+assignments, prompt admission, approvals, checks, independent Review, history and
+delivery. The supported boundary is one trusted controller on an isolated local
+installation. Administrators quiesce Abra mutations before destructive maintenance;
+AX name-only lifecycle RPCs do not atomically fence concurrent replacement.
 
-## Installation and trust boundary
+## Install stock AX
 
-The checked [release contract](../../packages/runtime/src/sandbox/ax-release.json)
-pins AX v0.4.0-rc.2 and Substrate v1.0.1, the protobuf dependency ABI and descriptor
-checksum. No version upgrade accompanies this cleanup. Build the upstream AX CLI,
-server and runner from that exact revision. Use the existing
-[worker image pipeline](../../scripts/sandbox/worker/Dockerfile) and add the pinned
-runner using [worker.Dockerfile](../../scripts/sandbox/ax/worker.Dockerfile).
-Publish immutable image digests to a registry reachable by the prepared workers.
-The [disposable harness](../../scripts/sandbox/ax_install.py) shows these build
-commands; its cluster, key and trust preparation is exclusive to its own fixture.
-
-Persistent setup starts with an **already prepared isolated Kubernetes/Substrate
-cluster**. The operator supplies its worker pool, atespace, controller ServiceAccount
-and [native tunnel](../../scripts/sandbox/client.yaml). The controller's Substrate
-access policy must be exactly the viewer binding in
-[access-policy.yaml](../../scripts/sandbox/access-policy.yaml), with the intended
-atespace substituted. The upstream AX installer grants AX its own platform access.
-
-The platform credential provider must already allow the Gateway's referenced
-Secret namespaces. Existing real keys stay there; the setup command never creates,
-reads or rotates them. Origin certificates must already be trusted by the shared
-HTTPS egress deployment. List custom public-root ConfigMaps in `trust_configmaps`;
-they must exist and be mounted by that deployment. Setup reports missing prerequisites
-without patching shared trust, replacing the namespace policy or restarting the
-credential provider. Public system roots need no additional ConfigMap.
-
-## Publish and enroll
-
-1. Copy [plan.example.json](../../scripts/sandbox/ax/plan.example.json) into a private
-   operator directory. Replace paths, immutable images, stable owner ID, atespace,
-   profile selector, versioned resource names, public provider settings and Secret
-   **references**. Keep the release block unchanged. Keep real keys out of this file.
-2. Provide administrator access to the prepared native API and an authenticated
-   Kubernetes forward to `service/ax-server:8080` at `ax_endpoint`. On first install,
-   start that forward as the AX service becomes available; it is needed before
-   Workspace/Gateway publication. Do not expose AX directly to pods or a public port.
-3. Run publication, then enroll the routine state directory:
-
-   ```sh
-   pnpm ax:setup install /private/operator/ax-plan.json
-   mkdir -m 700 /private/abra-ax
-   pnpm ax:setup enroll /private/operator/ax-plan.json --state /private/abra-ax
-   ```
-
-Publication checks available ownership/definition conflicts before writes, uses
-upstream `ax install` for an absent owned deployment, and creates absent versioned
-definitions. Repetition reuses matching identities. Foreign ownership or different
-recipes under the same name are errors; choose new versioned names and inspect
-existing work. An interrupted profile creation without its ownership receipt is an
-explicit conflict to investigate. Setup never deletes or adopts arbitrary resources.
-
-Enrollment writes private persistent `coding-execution.json`, public placeholder
-`providers.json`, scoped Kubernetes/token-file configuration, native TLS material
-and the routine helper. It copies no administrator or publisher credential and
-provides no model Secret reads. Renewal uses only this controller's own TokenRequest
-and projected tunnel identity; expired or revoked delegation needs operator renewal.
-Use a separate operator directory and routine directory. Enrollment can be repeated
-for the same ownership; conflicting enrollment is refused. No startup or offline
-configuration command performs these operations implicitly.
-
-## Qualify the actual installation
-
-Copy [probes.example.json](../../scripts/sandbox/ax/probes.example.json), using the
-same public provider settings as the intended worker. Each request must target an
-approved HTTPS origin with a harmless authenticated endpoint and expected status.
-For an OpenAI-compatible provider this can be `/v1/models`. The Workspace setup
-must write the declared preparation marker under `/opt`; it must exclude native
-sessions and credentials from reusable preparation.
+Use Linux with a running rootful Docker engine, kernel 6.8 or newer and sufficient
+memory for concurrent workers. This implementation qualifies AX **v0.4.0-rc.2**,
+its bundled Substrate **v1.0.0**, and Studio **v0.4.0-rc.2**. The checked
+[release contract](../../packages/runtime/src/sandbox/ax-release.json) records
+source revisions and immutable images. Do not select a separate Substrate release.
 
 ```sh
-pnpm ax:qualify /private/abra-ax/coding-execution.json /private/operator/probes.json /private/evidence/ax
+curl -fsSL https://raw.githubusercontent.com/google/ax/v0.4.0-rc.2/install.sh -o /private/install-ax.sh
+AX_VERSION=v0.4.0-rc.2 AX_STUDIO_VERSION=v0.4.0-rc.2 sh /private/install-ax.sh
+export PATH="$HOME/.ax/bin:$PATH"
+ax version
+ax-studio --version
+ax local start
+ax local status
 ```
 
-This explicit operator action allocates three owned temporary Tasks against the
-actual Workspace/profile and intended writer/verification Gateway selections. It
-checks shared preparation with independent writes, authenticated native control,
-running-process memory across suspend/resume, approved writer provider requests,
-command-worker denial and unauthenticated native route denial. It makes no model
-prompt and rotates no provider key. Cleanup is registered before allocation and
-runs on handled interruption. Sanitized evidence retains exact probe names and
-custody for administrator reconciliation after forced termination or unconfirmed
-cleanup. Never delete an unrelated Task to resolve a probe failure.
+The Studio override matters: this AX installer otherwise selects Studio rc.1.
+The ordinary cluster is **ax-local**, which stock Studio discovers. Use private
+`KUBECONFIG` when isolating installations. Native AX installs Kind/kubectl and
+owns start, status, stop, delete and unhealthy reconciliation. Abra never installs
+or repairs the platform on startup. A conflicting context or registry is an error
+to inspect, never permission to replace it.
 
-Only passing probes with confirmed cleanup publish an atomic versioned receipt in
-`STATE/ax/native/WORKSPACE_UID.json`. Do not hand-author receipts or reuse a receipt
-from another environment. It binds the actual Workspace/profile, both Gateway
-specifications and UIDs (including absent verification Gateway), enrolled principal
-and named access declarations. Those are controller and renewal Roles/Bindings,
-AX API isolation NetworkPolicy, Substrate viewer policy, credential-provider
-namespace policy/deployment and applicable public HTTPS trust declarations.
-Routine admission compares identities/content using named nonsecret reads. Changed,
-recreated or unreadable inputs block new Task allocation. Secret **value** rotation
-behind the same approved reference does not invalidate qualification.
+Enrollment also uses the standard `kubectl-ate` CLI built from the bundled
+Substrate commit in the release contract. It only supplies the native API client;
+it does not install a second platform or worker pool.
 
-Copy `coding-execution.json` as the repository's `coding_execution` YAML declaration,
-then run `pnpm config:validate`, `pnpm config:apply` and `pnpm doctor` using the intended
-Abra installation. The files survive process restart. Doctor checks setup, authenticated
-installation identity, declared resources/access and writer/command qualification
-independently. Blockers cause an unsuccessful exit. It allocates no Task, admits no
-prompt, resumes nothing and reads no model Secret. Readiness observations are distinct
-from provider-request success, which doctor does not test.
-
-## Recovery and compatibility
-
-This greenfield cleanup deliberately rejects old direct-Substrate/private-template
-execution records and resources missing AX custody. Ordinary reads preserve their
-bytes and report unavailable records; they do not migrate, retarget, read legacy
-history or drain old resources. Start with fresh Abra state for the supported
-transition. Retiring unsupported external resources remains an explicit administrator
-operation. Unrelated supported product record compatibility is unchanged.
-
-Current records retain installation, atespace, Task UID, native actor UID and profile
-identity. Same-name replacements, changed launches and inconsistent restores refuse
-worker input and lifecycle mutation. Lost create/delete replies are reconciled against
-the original Task and physical-absence observations; mutations are never blindly replayed.
-Do not discard uncertain custody or preserved evidence to force new work through.
-
-## Native transport and previews
-
-Substrate remains beneath AX. Its authenticated CONNECT route carries OpenCode and
-the current writer's declared iframe application port. HTTP, streaming and WebSockets
-remain supported. Pause, role handoff and retirement revoke/drain existing preview
-traffic before lifecycle transition. Verifiers receive no preview authority, and
-opening a stopped preview does not resume a Task. The public Basic-auth protocol
-marker is not an authorization secret; platform TLS authenticates the controller.
-
-Ingress addresses actor names rather than atomically fencing UIDs. External
-administrators must quiesce work before replacement/suspension. This is a deliberate
-single-controller deployment boundary, not multi-controller safety.
-
-## Verification
+With Go 1.27 or newer and Git, build only that pinned client:
 
 ```sh
-pnpm sandbox:acceptance --provider-profile /absolute/private/client/provider.json --check
-pnpm sandbox:acceptance --provider-profile /absolute/private/client/provider.json --evidence /tmp/abra-ax-proof
+git clone --branch v1.0.0 --depth 1 https://github.com/agent-substrate/substrate.git /private/substrate-cli
+git -C /private/substrate-cli rev-parse HEAD
+# Must be b34fbee742906494b5eb4f1f36987176bf8770a4
+(cd /private/substrate-cli && CGO_ENABLED=0 go build -trimpath -o "$HOME/.ax/bin/kubectl-ate" ./cmd/kubectl-ate)
 ```
 
-The harness owns and cleans its disposable cluster. It uses the same persistent
-publisher/enrollment/qualification paths before existing native workflow journeys,
-with disposable Git repositories and a recording forge. It never pushes to user
-remotes. Source-bound evidence and final owned Task/actor inventory belong outside
-private credentials. See the [verification recipe](README.md) for case coverage.
-The [earlier comparison](../design/ax-native-comparison.md) and
-[adapter evidence](ax-coding-execution.md) describe historical experiments, not
-current setup or compatibility promises.
+## Subscription gateway
+
+The primary local setup uses a ChatGPT subscription through a regular Kubernetes
+LiteLLM Deployment and Service. Select the model explicitly. No separate paid API
+key or automatic fallback is used. LiteLLM **1.111.0** is pinned by digest. One
+process, one worker and the `Recreate` deployment strategy own the writable OAuth
+PVC. PostgreSQL persists model-scoped virtual keys. Master keys, refresh tokens and
+private TLS keys stay in operator files/Kubernetes Secrets, outside worker state.
+
+```sh
+pnpm ax:gateway prepare --kubeconfig /private/kubeconfig --state /private/gateway --model chatgpt/YOUR_MODEL
+pnpm ax:gateway login --kubeconfig /private/kubeconfig --state /private/gateway
+pnpm ax:gateway start --kubeconfig /private/kubeconfig --state /private/gateway
+pnpm ax:gateway probe --kubeconfig /private/kubeconfig --state /private/gateway
+```
+
+`login` is an explicit interactive operator step. Authentication expiry/revocation
+requires another explicit login; proxy request threads raise an authentication
+error instead of starting unattended login. `probe` verifies strict HTTPS,
+streaming and a requested tool call using the existing scoped key. Workers reach
+`https://litellm.abra-model.svc.cluster.local/v1` through AX credential injection.
+The gateway publishes its public origin CA to native egress, preserving system
+roots. No static IP, external EndpointSlice, Compose bridge or node hosts patch
+is involved. Model requests never disable TLS verification.
+
+An explicitly selected old Compose gateway can be cut over with
+`ax:gateway import-compose --compose-project NAME --compose-directory PRIVATE_DIR
+--provider-profile PRIVATE_PROFILE` and the usual kubeconfig/state flags. It
+verifies ownership and stops the selected old writer **before** copying current
+login and key database state. Volumes and backups remain preserved. A partial
+cutover leaves the old writer stopped: inspect and finish recovery before starting
+any writer. Do not independently refresh two copies of the same subscription.
+
+## Publish the worker and enroll
+
+1. Run `pnpm ax:worker --output /private/worker-image.json`. It builds the approved
+   worker and pinned AX runner, publishes an immutable digest to AX's documented
+   loopback `kind-registry`, and refuses conflicting/stopped registry identities.
+2. Copy [plan.example.json](../../scripts/sandbox/ax/plan.example.json) to a private
+   operator directory. Set administrator/CLI paths and that worker digest. Keep
+   the release block and native default pool. Choose versioned profile/Workspace/
+   Gateway names. A memory ActorTemplate is required; stock ROOTFS profiles do not
+   preserve a running tool. Native Worker API labels are empty, so do not select
+   the Kubernetes pod label as a worker selector.
+3. Run `pnpm ax:enroll /private/plan.json --state /private/controller`.
+
+Enrollment creates only application resources, uses the native `ate-workers/
+ax-workers` pool, preserves default labeled credential grants and independent
+Studio Tasks, appends the controller's ingress/viewer grants, and tightens the
+native AX API NetworkPolicy. Repetition reuses matching resource UIDs and recipes.
+An ownership/definition conflict is reported before publication. Interrupted
+publication without a confirmed receipt requires explicit inspection. There is
+no automatic adoption, deletion or credential rotation.
+
+Routine state includes `coding-execution.json`, public placeholder providers,
+scoped Kubernetes/token-file configuration, projected native TLS identity and a
+small renewal helper. It contains no administrator/publisher credential, model
+key or Secret-read grant. Renewal can request only its own tokens and copy its
+own tunnel's projected certificate. Expired/revoked delegation requires explicit
+enrollment. Keep operator and routine directories separate and private.
+
+Copy `coding-execution.json` into the repository's `coding_execution` YAML
+section, then use `pnpm config:validate`, `pnpm config:apply` and `pnpm doctor`.
+Files survive process restarts; configuration operations never bootstrap AX.
+
+## API-key mode
+
+Explicit provider API-key workloads use AX Gateway directly with LiteLLM absent.
+Publish the real key in an operator-managed Secret in `ax-system` with
+`ax.io/credential: "true"`. Use an `ate-secret://k8s.io/default/ax-system/NAME/KEY`
+reference, approved HTTPS origin and `ax-placeholder` in public provider settings.
+Change the plan's `model_access` and trust declarations for that mode; public
+system roots require no custom origin CA. Never replace the native namespace
+policy or remove its default grants. Provider/model selection is explicit in both
+modes; no routing failure authorizes a different model.
+
+## Qualification and observations
+
+Copy [probes.example.json](../../scripts/sandbox/ax/probes.example.json) with the
+intended public providers and a harmless authenticated HTTPS request such as
+`/v1/models`, then run:
+
+```sh
+pnpm ax:qualify /private/controller/coding-execution.json /private/probes.json /private/evidence
+```
+
+This machine producer allocates three temporary owned Tasks. It verifies shared
+preparation with independent writes, authenticated native control, process-memory
+continuity, writer requests, command-worker isolation and denied native bypasses.
+It admits no model prompt and rotates no key. Only passing probes with confirmed
+cleanup publish `STATE/ax/native/WORKSPACE_UID.json`. Never hand-author a receipt.
+
+Receipts bind release/images, actual Workspace/profile, both Gateway selections,
+installation UID, principal and finite named access/trust declarations. Changed,
+recreated or unreadable inputs refuse new allocation. Status/resourceVersion
+updates and key-value rotation under the same approved reference are distinct
+from definition drift. Existing Task custody remains captured independently.
+Doctor reports setup/access/declaration/qualification blockers without starting,
+installing, repairing, resuming, reading model Secrets or admitting prompts.
+Provider-call success is separately tested by qualification and workload probes.
+
+## Stop, restart and recover
+
+Pause active Abra assignments and verify that **all** Tasks are checkpointed
+before `ax local stop`. Quiesce the subscription writer with `ax:gateway export`
+when making an external backup. `ax local start` starts the cluster; explicit Abra
+Resume continues an eligible original Task/session/prompt and approval identity.
+A normal retry cannot undo an administrator's suspension. Preview never resumes
+work and refuses stopped Tasks. Abrupt loss preserves uncertainty; a successful
+cluster start alone proves no uncheckpointed continuity.
+
+Native recovery can restore default ingress/trust/isolation definitions. Existing
+qualification then refuses admission. Inspect the drift, run explicit enrollment,
+restore the gateway's public trust if needed and requalify. Preserve original
+Task/actor/Workspace custody. Do not delete work to suppress a diagnostic.
+
+The stock rc.2 restart was observed to return a transient Kubernetes-admin
+Forbidden while RBAC initialized. The cluster continued booting. After read-only
+readiness checks, an explicit second native start succeeded with the original
+Task still suspended. This is an upstream limitation, not application auto-repair.
+Bundled v1.0.0 also lacks v1.0.1's Secret cache, egress hardening and improved
+slow-resume/policy diagnostics; do not claim those guarantees or timing bounds.
+
+Before deleting a cluster, export **current refreshed** state outside it:
+
+```sh
+pnpm ax:gateway export --kubeconfig /private/kubeconfig --state /private/gateway --backup /private/NEW-backup
+# After deliberate native deletion/recreation, use fresh state:
+pnpm ax:gateway restore --kubeconfig /private/NEW-kubeconfig --state /private/NEW-gateway --backup /private/NEW-backup
+```
+
+Export quiesces the writer and includes current writable login, key database and
+private configuration/TLS, with a checksum manifest. It leaves the writer stopped.
+`start` resumes the existing PVC without reseeding old auth. `recover` explicitly
+returns a current backup to the original quiesced gateway only when private key/
+TLS identities still match. Missing/invalid backups require explicit new login/
+keys. Never seed the initial Compose copy over refreshed state.
+
+A recreated installation needs fresh enrollment and qualification. Old execution
+records retain their original installation/Task/actor UIDs; they cannot adopt a
+same-name successor or fabricate delivery. Preserve retained history and reconcile
+old work explicitly. Unsupported direct-platform records are deliberately rejected
+by this greenfield migration. Old experimental clusters receive a fresh-install
+path, without automatic migration or teardown.
+
+## Studio and verification
+
+Run `ax studio --no-open --port 18088` with the same `KUBECONFIG`; it is a separate
+local administrator UI. It is optional. [Retained Studio evidence](evidence/ax-local/)
+shows a real enrolled Task, shared Workspace and logs, external suspend observed by
+Abra, explicit native resume and continued access after the browser closes.
+
+```sh
+pnpm sandbox:acceptance --gateway-state /private/gateway --gateway-kubeconfig /private/kubeconfig --check
+pnpm sandbox:acceptance --gateway-state /private/gateway --gateway-kubeconfig /private/kubeconfig --evidence /tmp/NEW-native-proof
+```
+
+Acceptance owns a uniquely named stock AX-local installation and private state.
+It first proves direct API injection with LiteLLM absent, transfers the single
+subscription writer using current exports, runs configured subscription and native
+product journeys, and returns current refreshed state before deleting its cluster.
+Failure to return that state preserves private recovery state and the cluster.
+Fixtures use disposable Git repositories/recording forges and never push to user
+remotes. Source-bound evidence and cleanup inventories stay outside credentials.
+Historical direct-platform and adapter evidence remains historical.
+
+Final source-bound scenario results, original timeout/interruption disposition,
+explicit recovery and owned cleanup are retained in the [verification record](evidence/ax-local/README.md#final-source-verification).

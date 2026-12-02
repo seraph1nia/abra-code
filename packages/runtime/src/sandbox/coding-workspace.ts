@@ -226,7 +226,12 @@ export class CodingWorkspace {
           },
         };
       });
-      yield* sandboxIO(() => tasks.resume(actor));
+      // Reconciliation of a prepared assignment is observation, not permission
+      // to undo an administrator's pause. Initial preparation and a new approved
+      // role handoff may start their captured Task.
+      yield* sandboxIO(() =>
+        existing?.location_ready ? tasks.assertRunning(actor) : tasks.resume(actor),
+      );
       // 3. Bind the mailbox before importing source; handoff retains the writer checkout.
       const binding = route.previous
         ? { assignment: route.assignment, previous: route.previous }

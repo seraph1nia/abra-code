@@ -265,7 +265,7 @@ installation, atespace, Task UID, actor UID, private template UID and immutable
 inputs through controller restart and project configuration changes.
 
 Use the pinned upstream installer with separately retained installation authority.
-The executable implementation in [ax_install.py](../../scripts/sandbox/ax_install.py)
+The executable implementation in ax_install.py (retired source `scripts/sandbox/ax_install.py`, available in Git history)
 is the reproducible installation recipe used by acceptance: build all three AX
 binaries from the checked commit; build and push immutable server, runner and
 extended-worker images; install AX; publish the memory worker template; and apply

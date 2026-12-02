@@ -24,6 +24,10 @@ export async function runSelectedJourney(h: NativeHarness, companions: Companion
   } = h;
   const { memory, controls } = h.mock;
   const { runLeads } = companions;
+  if (journey === "sandbox")
+    throw Error(
+      "The legacy sandbox journey is retired; use sandbox-gateway, sandbox-issue or sandbox-repair with AX.",
+    );
   if (journey === "sandbox-research") {
     await sandboxResearchJourney(h);
     return true;
@@ -33,7 +37,6 @@ export async function runSelectedJourney(h: NativeHarness, companions: Companion
     return true;
   }
   if (
-    journey === "sandbox" ||
     journey === "sandbox-gateway" ||
     journey === "sandbox-issue" ||
     journey === "sandbox-repair"

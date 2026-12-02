@@ -2,35 +2,34 @@
   "release": {
     "ax_tag": "v0.4.0-rc.2",
     "ax_revision": "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
-    "substrate_tag": "v1.0.1",
-    "substrate_revision": "20778a6dbb01f13024642851bb592bf67c9fec05",
+    "substrate_tag": "v1.0.0",
+    "substrate_revision": "b34fbee742906494b5eb4f1f36987176bf8770a4",
     "qualification_version": 3,
     "intent_version": 2,
     "protocol_substrate_tag": "v1.0.0",
-    "descriptor_sha256": "cb678e7edc41e0f3222b6af5f9b3a724fe3ac72da38666e0d1844f0a2657e6c2"
+    "descriptor_sha256": "cb678e7edc41e0f3222b6af5f9b3a724fe3ac72da38666e0d1844f0a2657e6c2",
+    "studio_tag": "v0.4.0-rc.2",
+    "ax_server_image": "ghcr.io/google/ax/ax-server@sha256:0f2e31a9c6e143df613dd7cb03460b8ea48169305268022f92a96503894aefbd",
+    "runner_image": "ghcr.io/google/ax/ax-runner@sha256:0937ebe5ad2d8db6bb25e88ded44d2d65de1b1bd8f0a9a97c6bb3787407d9947",
+    "runner_volume_image": "ghcr.io/google/ax/ax-runner-volume@sha256:a85dc4ac3e4b060d9157e3f80c01463544e79a0e92106bacad1e4f3f3cf5e4d5",
+    "worker_image": "ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.0@sha256:f8987236c6256f58c4b2625e543b43f4ae4bdded6ee6821c03d966effb7c0f17",
+    "litellm_image": "ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46",
+    "api_server_image": "ghcr.io/agent-substrate/substrate/ateapi:v1.0.0@sha256:2f1ee444b126b6e3620045b61d2a87507fb0f889da0249656c474ab59dc2beaf"
   },
-  "owner": "replace-with-your-stable-owner-id",
+  "owner": "abra-local",
   "admin_kubeconfig": "/private/operator/kubeconfig",
   "ax_cli": "/private/operator/bin/ax",
   "ate_cli": "/private/operator/bin/kubectl-ate",
-  "api_endpoint": "127.0.0.1:18443",
-  "ax_endpoint": "127.0.0.1:18446",
-  "server_image": "registry.example/ax-server@sha256:0000000000000000000000000000000000000000000000000000000000000000",
-  "atespace": "abra",
+  "atespace": "default",
   "profile": {
     "metadata": {
       "name": "abra-worker-v1",
-      "atespace": "abra"
+      "atespace": "default"
     },
     "resources": {
       "limits": {
         "cpuMillicores": "2000",
         "memoryBytes": "1610612736"
-      }
-    },
-    "workerSelector": {
-      "matchLabels": {
-        "workload": "abra-lightweight"
       }
     },
     "containers": [
@@ -93,13 +92,13 @@
     "kind": "Workspace",
     "metadata": {
       "name": "abra-workspace-v1",
-      "atespace": "abra"
+      "atespace": "default"
     },
     "spec": {
       "profile": {
         "ateTemplate": {
           "name": "abra-worker-v1",
-          "atespace": "abra"
+          "atespace": "default"
         }
       },
       "setup": {
@@ -112,19 +111,19 @@
     "kind": "Gateway",
     "metadata": {
       "name": "abra-model-v1",
-      "atespace": "abra"
+      "atespace": "default"
     },
     "spec": {
       "egress": [
         {
           "https": {
-            "hostnames": ["models.example"],
+            "hostnames": ["litellm.abra-model.svc.cluster.local"],
             "effects": {
               "replaceHeaders": [
                 {
                   "header": "Authorization",
                   "prefix": "Bearer ",
-                  "credentialUri": "ate-secret://k8s.io/default/models/provider/key"
+                  "credentialUri": "ate-secret://k8s.io/default/ax-system/abra-chatgpt/key"
                 }
               ]
             }
@@ -134,14 +133,14 @@
     }
   },
   "providers": {
-    "model": {
+    "abra-gateway": {
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "https://models.example/v1",
+        "baseURL": "https://litellm.abra-model.svc.cluster.local/v1",
         "apiKey": "ax-placeholder"
       },
       "models": {
-        "your-model": {
+        "abra-apply": {
           "capabilities": {
             "tools": true
           }
@@ -149,11 +148,14 @@
       }
     }
   },
-  "trust_configmaps": [],
+  "trust_configmaps": ["abra-model-origin"],
   "ports": {
     "ax_port": 18446,
     "api_port": 18443,
     "router_port": 18444,
     "preview_port": 3000
-  }
+  },
+  "cluster": "ax-local",
+  "context": "ax-local",
+  "model_access": "subscription"
 }

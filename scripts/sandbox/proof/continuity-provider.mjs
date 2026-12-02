@@ -1,19 +1,25 @@
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 const host = process.env.FIXTURE_HOST;
 if (!/^http:\/\/provider\.[a-z0-9-]+\.svc\.cluster\.local$/.test(host ?? ""))
   throw Error("A disposable provider Service is required");
-const starts = [],
-  finishes = [];
-let released = false;
+const stateFile = process.env.FIXTURE_STATE;
+const initial =
+  stateFile && existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
+const starts = initial.starts ?? [],
+  finishes = initial.finishes ?? [];
+let released = initial.released ?? false;
+const save = () => {
+  if (stateFile) writeFileSync(stateFile, JSON.stringify({ starts, finishes, released }));
+};
 const program = `const {randomUUID}=await import('node:crypto');
 const {appendFile}=await import('node:fs/promises');
 const {setTimeout}=await import('node:timers/promises');
 const token=randomUUID();
 await fetch('${host}/started',{method:'POST',body:token});
-while((await fetch('${host}/release')).status!==200)await setTimeout(250);
+while(true){try{if((await fetch('${host}/release')).status===200)break;}catch{}await setTimeout(250);}
 await appendFile('candidate.txt',token+'\\n');
 await fetch('${host}/finished',{method:'POST',body:token});
 console.log('continuity-token='+token);`;
@@ -37,6 +43,7 @@ const handler = async (req, res) => {
   const body = Buffer.concat(chunks).toString();
   if (req.url === "/started" || req.url === "/finished") {
     (req.url === "/started" ? starts : finishes).push(body);
+    save();
     res.writeHead(200).end();
     return;
   }
@@ -47,7 +54,10 @@ const handler = async (req, res) => {
     return;
   }
   if (req.url === "/release") {
-    if (req.method === "POST") released = true;
+    if (req.method === "POST") {
+      released = true;
+      save();
+    }
     res.writeHead(released ? 200 : 409).end();
     return;
   }

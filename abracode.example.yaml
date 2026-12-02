@@ -44,7 +44,7 @@ repositories: []
 #       access_boundary: isolated-installation
 #       ax_port: 18446
 #       preview_port: 3000
-# Generate this declaration with pnpm ax:setup enroll, then run pnpm ax:qualify.
+# Generate this declaration with pnpm ax:enroll, then run pnpm ax:qualify.
 # AX requires matching qualification and scoped controller enrollment.
 # See docs/verification/ax-native-execution.md before selecting an installation.
 # Omit target_branch to follow the remote default branch.

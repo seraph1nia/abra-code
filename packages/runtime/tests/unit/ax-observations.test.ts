@@ -16,13 +16,21 @@ test("qualification observes finite nonsecret declarations, principal identity a
   const declarations = axObservationKeys.map((key) => ({
     key,
     kind:
-      key === "principal"
-        ? "serviceaccount"
-        : key === "profile"
-          ? "actor-template"
-          : key === "viewer"
-            ? "access-policy"
-            : "role",
+      key === "isolation"
+        ? "networkpolicy"
+        : key === "principal"
+          ? "serviceaccount"
+          : key === "profile"
+            ? "actor-template"
+            : key === "viewer"
+              ? "access-policy"
+              : key === "release-platform"
+                ? "namespace"
+                : ["release-server", "release-api"].includes(key)
+                  ? "deployment"
+                  : key === "native-pool"
+                    ? "workerpool"
+                    : "role",
     name: key === "viewer" ? "default" : key,
   }));
   const enrollment = {
@@ -37,6 +45,8 @@ test("qualification observes finite nonsecret declarations, principal identity a
   const save = (value: unknown) =>
     writeFile(join(root, "client/ax-enrollment.json"), JSON.stringify(value));
   await save(enrollment);
+  let isolationOpen = false;
+  let apiImage = axRelease.api_server_image;
   let secret = "first",
     principal = "controller",
     uid = "sa-uid",
@@ -51,12 +61,51 @@ test("qualification observes finite nonsecret declarations, principal identity a
     if (denied) throw Error(secret);
     assert.notEqual(args[1], "secret");
     return JSON.stringify({
-      kind: args[1] === "serviceaccount" ? "ServiceAccount" : "Role",
+      kind:
+        args[2] === "isolation"
+          ? "NetworkPolicy"
+          : args[1] === "serviceaccount"
+            ? "ServiceAccount"
+            : "Role",
       metadata: { name: args[1] === "access-policy" ? "default" : args[2], uid, resourceVersion },
       rules: hash,
+      ...(args[2] === "isolation" && {
+        spec: {
+          podSelector: { matchLabels: { "app.kubernetes.io/name": "ax-server" } },
+          policyTypes: ["Ingress"],
+          ingress: isolationOpen ? [{}] : [],
+        },
+      }),
+      ...(args[2] === "release-platform" && {
+        metadata: {
+          name: args[2],
+          uid,
+          resourceVersion,
+          annotations: { "ax.io/substrate-version": axRelease.substrate_tag },
+        },
+      }),
+      ...(args[2] === "release-server" && {
+        spec: { template: { spec: { containers: [{ image: axRelease.ax_server_image }] } } },
+      }),
+      ...(args[2] === "release-api" && {
+        spec: { template: { spec: { containers: [{ image: apiImage }] } } },
+      }),
+      ...(args[2] === "native-pool" && { spec: { workerImage: axRelease.worker_image } }),
     });
   };
   const first = await observeAxInputs(environment, read, read);
+  apiImage = "unsupported@sha256:" + "a".repeat(64);
+  await assert.rejects(
+    observeAxInputs(environment, read, read),
+    (error) => error instanceof Error && "code" in error && error.code === "AX_RELEASE_MISMATCH",
+  );
+  apiImage = axRelease.api_server_image;
+  isolationOpen = true;
+  await assert.rejects(
+    observeAxInputs(environment, read, read),
+    (error) => error instanceof Error && "code" in error && error.code === "AX_ISOLATION_REQUIRED",
+  );
+  isolationOpen = false;
   secret = "rotated";
   resourceVersion = "2";
   assert.deepEqual(await observeAxInputs(environment, read, read), first);

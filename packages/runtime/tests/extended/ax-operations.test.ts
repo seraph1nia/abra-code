@@ -32,19 +32,17 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
     const namespace = "abra-neighbor-" + randomUUID().slice(0, 8);
     const k = async (...args: string[]) =>
       (
-        await execute(
-          "kubectl",
-          ["--kubeconfig", join(process.env.ABRA_SANDBOX_STATE!, "admin/kubeconfig"), ...args],
-          { timeout: 120000, maxBuffer: 8 * 1024 * 1024 },
-        )
+        await execute("kubectl", ["--kubeconfig", process.env.ABRA_AX_ADMIN_KUBECONFIG!, ...args], {
+          timeout: 120000,
+          maxBuffer: 8 * 1024 * 1024,
+        })
       ).stdout;
     const ax = async (...args: string[]) =>
       (
-        await execute(
-          join(process.env.ABRA_SANDBOX_STATE!, "bin/ax"),
-          ["--server", `127.0.0.1:${environment.ax_port}`, "-a", environment.atespace, ...args],
-          { timeout: 120000 },
-        )
+        await execute(process.env.ABRA_AX_BIN!, ["-a", environment.atespace, ...args], {
+          timeout: 120000,
+          env: { ...process.env, KUBECONFIG: process.env.ABRA_AX_ADMIN_KUBECONFIG! },
+        })
       ).stdout;
     const server = async (replicas: number) => {
       await k("-n", "ax-system", "scale", "deployment/ax-server", "--replicas=" + replicas);

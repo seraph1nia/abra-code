@@ -24,23 +24,18 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
     const host = `provider.${namespace}.svc.cluster.local`;
     const kubectl = async (...args: string[]) =>
       (
-        await run(
-          "kubectl",
-          ["--kubeconfig", join(process.env.ABRA_SANDBOX_STATE!, "admin/kubeconfig"), ...args],
-          {
-            timeout: 120000,
-          },
-        )
+        await run("kubectl", ["--kubeconfig", process.env.ABRA_AX_ADMIN_KUBECONFIG!, ...args], {
+          timeout: 120000,
+        })
       ).stdout;
     const ax = async (...args: string[]) => {
       assert.equal(environment.mode, "ax");
       if (environment.mode !== "ax") throw Error("AX fixture required");
       return (
-        await run(
-          join(process.env.ABRA_SANDBOX_STATE!, "bin/ax"),
-          ["--server", `127.0.0.1:${environment.ax_port}`, "-a", environment.atespace, ...args],
-          { timeout: 120000 },
-        )
+        await run(process.env.ABRA_AX_BIN!, ["-a", environment.atespace, ...args], {
+          timeout: 120000,
+          env: { ...process.env, KUBECONFIG: process.env.ABRA_AX_ADMIN_KUBECONFIG! },
+        })
       ).stdout;
     };
     const receipts = await readdir(join(state, "ax/native"));
@@ -49,6 +44,8 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
     const original = await readFile(providerPath);
     const controllers: object[] = [];
     let taskExists = false;
+    let maintenance = false;
+    let gatewayCreated = false;
     const cleanup: (() => Promise<void>)[] = [];
     const env = { ...process.env };
     const phase = async (value: string) => {
@@ -67,11 +64,37 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
       } finally {
         for (const action of cleanup.reverse()) await action();
         await writeFile(providerPath, original, { mode: 0o600 });
-        if (environment.mode === "ax") await ax("delete", "gateway", namespace);
+        if (maintenance) {
+          await kubectl("-n", "abra-model", "scale", "deployment/litellm", "--replicas=1");
+          await kubectl(
+            "-n",
+            "abra-model",
+            "rollout",
+            "status",
+            "deployment/litellm",
+            "--timeout=180s",
+          );
+          await run("pnpm", ["ax:enroll", process.env.ABRA_AX_ENROLLMENT_PLAN!, "--state", state], {
+            timeout: 180000,
+          });
+          await qualifyAx(
+            environment,
+            {
+              providers: JSON.parse(await readFile(join(state, "providers.json"), "utf8")),
+              preparation_marker: "/opt/abra-workspace-prepared",
+              requests: [
+                { url: "https://litellm.abra-model.svc.cluster.local/v1/models", status: 200 },
+              ],
+            },
+            join(process.env.ABRACODE_TEST_EVIDENCE_DIR ?? root, "post-maintenance"),
+            new AbortController().signal,
+          );
+        }
+        if (gatewayCreated) await ax("delete", "gateway", namespace);
         await kubectl("delete", "namespace", namespace, "--ignore-not-found", "--wait=false");
         await rm(root, { recursive: true, force: true });
       }
-    }, 120000);
+    }, 240000);
     await kubectl("create", "namespace", namespace);
     const credential = await continuityOrigin(root, state, namespace, host, kubectl, cleanup);
     await kubectl(
@@ -103,6 +126,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
                   command: ["node", "/fixture/provider.mjs"],
                   env: [
                     { name: "FIXTURE_HOST", value: "http://" + host },
+                    { name: "FIXTURE_STATE", value: "/data/state.json" },
                     {
                       name: "AX_PROBE_TOKEN",
                       valueFrom: { secretKeyRef: { name: credential, key: "key" } },
@@ -110,12 +134,14 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
                   ],
                   volumeMounts: [
                     { name: "fixture", mountPath: "/fixture", readOnly: true },
+                    { name: "state", mountPath: "/data" },
                     { name: "tls", mountPath: "/tls", readOnly: true },
                   ],
                 },
               ],
               volumes: [
                 { name: "fixture", configMap: { name: "fixture" } },
+                { name: "state", emptyDir: {} },
                 { name: "tls", secret: { secretName: "origin-tls" } },
               ],
             },
@@ -127,8 +153,8 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
             spec: {
               selector: { app: "provider" },
               ports: [
-                { port: 80, targetPort: 8080 },
-                { port: 443, targetPort: 8443 },
+                { name: "witness", port: 80, targetPort: 8080 },
+                { name: "https", port: 443, targetPort: 8443 },
               ],
             },
           },
@@ -162,7 +188,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
                     {
                       header: "Authorization",
                       prefix: "Bearer ",
-                      credentialUri: `ate-secret://k8s.io/default/abra-client/${credential}/key`,
+                      credentialUri: `ate-secret://k8s.io/default/ax-system/${credential}/key`,
                     },
                   ],
                 },
@@ -172,6 +198,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
         },
       }),
     );
+    gatewayCreated = true;
     await ax("apply", "-f", gateway);
     const intended = { ...environment, gateway: namespace };
     await qualifyAx(
@@ -221,6 +248,50 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
     assert.deepEqual(before.finishes, []);
     await phase("pause");
     assert.deepEqual((await provider("state")).finishes, []);
+    maintenance = true;
+    await kubectl("-n", "abra-model", "scale", "deployment/litellm", "--replicas=0");
+    await kubectl(
+      "-n",
+      "abra-model",
+      "wait",
+      "--for=delete",
+      "pod",
+      "-l",
+      "app=litellm",
+      "--timeout=90s",
+    );
+    const local = JSON.parse(await readFile(join(state, "client/local-installation.json"), "utf8"));
+    await run(process.env.ABRA_AX_BIN!, ["local", "stop", "--name", local.cluster], {
+      env: { ...process.env, KUBECONFIG: process.env.ABRA_AX_ADMIN_KUBECONFIG! },
+      timeout: 120000,
+    });
+    const nativeEnv = { ...process.env, KUBECONFIG: process.env.ABRA_AX_ADMIN_KUBECONFIG! };
+    let explicitStartRecovery = false;
+    try {
+      await run(process.env.ABRA_AX_BIN!, ["local", "start", "--name", local.cluster], {
+        env: nativeEnv,
+        timeout: 300000,
+      });
+    } catch (error) {
+      if (!String((error as { stderr?: string }).stderr).includes("Forbidden")) throw error;
+      // Observed upstream restart race: RBAC initializes after the node starts.
+      // This is an explicit fixture operator retry, never application repair.
+      explicitStartRecovery = true;
+      const deadline = Date.now() + 120000;
+      while (true) {
+        try {
+          if ((await kubectl("auth", "can-i", "list", "nodes")).trim() === "yes") break;
+        } catch {}
+        if (Date.now() > deadline) throw error;
+        await delay(1000);
+      }
+      await run(process.env.ABRA_AX_BIN!, ["local", "start", "--name", local.cluster], {
+        env: nativeEnv,
+        timeout: 300000,
+      });
+    }
+    await kubectl("-n", "abra-model", "scale", "deployment/litellm", "--replicas=1");
+    await kubectl("-n", "abra-model", "rollout", "status", "deployment/litellm", "--timeout=180s");
     await phase("resume");
     await kubectl(
       "-n",
@@ -255,6 +326,8 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
             before,
             after,
             original_tool_completed: true,
+            native_cluster_stop_start: true,
+            explicit_start_recovery: explicitStartRecovery,
             accepted_prompts: 1,
             candidates: 1,
           },

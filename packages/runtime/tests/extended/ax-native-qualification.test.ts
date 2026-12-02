@@ -20,6 +20,9 @@ import { actorLocation } from "../../src/sandbox/workspace.ts";
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 import { CrewError } from "../../src/domain.ts";
 
+import { Ax } from "../../src/sandbox/ax.ts";
+import { qualifyAx } from "../../src/sandbox/ax-qualification.ts";
+
 const execute = promisify(execFile);
 // OpenCode's stock CLI requires a nonempty Basic-auth value. This public
 // protocol marker carries no authority: qualification must prove that the
@@ -27,7 +30,7 @@ const execute = promisify(execFile);
 const nativeProtocolMarker = "ax-native-platform";
 test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENVIRONMENT)(
   "AX-native shared profiles use platform credentials and authenticated control without worker secrets",
-  { timeout: 420000 },
+  { timeout: 600000 },
   async (t) => {
     const e = nativeEnvironment();
     assert.equal(e.mode, "ax");
@@ -39,20 +42,18 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
     const tasks: { name: string; uid: string; actor_uid: string }[] = [];
     const k = async (...args: string[]) =>
       (
-        await execute(
-          "kubectl",
-          ["--kubeconfig", join(process.env.ABRA_SANDBOX_STATE!, "admin/kubeconfig"), ...args],
-          { timeout: 120000, maxBuffer: 4 * 1024 * 1024 },
-        )
+        await execute("kubectl", ["--kubeconfig", process.env.ABRA_AX_ADMIN_KUBECONFIG!, ...args], {
+          timeout: 120000,
+          maxBuffer: 4 * 1024 * 1024,
+        })
       ).stdout;
     const ax = async (...args: string[]) => {
       await access.axReady(e);
       return (
-        await execute(
-          join(process.env.ABRA_SANDBOX_STATE!, "bin/ax"),
-          ["--server", `127.0.0.1:${e.ax_port}`, "-a", e.atespace, ...args],
-          { timeout: 120000 },
-        )
+        await execute(process.env.ABRA_AX_BIN!, ["-a", e.atespace, ...args], {
+          timeout: 120000,
+          env: { ...process.env, KUBECONFIG: process.env.ABRA_AX_ADMIN_KUBECONFIG! },
+        })
       ).stdout;
     };
     const applyK = async (value: object, name: string) => {
@@ -65,6 +66,44 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       await writeFile(path, JSON.stringify(value), { mode: 0o600 });
       await ax("apply", "-f", path);
     };
+    const defaultPolicy = JSON.parse(
+      await k(
+        "-n",
+        "ate-system",
+        "get",
+        "configmap/k8s-credential-provider-namespace-policy",
+        "-o",
+        "json",
+      ),
+    ).data;
+    const modelServiceAbsent = !(
+      await k("-n", "abra-model", "get", "deployment/litellm", "--ignore-not-found", "-o", "name")
+    ).trim();
+    const originalEgress = JSON.parse(
+      await k("-n", "ate-system", "get", "deployment/atenet-egress", "-o", "json"),
+    );
+    const originalTrustText = await k(
+      "-n",
+      "ate-system",
+      "get",
+      "configmap/abra-model-origin",
+      "--ignore-not-found",
+      "-o",
+      "json",
+    );
+    const originalTrust = originalTrustText.trim() ? JSON.parse(originalTrustText) : undefined;
+    const workspace = parse(await ax("get", "workspace", e.workspace));
+    const qualificationPath = join(
+      e.state_directory,
+      "ax/native",
+      workspace.metadata.uid + ".json",
+    );
+    const originalQualification = await readFile(qualificationPath).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return undefined;
+        throw error;
+      },
+    );
     t.onTestFinished(async () => {
       try {
         for (const task of tasks) {
@@ -76,6 +115,48 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
         }
         await ax("delete", "gateway", namespace);
       } finally {
+        await k(
+          "-n",
+          "ate-system",
+          "patch",
+          "deployment/atenet-egress",
+          "--type=json",
+          "--patch",
+          JSON.stringify([{ op: "replace", path: "/spec", value: originalEgress.spec }]),
+        );
+        await k(
+          "-n",
+          "ate-system",
+          "rollout",
+          "status",
+          "deployment/atenet-egress",
+          "--timeout=120s",
+        );
+        if (originalTrust)
+          await k(
+            "-n",
+            "ate-system",
+            "patch",
+            "configmap/abra-model-origin",
+            "--type=json",
+            "--patch",
+            JSON.stringify([
+              { op: "test", path: "/metadata/uid", value: originalTrust.metadata.uid },
+              { op: "replace", path: "/data", value: originalTrust.data },
+            ]),
+          );
+        else
+          await k(
+            "-n",
+            "ate-system",
+            "delete",
+            "configmap/abra-model-origin",
+            "--ignore-not-found",
+          );
+        if (originalQualification)
+          await writeFile(qualificationPath, originalQualification, { mode: 0o600 });
+        else await rm(qualificationPath, { force: true });
+        await k("-n", "ax-system", "delete", "secret", namespace, "--ignore-not-found");
         access.close();
         await k("delete", "namespace", namespace, "--ignore-not-found", "--wait=false");
         await rm(root, { recursive: true, force: true });
@@ -169,8 +250,13 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       {
         apiVersion: "v1",
         kind: "ConfigMap",
-        metadata: { name: "abra-native-origin", namespace: "ate-system" },
-        data: { "ca.pem": await readFile(join(root, "tls.crt"), "utf8") },
+        metadata: { name: "abra-model-origin", namespace: "ate-system" },
+        data: {
+          "ca.pem":
+            (originalTrust?.data?.["ca.pem"] ?? "") +
+            "\n" +
+            (await readFile(join(root, "tls.crt"), "utf8")),
+        },
       },
       "origin-ca",
     );
@@ -221,7 +307,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
                 },
               ],
               volumes: [
-                { name: "abra-native-origin", configMap: { name: "abra-native-origin" } },
+                { name: "abra-native-origin", configMap: { name: "abra-model-origin" } },
                 { name: "abra-native-roots", emptyDir: {} },
               ],
             },
@@ -230,26 +316,6 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       }),
     );
     await k("-n", "ate-system", "rollout", "status", "deployment/atenet-egress", "--timeout=120s");
-    await applyK(
-      {
-        apiVersion: "v1",
-        kind: "ConfigMap",
-        metadata: { name: "k8s-credential-provider-namespace-policy", namespace: "ate-system" },
-        data: {
-          "namespace-policy.yaml": `policies:\n- atespace: ${e.atespace}\n  allowedNamespaces:\n  - ${namespace}\n`,
-        },
-      },
-      "namespace-policy",
-    );
-    await k("-n", "ate-system", "rollout", "restart", "deployment/k8s-credential-provider");
-    await k(
-      "-n",
-      "ate-system",
-      "rollout",
-      "status",
-      "deployment/k8s-credential-provider",
-      "--timeout=120s",
-    );
     const control = async (path: string) =>
       JSON.parse(
         await k(
@@ -268,7 +334,11 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
         {
           apiVersion: "v1",
           kind: "Secret",
-          metadata: { name: "model", namespace },
+          metadata: {
+            name: namespace,
+            namespace: "ax-system",
+            labels: { "ax.io/credential": "true" },
+          },
           stringData: { key },
         },
         "model-secret",
@@ -290,7 +360,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
                     {
                       header: "Authorization",
                       prefix: "Bearer ",
-                      credentialUri: `ate-secret://k8s.io/default/${namespace}/model/key`,
+                      credentialUri: `ate-secret://k8s.io/default/ax-system/${namespace}/key`,
                     },
                   ],
                 },
@@ -301,16 +371,34 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       },
       "gateway",
     );
+    const intended = { ...e, gateway: namespace };
+    const providers = {
+      fixture: {
+        package: "@opencode/ai/providers/openai-compatible",
+        settings: { baseURL: `https://${host}/v1`, apiKey: "ax-placeholder" },
+        models: { native: { capabilities: { tools: true } } },
+      },
+    };
+    await qualifyAx(
+      intended,
+      {
+        providers,
+        preparation_marker: "/opt/abra-workspace-prepared",
+        requests: [{ url: `https://${host}/health`, status: 200 }],
+      },
+      process.env.ABRACODE_TEST_EVIDENCE_DIR ?? root,
+      new AbortController().signal,
+    );
+    const infrastructure = new Ax(intended, access);
     const sessions: Id.SessionId[] = [];
     for (let index = 0; index < 3; index++) {
-      const name = namespace + "-" + index;
       const config = {
         plugins: ["/opt/abra/plugin"],
         agent: {
           probe: {
             description: "Native AX qualification",
             mode: "primary",
-            permissions: [{ action: "*", resource: "*", effect: "allow" }],
+            permissions: [{ action: "*", resource: "*", effect: "allow" as const }],
           },
         },
         providers:
@@ -324,29 +412,12 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
                 },
               },
       };
-      await applyAx(
-        {
-          apiVersion: "ax.io/v1alpha1",
-          kind: "Task",
-          metadata: { name, atespace: e.atespace },
-          spec: {
-            workspace: { name: e.workspace },
-            ...(index !== 2 && { gateway: { name: namespace } }),
-            commands: [
-              "/bin/sh",
-              "-ec",
-              'umask 077; printf %s "$ABRA_CONFIG" > /tmp/abra-worker.json; exec opencode serve --hostname 0.0.0.0 --port 4096',
-            ],
-            env: [
-              { name: "HOME", value: "/home/node" },
-              { name: "OPENCODE_SERVER_PASSWORD", value: nativeProtocolMarker },
-              { name: "OPENCODE_CONFIG", value: "/tmp/abra-worker.json" },
-              { name: "ABRA_CONFIG", value: JSON.stringify(config) },
-            ],
-          },
-        },
-        "task" + index,
+      const actor = await infrastructure.provision(
+        { native_provider_probe: namespace, index },
+        { agent: config.agent },
+        index === 2,
       );
+      const name = actor.name;
       const value = parse(await ax("get", "task", name));
       assert.equal(value.spec.profile, undefined);
       assert.ok(!JSON.stringify(value).includes(original.key));
@@ -567,6 +638,19 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
         .pipe(Effect.retry({ times: 15, schedule: Schedule.spaced("300 millis") })),
     );
     assert.ok(!replacementSessions.data.some((session) => session.id === stale));
+    assert.deepEqual(
+      JSON.parse(
+        await k(
+          "-n",
+          "ate-system",
+          "get",
+          "configmap/k8s-credential-provider-namespace-policy",
+          "-o",
+          "json",
+        ),
+      ).data,
+      defaultPolicy,
+    );
     const evidence = process.env.ABRACODE_TEST_EVIDENCE_DIR;
     if (evidence) {
       await mkdir(evidence, { recursive: true });
@@ -577,6 +661,10 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
             tasks,
             shared_workspace: e.workspace,
             inherited_profile: true,
+            native_direct_api_qualification: true,
+            litellm_required: false,
+            litellm_absent_during_direct_probe: modelServiceAbsent,
+            native_default_credential_policy_preserved: true,
             independent_writes: true,
             guest_credentials: false,
             per_worker_native_secret: false,

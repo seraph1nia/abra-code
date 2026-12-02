@@ -89,7 +89,6 @@ export async function sandboxSetupJourney(h: NativeHarness) {
 export async function sandboxJourney(h: NativeHarness) {
   const shared = h.journey === "sandbox-issue";
   const repair = h.journey === "sandbox-repair";
-  const gateway = shared || repair || h.journey === "sandbox-gateway";
   const browserProof = h.journey === "sandbox-gateway";
   const path = await run(repo(h.root, "sandbox-parser"));
   const fixtureGit = (...args: string[]) => promisify(execFile)("git", args, { cwd: path });
@@ -173,17 +172,13 @@ export async function sandboxJourney(h: NativeHarness) {
         browserProtocol
       : repair
         ? "Controlled bounded-repair acceptance fixture. Fix decimal parsing in parser.mjs. For the FIRST Apply candidate only, intentionally leave repair-marker.txt absent and finish the native turn after the parser fix; this is an authorized negative submission for independent Review, not a claim that final acceptance is met. Review must check the final scoped criteria and report the absent marker as a failed in-scope finding. When correction instructions are present, preserve the parser fix and add repair-marker.txt containing repaired, then finish the correction. Later Review must recheck both final criteria and the exact replacement head. Do not edit tests or unrelated source."
-        : gateway
-          ? "Fix decimal parsing in parser.mjs. For the live acceptance check, your first shell command must create a new file parser-result.txt containing parser acceptance and finish that command. In a second shell call, sleep for 75 seconds so the observer can pause and resume. Keep this file in the submitted commit. Then edit the parser, verify it, and report the result with abra_worker_progress."
-          : "Fix decimal parsing with one isolated writer",
-    ...(gateway && {
-      dispatch: Object.fromEntries(
-        (shared ? ["explore", "apply", "review"] : ["apply", "review"]).map((role) => [
-          role,
-          { model: { providerID: "abra-gateway", id: "abra-apply" } },
-        ]),
-      ),
-    }),
+        : "Fix decimal parsing in parser.mjs. For the live acceptance check, your first shell command must create a new file parser-result.txt containing parser acceptance and finish that command. In a second shell call, sleep for 75 seconds so the observer can pause and resume. Keep this file in the submitted commit. Then edit the parser, verify it, and report the result with abra_worker_progress.",
+    dispatch: Object.fromEntries(
+      (shared ? ["explore", "apply", "review"] : ["apply", "review"]).map((role) => [
+        role,
+        { model: { providerID: "abra-gateway", id: "abra-apply" } },
+      ]),
+    ),
     workflow_policy: shared ? "full-openspec" : "lightweight-fix",
     ...(shared && { proposal_review: "supervisor" }),
     ...(!shared && {
@@ -203,24 +198,8 @@ export async function sandboxJourney(h: NativeHarness) {
     }),
     request_id: "sandbox-parser",
   });
-  let accepted: { id: string; message: string } | undefined;
-  if (gateway) {
-    await h.invoke("abra_work_start", { issue_id: issue.id });
-    if (browserProof) await observeLiveWorkspace(h, issue.id, path);
-  } else {
-    const interrupted = h.invoke("abra_work_start", { issue_id: issue.id }).catch(() => undefined);
-    accepted = await eventually(
-      async () =>
-        JSON.parse(await readFile(join(h.home, "accepted-remote-prompt.json"), "utf8")) as {
-          id: string;
-          message: string;
-        },
-      60000,
-    );
-    await h.restart(100);
-    await interrupted;
-    await h.invoke("abra_work_reconcile", { issue_id: issue.id });
-  }
+  await h.invoke("abra_work_start", { issue_id: issue.id });
+  if (browserProof) await observeLiveWorkspace(h, issue.id, path);
   const roleSessions = new Map<string, { actor_uid: string; session_id: string }>();
   const exploreSessions = new Set<string>();
   let observedAt = 0;
@@ -473,7 +452,7 @@ export async function sandboxJourney(h: NativeHarness) {
     // The full journey includes three real-model planning turns, browser
     // decisions, Apply, an independent Review and archive. Keep a bounded
     // whole-journey budget that includes those sequential native operations.
-    shared ? 900000 : repair ? 480000 : gateway ? 240000 : 120000,
+    shared ? 900000 : repair ? 480000 : 240000,
   ).catch(async (error) => {
     // Preserve bounded, payload-free observations before disposable teardown.
     // Inspection never resumes a stopped Task or submits another prompt.
@@ -593,10 +572,7 @@ export async function sandboxJourney(h: NativeHarness) {
       },
     });
   }
-  if (accepted) {
-    assert.equal(accepted.id, e.sandbox_actor.candidate.assignment.session_id);
-    assert.equal(accepted.message, e.sandbox_actor.candidate.assignment.prompt_id);
-  }
+
   assert.equal(e.sandbox_checks.head, e.sandbox_actor.candidate.head);
   assert.notEqual(e.sandbox_checks.actor_uid, e.sandbox_actor.current.assignment.actor_uid);
   assert.equal(e.sandbox_checks.results.length, 1);
@@ -670,8 +646,7 @@ export async function sandboxJourney(h: NativeHarness) {
     h.loc,
   );
   assert.ok(diff.historical);
-  if (gateway) assert.ok(diff.patch?.includes("parser.mjs"));
-  else assert.match(diff.patch!, /Number\(value.trim\(\)\)/);
+  assert.ok(diff.patch?.includes("parser.mjs"));
   const transcript = await h.client.rpc(portableRpc(webGateway)).workerHistory(
     {
       session_id: h.supervisor.id,
@@ -709,12 +684,14 @@ export async function sandboxJourney(h: NativeHarness) {
   const api = (...args: string[]) =>
     promisify(execFile)(join(state, "bin", "kubectl-ate"), [
       "--kubeconfig",
-      join(state, "admin/kubeconfig"),
+      join(state, "client/kubeconfig"),
+      "--token-file",
+      join(state, "client/api.token"),
       "--endpoint",
       "127.0.0.1:" + mode.api_port,
       ...args,
       "-a",
-      "abra-lightweight",
+      mode.atespace,
       "-o",
       "json",
     ]);
@@ -739,7 +716,6 @@ export async function sandboxJourney(h: NativeHarness) {
       planning_proof: planningProof,
       planning: e.planning,
     }),
-    recovered_native_prompt: accepted,
     candidate: e.sandbox_actor.candidate,
     check: e.sandbox_checks,
     review: e.review_receipt,
@@ -751,64 +727,6 @@ export async function sandboxJourney(h: NativeHarness) {
     retained_transcript_messages: retainedMessages.size,
     cleanup: e.retirement,
   });
-  if (gateway) return;
-  const pause = await h.invoke("abra_work_create", {
-    repository_id: "sandbox-parser",
-    title: "Sandbox parser journey pause fixture",
-    description: "Pause a running remote turn",
-    workflow_policy: "lightweight-fix",
-    scope: { goal: "Observe the writer", acceptance: ["Pause the writer"], constraints: [] },
-    request_id: "sandbox-pause",
-  });
-  const id = pause.issue.id;
-  await h.invoke("abra_work_start", { issue_id: id });
-  const status = async () => (await h.invoke("abra_work_status", { issue_id: id })).execution;
-  const writer = await eventually(async () => {
-    const current = await status();
-    return current.progress?.summary ? current : undefined;
-  });
-  const { name, assignment } = writer.sandbox_actor.current;
-  const actor = {
-    name,
-    uid: assignment.actor_uid,
-    profile_uid: writer.sandbox_actor.current.profile_uid,
-    ...(writer.sandbox_actor.current.ax && { ax: writer.sandbox_actor.current.ax }),
-  };
-  assert.equal(
-    (await actors())?.find((a) => a.metadata.name === actor.name)?.metadata.uid,
-    actor.uid,
-  );
-  await api("suspend", "actor", actor.name, "--mode", "sync");
-  await h.invoke("abra_work_control", { issue_id: id, action: "pause" }).catch(() => undefined);
-  const unresolved = await status();
-  assert.equal(unresolved.stop_status, "requested");
-  assert.ok(unresolved.capacity_reservation);
-  await api("resume", "actor", actor.name);
-  const stopped = await eventually(async () => {
-    await h.invoke("abra_work_reconcile", { issue_id: id });
-    const current = await status();
-    return current.stop_status === "confirmed" ? current : undefined;
-  }, 60000);
-  assert.ok(!stopped.capacity_reservation);
-  assert.ok(!stopped.delivered_commit);
-  h.engineeringEvidence.push({
-    pause_during_apply: {
-      actor_uid: actor.uid,
-      prompt: writer.prompt_id,
-      unreachable_stop: unresolved.stop_status,
-      retained_reservation: unresolved.capacity_reservation.status,
-      reconnected_stop: stopped.stop_status,
-    },
-  });
-  // The pause proof ends with a deliberately suspended actor in the disposable installation.
-  const retirement = new Ax({
-    ...mode,
-  });
-  try {
-    await retirement.retire(actor);
-  } finally {
-    retirement.close();
-  }
 }
 
 async function withDiffBrowser(
@@ -983,6 +901,7 @@ async function observeLiveWorkspace(h: NativeHarness, issue: string, projectPath
       .withClient(
         {
           name: initial.sandbox_actor.current.name,
+          profile_uid: initial.sandbox_actor.current.profile_uid,
           uid: initial.sandbox_actor.current.assignment.actor_uid,
           ...(initial.sandbox_actor.current.ax && { ax: initial.sandbox_actor.current.ax }),
         },
