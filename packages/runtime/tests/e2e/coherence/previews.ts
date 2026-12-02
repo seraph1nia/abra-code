@@ -95,7 +95,14 @@ test("lazy sandbox previews isolate app origins and preserve drafts across both 
   await page.waitForFunction((frame) => !frame.isConnected, previousFrame);
   await previousFrame.dispose();
   await inner.getByRole("heading", { name: "Live sandbox app" }).waitFor();
+  const submitted = page.waitForResponse(
+    (response) => response.url() === url + "/submit" && response.request().method() === "POST",
+  );
   await inner.getByRole("button", { name: "Submit app" }).click();
+  const response = await submitted;
+  assert.equal(response.status(), 200);
+  assert.equal(await response.text(), "Form submitted");
+  await response.frame().waitForURL(url + "/submit");
   await inner.getByText("Form submitted", { exact: true }).waitFor();
   await page.getByRole("tab", { name: "Diff", exact: true }).click();
   assert.equal(await page.locator('iframe[title="Application preview"]').count(), 0);

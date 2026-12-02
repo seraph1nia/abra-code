@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vite-plus/test";
 import { Ax } from "../../src/sandbox/ax.ts";
-import { qualifyAx } from "../../src/sandbox/ax-qualification.ts";
+import { qualifyAx } from "../../src/operator/ax/ax-qualification.ts";
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 const run = promisify(execFile);
 test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_AX_ENROLLMENT_PLAN)(

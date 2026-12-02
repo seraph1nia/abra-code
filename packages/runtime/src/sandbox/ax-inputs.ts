@@ -30,6 +30,9 @@ export const axObservationKeys = [
   "trust",
   "viewer",
   "profile",
+  "endpoint-service",
+  "endpoint-deployment",
+  "endpoint-code",
 ] as const;
 export const AxEnrollment = Schema.Struct({
   version: Schema.Literal(2),
@@ -61,7 +64,7 @@ export const AxEnrollment = Schema.Struct({
       namespace: Schema.optional(Schema.String),
     }),
   ).check(
-    Schema.isMaxLength(32),
+    Schema.isMaxLength(40),
     Schema.makeFilter(
       (declarations) =>
         (axObservationKeys.every((key) => declarations.filter((d) => d.key === key).length === 1) &&

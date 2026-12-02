@@ -14,7 +14,7 @@ import { type Queries } from "../queries.ts";
 import { type Git } from "../../git/repository.ts";
 import { type DiffScope, type WorkDiff } from "@abracode/contracts/visibility/document-contracts";
 import { documentLimit } from "./documents.ts";
-import { resolveCommit } from "./archived-plans.ts";
+import { resolveCommit } from "../../git/object-resolution.ts";
 
 /** Owns comparison identity and bounded, lazy patch reads. Never stages or refreshes the index. */
 export class TicketDiff {

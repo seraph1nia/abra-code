@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "run": "abra-qualify-27036f27",
+  "complete": true,
+  "release": {
+    "ax_tag": "v0.4.0-rc.2",
+    "studio_tag": "v0.4.0-rc.2",
+    "ax_server_image": "ghcr.io/google/ax/ax-server@sha256:0f2e31a9c6e143df613dd7cb03460b8ea48169305268022f92a96503894aefbd",
+    "runner_image": "ghcr.io/google/ax/ax-runner@sha256:0937ebe5ad2d8db6bb25e88ded44d2d65de1b1bd8f0a9a97c6bb3787407d9947",
+    "worker_image": "ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.0@sha256:f8987236c6256f58c4b2625e543b43f4ae4bdded6ee6821c03d966effb7c0f17",
+    "api_server_image": "ghcr.io/agent-substrate/substrate/ateapi:v1.0.0@sha256:2f1ee444b126b6e3620045b61d2a87507fb0f889da0249656c474ab59dc2beaf",
+    "litellm_image": "ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46",
+    "runner_volume_image": "ghcr.io/google/ax/ax-runner-volume@sha256:a85dc4ac3e4b060d9157e3f80c01463544e79a0e92106bacad1e4f3f3cf5e4d5",
+    "protocol_substrate_tag": "v1.0.0",
+    "descriptor_sha256": "cb678e7edc41e0f3222b6af5f9b3a724fe3ac72da38666e0d1844f0a2657e6c2",
+    "ax_revision": "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+    "substrate_tag": "v1.0.0",
+    "substrate_revision": "b34fbee742906494b5eb4f1f36987176bf8770a4",
+    "qualification_version": 4,
+    "intent_version": 3
+  },
+  "stages": [
+    "shared-preparation-independent-writes-native-authentication",
+    "memory-continuity",
+    "writer-provider-access-command-isolation-no-key-rotation"
+  ],
+  "inputs": {
+    "principal": "system:serviceaccount:abra-client:controller@9ef0686c-bf1e-4a2e-afba-6c9731faf9c8",
+    "declarations": [
+      {
+        "key": "ax-binding",
+        "uid": "8e128d1f-600e-4460-a2ca-de9cddc78fd2",
+        "hash": "b69e96dfec335f69e5c1ea056b14e1b4a775f1fc2f1c50464bbc468935bd7882"
+      },
+      {
+        "key": "ax-role",
+        "uid": "c35822ba-1e0e-4a18-b0bb-b7324297823d",
+        "hash": "39f8ba9a02c8ede7c7105fc57695eb5017c602df2b9ac57fed8f03c77a5c97c4"
+      },
+      {
+        "key": "controller-binding",
+        "uid": "105c7f23-7a85-4777-8a87-92771c223807",
+        "hash": "0954c848ae498ff364007d09397369f5d1117780949fc0d10d5887d145e0023b"
+      },
+      {
+        "key": "controller-namespace",
+        "uid": "b80066a4-f641-47cc-b382-9fb521cd081f",
+        "hash": "954db6c9e618dc419f1ff526d877a912a3658ba709b3164790f1829e9e06332c"
+      },
+      {
+        "key": "controller-role",
+        "uid": "031c4a8c-b76d-45c6-833b-c75a6c932f96",
+        "hash": "3cc5a363c07d6d183eb257d55c56973834a211c283bf56510f6854e0f888b829"
+      },
+      {
+        "key": "credential-policy",
+        "uid": "833efdd0-4962-4849-b765-f70e18d66785",
+        "hash": "3fb4208710009420f03b0590508a0aeeeed3c234aeabc872f0f2011a199d1821"
+      },
+      {
+        "key": "credential-provider",
+        "uid": "410d27de-da70-4790-94cd-5d9194794f32",
+        "hash": "7fd72eddf5426f1e68d67ef3a3459aa7a563057067c8d6639d78389c633660e1"
+      },
+      {
+        "key": "endpoint-code",
+        "uid": "6f3ef1ec-ea77-49dc-adfe-f855eae2d3ab",
+        "hash": "6b71ecbd419c8a6632a17f500ef224673dae52af8615c0911b94ac87ac20c472"
+      },
+      {
+        "key": "endpoint-deployment",
+        "uid": "ad9856cd-9cef-447a-843c-b89b0a2f5b4b",
+        "hash": "a6edfdb402cf33bd93d42054e9e3d63181dfe41c3d054a06d66b0b56e6dcbfe2"
+      },
+      {
+        "key": "endpoint-service",
+        "uid": "f6ce3698-bbc2-4661-8c2e-fc6e3639c904",
+        "hash": "63c492c811a27a3de8b91c82a526fb174e7a6b12d983ee323421442e6dac54e7"
+      },
+      {
+        "key": "inventory-binding",
+        "uid": "2da703c6-d0c7-476c-a0f0-ed0193156ae8",
+        "hash": "40394f113f75b92f25495dc596f24c04d873ba4c43557828d257313c1f83f3a6"
+      },
+      {
+        "key": "inventory-role",
+        "uid": "c58e7200-bb4e-45ca-979a-70b018d26609",
+        "hash": "43bc3656fb9349542368bb0e09e3646dccdf768dbe3788ced4b5d2079bcd259a"
+      },
+      {
+        "key": "isolation",
+        "uid": "dc7c8b92-6e1a-4fde-9874-b82234325c9a",
+        "hash": "3586d1340f5b183e85206777f1ed3f704fb8e8e5f90181f879aa04ce6b5abe06"
+      },
+      {
+        "key": "model-image",
+        "uid": "027fd727-32a3-403a-bc17-a376ca3a7bec",
+        "hash": "0266f48fb5c80f9c7dc4bf5ca85d1a6e9f91d3313bd6c0d9ff58d12373b42aa1"
+      },
+      {
+        "key": "model-network",
+        "uid": "882de1cd-896e-4ac7-9f35-e8933b6fedd5",
+        "hash": "71b93f922b712caa98933d293139a2d3aaab1bc749dbf604fce8f7c8ad8482fb"
+      },
+      {
+        "key": "model-persistence",
+        "uid": "8d156d14-5f0c-4533-8d27-ac10726fdec6",
+        "hash": "4f063cc7216d633863c639af5e3f955b1ae6fe2a7bfc2ff55c16b5b46f8633d2"
+      },
+      {
+        "key": "model-service",
+        "uid": "c4c1c79b-7191-4942-a59d-fd84b60b5a56",
+        "hash": "38ac3cac9907584ae165ff4acde25a120aa275553694a4d32add130ab719a427"
+      },
+      {
+        "key": "namespace-binding",
+        "uid": "16dd448b-f546-4cc2-b763-fe033de6b50a",
+        "hash": "c4f55dd3af50f70b48bf32aef92f68c8b15b53f245857a368bf2753da0af0360"
+      },
+      {
+        "key": "namespace-role",
+        "uid": "31686ec3-73eb-48a7-ba9f-81661f6dbdf5",
+        "hash": "d9788552e9b2600bf99bb332245d41a02dfa3bbc2316ad42c0ddf73c5ed3a3b1"
+      },
+      {
+        "key": "native-ingress",
+        "uid": "c5e44c74-4d12-434a-8f76-c9752f9fdf59",
+        "hash": "62d93d53acac829afe8f85c153cc3c00575e1a28bb4b40bb628a0576d787337f"
+      },
+      {
+        "key": "native-pool",
+        "uid": "c7fd75c4-9286-42e0-bb05-504eeea4fae3",
+        "hash": "daef75d81fb9bf9e140c8fa78a9df26eb28c2619d31f51b174ad5be3f3778a03"
+      },
+      {
+        "key": "observation-binding",
+        "uid": "46be8654-f73d-4c21-b8e2-a238e5649d90",
+        "hash": "4645ffbf92fb17cd2721154256ee8d8c4d355abac96b1ca1cbd35af813734328"
+      },
+      {
+        "key": "observation-role",
+        "uid": "3f4a23f1-82e3-4a5c-bd02-630805926d18",
+        "hash": "0d786800967c2c36d153ed22e1c3b795e7dbb1064c811b7b14884dd89f0665ef"
+      },
+      {
+        "key": "principal",
+        "uid": "9ef0686c-bf1e-4a2e-afba-6c9731faf9c8",
+        "hash": "2e5fcb57598d921ed68edd1b91e60679fa8f15f4ac7e183db11df58d16e65325"
+      },
+      {
+        "key": "profile",
+        "uid": "acb166ff-afe5-48d7-aee8-02d6c4eef567",
+        "hash": "5e66dcd93bc29230aed914c7d437368e4983e60b80a5e816642bb39354ee11bf"
+      },
+      {
+        "key": "release-api",
+        "uid": "ac070dbd-aeb9-41ef-8909-3eac91098399",
+        "hash": "69f4026b46536df9e1ff3403d64f3695b974b84769b156059feeea6e08424d77"
+      },
+      {
+        "key": "release-platform",
+        "uid": "2efb37ef-39e3-4777-9b27-4ff873bb15c4",
+        "hash": "ffb01667aaf02605a79ed3c572c478bbc1b087bd7414672f98ac7d7078761e06"
+      },
+      {
+        "key": "release-server",
+        "uid": "f4a17346-e5e8-4bbc-b8da-5470a736d07c",
+        "hash": "8488cd2aeba53efbdc040b55203175b962f40ad55ce289b68e50a03b1cb6eaab"
+      },
+      {
+        "key": "renewal-binding",
+        "uid": "312d502b-6ae4-4917-ac98-b8d1ada026a7",
+        "hash": "2a56a21759ea2985477cada2d8a5bd375c9cde54407e73c2cec3575e16cbd9ec"
+      },
+      {
+        "key": "renewal-role",
+        "uid": "59754b20-8f9f-4168-9121-1d110c234994",
+        "hash": "303fcc96f9ba0ea4e87f31ccf67278760b1997e135417afa168e71a5cdc5b5c4"
+      },
+      {
+        "key": "trust",
+        "uid": "a28963d0-6074-4a75-9d14-39fabb8e312e",
+        "hash": "f9322ba8ba5c5d08d1756bc1a8f4709093d564002444a87566366d8bdec43780"
+      },
+      {
+        "key": "trust-0",
+        "uid": "f7c13b28-8a53-4340-bb89-d8af69aea741",
+        "hash": "10760fffbd33d011240661700e12dac1df27c60366402ca1494d718c85ac3ef1"
+      },
+      {
+        "key": "trust-binding",
+        "uid": "650f6b3e-cfea-431f-ab2f-8ba3b1f4a092",
+        "hash": "257dc711850973b2b2f43e56172db2cd7a308e7980104d0406de44df0c345a02"
+      },
+      {
+        "key": "trust-role",
+        "uid": "f2395b96-9f88-48aa-8907-8e4f4e737a10",
+        "hash": "c3d1b11dd442791c616fc32d90bd19831b97d3f193a17b00fce77b385a50d5c0"
+      },
+      {
+        "key": "viewer",
+        "uid": "14b4d8cc-04f5-46b7-9dbe-9aa4a7e5457b",
+        "hash": "e3742af2019c48bc9ca201e4d7858cdb7e2d39ae0d9a131a6d047c5807461c4d"
+      }
+    ],
+    "endpoints": "409805d8e7c2703f00e1b75362b966355253a9f72dff71c26bb26ee8969fd655"
+  },
+  "shared": {
+    "workspace": {
+      "metadata": {
+        "name": "abra-workspace-v1",
+        "uid": "93206e2a-5ed2-48a3-b27b-a17afcb11df1",
+        "atespace": "default"
+      },
+      "spec": {
+        "profile": {
+          "ateTemplate": {
+            "name": "abra-worker-v1",
+            "atespace": "default"
+          }
+        },
+        "setup": {
+          "commands": ["git init -q", "date +%s%N > /opt/abra-workspace-prepared"]
+        }
+      }
+    },
+    "gateway": {
+      "metadata": {
+        "name": "abra-model-v1",
+        "uid": "3119e259-5d1b-431b-bceb-10abc3239da5",
+        "atespace": "default"
+      },
+      "spec": {
+        "egress": [
+          {
+            "https": {
+              "hostnames": ["litellm.abra-model.svc.cluster.local"],
+              "effects": {
+                "replaceHeaders": [
+                  {
+                    "header": "Authorization",
+                    "prefix": "Bearer ",
+                    "credentialUri": "ate-secret://k8s.io/default/ax-system/abra-chatgpt/key"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "verification_gateway": null
+  },
+  "cleanup_complete": true,
+  "owned": [
+    {
+      "name": "abra-qualify-27036f27-0",
+      "actor": {
+        "name": "abra-qualify-27036f27-0",
+        "uid": "b4fad578-776c-4867-84f0-024c38ef4c88",
+        "profile_uid": "acb166ff-afe5-48d7-aee8-02d6c4eef567",
+        "ax": {
+          "installation_uid": "d88e20d6-9665-4192-a785-ebb785677498",
+          "atespace": "default",
+          "task_uid": "f8346856-f732-4a23-9b18-02ff975824cf"
+        }
+      }
+    },
+    {
+      "name": "abra-qualify-27036f27-1",
+      "actor": {
+        "name": "abra-qualify-27036f27-1",
+        "uid": "1ee2f188-d886-4029-ba11-83f225c966f5",
+        "profile_uid": "acb166ff-afe5-48d7-aee8-02d6c4eef567",
+        "ax": {
+          "installation_uid": "d88e20d6-9665-4192-a785-ebb785677498",
+          "atespace": "default",
+          "task_uid": "2ad5a8e2-18d7-4b51-a983-1b2b71483f39"
+        }
+      }
+    },
+    {
+      "name": "abra-qualify-27036f27-2",
+      "actor": {
+        "name": "abra-qualify-27036f27-2",
+        "uid": "a2d6ebfc-0d38-4dc5-bad7-8fca9eb16205",
+        "profile_uid": "acb166ff-afe5-48d7-aee8-02d6c4eef567",
+        "ax": {
+          "installation_uid": "d88e20d6-9665-4192-a785-ebb785677498",
+          "atespace": "default",
+          "task_uid": "ffe25732-8dfb-4b0e-9863-8ec24065034e"
+        }
+      }
+    }
+  ]
+}

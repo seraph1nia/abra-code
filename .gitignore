@@ -6,6 +6,7 @@ apm_modules/
 /.agents/skills/a2ui/
 /.agents/skills/ag-ui-a2ui-integration/
 /.agents/skills/copilotkit/
+/.agents/skills/effect-ts/
 /.agents/skills/react-best-practices/
 /.agents/skills/web-design-guidelines/
 /.agents/skills/frontend-design/

@@ -2,9 +2,9 @@ import { mkdtemp, readFile, writeFile, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi, type TestContext } from "vite-plus/test";
-import { EnrollmentOperation } from "../../src/sandbox/enrollment-operation.ts";
+import { EnrollmentOperation } from "../../src/operator/ax/enrollment-operation.ts";
 import { enrollmentPlan, EnrollmentFixture, fixtureUid } from "../helpers/enrollment-fixture.ts";
-import { nativeObject } from "../../src/sandbox/operator-native.ts";
+import { nativeObject } from "../../src/operator/ax/operator-native.ts";
 
 async function fixture(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "abra-enrollment-"));
@@ -162,4 +162,47 @@ test("a pending Kubernetes creation with another operation label stays unresolve
   });
   await expect(f.run()).rejects.toThrow(/identity\/definition conflict/);
   expect(f.owner.native.writes).toHaveLength(1);
+});
+
+test("explicit re-enrollment removes only retained forward grants and preserves role identity", async (t) => {
+  const f = await fixture(t);
+  const role = {
+    apiVersion: "rbac.authorization.k8s.io/v1",
+    kind: "Role",
+    metadata: {
+      name: "controller-route",
+      namespace: "abra-client",
+      labels: { "abra.code/owner": f.plan.owner },
+    },
+    rules: [
+      {
+        apiGroups: [""],
+        resources: ["pods"],
+        resourceNames: ["controller-tunnel"],
+        verbs: ["get"],
+      },
+      {
+        apiGroups: [""],
+        resources: ["pods/portforward"],
+        resourceNames: ["controller-tunnel"],
+        verbs: ["get", "create"],
+      },
+    ],
+  };
+  const resources = f.owner.resources.bind(f.owner);
+  let forward = true;
+  f.owner.resources = async () => [
+    ...(await resources()),
+    nativeObject({ ...role, rules: forward ? role.rules : role.rules.slice(0, 1) }),
+  ];
+  await f.run();
+  const key = "role/abra-client/controller-route";
+  const uid = f.owner.native.objects.get(key)!.metadata.uid;
+  forward = false;
+  await f.run();
+  expect(f.owner.native.objects.get(key)!.metadata.uid).toBe(uid);
+  expect(f.owner.native.objects.get(key)!.rules).toEqual(role.rules.slice(0, 1));
+  const writes = [...f.owner.native.writes];
+  await f.run();
+  expect(f.owner.native.writes).toEqual(writes);
 });

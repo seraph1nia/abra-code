@@ -1,0 +1,46 @@
+{
+  "passed": false,
+  "prerequisite_check_only": false,
+  "selected_cases": [
+    "ax-local-operation",
+    "ax-operations",
+    "sandbox-continuity",
+    "sandbox-policy",
+    "actor-connection",
+    "sandbox-history",
+    "verifier-custody",
+    "sandbox-research",
+    "preview-ingress",
+    "sandbox-previews",
+    "sandbox-setup",
+    "sandbox-gateway",
+    "sandbox-repair",
+    "sandbox-issue"
+  ],
+  "cases": [
+    { "case": "ax-local-operation", "passed": true },
+    { "case": "ax-operations", "passed": true },
+    {
+      "case": "sandbox-continuity",
+      "passed": false,
+      "error": "sandbox-continuity failed; see /tmp/abra-endpoint-native-final-20261202/steps/31-sandbox-continuity/run.log"
+    },
+    { "case": "sandbox-policy", "passed": true },
+    {
+      "case": "actor-connection",
+      "passed": false,
+      "error": "actor-connection failed; see /tmp/abra-endpoint-native-final-20261202/steps/33-actor-connection/run.log"
+    },
+    { "case": "sandbox-history", "passed": true },
+    { "case": "verifier-custody", "passed": true },
+    { "case": "sandbox-research", "passed": true },
+    { "case": "preview-ingress", "passed": true },
+    { "case": "sandbox-previews", "passed": true },
+    { "case": "sandbox-setup", "passed": true },
+    { "case": "sandbox-gateway", "passed": true },
+    { "case": "sandbox-repair", "passed": true },
+    { "case": "sandbox-issue", "passed": true }
+  ],
+  "error": "Native cases failed: sandbox-continuity, actor-connection",
+  "cleanup_complete": true
+}

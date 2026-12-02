@@ -1,0 +1,64 @@
+{
+  "result": "passed",
+  "verification_strategy": "Full 14-case native pass, followed by a final-source rerun of continuity, actor replacement and the issue workflow with explicit approval cutover. Production sources are identical between these runs; only the listed verification fixtures changed.",
+  "verified_native_cases": [
+    "ax-local-operation",
+    "ax-operations",
+    "sandbox-continuity",
+    "sandbox-policy",
+    "actor-connection",
+    "sandbox-history",
+    "verifier-custody",
+    "sandbox-research",
+    "preview-ingress",
+    "sandbox-previews",
+    "sandbox-setup",
+    "sandbox-gateway",
+    "sandbox-repair",
+    "sandbox-issue"
+  ],
+  "production_sources_identical_between_runs": true,
+  "changed_verification_files": [
+    "packages/runtime/tests/e2e/coherence/previews.ts",
+    "packages/runtime/tests/e2e/endpoint-cutover.ts",
+    "packages/runtime/tests/e2e/journeys/sandbox.ts",
+    "packages/runtime/tests/extended/actor-connection.test.ts",
+    "packages/runtime/tests/extended/ax-operations.test.ts",
+    "packages/runtime/tests/extended/sandbox-continuity.test.ts",
+    "packages/runtime/tests/helpers/continuity-origin.ts"
+  ],
+  "original_failures_retained": {
+    "sandbox-continuity": "Restart fixture attempted router access before restoring native grants. Corrected to restore grants and origin trust and requalify before resume.",
+    "actor-connection": "Fault injection intercepted the former runtime read method after Task operations moved into the AX package. Corrected to intercept the actual operation read."
+  },
+  "approval_cutover": "approval-cutover.json",
+  "approval_cutover_completed": true,
+  "continuity": {
+    "original_tool_completed": true,
+    "native_cluster_stop_start": true,
+    "explicit_grant_trust_restoration_and_requalification_before_resume": true,
+    "accepted_prompts": 1,
+    "candidates": 1
+  },
+  "full_run": "native-full/summary.json",
+  "followup_run": "native-followup/summary.json",
+  "cleanup": {
+    "both_disposable_clusters_deleted": true,
+    "owned_children_stopped": true,
+    "private_fixture_state_removed": true,
+    "current_gateway_state_returned": true,
+    "keys_and_existing_backups_preserved": true,
+    "secret_scan_findings": []
+  },
+  "routine_checks": {
+    "pnpm_check": "passed",
+    "pnpm_build": "passed",
+    "pnpm_test_all": {
+      "files_passed": 185,
+      "tests_passed": 805,
+      "tests_skipped": 3
+    },
+    "openspec_strict_validation": "passed",
+    "licenses_check": "passed"
+  }
+}

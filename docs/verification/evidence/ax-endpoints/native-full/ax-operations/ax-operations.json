@@ -1,0 +1,96 @@
+{
+  "backend": "ax",
+  "environment": {
+    "endpoints": {
+      "version": 1,
+      "ax": {
+        "url": "https://172.25.0.4:30446",
+        "servername": "ax.abra.internal"
+      },
+      "api": {
+        "url": "https://172.25.0.4:30443",
+        "servername": "api.ate-system.svc"
+      },
+      "router": {
+        "url": "https://172.25.0.4:30444",
+        "servername": "atenet-router.ate-system.svc"
+      }
+    },
+    "mode": "ax",
+    "state_directory": "/tmp/abra-5hmiQX/state",
+    "installation_uid": "0f8782ee-0a0c-4033-83a1-bcf93c001da8",
+    "atespace": "default",
+    "workspace": "abra-workspace-v1",
+    "gateway": "abra-model-v1",
+    "access_boundary": "isolated-installation"
+  },
+  "independent_workspaces": true,
+  "shared_preparation": {
+    "stamps": ["1796242714914447065", "1796242714914447065"],
+    "reused": true
+  },
+  "actors": [
+    {
+      "name": "abra-42c51de11a5fa141db3d97d9d6b02097a75b7d43a1ef",
+      "uid": "fece8d5a-78e4-46e9-a4ed-4db3d16be97d",
+      "profile_uid": "0c62d6f1-a8f4-45da-b586-1ccf18aeaca8",
+      "ax": {
+        "installation_uid": "0f8782ee-0a0c-4033-83a1-bcf93c001da8",
+        "atespace": "default",
+        "task_uid": "cd3b0498-0d64-4e5f-8242-7405c4e50642"
+      }
+    },
+    {
+      "name": "abra-8bf256d9e95c89199feb7ebaef7e20e565f32fa29b43",
+      "uid": "08cdfbed-2338-493b-8757-db46105ba844",
+      "profile_uid": "0c62d6f1-a8f4-45da-b586-1ccf18aeaca8",
+      "ax": {
+        "installation_uid": "0f8782ee-0a0c-4033-83a1-bcf93c001da8",
+        "atespace": "default",
+        "task_uid": "41fff25a-a98b-4b93-9a7c-b717dc6cdd92"
+      }
+    }
+  ],
+  "startup": [
+    {
+      "index": 0,
+      "provision_ms": 3423,
+      "resume_ms": 343
+    },
+    {
+      "index": 1,
+      "provision_ms": 1811,
+      "resume_ms": 369
+    }
+  ],
+  "debug_disabled": true,
+  "task_metadata_has_no_worker_credentials": true,
+  "routine_model_secrets_denied": true,
+  "neighbor_api_denied": true,
+  "neighbor_forward_denied": true,
+  "command_only_model_admissions": [0, 0],
+  "restore_mismatch_preserved": {
+    "captured": "cd3b0498-0d64-4e5f-8242-7405c4e50642",
+    "observed": "444facfa-779b-4be5-bc61-bc20297ad48a",
+    "actor_uid": "fece8d5a-78e4-46e9-a4ed-4db3d16be97d",
+    "mutation_refused": true
+  },
+  "restore_same_task_and_snapshot": true,
+  "restore_and_mismatch_ms": 29115,
+  "final_inventory": [],
+  "shared_workspace_survived": "228ca80b-f318-47d1-a59d-f305ab6b52db",
+  "shared_gateway_survived": "fdec93c1-8d48-4d9b-bfe5-bf5b8326ff99",
+  "installation_images": [
+    {
+      "name": "postgres",
+      "image_id": "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+    },
+    {
+      "name": "ax-server",
+      "image_id": "ghcr.io/google/ax/ax-server@sha256:0f2e31a9c6e143df613dd7cb03460b8ea48169305268022f92a96503894aefbd"
+    }
+  ],
+  "network_access": "../ax-native-qualification/ax-native-qualification.json",
+  "complete": true,
+  "proof_sha256": "fe8687bd4ebbdf3fe7994491130c46d31287e5e1e723256bffcb1e85085e4590"
+}

@@ -1,7 +1,7 @@
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 import { replaceNativeActor } from "../helpers/native-actor-replacement.ts";
 import { Ax } from "../../src/sandbox/ax.ts";
-import { TaskState } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
+import { TaskState } from "@abracode/ax/protocol/pkg/apis/v1alpha1/task_pb";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";

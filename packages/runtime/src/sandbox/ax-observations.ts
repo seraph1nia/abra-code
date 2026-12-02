@@ -5,6 +5,7 @@ import { axRelease } from "./ax-contract.ts";
 import type { AxEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../errors.ts";
 import { sha256Json } from "../digest.ts";
+import { axBackendIngress } from "./ax-boundary.ts";
 
 import { AxEnrollment } from "./ax-inputs.ts";
 export { AxEnrollment, axObservationKeys } from "./ax-inputs.ts";
@@ -125,11 +126,7 @@ export async function observeAxInputs(
       if (
         d.key === "isolation" &&
         sha256Json({ ...value.spec, ingress: value.spec?.ingress ?? [] }) !==
-          sha256Json({
-            podSelector: { matchLabels: { "app.kubernetes.io/name": "ax-server" } },
-            policyTypes: ["Ingress"],
-            ingress: [],
-          })
+          sha256Json(axBackendIngress)
       )
         throw new CrewError(
           "AX_ISOLATION_REQUIRED",

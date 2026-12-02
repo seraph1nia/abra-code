@@ -4,8 +4,8 @@ import { ActorUid } from "@abracode/contracts/primitives";
 import { sha256Json } from "../digest.ts";
 import { axRelease, AxResource, AxShared, captureAx } from "./ax-contract.ts";
 import { nativeProtocolMarker, type WorkerConfiguration } from "./task.ts";
-import { TaskSpecSchema } from "./ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
-import { taskLaunch } from "./ax-values.ts";
+import { TaskSpecSchema } from "@abracode/ax/protocol/pkg/apis/v1alpha1/task_pb";
+import { taskLaunch } from "@abracode/ax/values";
 
 export const AxWorkload = Schema.Literals(["writer", "commands"]);
 export type AxWorkload = typeof AxWorkload.Type;

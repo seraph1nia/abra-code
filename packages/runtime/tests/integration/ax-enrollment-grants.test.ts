@@ -3,11 +3,11 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, test, vi, type TestContext } from "vite-plus/test";
-import { enrollmentGrants } from "../../src/sandbox/enrollment-grants.ts";
-import { EnrollmentOperation } from "../../src/sandbox/enrollment-operation.ts";
-import { controllerPrincipal } from "../../src/sandbox/enrollment-resources.ts";
-import { nativeObject } from "../../src/sandbox/operator-native.ts";
-import { AccessPolicySchema } from "../../src/sandbox/ax-api/generated/api/ateapi/v1/ateapi_pb.ts";
+import { enrollmentGrants } from "../../src/operator/ax/enrollment-grants.ts";
+import { EnrollmentOperation } from "../../src/operator/ax/enrollment-operation.ts";
+import { controllerPrincipal } from "../../src/operator/ax/enrollment-resources.ts";
+import { nativeObject } from "../../src/operator/ax/operator-native.ts";
+import { AccessPolicySchema } from "@abracode/ax/protocol/api/ateapi/v1/ateapi_pb";
 import {
   enrollmentPlan,
   EnrollmentFixtureNative,
@@ -102,7 +102,19 @@ test("native grant lost replies reconcile once and retain independent access", a
   expect(f.native.policy.bindings).toContainEqual(
     expect.objectContaining({ role: "viewer", members: ["user:" + controllerPrincipal] }),
   );
-  expect(f.native.isolation).toMatchObject({ ingress: [] });
+  expect(f.native.isolation).toMatchObject({
+    ingress: [
+      {
+        from: [
+          {
+            namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "abra-client" } },
+            podSelector: { matchLabels: { app: "abra-controller-endpoint" } },
+          },
+        ],
+        ports: [{ protocol: "TCP", port: 8080 }],
+      },
+    ],
+  });
 });
 
 test("interrupted ingress, viewer and isolation receipts recover their original postcondition", async (t) => {

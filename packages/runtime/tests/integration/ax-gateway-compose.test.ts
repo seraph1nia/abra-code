@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { expect, test, vi } from "vite-plus/test";
 import * as material from "../../src/sandbox/credential-material.ts";
 import { axRelease } from "../../src/sandbox/ax-contract.ts";
-import { ModelGateway } from "../../src/sandbox/model-gateway.ts";
-import { importComposeGateway } from "../../src/sandbox/gateway-transfer.ts";
-import { nativeObject } from "../../src/sandbox/operator-native.ts";
+import { ModelGateway } from "../../src/operator/ax/model-gateway.ts";
+import { importComposeGateway } from "../../src/operator/ax/gateway-transfer.ts";
+import { nativeObject } from "../../src/operator/ax/operator-native.ts";
 import { GatewayTransferFixture } from "../helpers/gateway-transfer-fixture.ts";
 
 test("selected Compose import stops only its matching writer and preserves source resources and scoped keys", async () => {

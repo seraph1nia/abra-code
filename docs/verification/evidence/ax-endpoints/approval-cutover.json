@@ -1,0 +1,20 @@
+{
+  "original_task": {
+    "installation_uid": "d88e20d6-9665-4192-a785-ebb785677498",
+    "atespace": "default",
+    "task_uid": "3bb762e8-dc5a-49a4-b3d8-64539866bd8c"
+  },
+  "original_actor": "49dd03bc-912a-4d0f-a03d-b3a852daa083",
+  "original_session": "ses_dc7584234ffeD8upM3a4bBe91t",
+  "same_execution": "abra-598bcf6a-fdb0-40bb-9790-76b7c8846eda",
+  "plan_fingerprint": "c4882e148c565da45bbb3cd5d53c2d1cbd71ca8eb86243c1e5eb2e521744691a",
+  "original_pending_approval_form": "frm_238a8f34f001FHThA8NDKUR6SC",
+  "approval_receipts_preserved": true,
+  "port_only_record_preserved": true,
+  "partial_publication_refused": true,
+  "fresh_qualification_required": true,
+  "same_task_and_session_after_controller_restart": true,
+  "same_original_form_later_answered": true,
+  "apply_uses_original_actor": true,
+  "workflow_completed_with_archive_and_retirement": true
+}

@@ -21,6 +21,9 @@ runner, see [durable worker history and native acceptance](worker-history.md).
 For current persistent AX setup, qualification, diagnostics and recovery, see
 [AX-native execution](ax-native-execution.md). The [earlier adapter evidence](ax-coding-execution.md) is historical.
 
+For enrolled private routes and the isolated maintenance window, see
+[AX endpoints](ax-endpoints.md).
+
 ## Actor acceptance
 
 Use the [AX-native disposable acceptance runner](ax-native-execution.md#studio-and-verification).

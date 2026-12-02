@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import release from "@abracode/ax/release" with { type: "json" };
 import { Schema } from "effect";
 import { ActorUid } from "@abracode/contracts/primitives";
 
-export const axRelease = Schema.decodeUnknownSync(
+export const axRelease = Schema.decodeSync(
   Schema.Struct({
     ax_tag: Schema.String,
     studio_tag: Schema.String,
@@ -20,29 +20,18 @@ export const axRelease = Schema.decodeUnknownSync(
     qualification_version: Schema.Int,
     intent_version: Schema.Int,
   }),
-)(JSON.parse(readFileSync(new URL("./ax-release.json", import.meta.url), "utf8")));
-export const AxShared = Schema.Struct({
-  name: Schema.String,
-  uid: ActorUid,
-  spec_hash: Schema.String,
-});
-export const AxResource = Schema.Struct({
-  metadata: Schema.Struct({ name: Schema.String, uid: ActorUid, atespace: Schema.String }),
-  spec: Schema.Record(Schema.String, Schema.Json),
-});
-export const captureAx = (r: typeof AxResource.Type, hash: (v: unknown) => string) => ({
-  name: r.metadata.name,
-  uid: r.metadata.uid,
-  spec_hash: hash(r.spec),
-});
+)(release);
+import { AxShared } from "@abracode/ax/resources";
+export { AxShared, AxResource, captureAx } from "@abracode/ax/resources";
 export const AxObservation = Schema.Struct({
   key: Schema.String,
   uid: Schema.String,
   hash: Schema.String,
 });
 export const AxInputs = Schema.Struct({
+  endpoints: Schema.optional(Schema.String),
   principal: Schema.String,
-  declarations: Schema.Array(AxObservation).check(Schema.isMinLength(7), Schema.isMaxLength(32)),
+  declarations: Schema.Array(AxObservation).check(Schema.isMinLength(7), Schema.isMaxLength(40)),
 });
 export const AxQualification = Schema.Struct({
   version: Schema.Literal(axRelease.qualification_version),

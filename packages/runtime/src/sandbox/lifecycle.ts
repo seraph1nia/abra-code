@@ -96,6 +96,7 @@ export class AssignmentLifecycle {
         );
       const tasks = yield* tryDomainValue(() => this.connections.tasks(route.environment));
       const actor = sandboxIdentity(route);
+      yield* sandboxIO(() => tasks.assertQualifiedEndpoints(actor));
       yield* this.evidence.archive.invalidate(route);
       yield* sandboxIO(() => tasks.resume(actor));
       yield* tasks
@@ -144,19 +145,20 @@ export class AssignmentLifecycle {
       yield* this.connections.resolver.assertOwned(route);
       const tasks = yield* tryDomainValue(() => this.connections.tasks(route.environment));
       const resource = sandboxIdentity(route);
-      yield* sandboxIO(() => tasks.resume(resource));
-      yield* tasks
-        .withClient(resource, (client) => this.evidence.archive.capture(route, client, true))
-        .pipe(
-          Effect.timeout("30 seconds"),
-          Effect.mapError(CrewError.from),
-          Effect.matchEffect({
-            onFailure: (error) =>
-              sandboxIO(() => tasks.suspend(resource)).pipe(Effect.andThen(Effect.fail(error))),
-            onSuccess: () => sandboxIO(() => tasks.suspend(resource)),
-          }),
-          Effect.onInterrupt(() => sandboxIO(() => tasks.suspend(resource)).pipe(Effect.orDie)),
-        );
+      yield* Effect.uninterruptibleMask((restore) =>
+        sandboxIO(() => tasks.resume(resource)).pipe(
+          Effect.andThen(
+            restore(
+              tasks
+                .withClient(resource, (client) =>
+                  this.evidence.archive.capture(route, client, true),
+                )
+                .pipe(Effect.timeout("30 seconds"), Effect.mapError(CrewError.from)),
+            ),
+          ),
+          Effect.ensuring(sandboxIO(() => tasks.suspend(resource)).pipe(Effect.orDie)),
+        ),
+      );
       yield* this.evidence.archive.assertComplete(route);
     }
     const retired = new Set<string>();

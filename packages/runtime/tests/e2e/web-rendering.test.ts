@@ -15,7 +15,7 @@ import {
 } from "@abracode/contracts/web/catalog";
 import { validateSurface } from "@abracode/contracts/web/surfaces";
 import { IssueId, ObligationKey } from "@abracode/contracts/identities";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 
 test("upstream A2UI renders every work widget, replaces revisions and retains valid state after malformed SSE", async (t) => {
   const backend = new WorkspaceFixture();

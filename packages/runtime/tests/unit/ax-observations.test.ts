@@ -7,6 +7,7 @@ import { AbsolutePath } from "@abracode/contracts/identities";
 import { axObservationKeys, observeAxInputs } from "../../src/sandbox/ax-observations.ts";
 import { axRelease } from "../../src/sandbox/ax-contract.ts";
 import { axFixtureEnvironment } from "../helpers/ax-fixture.ts";
+import { axBackendIngress } from "../../src/sandbox/ax-boundary.ts";
 
 test("qualification observes finite nonsecret declarations, principal identity and content while ignoring API bookkeeping", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "abra-ax-observations-"));
@@ -71,9 +72,8 @@ test("qualification observes finite nonsecret declarations, principal identity a
       rules: hash,
       ...(args[2] === "isolation" && {
         spec: {
-          podSelector: { matchLabels: { "app.kubernetes.io/name": "ax-server" } },
-          policyTypes: ["Ingress"],
-          ingress: isolationOpen ? [{}] : [],
+          ...axBackendIngress,
+          ingress: isolationOpen ? [{}] : axBackendIngress.ingress,
         },
       }),
       ...(args[2] === "release-platform" && {

@@ -1,0 +1,42 @@
+$ vp test run packages/runtime/tests/extended/sandbox-continuity.test.ts --maxWorkers=1
+
+ RUN  v5.1.0 /home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test
+
+ ❯ |extended| packages/runtime/tests/extended/sandbox-continuity.test.ts (1 test | 1 failed) 263414ms
+   × lost prompt reply and controlled tool survive pause and fresh controllers on the captured backend 263412ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |extended| packages/runtime/tests/extended/sandbox-continuity.test.ts > lost prompt reply and controlled tool survive pause and fresh controllers on the captured backend
+Error: Command failed: pnpm exec tsx packages/runtime/tests/helpers/native-continuity.ts /tmp/abra-5hmiQX/fixtures/abra-continuity-tEugiy finish
+/home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test/packages/runtime/src/sandbox/actor-tunnel.ts:39
+      throw new CrewError(
+            ^
+
+CrewError: Substrate CONNECT unavailable. Check the authenticated controller route.
+    at <anonymous> (/home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test/packages/runtime/src/sandbox/actor-tunnel.ts:39:13)
+    at async connectActorTunnel (/home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test/packages/runtime/src/sandbox/actor-tunnel.ts:36:18) {
+  code: 'SANDBOX_UNAVAILABLE',
+  details: undefined,
+  _tag: 'CrewError'
+}
+
+Node.js v26.13.0
+
+ ❯ <anonymous> packages/runtime/src/sandbox/actor-tunnel.ts:39:13
+     37|     .connect({ path: target, headers: { host: target, "ate-target-acto…
+     38|     .catch(() => {
+     39|       throw new CrewError(
+       |             ^
+     40|         "SANDBOX_UNAVAILABLE",
+     41|         "Substrate CONNECT unavailable. Check the authenticated contro…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  21:24:32
+   Duration  264.33s (tests 100%)
+
+[ELIFECYCLE] Command failed with exit code 1.

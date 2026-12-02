@@ -1,0 +1,185 @@
+{
+  "backend": "ax",
+  "receipt": {
+    "run": "c43c72fe-77e1-43fd-a052-05da7beb5dac",
+    "session": "ses_49b5f5f3452c4ed5b5a75fc251c24231",
+    "prompt": "msg_b2e1d887f5fe4140b7b6a7d76b2ec43d",
+    "actor": {
+      "name": "abra-f0ee16bfed6d46a9dce542a28fd40443f516ab880565",
+      "uid": "9f48bb56-49e4-465d-8f51-2d6a84a2bbcc",
+      "profile_uid": "acb166ff-afe5-48d7-aee8-02d6c4eef567",
+      "ax": {
+        "installation_uid": "d88e20d6-9665-4192-a785-ebb785677498",
+        "atespace": "default",
+        "task_uid": "422e9976-0895-4d77-a7a5-10caf10bca90"
+      }
+    },
+    "base": "65100cd84fe550d947565534760cab51b4cd3026",
+    "result": {
+      "head": "4f9cf1faa75bf4450acea0bde79e8b783629e1ba",
+      "content": "f3127cc9-a660-4163-a488-6ae111408a39\n",
+      "user_prompts": 1,
+      "inbox": [],
+      "native_messages": [
+        {
+          "id": "msg_238a348b0001D2phHz3RUBjfxJ",
+          "time": {
+            "created": "2026-12-02T21:22:34.800Z"
+          },
+          "type": "idle",
+          "outcome": "succeeded"
+        },
+        {
+          "id": "msg_238a34861001hA94wrnZZ21tiE",
+          "time": {
+            "created": "2026-12-02T21:22:34.730Z",
+            "firstToken": "2026-12-02T21:22:34.775Z",
+            "streamed": "2026-12-02T21:22:34.781Z",
+            "completed": "2026-12-02T21:22:34.796Z"
+          },
+          "type": "assistant",
+          "agent": "probe",
+          "model": {
+            "id": "continuity",
+            "providerID": "fixture",
+            "variant": "default"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Fixture complete"
+            }
+          ],
+          "snapshot": {
+            "start": "430defdb7e01f2178afc9230f9e077978c84b4b2",
+            "end": "430defdb7e01f2178afc9230f9e077978c84b4b2",
+            "files": []
+          },
+          "finish": "stop",
+          "rawFinish": "stop",
+          "cost": 0,
+          "tokens": {
+            "input": 0,
+            "output": 0,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          }
+        },
+        {
+          "id": "msg_238a175d9001J3vWpoqC4Zgnsu",
+          "time": {
+            "created": "2026-12-02T21:20:35.298Z",
+            "firstToken": "2026-12-02T21:20:35.351Z",
+            "streamed": "2026-12-02T21:20:35.365Z",
+            "completed": "2026-12-02T21:22:34.703Z"
+          },
+          "type": "assistant",
+          "agent": "probe",
+          "model": {
+            "id": "continuity",
+            "providerID": "fixture",
+            "variant": "default"
+          },
+          "content": [
+            {
+              "type": "tool",
+              "id": "controlled_tool",
+              "name": "shell",
+              "executed": false,
+              "state": {
+                "status": "completed",
+                "input": {
+                  "command": "node --input-type=module -e 'const {randomUUID}=await import('\\''node:crypto'\\'');\nconst {appendFile}=await import('\\''node:fs/promises'\\'');\nconst {setTimeout}=await import('\\''node:timers/promises'\\'');\nconst token=randomUUID();\nawait fetch('\\''http://provider.abra-cont-d575533a.svc.cluster.local/started'\\'',{method:'\\''POST'\\'',body:token});\nwhile(true){try{if((await fetch('\\''http://provider.abra-cont-d575533a.svc.cluster.local/release'\\'')).status===200)break;}catch{}await setTimeout(250);}\nawait appendFile('\\''candidate.txt'\\'',token+'\\''\\n'\\'');\nawait fetch('\\''http://provider.abra-cont-d575533a.svc.cluster.local/finished'\\'',{method:'\\''POST'\\'',body:token});\nconsole.log('\\''continuity-token='\\''+token);'",
+                  "description": "Controlled continuity invocation",
+                  "timeout": 600000
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "continuity-token=f3127cc9-a660-4163-a488-6ae111408a39\n"
+                  }
+                ],
+                "metadata": {
+                  "status": "completed",
+                  "truncated": false,
+                  "exit": 0
+                }
+              },
+              "time": {
+                "created": "2026-12-02T21:20:35.355Z",
+                "ran": "2026-12-02T21:20:35.361Z",
+                "completed": "2026-12-02T21:22:34.641Z"
+              }
+            }
+          ],
+          "snapshot": {
+            "start": "8557a3d394185a010770a53ff4d36f453d05f99a",
+            "end": "430defdb7e01f2178afc9230f9e077978c84b4b2",
+            "files": ["candidate.txt"]
+          },
+          "finish": "tool-calls",
+          "rawFinish": "tool_calls",
+          "cost": 0,
+          "tokens": {
+            "input": 0,
+            "output": 0,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          }
+        },
+        {
+          "id": "msg_b2e1d887f5fe4140b7b6a7d76b2ec43d",
+          "time": {
+            "created": "2026-12-02T21:20:35.268Z"
+          },
+          "text": "Abra continuity fixture. Run its controlled tool once.",
+          "type": "user"
+        }
+      ]
+    }
+  },
+  "controllers": [
+    {
+      "phase": "prepare",
+      "controller_pid": 26553
+    },
+    {
+      "phase": "pause",
+      "controller_pid": 27460
+    },
+    {
+      "phase": "resume",
+      "controller_pid": 33785
+    },
+    {
+      "phase": "finish",
+      "controller_pid": 33982
+    },
+    {
+      "phase": "retire",
+      "controller_pid": 34132
+    }
+  ],
+  "before": {
+    "starts": ["f3127cc9-a660-4163-a488-6ae111408a39"],
+    "finishes": [],
+    "released": false
+  },
+  "after": {
+    "starts": ["f3127cc9-a660-4163-a488-6ae111408a39"],
+    "finishes": ["f3127cc9-a660-4163-a488-6ae111408a39"],
+    "released": true
+  },
+  "original_tool_completed": true,
+  "native_cluster_stop_start": true,
+  "explicit_grant_trust_restoration_and_requalification_before_resume": true,
+  "explicit_start_recovery": true,
+  "accepted_prompts": 1,
+  "candidates": 1
+}

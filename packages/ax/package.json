@@ -1,0 +1,35 @@
+{
+  "name": "@abracode/ax",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/client.ts",
+    "./release": "./src/release.json",
+    "./protocol/pkg/apis/v1alpha1/model_pb": "./src/protocol/generated/pkg/apis/v1alpha1/model_pb.ts",
+    "./protocol/pkg/apis/v1alpha1/workspace_pb": "./src/protocol/generated/pkg/apis/v1alpha1/workspace_pb.ts",
+    "./protocol/pkg/apis/v1alpha1/gateway_pb": "./src/protocol/generated/pkg/apis/v1alpha1/gateway_pb.ts",
+    "./protocol/pkg/apis/v1alpha1/task_pb": "./src/protocol/generated/pkg/apis/v1alpha1/task_pb.ts",
+    "./protocol/pkg/apis/v1alpha1/ax_pb": "./src/protocol/generated/pkg/apis/v1alpha1/ax_pb.ts",
+    "./protocol/pkg/apis/v1alpha1/common_pb": "./src/protocol/generated/pkg/apis/v1alpha1/common_pb.ts",
+    "./protocol/api/ateapi/v1/ateapi_pb": "./src/protocol/generated/api/ateapi/v1/ateapi_pb.ts",
+    "./tasks": "./src/tasks.ts",
+    "./values": "./src/values.ts",
+    "./resources": "./src/resources.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@abracode/contracts": "workspace:*",
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0",
+    "@connectrpc/connect-node": "2.3.0",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2"
+  }
+}

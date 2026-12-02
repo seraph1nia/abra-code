@@ -1,4 +1,4 @@
-import { captureRegularFile, captureText } from "@abracode/report-export/renderer-cache";
+import { captureRegularFile, captureText } from "@abracode/report-renderer/renderer-cache";
 import { ContentHash } from "@abracode/contracts/identities";
 import { Effect, Schema } from "effect";
 import { NoticeInventorySchema } from "@abracode/contracts/presentation/notices";
@@ -10,7 +10,7 @@ export {
   readPreparedBundle,
   diagramFileLimit,
   evidence,
-} from "@abracode/report-export/renderer-cache";
+} from "@abracode/report-renderer/renderer-cache";
 export const NoticeInventoryJSON = Schema.fromJsonString(NoticeInventorySchema);
 
 export type Shell = { fingerprint: ContentHash; html: string; engine: string; host: string };

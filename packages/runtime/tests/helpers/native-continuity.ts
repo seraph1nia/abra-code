@@ -106,7 +106,7 @@ try {
       ),
     );
     const password = nativeProtocolMarker;
-    const router = actorRouter("https://127.0.0.1:" + (environment.router_port ?? 18444), () =>
+    const router = actorRouter(environment.endpoints!.router.url, () =>
       infrastructure.access.credentials(environment).identity(),
     );
     try {

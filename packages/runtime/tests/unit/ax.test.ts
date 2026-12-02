@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test, type TestContext } from "vite-plus/test";
 import { create, fromJson, toJson } from "@bufbuild/protobuf";
-import { AX } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/ax_pb.ts";
-import { TaskSchema } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
-import { WorkspaceSchema } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/workspace_pb.ts";
-import { GatewaySchema } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/gateway_pb.ts";
-import { sharedValue } from "../../src/sandbox/ax-values.ts";
+import { AX } from "@abracode/ax/protocol/pkg/apis/v1alpha1/ax_pb";
+import { TaskSchema } from "@abracode/ax/protocol/pkg/apis/v1alpha1/task_pb";
+import { WorkspaceSchema } from "@abracode/ax/protocol/pkg/apis/v1alpha1/workspace_pb";
+import { GatewaySchema } from "@abracode/ax/protocol/pkg/apis/v1alpha1/gateway_pb";
+import { sharedValue } from "@abracode/ax/values";
 import { createClient, createRouterTransport } from "@connectrpc/connect";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { AbsolutePath } from "@abracode/contracts/identities";
@@ -40,6 +40,7 @@ async function fixture(t: TestContext) {
     spec: { egress: [] },
   };
   const inputs = {
+    endpoints: undefined as string | undefined,
     principal: "controller@" + uid(10),
     declarations: Array.from({ length: 7 }, (_, i) => ({
       key: i === 0 ? "profile" : "policy-" + i,
@@ -304,6 +305,25 @@ test("captured Task remains attachable when a later default Workspace becomes av
   assert.deepEqual(await f.client().provision({ issue: "one" }, {}, "writer", actor), actor);
   assert.equal(f.state.creates, 1);
 });
+test("retained Task admission requires fresh endpoint qualification and preserves custody", async (t) => {
+  const f = await fixture(t);
+  const identity = { issue: "cutover" };
+  const actor = await f.client().provision(identity, {});
+  f.state.inputs.endpoints = "new-endpoint-enrollment";
+  await assert.rejects(
+    f.client().provision(identity, {}, "writer", actor),
+    /Qualify the enrolled endpoints/,
+  );
+  await assert.rejects(
+    f.client().assertQualifiedEndpoints(actor),
+    /Qualify the enrolled endpoints/,
+  );
+  assert.equal(f.state.mutations, 0);
+  assert.equal(f.state.creates, 1);
+  await f.qualify({ inputs: structuredClone(f.state.inputs) });
+  assert.deepEqual(await f.client().provision(identity, {}, "writer", actor), actor);
+  await f.client().assertQualifiedEndpoints(actor);
+});
 test("AX inventory is one read-only ListTasks and never wakes non-running Tasks", async (t) => {
   const f = await fixture(t);
   const actor = await f.client().provision({ issue: "one" }, {});
@@ -345,6 +365,7 @@ test("AX repeats bounded reads after transport failures without replaying lifecy
       "GetTask",
       "GetWorkspace",
       "GetGateway",
+      "GetTask",
       "ResumeTask",
       "GetTask",
     ]);

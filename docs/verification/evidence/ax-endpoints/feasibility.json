@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-02",
+  "source_head": "f89563bd971a484049c6b71c7459dd953ea02ff3",
+  "scope": "Disposable stock AX v0.4.0-rc.2 / Substrate v1.0.0, Kind v0.32.0, Linux host",
+  "route": "Private Kind node IP, NodePort 30446, TLS server name endpoint.ax.test, temporary mTLS TCP entry to ax-server:8080",
+  "host_authorized_and_unauthorized": [
+    {
+      "authorized": true,
+      "success": true,
+      "tasks": 0
+    },
+    {
+      "authorized": false,
+      "success": false,
+      "code": 13,
+      "message": "0004176F067F0000:error:0A00045C:SSL routines:ssl3_read_bytes:tlsv13 alert certificate required:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 116\n"
+    }
+  ],
+  "unrelated_pod_stock_policy": [
+    {
+      "http_status": 200
+    },
+    {
+      "grpc_status": "0"
+    }
+  ],
+  "unrelated_pod_restricted_policy": ["deadline", "The pending stream has been canceled"],
+  "unrelated_pod_after_native_start": [
+    {
+      "http_status": 200
+    },
+    {
+      "grpc_status": "0"
+    }
+  ],
+  "native_recovery": "ax local start on the same uniquely named running disposable installation",
+  "result": "Private mTLS gRPC reachability works. Native recovery restores broad stock ingress and unrelated pod ListTasks succeeds with grpc-status 0.",
+  "limits": [
+    "AX ListTasks only; no writer or command Task created",
+    "Substrate API, router CONNECT, stream/reconnect, renewal and worker negatives remain unverified",
+    "Endpoint exposure and isolation mechanism have not been accepted for rollout"
+  ],
+  "reproduction": [
+    "Start unique stock AX installation with private KUBECONFIG",
+    "Deploy temporary TLS proxy requiring a one-day client certificate in endpoint-proof namespace and expose as private NodePort",
+    "Call AX ListTasks from host with and without client certificate",
+    "Call plaintext ListTasks from unrelated pod",
+    "Restrict ax-server ingress to endpoint proxy, repeat unrelated-pod call and observe deadline",
+    "Run stock ax local start for the same installation, repeat unrelated-pod call"
+  ],
+  "decision_required": "Independent isolation through native recovery or explicit isolated maintenance procedure and corresponding specification revision",
+  "cleanup": "Disposable AX cluster and its node deleted through ax local delete; no original cluster modified."
+}

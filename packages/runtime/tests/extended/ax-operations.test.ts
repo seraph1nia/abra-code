@@ -310,7 +310,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
     await k("-n", "ax-system", "delete", "pod/ax-postgres-0", "--wait=true");
     await k("-n", "ax-system", "rollout", "status", "statefulset/ax-postgres", "--timeout=90s");
     await server(1);
-    // The old forward died with the server; a fresh controller uses its routine identity.
+    // The old connection died with the server; a fresh controller uses its routine identity.
     const fresh = new Ax(environment);
     try {
       await fresh.resume(actors[0]);

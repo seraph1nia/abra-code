@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { createDiagramRenderer } from "@abracode/report-export/diagrams";
+import { createDiagramRenderer } from "@abracode/report-renderer/diagrams";
 const command = promisify(execFile);
 
 test(

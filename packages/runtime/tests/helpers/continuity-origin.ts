@@ -91,72 +91,84 @@ export async function continuityOrigin(
     );
     await k("-n", "ate-system", "rollout", "status", "deployment/atenet-egress", "--timeout=120s");
   });
-  await k(
-    "-n",
-    "ate-system",
-    "patch",
-    "configmap",
-    trust,
-    "--type=merge",
-    "--patch",
-    JSON.stringify({
-      data: {
-        "ca.pem":
-          priorTrust.data["ca.pem"] + "\n" + (await readFile(join(root, "tls.crt"), "utf8")),
-      },
-    }),
-  );
-  const envoy = original.spec.template.spec.containers.find(
-    (c: { name: string }) => c.name === "envoy",
-  );
-  await k(
-    "-n",
-    "ate-system",
-    "patch",
-    "deployment/atenet-egress",
-    "--type=strategic",
-    "--patch",
-    JSON.stringify({
-      spec: {
-        template: {
-          spec: {
-            initContainers: [
-              {
-                name: "continuity-roots",
-                image: envoy.image,
-                command: [
-                  "sh",
-                  "-ec",
-                  "cat /etc/ssl/certs/ca-certificates.crt /continuity-origin/ca.pem > /continuity-roots/ca-certificates.crt",
-                ],
-                volumeMounts: [
-                  { name: trust, mountPath: "/continuity-origin", readOnly: true },
-                  { name: "continuity-roots", mountPath: "/continuity-roots" },
-                ],
-              },
-            ],
-            containers: [
-              {
-                name: "envoy",
-                volumeMounts: [
-                  {
-                    name: "continuity-roots",
-                    mountPath: "/etc/ssl/certs/ca-certificates.crt",
-                    subPath: "ca-certificates.crt",
-                    readOnly: true,
-                  },
-                ],
-              },
-            ],
-            volumes: [
-              { name: trust, configMap: { name: trust } },
-              { name: "continuity-roots", emptyDir: {} },
-            ],
+  const restore = async () => {
+    await k(
+      "-n",
+      "ate-system",
+      "patch",
+      "deployment/atenet-egress",
+      "--type=json",
+      "--patch",
+      JSON.stringify([{ op: "replace", path: "/spec", value: original.spec }]),
+    );
+    await k(
+      "-n",
+      "ate-system",
+      "patch",
+      "configmap",
+      trust,
+      "--type=merge",
+      "--patch",
+      JSON.stringify({
+        data: {
+          "ca.pem":
+            priorTrust.data["ca.pem"] + "\n" + (await readFile(join(root, "tls.crt"), "utf8")),
+        },
+      }),
+    );
+    const envoy = original.spec.template.spec.containers.find(
+      (c: { name: string }) => c.name === "envoy",
+    );
+    await k(
+      "-n",
+      "ate-system",
+      "patch",
+      "deployment/atenet-egress",
+      "--type=strategic",
+      "--patch",
+      JSON.stringify({
+        spec: {
+          template: {
+            spec: {
+              initContainers: [
+                {
+                  name: "continuity-roots",
+                  image: envoy.image,
+                  command: [
+                    "sh",
+                    "-ec",
+                    "cat /etc/ssl/certs/ca-certificates.crt /continuity-origin/ca.pem > /continuity-roots/ca-certificates.crt",
+                  ],
+                  volumeMounts: [
+                    { name: trust, mountPath: "/continuity-origin", readOnly: true },
+                    { name: "continuity-roots", mountPath: "/continuity-roots" },
+                  ],
+                },
+              ],
+              containers: [
+                {
+                  name: "envoy",
+                  volumeMounts: [
+                    {
+                      name: "continuity-roots",
+                      mountPath: "/etc/ssl/certs/ca-certificates.crt",
+                      subPath: "ca-certificates.crt",
+                      readOnly: true,
+                    },
+                  ],
+                },
+              ],
+              volumes: [
+                { name: trust, configMap: { name: trust } },
+                { name: "continuity-roots", emptyDir: {} },
+              ],
+            },
           },
         },
-      },
-    }),
-  );
-  await k("-n", "ate-system", "rollout", "status", "deployment/atenet-egress", "--timeout=120s");
-  return namespace;
+      }),
+    );
+    await k("-n", "ate-system", "rollout", "status", "deployment/atenet-egress", "--timeout=120s");
+  };
+  await restore();
+  return { credential: namespace, restore };
 }

@@ -8,7 +8,7 @@ import { ReceiptSchema, selectionMarker } from "@abracode/contracts/web/workspac
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { IssueId, SessionId } from "@abracode/contracts/identities";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { workspaceBrowserFixture } from "../helpers/workspace-browser.ts";
 
 test("a delayed inspector read completes during live work observations", async (t) => {

@@ -3,8 +3,8 @@ import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi, type TestContext } from "vite-plus/test";
-import { ModelGateway } from "../../src/sandbox/model-gateway.ts";
-import { nativeObject } from "../../src/sandbox/operator-native.ts";
+import { ModelGateway } from "../../src/operator/ax/model-gateway.ts";
+import { nativeObject } from "../../src/operator/ax/operator-native.ts";
 import { GatewayFixtureNative, gatewayDefault, gatewayKey } from "../helpers/gateway-fixture.ts";
 
 async function fixture(t: TestContext) {

@@ -109,7 +109,7 @@ test(
     );
     assert.equal((await run(a.acquire)).fingerprint, first);
     assert.equal(await run(pinned.render(one)), htmlOne);
-    const enginePath = join(home, "apps/report/scripts/mermaid-engine.ts");
+    const enginePath = join(home, "packages/report-renderer/src/mermaid-engine.ts");
     const originalEngine = await readFile(enginePath, "utf8");
     await writeFile(
       enginePath,

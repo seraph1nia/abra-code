@@ -3,7 +3,7 @@ import { browserProtocol, retainBrowserProof } from "./browser-proof.ts";
 import { IssueId } from "@abracode/contracts/identities";
 import { CrewError } from "../../../src/domain.ts";
 import { Scope, Effect, Exit } from "effect";
-import { reportBrowserExecutable } from "@abracode/report-export/browser";
+import { reportBrowserExecutable } from "@abracode/report-renderer/browser";
 import { NativeWebBackend } from "../../../src/web/backend.ts";
 import { workspaceServer } from "../../../src/web/server.ts";
 import assert from "node:assert/strict";
@@ -23,6 +23,7 @@ import { eventually } from "../native-timing.ts";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { actorLocation } from "../../../src/sandbox/workspace.ts";
 import { nativeDomain } from "../../../src/opencode/native-call.ts";
+import { proveEndpointCutoverAtApproval } from "../endpoint-cutover.ts";
 
 /** Exercise the repository bootstrap through the same controller and pinned actor image. */
 export async function sandboxSetupJourney(h: NativeHarness) {
@@ -146,7 +147,10 @@ export async function sandboxJourney(h: NativeHarness) {
     id: "sandbox-parser",
     action: "register",
     path,
-    coding_execution: mode,
+    coding_execution:
+      shared && process.env.ABRACODE_ACCEPTANCE_RUN
+        ? { ...mode, endpoints: undefined, ax_port: 18446, api_port: 18443, router_port: 18444 }
+        : mode,
     plan_approval: shared,
     merge_approval: browserProof,
     ...(repair && { repair_rounds: 1 }),
@@ -321,6 +325,7 @@ export async function sandboxJourney(h: NativeHarness) {
               !r.rejected_at,
           );
           if (receipt) {
+            await proveEndpointCutoverAtApproval(h, current, receipt.form_id);
             await answerCheckpoint(h, receipt.form_id, "approve", "revised-plan-approval");
             planningProof = "approved";
           }
@@ -690,7 +695,7 @@ export async function sandboxJourney(h: NativeHarness) {
       "--token-file",
       join(state, "client/api.token"),
       "--endpoint",
-      "127.0.0.1:" + mode.api_port,
+      new URL(mode.endpoints!.api.url).host,
       ...args,
       "-a",
       mode.atespace,

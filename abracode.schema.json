@@ -736,6 +736,66 @@
                   {
                     "type": "object",
                     "properties": {
+                      "endpoints": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [1]
+                              },
+                              "ax": {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "servername": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "required": ["url", "servername"],
+                                "additionalProperties": false
+                              },
+                              "api": {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "servername": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "required": ["url", "servername"],
+                                "additionalProperties": false
+                              },
+                              "router": {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "servername": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "required": ["url", "servername"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": ["version", "ax", "api", "router"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "template": {
                         "anyOf": [
                           {
@@ -877,9 +937,16 @@
                         "enum": ["isolated-installation"]
                       },
                       "ax_port": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 65535
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "api_port": {
                         "anyOf": [
@@ -925,8 +992,7 @@
                       "atespace",
                       "workspace",
                       "gateway",
-                      "access_boundary",
-                      "ax_port"
+                      "access_boundary"
                     ],
                     "additionalProperties": false
                   },

@@ -1,9 +1,9 @@
+import { TaskOperations } from "@abracode/ax/tasks";
 import type { Socket } from "node:net";
 import type { PreviewTunnel } from "./preview-gateway.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Schema, Effect, type Scope } from "effect";
-import { Code, ConnectError } from "@connectrpc/connect";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import { ActorUid } from "@abracode/contracts/workflow/worker-report";
 import { AxEnvironment } from "../config/contracts.ts";
@@ -22,10 +22,8 @@ import {
   type ProvisionIdentity,
   type WorkerConfiguration,
 } from "./task.ts";
-import type { AxClient } from "./ax-api.ts";
-import type { CallOptions } from "@connectrpc/connect";
-import { TaskState } from "./ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
-import { taskLaunch, taskValue, sharedValue } from "./ax-values.ts";
+import type { AxClient } from "@abracode/ax";
+import { taskLaunch, taskValue, sharedValue } from "@abracode/ax/values";
 import { AxIntent, axLaunchContract, buildAxLaunch, type AxWorkload } from "./ax-launch.ts";
 
 import {
@@ -49,6 +47,7 @@ export class Ax {
   readonly environment: typeof AxEnvironment.Type;
   readonly access: SandboxAccess;
   private readonly ownsAccess: boolean;
+  readonly operations: TaskOperations;
   constructor(
     environment: typeof AxEnvironment.Type,
     access?: SandboxAccess,
@@ -60,88 +59,31 @@ export class Ax {
     })(environment);
     this.access = access ?? new SandboxAccess();
     this.ownsAccess = !access;
+    this.operations = new TaskOperations(this.environment, async () => {
+      await this.access.axReady(this.environment);
+      return this.api ?? this.access.axApi(this.environment).client;
+    });
   }
   close() {
     if (this.ownsAccess) this.access.close();
-  }
-  private async call<T>(
-    method: keyof AxClient,
-    invoke: (api: AxClient, options: CallOptions) => Promise<T>,
-    timeout = 90000,
-  ): Promise<T> {
-    const deadline = Date.now() + timeout;
-    for (let attempt = 0; ; attempt++) {
-      await this.access.axReady(this.environment);
-      try {
-        return await invoke(this.api ?? this.access.axApi(this.environment).client, {
-          timeoutMs: Math.max(1, deadline - Date.now()),
-        });
-      } catch (cause) {
-        const error = ConnectError.from(cause);
-        // A dying external forward may still accept TCP after a server restart.
-        // Re-observe bounded reads only. Never replay a mutating RPC.
-        if (
-          /^(get|list)/.test(method) &&
-          attempt < 2 &&
-          Date.now() + 500 < deadline &&
-          [
-            Code.Unavailable,
-            Code.Canceled,
-            Code.Aborted,
-            Code.Unknown,
-            Code.Internal,
-            Code.DeadlineExceeded,
-          ].includes(error.code)
-        ) {
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          continue;
-        }
-        if (error.code === Code.NotFound)
-          throw new CrewError("AX_NOT_FOUND", "The original AX resource is absent");
-        if ([Code.Unauthenticated, Code.PermissionDenied].includes(error.code))
-          throw new CrewError(
-            "AX_CREDENTIAL_WAIT",
-            "AX denied the routine identity. Repair its enrollment and effective access before reconciling the original Task.",
-          );
-        if (error.code === Code.ResourceExhausted)
-          throw new CrewError(
-            "AX_CAPACITY_WAIT",
-            "AX has no available capacity. Keep the original reservation and inspect worker capacity.",
-          );
-        throw new CrewError(
-          "AX_OPERATION_UNCERTAIN",
-          "AX did not confirm the original operation. Inspect its captured Task before retrying; no replacement was allocated.",
-          { operation: method, rpc_code: Code[error.code] },
-        );
-      }
-    }
   }
   private async resource(kind: "Workspace" | "Gateway", name: string) {
     const request = { atespace: this.environment.atespace, name };
     const value = sharedValue(
       kind === "Workspace"
-        ? await this.call("getWorkspace", (api, options) => api.getWorkspace(request, options))
-        : await this.call("getGateway", (api, options) => api.getGateway(request, options)),
+        ? await this.operations.call("getWorkspace", (api, options) =>
+            api.getWorkspace(request, options),
+          )
+        : await this.operations.call("getGateway", (api, options) =>
+            api.getGateway(request, options),
+          ),
     );
     if (value.metadata.name !== name || value.metadata.atespace !== this.environment.atespace)
       throw identityError("AX returned another resource");
     return value;
   }
-  async get(name: string, timeout = 90000) {
-    const value = taskValue(
-      await this.call(
-        "getTask",
-        (api, options) => api.getTask({ atespace: this.environment.atespace, name }, options),
-        timeout,
-      ),
-    );
-    if (
-      value.metadata.name !== name ||
-      value.metadata.atespace !== this.environment.atespace ||
-      (value.status.actor && value.status.actor !== name)
-    )
-      throw identityError("AX returned another Task or actor");
-    return value;
+  get(name: string, timeout = 90000) {
+    return this.operations.get(name, timeout);
   }
   private intent(task: TaskValue) {
     try {
@@ -169,55 +111,15 @@ export class Ax {
     if (value.metadata.uid !== captured.uid || sha256Json(value.spec) !== captured.spec_hash)
       throw identityError("The versioned AX " + kind + " changed");
   }
-  private ready(task: TaskValue) {
-    if (task.status.state === TaskState.QUEUED)
-      throw new CrewError(
-        "AX_CAPACITY_WAIT",
-        `The original AX Task ${task.metadata.name} (${task.metadata.uid}) is queued; keep its reservation.`,
-      );
-    if (
-      task.status.conditions?.some(
-        (c) => c.type === "WorkspaceReady" && c.status === "False" && c.reason === "SetupFailed",
-      )
-    )
-      throw new CrewError(
-        "AX_WORKSPACE_SETUP",
-        "The captured Workspace setup failed. Inspect its versioned recipe and preserve the original Task.",
-      );
-    return (
-      task.status.state === TaskState.RUNNING &&
-      task.status.conditions?.some((c) => c.type === "Ready" && c.status === "True")
-    );
+  assertRunning(actor: ActorIdentity) {
+    return this.operations.assertRunning(actor);
   }
-  async assertRunning(actor: ActorIdentity) {
-    const { task } = await this.custody(actor);
-    if (task.status.state === TaskState.SUSPENDED)
-      throw new CrewError(
-        "AX_TASK_SUSPENDED",
-        "The original AX Task is stopped (suspended). Resume its retained assignment explicitly; no input was admitted.",
-      );
-    if (task.status.state !== TaskState.RUNNING)
-      throw new CrewError(
-        "SANDBOX_STOPPED",
-        "The original AX Task is stopped; explicit resume is required.",
-      );
-    if (!this.ready(task))
-      throw new CrewError(
-        "AX_INITIALIZING",
-        "AX has not confirmed Workspace and runner readiness. Preserve the reservation and inspect the original Task.",
-      );
-  }
-  async qualification(workload: AxWorkload = "writer", workspace?: typeof Resource.Type) {
+  private async readQualification(workspaceUid: string) {
     const e = this.environment;
-    workspace ??= await this.resource("Workspace", e.workspace);
-    let q: typeof Qualification.Type;
     try {
-      q = Schema.decodeUnknownSync(Qualification)(
+      return Schema.decodeUnknownSync(Qualification)(
         JSON.parse(
-          await readFile(
-            join(e.state_directory, "ax/native", workspace.metadata.uid + ".json"),
-            "utf8",
-          ),
+          await readFile(join(e.state_directory, "ax/native", workspaceUid + ".json"), "utf8"),
         ),
       );
     } catch {
@@ -226,6 +128,43 @@ export class Ax {
         "Run fresh AX qualification v4 for this installation and versioned Workspace before admitting work. Preserve historical qualification v3 bytes; they cannot authorize execution.",
       );
     }
+  }
+  private async qualifiedEndpoints(workspaceUid: string) {
+    const q = await this.readQualification(workspaceUid);
+    const inputs = await this.access.qualificationInputs(this.environment);
+    const routing = (value: typeof q.inputs) => ({
+      principal: value.principal,
+      endpoints: value.endpoints,
+      declarations: value.declarations.filter((d) =>
+        [
+          "endpoint-service",
+          "endpoint-deployment",
+          "endpoint-code",
+          "isolation",
+          "controller-role",
+          "ax-role",
+          "observation-role",
+        ].includes(d.key),
+      ),
+    });
+    if (
+      q.installation_uid !== this.environment.installation_uid ||
+      q.atespace !== this.environment.atespace ||
+      canonicalJSON(routing(q.inputs)) !== canonicalJSON(routing(inputs))
+    )
+      throw new CrewError(
+        "AX_PROFILE_UNQUALIFIED",
+        "Qualify the enrolled endpoints before attaching or resuming managed work. Preserve the original Task and assignment.",
+      );
+  }
+  async assertQualifiedEndpoints(actor: RetainedActor) {
+    const { intent } = await this.custody(actor);
+    await this.qualifiedEndpoints(intent.workspace.uid);
+  }
+  async qualification(workload: AxWorkload = "writer", workspace?: typeof Resource.Type) {
+    const e = this.environment;
+    workspace ??= await this.resource("Workspace", e.workspace);
+    const q = await this.readQualification(workspace.metadata.uid);
     const gateway = await this.resource("Gateway", e.gateway);
     const verification = e.verification_gateway
       ? await this.resource("Gateway", e.verification_gateway)
@@ -278,6 +217,7 @@ export class Ax {
     } catch (error) {
       if (!(error instanceof CrewError) || error.code !== "AX_NOT_FOUND") throw error;
     }
+    const existing = task !== undefined;
     if (!task) {
       if (retained) throw identityError("The retained AX Task is missing");
       if (await this.access.actorExists(e, name))
@@ -301,7 +241,9 @@ export class Ax {
         }),
       };
       try {
-        await this.call("createTask", (api, options) => api.createTask({ task: request }, options));
+        await this.operations.call("createTask", (api, options) =>
+          api.createTask({ task: request }, options),
+        );
       } catch (error) {
         try {
           task = await this.get(name);
@@ -320,7 +262,7 @@ export class Ax {
     )
       throw identityError("The Task's immutable inputs differ from the original operation");
     if (!task.status.actorUid || !Schema.is(ActorUid)(task.status.actorUid)) {
-      this.ready(task);
+      this.operations.checkReadiness(task);
       throw identityError("AX has not returned the original actor UID");
     }
     const actor = {
@@ -340,112 +282,50 @@ export class Ax {
         canonicalJSON(retained.ax) !== canonicalJSON(actor.ax))
     )
       throw identityError("The retained Task custody changed");
+    if (existing) await this.qualifiedEndpoints(intent.workspace.uid);
     return actor;
   }
   async resume(actor: ActorIdentity) {
-    const { task, intent } = await this.custody(actor);
+    const { intent } = await this.custody(actor);
     await this.shared("Workspace", intent.workspace);
     if (intent.gateway) await this.shared("Gateway", intent.gateway);
-    if (task.status.state !== TaskState.RUNNING)
-      await this.call("resumeTask", (api, options) =>
-        api.resumeTask({ atespace: this.environment.atespace, name: actor.name }, options),
-      );
-    const deadline = Date.now() + 90000;
-    while (true) {
-      const observed = (await this.custody(actor)).task;
-      if (this.ready(observed)) return;
-      if (Date.now() > deadline)
-        throw new CrewError(
-          "AX_INITIALIZING",
-          "The original Task has not become ready; preserve custody and inspect its Workspace and worker capacity.",
-        );
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
+    await this.operations.resume(actor);
   }
-  async suspend(actor: ActorIdentity) {
-    const { task } = await this.custody(actor);
-    if (task.status.state !== TaskState.SUSPENDED)
-      await this.call("suspendTask", (api, options) =>
-        api.suspendTask({ atespace: this.environment.atespace, name: actor.name }, options),
-      );
-    if ((await this.custody(actor)).task.status.state !== TaskState.SUSPENDED)
-      throw new CrewError(
-        "SANDBOX_STOP_UNCONFIRMED",
-        "AX did not confirm suspension of the original Task",
-      );
+  suspend(actor: ActorIdentity) {
+    return this.operations.suspend(actor);
   }
   async retire(actor: RetainedActor) {
-    try {
-      await this.custody(actor);
-    } catch (error) {
-      if (error instanceof CrewError && error.code === "AX_NOT_FOUND") {
-        if (await this.access.actorExists(this.environment, actor.name))
-          throw identityError("Task deletion is incomplete");
-        return;
-      }
-      throw error;
-    }
-    await this.suspend(actor);
-    await this.custody(actor);
-    await this.call("deleteTask", (api, options) =>
-      api.deleteTask({ atespace: this.environment.atespace, name: actor.name }, options),
-    );
-    try {
-      await this.get(actor.name);
-    } catch (error) {
-      if (error instanceof CrewError && error.code === "AX_NOT_FOUND") {
-        if (await this.access.actorExists(this.environment, actor.name))
-          throw identityError("Task deletion is incomplete");
-        return;
-      }
-      throw error;
-    }
-    throw new CrewError(
-      "AX_OPERATION_UNCERTAIN",
-      "Task deletion is not yet confirmed; retain custody and reconcile the original delete.",
-    );
+    await this.operations.retire(actor);
+    if (await this.access.actorExists(this.environment, actor.name))
+      throw identityError("Task deletion is incomplete");
   }
-  async listActorStates() {
-    const tasks = [];
-    let pageToken = "";
-    const deadline = Date.now() + 6000;
-    do {
-      const page = await this.call(
-        "listTasks",
-        (api, options) =>
-          api.listTasks(
-            { atespace: this.environment.atespace, pageSize: 1000, pageToken },
-            options,
-          ),
-        Math.max(1, deadline - Date.now()),
-      );
-      tasks.push(...page.tasks.map(taskValue));
-      pageToken = page.nextPageToken;
-      if (pageToken && Date.now() >= deadline)
-        throw new CrewError(
-          "AX_UNAVAILABLE",
-          "AX inventory exceeded its bounded observation window; retry observation without changing custody.",
-        );
-    } while (pageToken);
-    return tasks.map((task) => ({
-      name: task.metadata.name,
-      uid: task.status.actorUid ?? "",
-      status: (TaskState[task.status.state] ?? "UNSPECIFIED").toLowerCase(),
-    }));
+  listActorStates() {
+    return this.operations.listActorStates();
   }
   listWorkerPods() {
     return this.access.workerPods(this.environment);
   }
   client(actor: ActorIdentity): Effect.Effect<OpenCodeClient, CrewError, Scope.Scope> {
-    return actorClient(
-      "https://127.0.0.1:" + (this.environment.router_port ?? 18444),
-      this.environment.atespace + "/" + actor.name,
-      () => this.access.credentials(this.environment).identity(),
-      nativeProtocolMarker,
-      () => this.assertRunning(actor),
-      4096,
-    );
+    return Effect.gen({ self: this }, function* () {
+      yield* Effect.tryPromise({
+        try: () => this.access.axReady(this.environment),
+        catch: nativeError,
+      });
+      const endpoint = this.access.endpoints(this.environment).router;
+      return yield* actorClient(
+        endpoint.url,
+        this.environment.atespace + "/" + actor.name,
+        async () => ({
+          ...(await this.access.credentials(this.environment).identity()),
+          servername: endpoint.servername,
+        }),
+        nativeProtocolMarker,
+        () => this.assertRunning(actor),
+        4096,
+      );
+    });
   }
+
   withClient<A>(
     actor: ActorIdentity,
     use: (client: OpenCodeClient) => Effect.Effect<A, CrewError>,
@@ -459,9 +339,12 @@ export class Ax {
     port: number,
     signal: AbortSignal,
   ): Promise<PreviewTunnel> {
-    const router = actorRouter("https://127.0.0.1:" + (this.environment.router_port ?? 18444), () =>
-      this.access.credentials(this.environment).identity(),
-    );
+    await this.access.axReady(this.environment);
+    const endpoint = this.access.endpoints(this.environment).router;
+    const router = actorRouter(endpoint.url, async () => ({
+      ...(await this.access.credentials(this.environment).identity()),
+      servername: endpoint.servername,
+    }));
     let socket: Socket | undefined;
     const close = () => {
       socket?.destroy();

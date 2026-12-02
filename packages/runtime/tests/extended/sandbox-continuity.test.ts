@@ -10,7 +10,7 @@ import { test } from "vite-plus/test";
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 
 import { continuityOrigin } from "../helpers/continuity-origin.ts";
-import { qualifyAx } from "../../src/sandbox/ax-qualification.ts";
+import { qualifyAx } from "../../src/operator/ax/ax-qualification.ts";
 
 const run = promisify(execFile);
 test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
@@ -96,7 +96,8 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
       }
     }, 240000);
     await kubectl("create", "namespace", namespace);
-    const credential = await continuityOrigin(root, state, namespace, host, kubectl, cleanup);
+    const origin = await continuityOrigin(root, state, namespace, host, kubectl, cleanup);
+    const credential = origin.credential;
     await kubectl(
       "-n",
       namespace,
@@ -201,19 +202,20 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
     gatewayCreated = true;
     await ax("apply", "-f", gateway);
     const intended = { ...environment, gateway: namespace };
+    const probeOptions = {
+      providers: {
+        fixture: {
+          package: "@opencode/ai/providers/openai-compatible",
+          settings: { baseURL: `https://${host}/v1`, apiKey: "ax-placeholder" },
+          models: { continuity: { capabilities: { tools: true } } },
+        },
+      },
+      preparation_marker: "/opt/abra-workspace-prepared",
+      requests: [{ url: `https://${host}/health`, status: 200 }],
+    };
     await qualifyAx(
       intended,
-      {
-        providers: {
-          fixture: {
-            package: "@opencode/ai/providers/openai-compatible",
-            settings: { baseURL: `https://${host}/v1`, apiKey: "ax-placeholder" },
-            models: { continuity: { capabilities: { tools: true } } },
-          },
-        },
-        preparation_marker: "/opt/abra-workspace-prepared",
-        requests: [{ url: `https://${host}/health`, status: 200 }],
-      },
+      probeOptions,
       process.env.ABRACODE_TEST_EVIDENCE_DIR ?? root,
       new AbortController().signal,
     );
@@ -292,6 +294,18 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
     }
     await kubectl("-n", "abra-model", "scale", "deployment/litellm", "--replicas=1");
     await kubectl("-n", "abra-model", "rollout", "status", "deployment/litellm", "--timeout=180s");
+    // Keep the isolated maintenance window closed until native grants, origin
+    // trust and the intended fixture route have been explicitly restored.
+    await run("pnpm", ["ax:enroll", process.env.ABRA_AX_ENROLLMENT_PLAN!, "--state", state], {
+      timeout: 180000,
+    });
+    await origin.restore();
+    await qualifyAx(
+      intended,
+      probeOptions,
+      join(process.env.ABRACODE_TEST_EVIDENCE_DIR ?? root, "restart-qualification"),
+      new AbortController().signal,
+    );
     await phase("resume");
     await kubectl(
       "-n",
@@ -327,6 +341,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN)(
             after,
             original_tool_completed: true,
             native_cluster_stop_start: true,
+            explicit_grant_trust_restoration_and_requalification_before_resume: true,
             explicit_start_recovery: explicitStartRecovery,
             accepted_prompts: 1,
             candidates: 1,

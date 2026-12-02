@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const protocol = join(root, "packages/runtime/src/sandbox/ax-api");
+const protocol = join(root, "packages/ax/src/protocol");
 const committed = join(protocol, "generated");
 
 async function files(directory: string, prefix = ""): Promise<string[]> {
@@ -43,7 +43,7 @@ export async function generatedDrift(expected: string, actual: string): Promise<
 }
 
 export async function generateAx(write = false) {
-  const pin = JSON.parse(await readFile(join(protocol, "../ax-release.json"), "utf8"));
+  const pin = JSON.parse(await readFile(join(protocol, "../release.json"), "utf8"));
   const descriptor = await readFile(join(protocol, "ax.pb"));
   if (createHash("sha256").update(descriptor).digest("hex") !== pin.descriptor_sha256)
     throw Error("AX descriptor checksum differs from the pinned release");

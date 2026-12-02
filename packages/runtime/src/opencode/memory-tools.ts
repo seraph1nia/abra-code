@@ -7,7 +7,7 @@ import {
   MemoryReference,
   ScopedMemorySearch,
 } from "@abracode/contracts/visibility/memory";
-import { thoughtSubmissionMarker, selectionMarker } from "@abracode/contracts/web/workspace-wire";
+import { originalMessageText } from "@abracode/contracts/web/captured-message-text";
 import type { Context } from "@opencode/plugin/effect/plugin";
 import type { Tool } from "@opencode/schema/tool";
 import { RequestId, RepositoryId } from "@abracode/contracts/identities";
@@ -96,7 +96,7 @@ export function memoryTools(ctx: Context, c: Controller, central: boolean) {
           const instruction = a.corrects
             ? `Correct ${a.corrects.path}@${a.corrects.revision} for ${dest}`
             : `Remember${a.source.kind === "verified-procedure" ? " verified procedure" : ""} for ${dest}`;
-          const text = user?.text.split(selectionMarker)[0].split(thoughtSubmissionMarker)[0];
+          const text = user && originalMessageText(user.text);
           if (!user || text !== instruction + ": " + a.content)
             return yield* new CrewError(
               "MEMORY_DIRECTION",

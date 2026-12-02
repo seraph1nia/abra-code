@@ -8,7 +8,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { Service } from "@opencode/client/effect/service";
 import { OpenCode } from "@opencode/client";
 import { Permission } from "@opencode/schema/permission";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { runtimePaths } from "../../src/config/identity.ts";
 import { AbsolutePath } from "@abracode/contracts/identities";
 

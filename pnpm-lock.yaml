@@ -240,6 +240,9 @@ importers:
       '@abracode/presentation':
         specifier: workspace:*
         version: link:../../packages/presentation
+      '@abracode/report-renderer':
+        specifier: workspace:*
+        version: link:../../packages/report-renderer
       effect:
         specifier: 4.1.4
         version: 4.1.4
@@ -265,12 +268,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.3.0
         version: 6.3.0(@voidzero-dev/vite-plus-core@1.6.0(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))
-      mermaid:
-        specifier: 12.3.0
-        version: 12.3.0
-      playwright:
-        specifier: 1.65.1
-        version: 1.65.1
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -385,6 +382,31 @@ importers:
         specifier: 1.6.0
         version: 1.6.0(@opentelemetry/api@1.9.0)(@types/node@26.6.6)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
 
+  packages/ax:
+    dependencies:
+      '@abracode/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@bufbuild/protobuf':
+        specifier: 2.17.0
+        version: 2.17.0
+      '@connectrpc/connect':
+        specifier: 2.3.0
+        version: 2.3.0(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect-node':
+        specifier: 2.3.0
+        version: 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
   packages/contracts:
     dependencies:
       '@a2ui/web_core':
@@ -459,6 +481,34 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  packages/report-renderer:
+    dependencies:
+      '@abracode/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@abracode/presentation':
+        specifier: workspace:*
+        version: link:../presentation
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
+      mermaid:
+        specifier: 12.3.0
+        version: 12.3.0
+      playwright:
+        specifier: 1.65.1
+        version: 1.65.1
+      vite-plus:
+        specifier: 1.6.0
+        version: 1.6.0(@opentelemetry/api@1.9.0)(@types/node@26.6.6)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
   packages/runtime:
     dependencies:
       '@a2ui/agent':
@@ -467,12 +517,18 @@ importers:
       '@abracode/agents':
         specifier: workspace:*
         version: link:../agents
+      '@abracode/ax':
+        specifier: workspace:*
+        version: link:../ax
       '@abracode/contracts':
         specifier: workspace:*
         version: link:../contracts
       '@abracode/report-export':
         specifier: workspace:*
         version: link:../../apps/report
+      '@abracode/report-renderer':
+        specifier: workspace:*
+        version: link:../report-renderer
       '@ag-ui/client':
         specifier: 1.0.4
         version: 1.0.4(zod@3.25.76)

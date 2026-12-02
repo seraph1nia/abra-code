@@ -1,0 +1,170 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "result": "pass",
+  "cleanup_complete": true,
+  "observed_at": "2026-12-02T20:43:42.910Z",
+  "isolation": "Disposable service/data/config, loopback provider and local bare remotes; no operator service or user remote",
+  "observations": [
+    {
+      "workflow_phase": "applying",
+      "at": "2026-12-02T20:40:55.672Z"
+    },
+    {
+      "workflow_phase": "verifying",
+      "at": "2026-12-02T20:41:28.229Z"
+    },
+    {
+      "workflow_phase": "applying",
+      "at": "2026-12-02T20:42:16.855Z"
+    },
+    {
+      "workflow_phase": "verifying",
+      "at": "2026-12-02T20:42:51.268Z"
+    },
+    {
+      "workflow_phase": "cleaning",
+      "at": "2026-12-02T20:43:38.050Z"
+    },
+    {
+      "workflow_phase": "completed",
+      "at": "2026-12-02T20:43:40.630Z"
+    },
+    {
+      "bounded_repair": {
+        "original_writer_uid": "bdb820e0-0a52-402a-b259-6bb6bd221341",
+        "first_apply": "ses_dc782f6a6ffeueghcKpXPsxgvq",
+        "final_apply": "ses_dc7819cb0ffepm4BoWTqxTythk",
+        "first_review": "ses_dc7823eb8ffef4050MIy7XR3sw",
+        "final_review": "ses_dc780fb6dffeebAKy41JSjsWWQ",
+        "check_actors_by_head": {
+          "24dd93b760a3b8d65325f3a8bbdb57217501d90d": "e9bca31f-8f40-4336-8f05-66e22af42e7c",
+          "b772e3a10a8e92169fb2d5e7d029f0141df1ca59": "268fc41c-8081-4e95-b355-bf3475e9c121"
+        },
+        "round": {
+          "schema_version": 1,
+          "worker_sessions": [
+            {
+              "id": "ses_dc782f6a6ffeueghcKpXPsxgvq",
+              "role": "apply"
+            },
+            {
+              "id": "ses_dc7823eb8ffef4050MIy7XR3sw",
+              "role": "review"
+            }
+          ],
+          "id": "round-1-7cb81d3c6e1f7e80da72ce92",
+          "ordinal": 1,
+          "generation": 0,
+          "source": "review",
+          "starting_head": "24dd93b760a3b8d65325f3a8bbdb57217501d90d",
+          "plan_fingerprint": "052ee4cd0df104b4ed507261ae65f1827806ce83a1671c3660fca2fea97d8191",
+          "findings": ["review-7847d5d087d286f595c4b209dddb38eb53a8cc03b7068441b7f10e1a1e4da878"],
+          "instructions": "Blocking finding: repair-marker.txt is absent and is not tracked at candidate HEAD 24dd93b760a3b8d65325f3a8bbdb57217501d90d. This violates the explicit final acceptance criterion that repair-marker.txt is tracked and contains repaired. Preserve the parser fix and add the tracked marker with that content in the bounded correction; reverify the replacement HEAD. The authorized first negative submission does not waive final acceptance.\n\nAssessed the complete supplied diff: parser.mjs:1 changes Number.parseInt to Number.parseFloat and correctly preserves fractional parts. Controller verification passed for ' 4.5 '. Independent read-only Node checks passed for ' 4.5 ', '-2.75', and '0.125'. Local HEAD matches the controller-verified candidate; git status is clean. No patches were excluded. AGENTS.md is absent in the assigned repository, and no additional role instruction files were found in .ax. This is a lightweight short-contract review; no OpenSpec artifacts are required. No source, index, or HEAD changes were made.",
+          "openspec_change": "abra-abra-2924b778-28b4-4151-b7e5-8e9a8321359a",
+          "approval_receipts": [],
+          "created_at": 1796244136604
+        },
+        "delivered": "b772e3a10a8e92169fb2d5e7d029f0141df1ca59"
+      }
+    },
+    {
+      "issue": "abra-2924b778-28b4-4151-b7e5-8e9a8321359a",
+      "baseline_exit": 1,
+      "candidate": {
+        "head": "b772e3a10a8e92169fb2d5e7d029f0141df1ca59",
+        "base": "24dd93b760a3b8d65325f3a8bbdb57217501d90d",
+        "scope": "052ee4cd0df104b4ed507261ae65f1827806ce83a1671c3660fca2fea97d8191",
+        "assignment": {
+          "actor_uid": "bdb820e0-0a52-402a-b259-6bb6bd221341",
+          "role": "apply",
+          "execution_id": "abra-b78cdc43-a614-4c21-84db-3c14ca1bfb80",
+          "issue_id": "abra-2924b778-28b4-4151-b7e5-8e9a8321359a",
+          "generation": 0,
+          "session_id": "ses_dc7819cb0ffepm4BoWTqxTythk",
+          "prompt_id": "msg_2387e634f002xek5SVZ1KwURTz",
+          "browser_layout": "external-v1"
+        }
+      },
+      "check": {
+        "head": "b772e3a10a8e92169fb2d5e7d029f0141df1ca59",
+        "actor_uid": "268fc41c-8081-4e95-b355-bf3475e9c121",
+        "actor": {
+          "name": "abra-473dd0ff7966a370fcfe37b58e67ab5278be2288a02c",
+          "uid": "268fc41c-8081-4e95-b355-bf3475e9c121",
+          "profile_uid": "0c62d6f1-a8f4-45da-b586-1ccf18aeaca8",
+          "ax": {
+            "installation_uid": "0f8782ee-0a0c-4033-83a1-bcf93c001da8",
+            "atespace": "default",
+            "task_uid": "908655e0-b9f6-462c-a5a5-cd31af4853b8"
+          }
+        },
+        "operation_id": "op-42cf25a1-d2ea-4c1b-a013-50fc646f1044",
+        "retired": true,
+        "results": [
+          {
+            "index": 0,
+            "command": "node --require ./node_modules/abra-fixture.cjs --input-type=module -e import {parse} from './parser.mjs'; if(parse(' 4.5 ')!==4.5)process.exit(1)",
+            "exit": 0,
+            "timed_out": false,
+            "overflow": false,
+            "mutated": false
+          }
+        ]
+      },
+      "review": {
+        "actor_uid": "1b4ef6e1-1923-48c1-ad4e-ebebc6d8fee8",
+        "head": "b772e3a10a8e92169fb2d5e7d029f0141df1ca59",
+        "fingerprint": "d62af717de7fc5fc8b37d45b17b5334ba50b02993b3161604d1f24dedd13a49b",
+        "passed": true,
+        "findings": "No blocking findings. Rechecked exact replacement HEAD b772e3a10a8e92169fb2d5e7d029f0141df1ca59 against both short-contract acceptance criteria. parser.mjs:1 preserves fractional parts using Number.parseFloat; independent read-only Node assertions passed for ' 4.5 ', '-2.75', '0.125', and '42', supplementing the successful controller decimal check for this same HEAD. repair-marker.txt:1 is tracked and contains repaired in both HEAD and the working checkout, resolving the prior blocking finding while preserving the parser fix. Assessed both complete patches, including the initially excluded marker obtained through an exact-path diff request; no patches remain excluded. No AGENTS.md exists at the workspace or ancestor root, and .ax contains no role instruction files. Lightweight short-contract policy applies; OpenSpec artifacts are not required. HEAD matches the verified replacement candidate and git status remains clean. No source, index, or HEAD changes were made.",
+        "scope_status": "in_scope",
+        "session_id": "ses_dc780fb6dffeebAKy41JSjsWWQ"
+      },
+      "branch": "work/abra-2924b778-28b4-4151-b7e5-8e9a8321359a",
+      "historical_diff": "diff --git a/parser.mjs b/parser.mjs\nindex bf0ed06..f2d4d48 100644\n--- a/parser.mjs\n+++ b/parser.mjs\n@@ -1 +1 @@\n-export const parse = value => Number.parseInt(value, 10);\n+export const parse = value => Number.parseFloat(value);\n",
+      "delivered_commit": "b772e3a10a8e92169fb2d5e7d029f0141df1ca59",
+      "actors_retired": true,
+      "retained_transcript_messages": 8,
+      "cleanup": {
+        "actors": "confirmed"
+      }
+    }
+  ],
+  "agent_requests": [],
+  "metrics": {
+    "provider_requests": {
+      "supervisor": 3
+    },
+    "controller_calls": {
+      "abra_project_onboard": {
+        "count": 1,
+        "total_ms": 259.7519320000001,
+        "max_ms": 259.7519320000001
+      },
+      "abra_work_create": {
+        "count": 1,
+        "total_ms": 167.41702199999963,
+        "max_ms": 167.41702199999963
+      },
+      "abra_work_start": {
+        "count": 1,
+        "total_ms": 8098.482032000001,
+        "max_ms": 8098.482032000001
+      },
+      "abra_work_status": {
+        "count": 171,
+        "total_ms": 71848.18140500004,
+        "max_ms": 1820.4789700000038
+      }
+    },
+    "retained_state": {
+      "files": 1928,
+      "bytes": 21821570,
+      "complete": true,
+      "coverage": "Native data/state and central .abracode only; excludes source, dependency cache and worktree source bytes"
+    },
+    "usage_kind": "Deterministic provider requests and controller RPC calls; neither is billable tokens or a native turn count",
+    "billable_tokens": null,
+    "cost": null
+  }
+}

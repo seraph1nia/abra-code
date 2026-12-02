@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "prerequisite_check_only": false,
+  "selected_cases": ["sandbox-continuity", "actor-connection", "sandbox-issue"],
+  "cases": [
+    { "case": "sandbox-continuity", "passed": true },
+    { "case": "actor-connection", "passed": true },
+    { "case": "sandbox-issue", "passed": true }
+  ],
+  "error": null,
+  "cleanup_complete": true
+}

@@ -170,14 +170,15 @@ owned calls, retains observations, suspends and records the stopped disposition.
 Adoption, verification, Review and publication retain their existing authorities.
 `sandbox/services.ts` composes those owners without another operation facade.
 
-`SandboxAccess` scopes credential material and local route acquisition to the
-application. Concurrent calls share refresh/acquisition, each new TLS connection
-reads renewed material, and scope close releases owned connections/forwards without
-changing actors. `ControllerRoute` leaves externally supplied forwards alone and
-registers no process-exit handlers. Native HTTP and previews share only authenticated
-CONNECT; native Basic auth, browser header filtering and WebSocket handling stay in
-their adapters. CLI payload decoding, immutable templates, provider checks and
-lifecycle deadlines stay in `Substrate`.
+`packages/ax` owns the pinned protocol, explicit client acquisition and Task
+operations. `sandbox/ax.ts` adds qualification, launch evidence and native worker
+connections. `operator/ax/` owns enrollment and model-access administration.
+`SandboxAccess` scopes credential material and connections to the application.
+`NativeEndpointProbe` verifies the enrolled API and router peers. New connections
+read renewed material, and scope close releases owned sockets. Native HTTP and
+previews use authenticated CONNECT. Operator enrollment owns the private NodePort
+exposure and AX mTLS entry. The dedicated local deployment uses an isolated
+maintenance window during native recovery.
 
 `sandbox/evidence.ts` owns bounded diff and transcript observations, sharing native
 message projection with presentation adapters. Stopped/retired inspection reads

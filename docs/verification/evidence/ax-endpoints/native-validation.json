@@ -1,0 +1,225 @@
+{
+  "date": "2026-12-02",
+  "scope": "Disposable stock AX v0.4.0-rc.2 / Substrate v1.0.0, Kind v0.32.0, Linux host",
+  "installation_uid": "20d4e223-c1eb-44be-93dd-8cb51a7ac950",
+  "host_source_sha256": "88ceab9d3bb14dfd357a9b80728f4d3cda394af3732fc2c0bcee9b5d86437239",
+  "host_source_manifest": "source-manifest.json",
+  "exposure": "Private Kind node InternalIP / enrollment-owned NodePort Service; AX mTLS, native API and router TLS preserved end to end",
+  "route_probes": [
+    {
+      "ax_authenticated": true,
+      "tasks": [],
+      "endpoints": {
+        "version": 1,
+        "ax": {
+          "url": "https://172.25.0.4:30446",
+          "servername": "ax.abra.internal"
+        },
+        "api": {
+          "url": "https://172.25.0.4:30443",
+          "servername": "api.ate-system.svc"
+        },
+        "router": {
+          "url": "https://172.25.0.4:30444",
+          "servername": "atenet-router.ate-system.svc"
+        }
+      }
+    },
+    {
+      "substrate_authenticated": true
+    },
+    {
+      "diagnostic": ""
+    },
+    {
+      "namespace": "abra-client",
+      "portforward_denied": true
+    },
+    {
+      "diagnostic": ""
+    },
+    {
+      "namespace": "ax-system",
+      "portforward_denied": true
+    }
+  ],
+  "stream_and_reconnect": [
+    {
+      "router_connect_authenticated": true,
+      "streamed_response": true,
+      "task_uid": "69209338-e33b-480e-bad5-7a3e6003d9a1"
+    },
+    {
+      "reconnected": true,
+      "native_credentials_refreshed": true,
+      "same_task": true
+    }
+  ],
+  "maintenance": {
+    "procedure": "Dedicated trusted disposable cluster; Abra quiesced, unrelated workloads and clients excluded before native ax local start. Explicit re-enrollment restored restrictive AX ingress. Negative probes passed and final-source endpoint qualification completed before managed reopening.",
+    "same_installation": true,
+    "native_source_patches": 0,
+    "negative_probes": [
+      {
+        "worker": false,
+        "result": {
+          "name": "backend",
+          "outcome": "deadline"
+        }
+      },
+      {
+        "worker": false,
+        "result": {
+          "name": "endpoint",
+          "outcome": "refused"
+        }
+      },
+      {
+        "worker": true,
+        "result": {
+          "name": "backend",
+          "outcome": "deadline"
+        }
+      },
+      {
+        "worker": true,
+        "result": {
+          "name": "endpoint",
+          "outcome": "refused"
+        }
+      }
+    ]
+  },
+  "actual_native_worker_negatives": [
+    {
+      "actual_native_worker": true,
+      "target": "backend",
+      "outcome": "refused"
+    },
+    {
+      "actual_native_worker": true,
+      "target": "endpoint",
+      "outcome": "refused"
+    }
+  ],
+  "identity_expiration_and_renewal": [
+    {
+      "negative": "installation",
+      "refused": true,
+      "code": "SANDBOX_IDENTITY"
+    },
+    {
+      "negative": "peer",
+      "refused": true,
+      "code": "SANDBOX_CREDENTIAL_WAIT"
+    },
+    {
+      "negative": "absent_client_certificate",
+      "refused": true,
+      "typed_failure": "AX_OPERATION_UNCERTAIN"
+    },
+    {
+      "negative": "expired_client_certificate",
+      "refused": true,
+      "typed_failure": "AX_OPERATION_UNCERTAIN"
+    },
+    {
+      "negative": "unavailable_route",
+      "refused": true,
+      "typed_failure": "AX_OPERATION_UNCERTAIN"
+    },
+    {
+      "namespace": "abra-client",
+      "portforward_denied": true
+    },
+    {
+      "namespace": "ax-system",
+      "portforward_denied": true
+    },
+    {
+      "native_credential_renewal": true,
+      "new_connection_authenticated": true,
+      "routine_child_forwards": 0
+    }
+  ],
+  "endpoint_certificate_rotation": [
+    {
+      "same_ca": true,
+      "client_certificate_rotated": true,
+      "server_certificate_rotated": true,
+      "new_connection_authenticated": true,
+      "same_task": true,
+      "same_session": true,
+      "retirement_confirmed": true
+    }
+  ],
+  "cutover": {
+    "legacy_enrollment": "Created and qualified by archived committed source f89563bd971a484049c6b71c7459dd953ea02ff3, using legacy host forwards; closed before endpoint cutover.",
+    "interruption": {
+      "interrupted_after_creation": true,
+      "original_operation": "ee90afef-5af7-4c94-a7b5-0cb9b41c5f83",
+      "original_uid": "7d78a8ae-0130-44ce-ad1c-6e62c697e6fd",
+      "reconciled_same_uid": true,
+      "completed": true
+    },
+    "same_task_session_and_marker": [
+      {
+        "same_task": true,
+        "same_actor": true,
+        "same_session": true,
+        "retained_marker": true,
+        "port_only_record_resolved_endpoints": true,
+        "retirement_confirmed": true
+      }
+    ],
+    "managed_admission": [
+      {
+        "retained_attachment_requires_qualification": true,
+        "managed_resume_admission_requires_qualification": true,
+        "missing_receipt_preserved_original_task": true,
+        "restored_original_receipt_reopened_same_task": true,
+        "retirement_confirmed": true
+      }
+    ],
+    "fixture_recovery": "An initial test exposed missing endpoint ownership labels and nondeterministic Service IP hashing. Fixed with focused regressions. Restored only fixture-owned routing resources and the prior legacy journal; final-source interruption/retry then passed without manual journal repair."
+  },
+  "qualification": {
+    "complete": true,
+    "stages": [
+      "shared-preparation-independent-writes-native-authentication",
+      "memory-continuity",
+      "writer-provider-access-command-isolation-no-key-rotation"
+    ],
+    "cleanup_complete": true
+  },
+  "studio_administrator_cli": {
+    "command": "KUBECONFIG=<owned admin> ax --context kind-<owned cluster> -a default get tasks",
+    "success": true
+  },
+  "fixture_worker_image": "localhost:5001/abra-worker@sha256:4edeff2dabfea80075b4fc148771189cc8430efc5f893ba8d27faf45d4dac30d",
+  "limits": [
+    "Transport and qualification used an existing pinned worker fixture. A fresh source-bound worker and real model-backed writing/preview/archive journey remain pending.",
+    "No live user cluster, source model gateway, work graph, approval or model login state was modified. Preservation of real managed approval evidence through cutover remains pending.",
+    "The administrator CLI path was exercised; a Studio browser journey was not run."
+  ],
+  "cleanup": {
+    "status": "complete",
+    "owned_cluster": "abra-endpoint-1796237625",
+    "tasks_remaining_before_deletion": 0,
+    "context_tunnel_stopped": true,
+    "cluster_deleted": true,
+    "private_material_removed": true
+  },
+  "workspace_verification": {
+    "pnpm_check": "passed",
+    "pnpm_build": "passed",
+    "pnpm_test_all": {
+      "files_passed": 185,
+      "tests_passed": 805,
+      "tests_skipped": 3
+    },
+    "pnpm_licenses_check": "passed",
+    "openspec_strict_validation": "passed",
+    "git_diff_check": "passed"
+  }
+}

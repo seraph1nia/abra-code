@@ -1,3 +1,4 @@
+import { ClusterEndpoints } from "@abracode/contracts/config/cluster-endpoints";
 import { ConfigurationError } from "../errors.ts";
 import { ProjectDispatchSchema, DispatchProfilesSchema } from "./dispatch.ts";
 import { CapabilityFields } from "@abracode/agents/capabilities";
@@ -50,6 +51,7 @@ import { AutomationFields, QualityProfile } from "./policy.ts";
 
 const axResourceName = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,62}$/));
 export const AxEnvironment = Schema.Struct({
+  endpoints: Schema.optional(ClusterEndpoints),
   // Reject removed experiment fields even in extension-preserving saved records.
   template: Schema.optional(Schema.Never),
   profile: Schema.optional(Schema.Never),
@@ -63,7 +65,7 @@ export const AxEnvironment = Schema.Struct({
   gateway: axResourceName,
   verification_gateway: Schema.optional(axResourceName),
   access_boundary: Schema.Literal("isolated-installation"),
-  ax_port: Positive.check(Schema.isLessThanOrEqualTo(65535)),
+  ax_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
   api_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
   router_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
   preview_port: Schema.optional(
@@ -80,11 +82,14 @@ export const AxEnvironment = Schema.Struct({
   .check(
     Schema.makeFilter(
       (environment) =>
-        new Set([
-          environment.ax_port,
-          environment.api_port ?? 18443,
-          environment.router_port ?? 18444,
-        ]).size === 3 || "AX, observation and router forwarding ports must differ",
+        environment.endpoints !== undefined ||
+        (environment.ax_port !== undefined &&
+          new Set([
+            environment.ax_port,
+            environment.api_port ?? 18443,
+            environment.router_port ?? 18444,
+          ]).size === 3) ||
+        "Provide enrolled endpoints or distinct legacy forwarding ports",
     ),
   )
   .annotate(exactParseOptions);

@@ -7,6 +7,6 @@ plugins:
       - target=ts
       - import_extension=ts
 inputs:
-  - binary_image: packages/runtime/src/sandbox/ax-api/ax.pb
+  - binary_image: packages/ax/src/protocol/ax.pb
     paths:
       - pkg/apis/v1alpha1/ax.proto

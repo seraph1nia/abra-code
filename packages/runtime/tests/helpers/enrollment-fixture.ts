@@ -1,20 +1,24 @@
+import { axFixtureEnvironment } from "./ax-fixture.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseAxEnrollmentPlan } from "../../src/sandbox/ax-enrollment-contract.ts";
-import { Enrollment } from "../../src/sandbox/enrollment.ts";
+import { parseAxEnrollmentPlan } from "../../src/operator/ax/ax-enrollment-contract.ts";
+import { Enrollment } from "../../src/operator/ax/enrollment.ts";
 import {
   EnrollmentNative,
   nativeObject,
   documentKey,
   type NativeObject,
-} from "../../src/sandbox/operator-native.ts";
-import { applicationOwner } from "../../src/sandbox/enrollment-resources.ts";
-import type { EnrollmentOperation } from "../../src/sandbox/enrollment-operation.ts";
+} from "../../src/operator/ax/operator-native.ts";
+import { applicationOwner } from "../../src/operator/ax/enrollment-resources.ts";
+import type { EnrollmentOperation } from "../../src/operator/ax/enrollment-operation.ts";
 
 export const fixtureUid = (n: number) =>
   "00000000-0000-4000-8000-" + n.toString().padStart(12, "0");
 export async function enrollmentPlan() {
-  return JSON.parse(await readFile("scripts/sandbox/ax/plan.example.json", "utf8"));
+  return {
+    ...JSON.parse(await readFile("scripts/sandbox/ax/plan.example.json", "utf8")),
+    endpoint_host: "127.0.0.1",
+  };
 }
 export class EnrollmentFixtureNative extends EnrollmentNative {
   objects = new Map<string, NativeObject>();
@@ -29,6 +33,15 @@ export class EnrollmentFixtureNative extends EnrollmentNative {
     return structuredClone(this.objects.get(`${kind.toLowerCase()}/${namespace ?? ""}/${name}`));
   }
   override async k(args: string[], input?: string | Buffer) {
+    if (args[0] === "replace" && args.includes("-f")) {
+      const value = nativeObject(JSON.parse(String(input)));
+      const key = `${value.kind!.toLowerCase()}/${value.metadata.namespace ?? ""}/${value.metadata.name}`;
+      const old = this.objects.get(key);
+      if (!old || old.metadata.uid !== value.metadata.uid) throw Error("Replacement UID differs");
+      this.objects.set(key, value);
+      this.writes.push(key);
+      return Buffer.from(JSON.stringify(value));
+    }
     if (args[0] === "create" && args.includes("-f")) {
       const value = nativeObject(JSON.parse(String(input)));
       const observed = {
@@ -118,6 +131,7 @@ export class EnrollmentFixture extends Enrollment {
   }
   override async publishClient(operation: EnrollmentOperation) {
     return {
+      endpoints: axFixtureEnvironment.endpoints,
       mode: "ax",
       state_directory: operation.state,
       installation_uid: fixtureUid(1),

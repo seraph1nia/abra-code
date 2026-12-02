@@ -36,7 +36,7 @@
     "report:check": "pnpm --filter @abracode/report-export check",
     "report:preview": "tsx scripts/cli.ts report preview",
     "report:validate": "tsx apps/report/scripts/validate.ts",
-    "report:browser:install": "pnpm --filter @abracode/report-export exec playwright install chromium",
+    "report:browser:install": "pnpm --filter @abracode/report-renderer exec playwright install chromium",
     "service:start": "tsx scripts/cli.ts serve",
     "config:validate": "tsx scripts/cli.ts config validate",
     "config:show": "tsx scripts/cli.ts config show",

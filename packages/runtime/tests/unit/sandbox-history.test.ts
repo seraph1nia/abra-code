@@ -1,7 +1,7 @@
 import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { Data, Effect, Schema } from "effect";
+import { Data, Effect, Fiber, Schema } from "effect";
 import { NodeHttpClient } from "@effect/platform-node";
 import { OpenCode, type OpenCodeClient } from "@opencode/client/effect";
 import { SessionMessage } from "@opencode/schema/session-message";
@@ -353,6 +353,7 @@ test("legacy excerpts remain readable but missing archives and unavailable sessi
 
 test("resume invalidates the receipt before requesting native continuation", async (t) => {
   const f = await fixture(t);
+  vi.spyOn(Ax.prototype, "assertQualifiedEndpoints").mockResolvedValue(undefined);
   await run(f.services.evidence.archive.capture(f.route, f.client, true));
   const paused = { ...f.route, stopped: "paused" as const };
   await run(f.services.resolver.replace(f.route, paused));
@@ -376,6 +377,28 @@ test("resume invalidates the receipt before requesting native continuation", asy
     run(f.services.evidence.archive.assertComplete(paused)),
     /Complete worker history/,
   );
+});
+
+test("an unqualified cutover blocks managed resume before archive invalidation or Task mutation", async (t) => {
+  const f = await fixture(t);
+  await run(f.services.evidence.archive.capture(f.route, f.client, true));
+  const paused = { ...f.route, stopped: "paused" as const };
+  await run(f.services.resolver.replace(f.route, paused));
+  vi.spyOn(Ax.prototype, "assertQualifiedEndpoints").mockRejectedValue(
+    new CrewError("AX_PROFILE_UNQUALIFIED", "Qualify the enrolled endpoints"),
+  );
+  const resume = vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
+  await assert.rejects(
+    run(
+      f.services.lifecycle.resume(
+        { ...f.e, prompt_id: f.route.assignment.prompt_id },
+        f.route.assignment.session_id,
+      ),
+    ),
+    /Qualify the enrolled endpoints/,
+  );
+  assert.equal(resume.mock.calls.length, 0);
+  await run(f.services.evidence.archive.assertComplete(paused));
 });
 
 test("a failed first archive page does not hide a legacy retained excerpt", async (t) => {
@@ -488,4 +511,56 @@ test("a final capture cannot restore a seal invalidated during native confirmati
     run(f.services.evidence.archive.assertComplete(f.route)),
     /Complete worker history/,
   );
+});
+
+test("retirement interruption waits for pending resume before suspending the original Task", async (t) => {
+  const f = await fixture(t);
+  await run(f.services.resolver.replace(f.route, { ...f.route, stopped: "completed" }));
+  const e = (await run(f.records.execution(f.e.issue_id)))!;
+  let started!: () => void;
+  let finish!: () => void;
+  const starting = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  let running = false;
+  const suspend = vi.spyOn(Ax.prototype, "suspend").mockImplementation(async () => {
+    running = false;
+  });
+  const resume = vi.spyOn(Ax.prototype, "resume").mockImplementation(async () => {
+    started();
+    await pending;
+    running = true;
+  });
+  const retire = vi.spyOn(Ax.prototype, "retire").mockResolvedValue(undefined);
+  const fiber = Effect.runFork(f.services.lifecycle.retire(e));
+  await starting;
+  fiber.interruptUnsafe();
+  finish();
+  await run(Fiber.await(fiber));
+  assert.equal(running, false);
+  assert.equal(resume.mock.calls.length, 1);
+  assert.equal(suspend.mock.calls.length, 1);
+  assert.equal(retire.mock.calls.length, 0);
+  assert.ok((await run(f.records.execution(e.issue_id)))?.sandbox_actor);
+});
+
+test("retirement suspends after a capture defect and preserves custody after release failure", async (t) => {
+  const f = await fixture(t);
+  await run(f.services.resolver.replace(f.route, { ...f.route, stopped: "completed" }));
+  const e = (await run(f.records.execution(f.e.issue_id)))!;
+  vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
+  vi.spyOn(Ax.prototype, "withClient").mockImplementation(() =>
+    Effect.die(new Error("capture defect")),
+  );
+  const suspend = vi.spyOn(Ax.prototype, "suspend").mockResolvedValue(undefined);
+  const retire = vi.spyOn(Ax.prototype, "retire").mockResolvedValue(undefined);
+  await assert.rejects(run(f.services.lifecycle.retire(e)), /capture defect/);
+  assert.equal(suspend.mock.calls.length, 1);
+  suspend.mockRejectedValue(new CrewError("AX_OPERATION_UNCERTAIN", "suspension reply lost"));
+  await assert.rejects(run(f.services.lifecycle.retire(e)));
+  assert.equal(retire.mock.calls.length, 0);
+  assert.ok((await run(f.records.execution(e.issue_id)))?.sandbox_actor);
 });

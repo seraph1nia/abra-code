@@ -2,7 +2,7 @@ import {
   KubeOperator,
   nativeObject,
   type NativeObject,
-} from "../../src/sandbox/operator-native.ts";
+} from "../../src/operator/ax/operator-native.ts";
 
 export const gatewayKey = (v: NativeObject) =>
   `${v.kind!.toLowerCase()}/${v.metadata.namespace ?? ""}/${v.metadata.name}`;

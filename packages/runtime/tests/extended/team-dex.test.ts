@@ -13,7 +13,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Effect, Exit, Scope } from "effect";
 import type { Page } from "playwright-core";
 import { test } from "vite-plus/test";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { SessionId } from "@abracode/contracts/identities";
 import { PreviewGateway } from "../../src/sandbox/preview-gateway.ts";
 import { CrewError } from "../../src/domain.ts";

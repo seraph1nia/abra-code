@@ -72,7 +72,10 @@
     "./web/reviews": "./src/web/reviews.ts",
     "./web/review-catalog": "./src/web/review-catalog.ts",
     "./workflow/correction-contracts": "./src/workflow/correction-contracts.ts",
-    "./workflow/review-contracts": "./src/workflow/review-contracts.ts"
+    "./workflow/review-contracts": "./src/workflow/review-contracts.ts",
+    "./web/captured-message-text": "./src/web/captured-message-text.ts",
+    "./errors": "./src/errors.ts",
+    "./config/cluster-endpoints": "./src/config/cluster-endpoints.ts"
   },
   "scripts": {
     "check": "tsc --noEmit"

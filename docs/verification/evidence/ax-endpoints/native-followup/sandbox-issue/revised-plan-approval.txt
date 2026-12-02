@@ -1,0 +1,3 @@
+- heading "Authorize plan for abra-9fa75e77-a895-4400-9025-fefb34e2fe6a (c4882e148c56)" [level=3, ref=e25]
+- button "Approve plan" [ref=e29]
+- button "Request changes" [ref=e30]

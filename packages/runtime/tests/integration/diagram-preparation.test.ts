@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vite-plus/test";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
-import { DiagramPreparer } from "@abracode/report-export/preparation";
+import { DiagramPreparer } from "@abracode/report-renderer/preparation";
 
 test(
   "batch preparation shares real compilation and preserves mixed diagnostic identities",

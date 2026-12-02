@@ -1,7 +1,7 @@
+import { WorkSelectionSchema } from "./resources.ts";
 import { ProposalReviewSource } from "../visibility/proposal-review.ts";
 import { ThoughtReference } from "../visibility/thoughts.ts";
 import { LinkedCheckSchema } from "../workflow/message-contracts.ts";
-import { WorkSelectionSchema } from "./resources.ts";
 import { BindingCoverageSchema } from "./bindings.ts";
 import { ObservationSchema } from "./changes.ts";
 import { PresentationPageSchema } from "../presentation/contracts.ts";
@@ -25,10 +25,15 @@ import { SurfaceSchema } from "./surfaces.ts";
 import { TranscriptPartSchema, TranscriptToolSchema } from "./presentation-contracts.ts";
 
 /** Application wire contracts, shared by HTTP, native RPC and AG-UI. */
-export const CapturedSelectionSchema = Schema.Struct({
-  selection: WorkSelectionSchema,
-  excerpt: Schema.String.check(Schema.isMaxLength(8192)),
-});
+import { CapturedSelectionSchema } from "./captured-message-text.ts";
+export {
+  CapturedSelectionSchema,
+  selectionMarker,
+  thoughtMarker,
+  thoughtSubmissionMarker,
+  thoughtSubmission,
+  selectedQuestion,
+} from "./captured-message-text.ts";
 export const SelectionFollowupSchema = Schema.Struct({
   request_id: Schema.String,
   role: Schema.String,
@@ -38,39 +43,6 @@ export const SelectionFollowupSchema = Schema.Struct({
   check: Schema.optional(LinkedCheckSchema),
 });
 export type SelectionFollowup = typeof SelectionFollowupSchema.Type;
-export const selectionMarker = "\n\nSelected work (captured source)\n";
-export const thoughtMarker = "\n\nSelected personal thought (resolve with abra_thought_get)\n";
-export const thoughtSubmissionMarker = "\n\nAbra thought submission: ";
-export function thoughtSubmission(text: string): WebSubmissionId | undefined {
-  const index = text.lastIndexOf(thoughtSubmissionMarker);
-  if (index < 0) return;
-  const end = text.indexOf(thoughtMarker, index + thoughtSubmissionMarker.length);
-  if (end < 0) return;
-  const id = text.slice(index + thoughtSubmissionMarker.length, end);
-  return Schema.is(WebSubmissionId)(id) ? id : undefined;
-}
-export function selectedQuestion(text: string) {
-  const index = text.lastIndexOf(selectionMarker);
-  if (index < 0) return;
-  try {
-    const source = Schema.decodeUnknownSync(
-      Schema.Struct({
-        request_id: WebSubmissionId,
-        ...CapturedSelectionSchema.fields,
-      }),
-    )(
-      JSON.parse(
-        text
-          .slice(index + selectionMarker.length)
-          .split(thoughtSubmissionMarker)[0]
-          .split(thoughtMarker)[0],
-      ),
-    );
-    return { text: text.slice(0, index), ...source };
-  } catch {
-    return;
-  }
-}
 export const ReceiptSchema = Schema.Struct({
   request_id: Schema.String,
   message_id: SessionMessage.ID,

@@ -50,7 +50,7 @@ const readInventory = Effect.fn("Sandbox.readWorkerInventory")(function* (
     const key = sha256Json([
       environment.installation_uid,
       environment.atespace,
-      environment.ax_port,
+      environment.endpoints ?? environment.ax_port,
     ]);
     const pool: Pool = pools.get(key) ?? {
       environment,

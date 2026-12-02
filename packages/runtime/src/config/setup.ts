@@ -1,4 +1,4 @@
-import { GitTree } from "@abracode/contracts/identities";
+import { resolveTree } from "../git/object-resolution.ts";
 import { Context } from "effect";
 import { Agents } from "@abracode/agents";
 import { randomUUID } from "node:crypto";
@@ -241,9 +241,7 @@ export class ProjectSetup {
       if (!this.c.runtime.coding)
         return yield* new CrewError("SANDBOX_UNAVAILABLE", "Missing sandbox setup transport");
       e = yield* this.c.runtime.coding.initializeProject(e);
-      const archived_tree = GitTree.make(
-        yield* this.c.git.run(e.object_directory!, ["rev-parse", "refs/abra/setup^{tree}"]),
-      );
+      const archived_tree = yield* resolveTree(this.c.git, e.object_directory!, "refs/abra/setup");
       e = { ...e, archived_tree, current_phase: "planning" };
       return yield* this.save(e, ["archived_tree", "current_phase"]);
     });

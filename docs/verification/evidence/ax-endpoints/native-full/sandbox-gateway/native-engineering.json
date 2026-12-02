@@ -1,0 +1,156 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "result": "pass",
+  "cleanup_complete": true,
+  "observed_at": "2026-12-02T20:40:39.105Z",
+  "isolation": "Disposable service/data/config, loopback provider and local bare remotes; no operator service or user remote",
+  "observations": [
+    {
+      "versioned_configuration": {
+        "current_project_preview_port": 3001,
+        "original_task": {
+          "installation_uid": "0f8782ee-0a0c-4033-83a1-bcf93c001da8",
+          "atespace": "default",
+          "task_uid": "739aa8b7-0bfa-4b97-badd-a1eced905a80"
+        }
+      }
+    },
+    {
+      "live": "diff --git a/parser-result.txt b/parser-result.txt\nnew file mode 100644\nindex 0000000..67deb25\n--- /dev/null\n+++ b/parser-result.txt\n@@ -0,0 +1 @@\n+parser acceptance\n",
+      "retained_at": "2026-12-02T20:36:24.417Z",
+      "actor_uid": "e440a1ed-8b36-47b3-8357-af1a1ec7d598",
+      "session": "ses_dc78739ddffeKFODgvWuAp6AYN",
+      "admitted_assignments": 1
+    },
+    {
+      "workflow_phase": "applying",
+      "at": "2026-12-02T20:36:32.591Z"
+    },
+    {
+      "workflow_phase": "verifying",
+      "at": "2026-12-02T20:38:19.632Z"
+    },
+    {
+      "workflow_phase": "awaiting_merge",
+      "at": "2026-12-02T20:40:30.391Z"
+    },
+    {
+      "workflow_phase": "cleaning",
+      "at": "2026-12-02T20:40:33.071Z"
+    },
+    {
+      "workflow_phase": "completed",
+      "at": "2026-12-02T20:40:34.446Z"
+    },
+    {
+      "issue": "abra-22e33514-ceb5-4b4b-985e-94135e992620",
+      "baseline_exit": 1,
+      "candidate": {
+        "head": "e8367c5b3d737fcc23e002c14eb4aa7bf5e11c00",
+        "base": "76de38e0d8208bcb8b8ddda87ce316f25ed9d2c9",
+        "scope": "4f62ede5092df9818a1b02e477fc1bd36690d017209adf799ab80657dd53cd70",
+        "assignment": {
+          "actor_uid": "e440a1ed-8b36-47b3-8357-af1a1ec7d598",
+          "role": "apply",
+          "execution_id": "abra-7023ee7a-76d4-48ab-a65b-799f244cc973",
+          "issue_id": "abra-22e33514-ceb5-4b4b-985e-94135e992620",
+          "generation": 0,
+          "session_id": "ses_dc78739ddffeKFODgvWuAp6AYN",
+          "prompt_id": "msg_23878c633001KvR7BWXbEL2hFz",
+          "browser_layout": "external-v1"
+        }
+      },
+      "check": {
+        "head": "e8367c5b3d737fcc23e002c14eb4aa7bf5e11c00",
+        "actor_uid": "faebb96b-aa57-4deb-be8e-9693454ce550",
+        "actor": {
+          "name": "abra-51dad63dac61c7c847b47891efcef5331a9c57c0c3f4",
+          "uid": "faebb96b-aa57-4deb-be8e-9693454ce550",
+          "profile_uid": "0c62d6f1-a8f4-45da-b586-1ccf18aeaca8",
+          "ax": {
+            "installation_uid": "0f8782ee-0a0c-4033-83a1-bcf93c001da8",
+            "atespace": "default",
+            "task_uid": "c0018039-dd2e-43a0-8895-6a5042e8f6df"
+          }
+        },
+        "operation_id": "op-13340baa-b7d4-4923-a22c-ae9d6e0a8adf",
+        "retired": true,
+        "results": [
+          {
+            "index": 0,
+            "command": "node --require ./node_modules/abra-fixture.cjs --input-type=module -e import {parse} from './parser.mjs'; if(parse(' 4.5 ')!==4.5)process.exit(1)",
+            "exit": 0,
+            "timed_out": false,
+            "overflow": false,
+            "mutated": false
+          }
+        ]
+      },
+      "review": {
+        "actor_uid": "e0ee28ef-f0e7-4a88-a936-043c00201f36",
+        "head": "e8367c5b3d737fcc23e002c14eb4aa7bf5e11c00",
+        "fingerprint": "60d2a08d4b92a9fc4d26b7676ff9b6fff587b223b6c909dcf7768be383370112",
+        "passed": true,
+        "findings": "No blocking findings. Assessed both verified patches: parser.mjs:1 replaces parseInt with parseFloat, preserving fractional parts; parser-result.txt:1 is newly tracked and contains exactly 'parser acceptance' plus newline. Independent Node assertions passed for ' 4.5 ', '-2.75', '0.125', and '42', supplementing the supplied passing controller check for 4.5 at candidate e8367c5b3d737fcc23e002c14eb4aa7bf5e11c00. No excluded or unavailable patches remain. AGENTS.md is absent in this repository; no additional repository instructions were available there. Candidate HEAD, index and source were preserved and git status was clean. Review did not reimplement the change; the first shell created only an external scratch acceptance file and the second slept 75 seconds. Both short-contract acceptance criteria are verified.",
+        "scope_status": "in_scope",
+        "session_id": "ses_dc7851fc8ffegjHaai5m6ybfxl"
+      },
+      "branch": "work/abra-22e33514-ceb5-4b4b-985e-94135e992620",
+      "historical_diff": "diff --git a/parser.mjs b/parser.mjs\nindex bf0ed06..f2d4d48 100644\n--- a/parser.mjs\n+++ b/parser.mjs\n@@ -1 +1 @@\n-export const parse = value => Number.parseInt(value, 10);\n+export const parse = value => Number.parseFloat(value);\n",
+      "pr": "https://example.invalid/fixture/api/pull/1",
+      "delivered_commit": "e8367c5b3d737fcc23e002c14eb4aa7bf5e11c00",
+      "actors_retired": true,
+      "retained_transcript_messages": 12,
+      "cleanup": {
+        "actors": "confirmed"
+      }
+    }
+  ],
+  "agent_requests": [],
+  "metrics": {
+    "provider_requests": {
+      "supervisor": 3
+    },
+    "controller_calls": {
+      "abra_project_onboard": {
+        "count": 2,
+        "total_ms": 622.3606680000003,
+        "max_ms": 334.5140769999998
+      },
+      "abra_work_create": {
+        "count": 1,
+        "total_ms": 180.66707399999996,
+        "max_ms": 180.66707399999996
+      },
+      "abra_work_start": {
+        "count": 1,
+        "total_ms": 7511.231470000001,
+        "max_ms": 7511.231470000001
+      },
+      "abra_work_status": {
+        "count": 20,
+        "total_ms": 5795.150538999844,
+        "max_ms": 816.3290209999977
+      },
+      "abra_work_control": {
+        "count": 2,
+        "total_ms": 2808.7558480000007,
+        "max_ms": 2557.8234589999993
+      },
+      "abra_work_reconcile": {
+        "count": 1,
+        "total_ms": 546.8521580000015,
+        "max_ms": 546.8521580000015
+      }
+    },
+    "retained_state": {
+      "files": 1927,
+      "bytes": 21443642,
+      "complete": true,
+      "coverage": "Native data/state and central .abracode only; excludes source, dependency cache and worktree source bytes"
+    },
+    "usage_kind": "Deterministic provider requests and controller RPC calls; neither is billable tokens or a native turn count",
+    "billable_tokens": null,
+    "cost": null
+  }
+}

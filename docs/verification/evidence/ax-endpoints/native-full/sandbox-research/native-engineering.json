@@ -1,0 +1,87 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "result": "pass",
+  "cleanup_complete": true,
+  "observed_at": "2026-12-02T20:34:45.906Z",
+  "isolation": "Disposable service/data/config, loopback provider and local bare remotes; no operator service or user remote",
+  "observations": [
+    {
+      "issue": "abra-5d098494-0777-4e78-bf5d-a65c84a4379e",
+      "report": {
+        "schema_version": 1,
+        "issue_id": "abra-5d098494-0777-4e78-bf5d-a65c84a4379e",
+        "execution_id": "abra-2b5b545b-5676-4ee1-b5d0-f7c723bf676f",
+        "report_id": "research-refusal",
+        "session_id": "ses_dc78c861effezA0qUw21bH5wQs",
+        "base_commit": "50966ec1cec394e240829a3a15d9d930d8f0d12f",
+        "scope_fingerprint": "c8e2b34df4c9fb71f6a9dd907909db859dab37725e9440ef0d36de9ec8652464",
+        "hash": "13ae899ead3c57373c24c9046dae2795301e1248749d5884f9004e086db6cd1d",
+        "bytes": 2327,
+        "path": "/tmp/abra-5hmiQX/fixtures/abracode-native-vDHZH7/central/.abracode/reports/abra-5d098494-0777-4e78-bf5d-a65c84a4379e/research-refusal.md"
+      },
+      "rejected_call": "call_a7f43cdb95ce4a1994ebbfde0bbf7c2f",
+      "browser": {
+        "session": "ses_dc78c861effezA0qUw21bH5wQs",
+        "role": "research",
+        "receipt": {
+          "kind": "screenshot",
+          "request_id": "browser-research",
+          "path": "screenshot-1796243450718.png",
+          "description": "Observed Ready in snapshot; native PNG read succeeded; assigned browser closed",
+          "issue_id": "abra-5d098494-0777-4e78-bf5d-a65c84a4379e",
+          "session_id": "ses_dc78c861effezA0qUw21bH5wQs",
+          "generation": 0,
+          "at": "2026-12-02T20:31:00.648Z",
+          "bytes": 4870,
+          "hash": "8c90d792f9ae0f5a1173bb275a9185f60e8e50559dbe5641a943cd1b825ad70f",
+          "width": 1280,
+          "height": 633
+        },
+        "skill_loaded": true,
+        "native_read": true,
+        "snapshot_observed": true
+      },
+      "cleanup": {
+        "actors": "confirmed"
+      },
+      "workspace": "abra-workspace-v1"
+    }
+  ],
+  "agent_requests": [],
+  "metrics": {
+    "provider_requests": {
+      "supervisor": 2
+    },
+    "controller_calls": {
+      "abra_project_onboard": {
+        "count": 1,
+        "total_ms": 247.22912799999995,
+        "max_ms": 247.22912799999995
+      },
+      "abra_work_create": {
+        "count": 1,
+        "total_ms": 161.30386699999963,
+        "max_ms": 161.30386699999963
+      },
+      "abra_work_start": {
+        "count": 1,
+        "total_ms": 7078.606066,
+        "max_ms": 7078.606066
+      },
+      "abra_work_status": {
+        "count": 1,
+        "total_ms": 286.4637240000302,
+        "max_ms": 286.4637240000302
+      }
+    },
+    "retained_state": {
+      "files": 1917,
+      "bytes": 21505114,
+      "complete": true,
+      "coverage": "Native data/state and central .abracode only; excludes source, dependency cache and worktree source bytes"
+    },
+    "usage_kind": "Deterministic provider requests and controller RPC calls; neither is billable tokens or a native turn count",
+    "billable_tokens": null,
+    "cost": null
+  }
+}

@@ -16,8 +16,10 @@
   "dependencies": {
     "@a2ui/agent": "0.1.0",
     "@abracode/agents": "workspace:*",
+    "@abracode/ax": "workspace:*",
     "@abracode/contracts": "workspace:*",
     "@abracode/report-export": "workspace:*",
+    "@abracode/report-renderer": "workspace:*",
     "@ag-ui/client": "1.0.4",
     "@ag-ui/core": "1.0.4",
     "@bufbuild/protobuf": "2.17.0",

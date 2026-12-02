@@ -1,0 +1,28 @@
+{
+  "name": "@abracode/report-renderer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./browser": "./src/browser.ts",
+    "./diagrams": "./src/diagrams.ts",
+    "./preparation": "./src/preparation.ts",
+    "./renderer-cache": "./src/renderer-cache.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@abracode/contracts": "workspace:*",
+    "@abracode/presentation": "workspace:*",
+    "effect": "4.1.4",
+    "mermaid": "12.3.0",
+    "playwright": "1.65.1",
+    "vite-plus": "1.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2"
+  }
+}

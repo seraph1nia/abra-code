@@ -8,8 +8,8 @@ import { AbsolutePath, LockKey } from "@abracode/contracts/identities";
 import { FileLocks } from "../storage/lock.ts";
 import { CrewError } from "../errors.ts";
 import { CodingEnvironment } from "../config/contracts.ts";
-import { AxProbeOptions, qualifyAx } from "../sandbox/ax-qualification.ts";
-import { Enrollment } from "../sandbox/enrollment.ts";
+import { AxProbeOptions, qualifyAx } from "../operator/ax/ax-qualification.ts";
+import { Enrollment } from "../operator/ax/enrollment.ts";
 export { runAxGateway, checkAxGateway } from "./ax-gateway.ts";
 
 export { axRelease } from "../sandbox/ax-contract.ts";
@@ -24,7 +24,7 @@ export {
   enrollmentDefinitions,
   enrollmentDeclarations,
   type AxEnrollmentPlan,
-} from "../sandbox/ax-enrollment-contract.ts";
+} from "../operator/ax/ax-enrollment-contract.ts";
 export { AxEnrollment, validateAxPublicInputs } from "../sandbox/ax-inputs.ts";
 export { sha256Json } from "../digest.ts";
 

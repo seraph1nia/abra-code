@@ -1,21 +1,10 @@
 import { WorkflowError } from "../../errors.ts";
 import { Effect } from "effect";
 import { type Execution } from "../../domain.ts";
-import { type AbsolutePath, Commit, RelativePath } from "@abracode/contracts/identities";
-import { decode } from "../../decode.ts";
+import { RelativePath } from "@abracode/contracts/identities";
+import { resolveCommit } from "../../git/object-resolution.ts";
 import type { Git } from "../../git/repository.ts";
 import { documentLimit } from "./documents.ts";
-
-/** Decode commit identity at the Git boundary so malformed output becomes a typed failure. */
-export const resolveCommit = (
-  git: Pick<Git, "run">,
-  path: AbsolutePath,
-  ref: string,
-  source = "Git commit",
-) =>
-  git
-    .run(path, ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`])
-    .pipe(Effect.flatMap((value) => decode(Commit, value, source)));
 
 /** Read retained blobs, never a replacement working-tree file or a symbolic-link target. */
 export const archivedPlans = Effect.fn("Visibility.archivedPlans")(function* (

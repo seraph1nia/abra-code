@@ -4,17 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test, vi } from "vite-plus/test";
-import { publishEnrollmentClient } from "../../src/sandbox/enrollment-client.ts";
-import { EnrollmentOperation } from "../../src/sandbox/enrollment-operation.ts";
+import { publishEnrollmentClient } from "../../src/operator/ax/enrollment-client.ts";
+import { EnrollmentOperation } from "../../src/operator/ax/enrollment-operation.ts";
 import { NativeCredentialIssuer } from "../../src/sandbox/credential-renewal.ts";
-import { nativeObject } from "../../src/sandbox/operator-native.ts";
+import { nativeObject } from "../../src/operator/ax/operator-native.ts";
 import {
   enrollmentPlan,
   EnrollmentFixtureNative,
   fixtureUid,
 } from "../helpers/enrollment-fixture.ts";
 import { fixtureToken } from "../helpers/credential-renewal-fixture.ts";
-import { controllerPrincipal } from "../../src/sandbox/enrollment-resources.ts";
+import { controllerPrincipal } from "../../src/operator/ax/enrollment-resources.ts";
 
 test("interrupted private publication reuses staged material at each credential/config boundary", async () => {
   const root = await mkdtemp(join(tmpdir(), "abra-private-enrollment-"));
@@ -130,7 +130,7 @@ test("interrupted private publication reuses staged material at each credential/
         await readFile(join(state, "client/ax-enrollment.json"), "utf8"),
       );
       expect(enrollment.version).toBe(2);
-      expect(enrollment.declarations).toHaveLength(32);
+      expect(enrollment.declarations).toHaveLength(35);
       for (const file of await readdir(join(state, "client")))
         expect(await readFile(join(state, "client", file), "utf8")).not.toContain(
           "private-admin-secret",

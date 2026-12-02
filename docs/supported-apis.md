@@ -882,7 +882,7 @@ Historical captured profiles remain validated against their recognized original 
 The supported local stack is unmodified AX v0.4.0-rc.2, its embedded Substrate
 v1.0.0 and Studio v0.4.0-rc.2. The stock installer requires an explicit
 `AX_STUDIO_VERSION` override to avoid its rc.1 default. Release/image pins live in
-[`ax-release.json`](../packages/runtime/src/sandbox/ax-release.json); exact
+[`ax-release.json`](../packages/ax/src/release.json); exact
 [AX installation source](https://github.com/google/ax/tree/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868/internal/install)
 owns Kind, native pool and platform reconciliation. Earlier v1.0.1 probes above
 are historical evidence, not the current platform version or its guarantees.
@@ -918,3 +918,16 @@ retains Task/session/prompt and approval identities. Name-only native mutations
 still require administrator quiescence for destructive replacement; preflight
 observations do not provide atomic protection against concurrent administrators.
 See [operating procedure and evidence](verification/ax-native-execution.md).
+
+### Enrolled cluster endpoints
+
+The routine host client uses private HTTPS endpoints for AX gRPC and the native
+API, plus the native TLS router CONNECT endpoint. Enrollment owns the private
+NodePort exposure, expected TLS names and certificate material. Routine RBAC denies
+port-forward creation in both namespaces. AX and Substrate release pins remain
+unchanged. Operator bootstrap and stock Studio retain their administrator paths.
+
+Native recovery can restore broader stock ingress defaults. The supported local
+procedure quiesces work and excludes unrelated clients for an isolated maintenance
+window, restores the enrolled restrictions and requalifies before reopening.
+See [endpoint operation and evidence](verification/ax-endpoints.md).

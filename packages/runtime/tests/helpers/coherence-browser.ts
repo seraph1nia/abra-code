@@ -1,7 +1,7 @@
 import { test as baseTest, beforeAll, afterAll } from "vite-plus/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { workspaceBrowserFixture } from "./workspace-browser.ts";
 export const test = baseTest.concurrent;
 let browser: Awaited<ReturnType<typeof launchReportBrowser>>;

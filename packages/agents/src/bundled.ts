@@ -1,5 +1,6 @@
 import { Effect, Layer } from "effect";
-import { Agents, AgentSources, makeAgent, makeCatalog, type AgentDefinition } from "./index.ts";
+import { Agents, makeCatalog } from "./agent-catalog.ts";
+import { AgentSources, makeAgent, type AgentDefinition } from "./agent-definition.ts";
 import { engineeringSkills } from "./engineering-skills.ts";
 import { fileURLToPath } from "node:url";
 import { rolePolicy, memoryReadTools } from "./policy.ts";

@@ -85,3 +85,32 @@ export async function observeLocal(e: typeof AxEnvironment.Type) {
     );
   }
 }
+
+/** Verify the retained installation before a native AX operation. */
+export async function assertAxInstallation(e: typeof AxEnvironment.Type) {
+  await localEnrollment(e);
+  let uid: string;
+  try {
+    uid = (
+      await run(
+        "kubectl",
+        [
+          "--kubeconfig",
+          join(e.state_directory, "client/kubeconfig"),
+          "--request-timeout=5s",
+          "get",
+          "namespace",
+          e.namespace ?? "ax-system",
+          "-o",
+          "jsonpath={.metadata.uid}",
+        ],
+        { timeout: 6000, maxBuffer: 4096 },
+      )
+    ).stdout.trim();
+  } catch {
+    await observeLocal(e);
+    throw new CrewError("AX_CREDENTIAL_WAIT", "Cannot validate the enrolled AX installation.");
+  }
+  if (uid !== e.installation_uid)
+    throw new CrewError("SANDBOX_IDENTITY", "The captured AX installation changed.");
+}

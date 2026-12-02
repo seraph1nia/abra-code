@@ -4,9 +4,9 @@ import { expect, test } from "vite-plus/test";
 import {
   parseAxEnrollmentPlan,
   enrollmentDeclarations,
-} from "../../src/sandbox/ax-enrollment-contract.ts";
+} from "../../src/operator/ax/ax-enrollment-contract.ts";
 import { AxEnrollment, validateAxPublicInputs } from "../../src/sandbox/ax-inputs.ts";
-import { Enrollment } from "../../src/sandbox/enrollment.ts";
+import { Enrollment } from "../../src/operator/ax/enrollment.ts";
 import { axFixtureEnvironment } from "../helpers/ax-fixture.ts";
 import { EnrollmentFixtureNative } from "../helpers/enrollment-fixture.ts";
 
@@ -42,14 +42,14 @@ test("enrollment and qualification share accepted/refused public input and decla
       name: "forwarding collision",
       valid: false,
       change: (v) => {
-        v.ports.api_port = v.ports.ax_port;
+        v.ports = { ax_port: 18446, api_port: 18446, router_port: 18444 };
       },
     },
     {
       name: "reserved preview port",
       valid: false,
       change: (v) => {
-        v.ports.preview_port = 4096;
+        v.ports = { ax_port: 18446, api_port: 18443, router_port: 18444, preview_port: 4096 };
       },
     },
     {
@@ -77,7 +77,14 @@ test("enrollment and qualification share accepted/refused public input and decla
       name: "oversized declarations",
       valid: false,
       change: (v) => {
-        v.declarations = [...declarations, { key: "extra", kind: "configmap", name: "extra" }];
+        v.declarations = [
+          ...declarations,
+          ...Array.from({ length: 41 - declarations.length }, (_, index) => ({
+            key: "extra-" + index,
+            kind: "configmap",
+            name: "extra-" + index,
+          })),
+        ];
       },
     },
   ];
@@ -95,7 +102,10 @@ test("enrollment and qualification share accepted/refused public input and decla
     const native = new EnrollmentFixtureNative(original);
     const enrollment = accepts(() => new Enrollment(value, native));
     const qualification = accepts(() => {
-      validateAxPublicInputs({ ...axFixtureEnvironment, ...value.ports }, value.providers);
+      validateAxPublicInputs(
+        { ...axFixtureEnvironment, endpoints: undefined, ...value.ports },
+        value.providers,
+      );
       Schema.decodeSync(AxEnrollment)({
         version: 2,
         ax_revision: value.release.ax_revision,

@@ -3,15 +3,15 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, test, vi } from "vite-plus/test";
 import { privateCommand, atomicPrivate } from "../../src/sandbox/credential-material.ts";
-import { ModelGateway } from "../../src/sandbox/model-gateway.ts";
+import { ModelGateway } from "../../src/operator/ax/model-gateway.ts";
 import {
   exportGateway,
   restoreGateway,
   validateLoginArchive,
-} from "../../src/sandbox/gateway-transfer.ts";
+} from "../../src/operator/ax/gateway-transfer.ts";
 import { GatewayTransferFixture } from "../helpers/gateway-transfer-fixture.ts";
-import { publishGatewayTrust } from "../../src/sandbox/gateway-trust.ts";
-import { nativeObject } from "../../src/sandbox/operator-native.ts";
+import { publishGatewayTrust } from "../../src/operator/ax/gateway-trust.ts";
+import { nativeObject } from "../../src/operator/ax/operator-native.ts";
 
 test("start preserves refreshed PVC login; export/restore/return retain latest login, keys and source volumes", async () => {
   const root = await mkdtemp(join(tmpdir(), "abra-gateway-transfer-"));

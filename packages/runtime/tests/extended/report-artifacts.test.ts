@@ -11,7 +11,7 @@ import { ReactDocumentRenderer } from "../../src/reporting/report-export.ts";
 import { ReportExports } from "../../src/reporting/report-exports.ts";
 import { Reports } from "../../src/reporting/reports.ts";
 import * as Id from "@abracode/contracts/identities";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { installSource } from "../e2e/install.ts";
 
 test(

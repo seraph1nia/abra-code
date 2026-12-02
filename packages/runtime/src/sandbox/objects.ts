@@ -1,5 +1,6 @@
+import { resolveCommit, resolveTree } from "../git/object-resolution.ts";
 import { Effect } from "effect";
-import { Commit, Fingerprint, GitTree } from "@abracode/contracts/identities";
+import { type Commit, Fingerprint } from "@abracode/contracts/identities";
 import { CrewError, type Execution } from "../domain.ts";
 import type { Git } from "../git/repository.ts";
 import { sha256 } from "../digest.ts";
@@ -24,14 +25,10 @@ export const submittedContent = Effect.fn("Sandbox.submittedContent")(function* 
       "Missing submitted content for the approved assignment",
     );
   const ref = candidateRef(candidate.assignment.session_id);
-  const head = Commit.make(
-    yield* git.run(e.object_directory, ["rev-parse", "--verify", ref + "^{commit}"]),
-  );
+  const head = yield* resolveCommit(git, e.object_directory, ref);
   if (head !== candidate.head)
     return yield* new CrewError("SANDBOX_CANDIDATE", "The retained Git ref has a different head");
-  const tree = GitTree.make(
-    yield* git.run(e.object_directory, ["rev-parse", "--verify", head + "^{tree}"]),
-  );
+  const tree = yield* resolveTree(git, e.object_directory, head);
   return { head, tree, fingerprint: candidateFingerprint(head) };
 });
 

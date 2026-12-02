@@ -1,16 +1,16 @@
 import { create, fromJson } from "@bufbuild/protobuf";
 import { expect, test } from "vite-plus/test";
-import { taskLaunch, taskValue, sharedValue } from "../../src/sandbox/ax-values.ts";
+import { taskLaunch, taskValue, sharedValue } from "@abracode/ax/values";
 import {
   TaskSchema,
   TaskSpecSchema,
   TaskState,
-} from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
-import { WorkspaceSchema } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/workspace_pb.ts";
+} from "@abracode/ax/protocol/pkg/apis/v1alpha1/task_pb";
+import { WorkspaceSchema } from "@abracode/ax/protocol/pkg/apis/v1alpha1/workspace_pb";
 import {
   GatewaySchema,
   GatewayRefSchema,
-} from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/gateway_pb.ts";
+} from "@abracode/ax/protocol/pkg/apis/v1alpha1/gateway_pb";
 import { sha256Json } from "../../src/digest.ts";
 import { buildAxLaunch } from "../../src/sandbox/ax-launch.ts";
 

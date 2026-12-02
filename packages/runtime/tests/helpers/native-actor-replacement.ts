@@ -18,7 +18,7 @@ export async function replaceNativeActor(
     "--kubeconfig",
     process.env.ABRA_AX_ADMIN_KUBECONFIG!,
     "--endpoint",
-    "127.0.0.1:" + (environment.api_port ?? 18443),
+    new URL(environment.endpoints!.api.url).host,
   ];
   const ate = (...command: string[]) =>
     invoke(join(environment.state_directory, "bin/kubectl-ate"), [...args, ...command]);
@@ -35,14 +35,9 @@ export async function replaceNativeActor(
     (await ate("get", "actor", actor.name, "-a", environment.atespace, "-o", "json")).stdout,
   );
   // Keep the AX Task and shared Workspace profile; replace only the native incarnation.
-  await invoke(process.env.ABRA_AX_BIN!, [
-    "--server",
-    "127.0.0.1:" + environment.ax_port,
-    "-a",
-    environment.atespace,
-    "resume",
-    "task",
-    actor.name,
-  ]);
+  await infrastructure.access.axApi(environment).client.resumeTask({
+    atespace: environment.atespace,
+    name: actor.name,
+  });
   return { ...actor, uid: replacement.metadata.uid as string };
 }

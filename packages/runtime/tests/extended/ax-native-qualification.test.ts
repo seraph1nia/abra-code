@@ -21,7 +21,7 @@ import { nativeEnvironment } from "../helpers/native-environment.ts";
 import { CrewError } from "../../src/domain.ts";
 
 import { Ax } from "../../src/sandbox/ax.ts";
-import { qualifyAx } from "../../src/sandbox/ax-qualification.ts";
+import { qualifyAx } from "../../src/operator/ax/ax-qualification.ts";
 
 const execute = promisify(execFile);
 // OpenCode's stock CLI requires a nonempty Basic-auth value. This public
@@ -440,7 +440,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
     ) =>
       Effect.runPromise(
         actorClient(
-          `https://127.0.0.1:${e.router_port}`,
+          e.endpoints!.router.url,
           e.atespace + "/" + tasks[index].name,
           () => access.credentials(e).identity(),
           nativeProtocolMarker,
@@ -610,7 +610,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
     await assert.rejects(
       Effect.runPromise(
         actorClient(
-          `https://127.0.0.1:${e.router_port}`,
+          e.endpoints!.router.url,
           e.atespace + "/" + originalTask.name,
           () => access.credentials(e).identity(),
           nativeProtocolMarker,

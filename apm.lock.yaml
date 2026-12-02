@@ -72,6 +72,22 @@ dependencies:
     deployed_file_hashes:
       .agents/skills/copilotkit/SKILL.md: sha256:611a927ce644c6650750c2eb5bc4e52b28595730ab113ffc118431dd00865eae
     content_hash: sha256:797dab664dc25520e5b38baf91fa50be23aa5888b168b9a05a9417ddf3a05b6a
+  - repo_url: effect-ts/skills
+    materialization_repo_url: Effect-TS/skills
+    name: effect-ts
+    host: github.com
+    resolved_commit: 155c50c911f9c99c294ef8a4461981c5bbe6453e
+    resolved_ref: 155c50c911f9c99c294ef8a4461981c5bbe6453e
+    version: unknown
+    virtual_path: skills/effect-ts
+    is_virtual: true
+    package_type: claude_skill
+    deployed_files:
+      - .agents/skills/effect-ts
+      - .agents/skills/effect-ts/SKILL.md
+    deployed_file_hashes:
+      .agents/skills/effect-ts/SKILL.md: sha256:30acc24da779cb4e530732bc74cca172adb372f24f42f2d1af18370c27938bff
+    content_hash: sha256:cb225ba5dda169883dfee680fba6c570c89245ba19242a9bc5c3f2ac8218a55f
   - repo_url: mattpocock/skills
     alias: mattpocock-codebase-design
     name: codebase-design
@@ -470,6 +486,24 @@ deployments:
       - copilotkit/copilotkit/skills/copilotkit
     active_owner: copilotkit/copilotkit/skills/copilotkit
     content_hash: sha256:611a927ce644c6650750c2eb5bc4e52b28595730ab113ffc118431dd00865eae
+  - kind: project-relative
+    target: codex
+    value: .agents/skills/effect-ts
+    runtime: null
+    scope: project
+    owners:
+      - effect-ts/skills/skills/effect-ts
+    active_owner: effect-ts/skills/skills/effect-ts
+    content_hash: null
+  - kind: project-relative
+    target: codex
+    value: .agents/skills/effect-ts/SKILL.md
+    runtime: null
+    scope: project
+    owners:
+      - effect-ts/skills/skills/effect-ts
+    active_owner: effect-ts/skills/skills/effect-ts
+    content_hash: sha256:30acc24da779cb4e530732bc74cca172adb372f24f42f2d1af18370c27938bff
   - kind: project-relative
     target: codex
     value: .agents/skills/frontend-design

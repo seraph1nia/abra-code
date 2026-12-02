@@ -8,7 +8,7 @@ import { test } from "vite-plus/test";
 import { Effect } from "effect";
 import * as Id from "@abracode/contracts/identities";
 import { git, temporaryGit } from "@abracode/agents/git-transfer";
-import { candidateRef, candidateFingerprint } from "../../src/sandbox/objects.ts";
+import { candidateRef, candidateFingerprint, submittedContent } from "../../src/sandbox/objects.ts";
 import { Git } from "../../src/git/repository.ts";
 import { ProcessRunner } from "../../src/process.ts";
 import { Finalization } from "../../src/workflow/finishing/pipeline.ts";
@@ -657,5 +657,48 @@ test("independent Review commits its delivery receipt once and rejects a stale a
     }
     await assert.rejects(pending, /current assigned Review/);
     assert.equal((await run(f.records.execution(e.issue_id)))!.review_receipt!.findings, "Pass");
+  });
+});
+
+test("candidate evidence decodes commit and tree output before comparison", async () => {
+  await temporaryGit(async (root) => {
+    const f = await fixture(root);
+    let commit = "invalid";
+    let tree = "invalid";
+    let failure: CrewError | undefined;
+    const calls: string[][] = [];
+    const reader = new Git({
+      run: (_bin, args) => {
+        calls.push(args);
+        if (failure) return Effect.fail(failure);
+        return Effect.succeed(args.at(-1)?.endsWith("^{commit}") ? commit : tree);
+      },
+    });
+    const read = (e = f.e) => submittedContent(reader, e);
+    assert.equal((await run(Effect.flip(read()))).code, "INVALID_DATA");
+    commit = f.head;
+    assert.equal((await run(Effect.flip(read()))).code, "INVALID_DATA");
+    tree = f.tree;
+    assert.equal((await run(read())).tree, tree);
+    for (const length of [40, 64]) {
+      commit = "a".repeat(length);
+      tree = "b".repeat(length);
+      const e: Execution = {
+        ...f.e,
+        sandbox_actor: {
+          ...f.e.sandbox_actor!,
+          candidate: { ...f.e.sandbox_actor!.candidate!, head: Id.Commit.make(commit) },
+        },
+      };
+      assert.deepEqual(await run(read(e)), {
+        head: commit,
+        tree,
+        fingerprint: candidateFingerprint(Id.Commit.make(commit)),
+      });
+    }
+    assert.equal((await run(Effect.flip(read()))).code, "SANDBOX_CANDIDATE");
+    failure = new CrewError("GIT_COMMAND", "lookup failed");
+    assert.equal(await run(Effect.flip(read())), failure);
+    assert.ok(calls.every((args) => args.includes("--end-of-options")));
   });
 });

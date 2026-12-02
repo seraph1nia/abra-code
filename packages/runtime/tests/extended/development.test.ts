@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { basename, join } from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { installSource, installationRoot, command } from "../e2e/install.ts";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { Effect, Redacted } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Service } from "@opencode/client/effect/service";

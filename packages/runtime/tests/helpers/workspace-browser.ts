@@ -31,7 +31,7 @@ import { Timestamp } from "@abracode/contracts/identities";
 import type { WebBackend, WorkReadName } from "../../src/web/contracts.ts";
 import { workspaceServer } from "../../src/web/server.ts";
 import { WorkspaceFixture } from "./web.ts";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 
 type Browser = Awaited<ReturnType<typeof launchReportBrowser>>;
 export async function workspaceBrowserFixture(sharedBrowser?: Browser) {

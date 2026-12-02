@@ -1,3 +1,4 @@
+import { resolveTree } from "../git/object-resolution.ts";
 import { sha256 } from "../digest.ts";
 import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
@@ -12,7 +13,6 @@ import {
 } from "../domain.ts";
 import {
   Fingerprint,
-  GitTree,
   type RequestId,
   type SessionId,
   timestamp,
@@ -187,11 +187,7 @@ export class PlanningBaselines {
           "The retained issue base is unavailable",
         );
       const tree = e.sandbox_actor?.candidate ? undefined : e.approved_plan_tree;
-      const candidate =
-        tree ??
-        GitTree.make(
-          yield* this.c.git.run(e.object_directory, ["rev-parse", "--verify", head + "^{tree}"]),
-        );
+      const candidate = tree ?? (yield* resolveTree(this.c.git, e.object_directory, head));
       return { head, tree: candidate, fingerprint: digest([head, candidate]) };
     },
   );

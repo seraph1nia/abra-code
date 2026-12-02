@@ -9,7 +9,7 @@ import { Client, buildConnector } from "undici/index.js";
 import { Effect, Schedule } from "effect";
 import { SessionId } from "@abracode/contracts/identities";
 import { Ax } from "../../src/sandbox/ax.ts";
-import { TaskState } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
+import { TaskState } from "@abracode/ax/protocol/pkg/apis/v1alpha1/task_pb";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 
 const state = process.env.ABRA_CODING_ENVIRONMENT ? nativeEnvironment().state_directory : undefined;
@@ -26,10 +26,13 @@ test.skipIf(!state || !template)(
     const cert = await readFile(join(state!, "client/client.pem"));
     const ca = await readFile(join(state!, "client/ca.pem"));
     const connector = buildConnector({ cert, key: cert, ca, allowH2: false });
-    const router = new Client("https://127.0.0.1:" + (process.env.ABRA_ROUTER_PORT ?? 18444), {
-      connect: (options, ready) =>
-        connector({ ...options, servername: "atenet-router.ate-system.svc" }, ready),
-    });
+    const router = new Client(
+      JSON.parse(process.env.ABRA_CODING_ENVIRONMENT!).endpoints.router.url,
+      {
+        connect: (options, ready) =>
+          connector({ ...options, servername: "atenet-router.ate-system.svc" }, ready),
+      },
+    );
     const tunnel = async () => {
       const target = actor.name + ":3000";
       const result = await router.connect({

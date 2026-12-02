@@ -1,4 +1,4 @@
-import type { AxClient } from "../../src/sandbox/ax-api.ts";
+import type { AxClient } from "@abracode/ax";
 
 /** Checked by the required package typecheck; never executed as an RPC. */
 export function rejectInvalidAxCalls(api: AxClient) {

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "distribution": "source clone; dependencies downloaded by the operator from their suppliers",
-  "lock_sha256": "4bdcc2ce56e490a0216ecd14b63aeb3a584a986625cbe20aee78d2d59a31ca34",
+  "lock_sha256": "60f9c11031804d4223523d1c36236ff7b3d60480bca2aed66633c1ad6dcea169",
   "packages": [
     {
       "id": "@0no-co/graphql.web@1.3.4",
@@ -852,7 +852,7 @@
           "sha256": "67cd5e903c1f908edfa27c25606fa806ce629d9a8ddb7d83019d9fd1f83f7fde"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "996be1ce87e4ccf12cdf584ff2790e6e883836228759eaffd34ba347df94d9d8",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -1407,6 +1407,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -1735,6 +1736,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -2033,7 +2035,13 @@
           "sha256": "3763aa4131ec32b9246beb7cdbb5589456e6596ac4ea3054d67c2177befe1170"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "d7b20798cc59b3c4c91edee89addadccd703c4e0206ac8251780b50fe7e13105",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -2052,7 +2060,7 @@
           "sha256": "0984740e0c3d725c8044dec7edcefe1dbce180ef5a7bc710c251e19607000158"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "0407e818a8aaced1943fa44b911b3e4104712b47101297604c19616b6d73cb98",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -2312,7 +2320,7 @@
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "ef348be76f8429fbae267b0c3fcf79fcb6d45721a0765063a45b77a09031ff2e",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -2331,7 +2339,7 @@
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "3b3121099a78289a7e69fdf6a4aabcc51e098f2efd1b186512531f8473d43688",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -2350,7 +2358,7 @@
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "33f15290d0cd986248c64f3e92e26f429ec8a4f05c60374d888d372382bceb17",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -2392,7 +2400,7 @@
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "a592a281171bd499204839682751aa36a9f8a42c4bdb2529926544ec27eb5026",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -2413,7 +2421,7 @@
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "b97372d6e6fa345bdd99d7e789580bb79b20a507dedac17f07cd6bd7405606c2",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -3048,6 +3056,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3067,6 +3076,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3086,6 +3096,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3105,6 +3116,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3124,6 +3136,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3143,6 +3156,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3162,6 +3176,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3181,6 +3196,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3200,6 +3216,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3219,6 +3236,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3238,6 +3256,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3257,6 +3276,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3276,6 +3296,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3295,6 +3316,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3314,6 +3336,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3333,6 +3356,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3357,6 +3381,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3376,6 +3401,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3395,6 +3421,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3414,6 +3441,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3433,6 +3461,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3452,6 +3481,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3471,6 +3501,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3490,6 +3521,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3509,6 +3541,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3528,6 +3561,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -3925,7 +3959,7 @@
           "sha256": "045ce74712fc613fdd74d1c55f5140a08d623836ff2aca44132b38d68fbc67ad"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "ffae549b589384f62ecf48c4ad21b7eb47f2e4ce094d786df458b343c28f199b",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -3944,7 +3978,7 @@
           "sha256": "a86793ac023162ce98b91899601c15f6712f44943163c4f92a0a4bf89152b3bf"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "88f947af6024ca5b3a49717dd7d683d1056aac998482aadd8e4bea40bf507eac",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -4452,6 +4486,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -4479,6 +4514,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -4506,6 +4542,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -4760,7 +4797,7 @@
           "sha256": "d374061c40bfb6f99c5033290caefda97a9b3e7e477e5ee02f487143ef2177e8"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "f8aa5c5ae5840e428d2d86ae79d1fff51a6097f55286091ae84515c248d8022a",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -5494,6 +5531,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -5932,6 +5970,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -5956,6 +5995,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -5974,7 +6014,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "883c105466514d830c505111156438c16660e3848ee8ee03a6224519e8c4d300",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -5990,7 +6036,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "d05b41fd2516df91f099b0b9506d406db1a99e7a739484b6a9ab473bb7b60627",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6006,7 +6058,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "42fc3f80a6b092b3df57ced525cba5ba02c4e737ecc2541a942570cfa3f2ea17",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6022,7 +6080,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "4c716a6a19c381a4350e5ce124b92c1ed08adb391eaf5fbfc11950d79e6941d8",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6038,7 +6102,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "8ed5998a3c555a9aeaa9a90f37d396f1d63b2c9f2078fa4779a177fa7753d539",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6054,7 +6124,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "20a0b4e3242b88f9811661f40f415fc304df03e8700a8383014526b876a9b3d9",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6070,7 +6146,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "bdfe57fb58471bc93a954ede84f44c164e4d06966441fbf2b09dac985a936323",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6086,7 +6168,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "9d56c91780dfae2a45e352780833cd88642a6b3420eaf5c68524748ce71bedd1",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6102,7 +6190,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "6757b3c4d0d4f7e289e920f1536a9fb1275dbbca2da9bf33d713151c6eb8b3aa",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6118,7 +6212,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "0892b57618e554040b3000afc9a2e26b7578a894fa1e2025feb3699af0e38466",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6134,7 +6234,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "eb9bd303432f810e05f68a8f22253bf0a5483724a8a6ef8b6b6d45bde08745c4",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6150,7 +6256,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "37032ae04c807d8464c607fe706eb2819c0a109e0f66b2593f065299185f985b",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6166,7 +6278,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "3f784b24e28f18b972792337d69a28df783578ac5ee345d11df0f55e14a45546",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6187,7 +6305,13 @@
           "sha256": "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "9e8f924d2d2a2a9ea19e7b77f826e0b288d35b5def85fdc89c64c2948505e193",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6203,7 +6327,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "cf6391b1ba48440c82fb6a0a00fd01dca41ec7c741b37611c96a25b7c27ba75b",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6219,7 +6349,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "bcd883e9516865d505f317f27eaf12aa7869e48ea371323b875f762cc9d212db",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6235,7 +6371,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "e73ab3f56cd3a26d113906ec9f79f5f02276222e6f8158656ae6d1c8d44dd1f1",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6251,7 +6393,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "7f005adb9841a29ad3b196f35cd54abd3b88a0818eec93d83f7937e8475b41b0",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6267,7 +6415,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "190f648a906df9bfdb637bc2711e90362245df36f1372bb9039d5849002b4d0c",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6281,7 +6435,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "ae2d4d52052c207974fa1c0f37dd0e998285a9f04a020a1768da348937474cb6",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6295,7 +6455,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "8e70fbe46d7dcc871b0977845645a57f10b89b1a7fa4e951b1400010cdf8d2f4",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6309,7 +6475,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "b91a015eab5ee44b2544cbd19c745c5115eb81a1a00c8f0a69cf997963fe13ac",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6328,7 +6500,13 @@
           "sha256": "c211cc5336d2d47f21322aca35c8149699de621edc447294b617048d05a745ce"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "a0de0931879f39ee445b8971c3b4e311d8798d173f8198d8181b4c8dac1801a8",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6342,7 +6520,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "d7c7e4d7ffef65b659fa6fe3e8dfb73cec6abc01c139494f4dafdebcd4192914",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6356,7 +6540,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "009f6d489b7a683545dd14f392c149dc6d7a3a376d96a75ba194508a77148ca3",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6372,7 +6562,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "4983fb44f6b2e02a89fdd1e79df4f60e3ef02744fbd2ced9ec6734aad8a216dc",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6388,7 +6584,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "ad6906fdf97b6a96dc5230ca15974de6c5c9ed2d1148b82a1167ee631246e73b",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6404,7 +6606,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "efb8eab9d570f065ec06f1bd40e81e55b4661f095c44da32466e1637f999fc9d",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6420,7 +6628,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "6398cc17c2baee4023e377bd9528574dc76245c79a3a28211f88383763ebde21",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6436,7 +6650,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "883990572f393946a815a591e357ab486cbd2702cf42da395e5bbc8e2a06a0f9",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6452,7 +6672,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "03d267c37b9be4229a8d8a12d91d3746ce289695613a9ad0fdd651bd0de3ab96",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6468,7 +6694,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "4783b45630673fd10759537f484a75314d7b9000eefb605a83492ce8f5942dbf",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6484,7 +6716,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "febfb5f6c4353c1a28cd0983130847d842c7cd68eca4b38335174c6b2262e635",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6500,7 +6738,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "c2e7f39617df8a1adac5b6fcf8cb44e83814e6bc0d37febc01f5fabad8474015",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6516,7 +6760,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "fe34b7525692f9f8164f4b8c9b76fb42e6fbf8d00e47d64d1d3158eff61c9311",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6532,7 +6782,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "8977609a7baab10a5c9195b1d5cd9eaab7c5bf878f2055c3665877abe86b81cf",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6548,7 +6804,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "fc3555d9824cfd5650d25306048dd0c91a1130cfed7ee239387866eff91dba78",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6564,7 +6826,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "ea47446eb565967db9a66f874e980ae3a980d363cd22403dbfd927ae56c4a2e9",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6585,7 +6853,13 @@
           "sha256": "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "dfe7336e3545c55927936c13dcc2b65ef2cace2a1803827f08cf33b53f954a89",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6601,7 +6875,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "3bb9b163bef6853591449ebc2da286541484f24e061bb7121af7e3818762bd45",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6617,7 +6897,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "76c4a61fec277df46b478a230cf4a8bc0d2263ef1ecca239494f8298c8b8ee72",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6633,7 +6919,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "136273e330d06dd1de20d911a2d4c2a69b9d9be5fd74482638a526bde25d2527",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6649,7 +6941,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "1e5454636d41bd0c6e0dc63051b7cfb219b3a389425b5f9675e515923355379b",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6665,7 +6963,13 @@
       "installed": false,
       "category": "optional-platform-not-installed",
       "evidence": [],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "531cf27e0a5e04bab8a0da77db7d0acb4a5e19ca5e8b45aa962206694a8336e1",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -6684,7 +6988,13 @@
           "sha256": "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "479a0e5b4de36a7b045fbdff598f9ec0fea3aac254cef21d3515132bb30d8d0b",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -7042,7 +7352,13 @@
           "sha256": "ba573393f24555ac0528612ad39665fab5bdcc80330a61096024bbf5f736526d"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "039841b7e3020c8f58a651810965ce0f717e796cb9042f044822a9510e0644b4",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9096,7 +9412,13 @@
           "sha256": "bf8fd38056b7606deccfcadb4d8ca1c210082d8ef5513426d2650daedc30bed3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "58d1f68ac9f19d8abff37efd43d757e991b8d29edfa7a4fe6856fd51a735a760",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9118,7 +9440,13 @@
           "sha256": "b5a4028c49c48f820831421de69c8ea83d621a062914bf16739fd0703c7c9fba"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "625c2c549f1fad37e860155ef8a9aa0b291f00a55c021a1bc7b9536a3829b51a",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -9198,7 +9526,13 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "2308ff8c542af59e3c2ae64b29bb51995be2c47f2588bf28d0660c3c880256c1",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9236,7 +9570,13 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "a5ff4378c0b2a9683e5e35fb47045befb07e287560062a8d1af1cfe0812f18fc",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9293,7 +9633,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "0344b585fcf6cae544ab5eabfd73e1134662b4d2c76ee55fcb682ac07f3479a2",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9312,7 +9652,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "3295cfc5d8974a59469cd5960d711165de4d676a9a0ce51fd35d228730ac9f83",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9331,7 +9671,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "97109b4aa4cc139d7501eba679c3ff4644ddab9d9ac40ce95fcf0994f480a710",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9350,7 +9690,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "9a3095ff17dcb6f56a1bbac8d0665b34f3705d6445a35f1dcff1f2eb0c8339f7",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9369,7 +9709,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "7fb0c0a0698e231ac45c5fae69f9f0c6f8850aadb7d0dc5f74c7546cd7f39e21",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9388,7 +9728,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "6944171858ed9be478c9aa885020500199b03ecb0406dac8d79d80d9a8e5167a",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9407,7 +9747,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "0f9a99b74a0fe3bd7741fd2092973a363d270252f3a5a0b5558d4b5fb66f639e",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9426,7 +9766,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "a08d615f1c662f73694523d44b3e6e4c3b98d8f196555d13f74435ee6741f5b1",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9445,7 +9785,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "6b25f2cc5621a3782549df84bf2996d6dbcebae811e84995455c4cd8a6ad5c47",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9464,7 +9804,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "9afeebd6e25630af99227733102df165e45c01f5e053e77d7dee137d4e5165a0",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9483,7 +9823,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "3dc80f42f28fad38e4fbc33b967ef1a6357af38700940bcd1fc105dfecdaeb5b",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9502,7 +9842,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "1a5c2c91c964dd686ed05eb040dedee63e3480ce35d1f85928995b2688fe4707",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9521,13 +9861,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "25012ca79d21d7f39a8b04e7936424abe275c9f720318b15753ec37bd1d194ae",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9546,7 +9880,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "59f50cd49aecd65cb168caa9622b91f2ead8bd3c9fa5f785c7c7132466b8b88a",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9565,13 +9899,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "0db343ec165edd1ae47d07209153aded916e14f6eb7407655682e2a845cb9266",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9590,13 +9918,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "2eab2f9b052e1e47e2c4e83970600c63f2c2766aa60e2902735c372e302389cc",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9615,7 +9937,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "de74d584c8ecb22ccf7cee872a00dd42809f8c7aa315e425cd17886722339219",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9653,13 +9975,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "a83c12079c728f7825c01bc8667b56326d80de5385c115050157e4842c77748f",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9678,7 +9994,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "f90e9974f1ffd30d5945801a5efb078cb96184cb15c3101ebbb7cd3afe6d2f72",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9697,7 +10013,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "80c1c63b4cd3d60b0f051b8ce059466d25ee4dce3f47717d10194d9543857fed",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9716,7 +10032,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "470d49212e634847f8d6d5adfcc9f29bd3258c765d4fa9f3cc3c7eea220e1863",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9754,7 +10070,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "9984328e25f51e5aea0165609f22355e4def5b1464efb933aa086afb0a9e18a7",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9773,7 +10089,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "cf65e3fbba8eabbaee847ce79a86d6de14016ae0e024ffb080d6f5f6182ee6a7",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9792,7 +10108,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "8a752ab6191c5b4442461decceb7eb4867c6892e16b0341ea5b24e504e93da0d",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9830,13 +10146,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "cd1089d9db40510d2cce33104fc3281700e492dbe5d7a62cf998d2b226eb18be",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9855,7 +10165,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "f42dd708b500d3f25fdf2ec00f6fc93e929bd8e6e7ddf191f8e8a9cfe30ef129",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9874,7 +10184,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "13dd63b528876b069ac3dbd02a5446d62f21040e9f50744f510d3d7ef3054f27",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9893,7 +10203,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "29e18f630a22b363b42a4b7f2810d3b0ffc78f81ff82e553b5f9565c20854bc9",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9912,7 +10222,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "f7ec10c02549cb6542a520e3e2e1846b6c9bf6562bb0e501eb10caae6acc8e15",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9931,7 +10241,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "36457fc519cf757014f73554d1dd8eb4af3d2102726c495a4b03c98192221406",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9950,7 +10260,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "4271d84c0610601911455e2a8479beae9aac6e4d5303270f32792a0841e395af",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -9988,7 +10298,13 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "3fecf422a1716ce50584c65e4d5cb0ed838a15129340b08971a0d0651e4e838d",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -10026,7 +10342,14 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client",
+        "web-client-build"
+      ],
       "fingerprint": "92e650c36437ca5a201d892dc36433cc13f645f79053ea8eb71b2e58b24de1eb",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -10102,13 +10425,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "2a3eaa553298c3886cd14438742a481afd0ce781bf580ca2c53722f5c31378ec",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -10358,6 +10675,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10557,13 +10875,7 @@
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "a588977e7c63099adf03d440350dbec2cd82e04dcdb6bc7fedfe4797a46d3429",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -10696,6 +11008,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10717,6 +11030,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10738,6 +11052,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10759,6 +11074,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10780,6 +11096,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10801,6 +11118,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10822,6 +11140,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10843,6 +11162,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10864,6 +11184,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10885,6 +11206,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10906,6 +11228,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10927,6 +11250,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10957,6 +11281,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10978,6 +11303,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -10999,6 +11325,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11020,6 +11347,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11041,6 +11369,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11062,6 +11391,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11083,6 +11413,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11104,6 +11435,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11171,7 +11503,7 @@
           "sha256": "6a3508febf2cfccfee96597394543a6154a4bb0b1f91f28404be42c09e9fcb54"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "6c6eb676b4b6bf1c8b4b11c3e07b295b1a2c119b20a712f48397c23eae07f14a",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -11251,7 +11583,13 @@
           "sha256": "04575fc5bfae19a9b63100f8691f901a2e15a399011ac02db435a9ef27295551"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "2c68c7df93b788b405fde8f676e99ee5091a93ebaa2cfcf17830c0f3ca1d7414",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -11270,7 +11608,13 @@
           "sha256": "04575fc5bfae19a9b63100f8691f901a2e15a399011ac02db435a9ef27295551"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "cbfe6cc70db9f6efe9ca685792b745941dc009127bd532a9f67265764d509a6a",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -11289,7 +11633,13 @@
           "sha256": "04575fc5bfae19a9b63100f8691f901a2e15a399011ac02db435a9ef27295551"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "546271af7a1ff16f965c68afb7279f71e26db62bd76d5dfe1b9e1920064034ee",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -11308,7 +11658,13 @@
           "sha256": "04575fc5bfae19a9b63100f8691f901a2e15a399011ac02db435a9ef27295551"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "7d44c29dd69c049ac52310d45916881ed5ec28f59e809b57b2554e87c16861fd",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -11327,7 +11683,13 @@
           "sha256": "04575fc5bfae19a9b63100f8691f901a2e15a399011ac02db435a9ef27295551"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "188275c54ddf3039cfec5bf7f3c5f8f857dd6dca6071367e07f737c9485a30ae",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -11346,7 +11708,13 @@
           "sha256": "04575fc5bfae19a9b63100f8691f901a2e15a399011ac02db435a9ef27295551"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "021716135177da9bd5332fca9c406d2a67fcc521c10c0278783434db6b86380a",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -11365,7 +11733,13 @@
           "sha256": "04575fc5bfae19a9b63100f8691f901a2e15a399011ac02db435a9ef27295551"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "e38df15d91b6c7fcaa59ff29d299874c1e4f547ad512520da0664c67f403ebac",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -11384,7 +11758,13 @@
           "sha256": "04575fc5bfae19a9b63100f8691f901a2e15a399011ac02db435a9ef27295551"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "eed6247ca7ad449e9bef319b51c6027d634e1a6392b2a8c95ecf237cecf09937",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -11406,6 +11786,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11427,6 +11808,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11448,6 +11830,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11469,6 +11852,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11490,6 +11874,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11516,6 +11901,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11537,6 +11923,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11558,6 +11945,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11579,6 +11967,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11774,6 +12163,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11793,6 +12183,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11812,6 +12203,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11831,6 +12223,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11850,6 +12243,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11869,6 +12263,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11888,6 +12283,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11907,6 +12303,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11931,6 +12328,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11950,6 +12348,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11969,6 +12368,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -11988,6 +12388,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -12012,6 +12413,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -12229,6 +12631,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -12300,7 +12703,13 @@
           "sha256": "48da2f39e100d4085767e94966b43f4fa95ff6a0698fba57ed460914e35f94a0"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "8d6952b99ea7ba80dfcfa4041f7fb6c34a2f5ade9d6273784eb45a5309daa11b",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -12405,7 +12814,13 @@
           "sha256": "c8df456c7ccba74b959087dff494d4ac2a12dfb0400c08b46b2494a08a000567"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "1c0063900bdd1e75219624a957cf6139f91de60bc9ace0fc29c1e7e9672b8b47",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -12428,7 +12843,13 @@
           "sha256": "2130216d5ab4c02134f8247f32999feda0abe1eaf028218baeac445c19ce4cea"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "3cf09c25ee6283b86b3101f317edfb13cbc3e2484a3acd66fb67f5bc703e6f79",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -13101,7 +13522,13 @@
           "sha256": "b181da80336ff9dd1043fc8be1a764d7382363433319aa872e4d2cb5ce2a3066"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "db6f86126fcdc233ad75d22fb76c50facabaebfe78091dd0d4aef88cac67f39e",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -13255,7 +13682,7 @@
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "13ca1eedabc13aacee88631581826ccb3772b2c2e6f492c61e34fc0c0ffd62a9",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -13575,7 +14002,7 @@
       "repository": "https://github.com/felixge/node-combined-stream",
       "author": {
         "url": "http://debuggable.com/",
-        "name": "Felix Geisendörfer",
+        "name": "Felix Geisend\u00f6rfer",
         "email": "felix@debuggable.com"
       },
       "registry": "https://registry.npmjs.org/combined-stream/1.0.8",
@@ -13655,7 +14082,7 @@
           "sha256": "04512a63dce4d2d506ad612dc0bd7681ccf6e3655f7b6eaef7dfac8323d1ec0b"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "faa3c4d3549c1d07054696af8ca543f46f3d9f73b9bef791d46c8d77a9d1fc73",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -13677,7 +14104,7 @@
           "sha256": "04512a63dce4d2d506ad612dc0bd7681ccf6e3655f7b6eaef7dfac8323d1ec0b"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "c064803fbea0105c5596361d3e9752bdc8dc33368244d20d227f7e7a54b73050",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -13835,6 +14262,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -13942,7 +14370,7 @@
           "sha256": "5fb3cf4a14c3c5af6e473a192df8bca10c77754e3a0c6492c79fb92a76a5478a"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "4d90aeeaa9bac12324fc3a94a8a0c65d926af46c39b83edeb8f57e1ad5feb5f9",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -13961,7 +14389,7 @@
           "sha256": "5fb3cf4a14c3c5af6e473a192df8bca10c77754e3a0c6492c79fb92a76a5478a"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "1f12bd133d116b065dd9f8079e3ed516c6f0ee30b7d538a01fb9c9908d9a2656",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -13992,7 +14420,7 @@
       "license": "MIT",
       "repository": "https://github.com/moxystudio/node-cross-spawn",
       "author": {
-        "name": "André Cruz",
+        "name": "Andr\u00e9 Cruz",
         "email": "andre@moxy.studio"
       },
       "registry": "https://registry.npmjs.org/cross-spawn/7.0.6",
@@ -14053,7 +14481,7 @@
           "sha256": "440fc58a56a12814e417d2b341da89b050da052dc75bdb235607d37ec5fe74ef"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "b24e18d8222f60e7265856daa1c6a0b273846065e912cbf4e186e12a1ad8df02",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -14074,7 +14502,7 @@
           "sha256": "2837634f403949215760fcdd2fa1ed0c64875d02099ecc8318c704b852f1421d"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "5b4cc1ae86710b6ffeb7901a757a7496cfbfee832d89f662d413753c79a5a454",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -14097,7 +14525,7 @@
           "sha256": "4a5a644717fc90d678e8fbbc537a08452d0566726710eef47b196abd6363e635"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "e9339138ba6accee6a54716eccb6f109a4d2116aaf4b97a096e21da9e4d7de39",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -14119,13 +14547,7 @@
           "sha256": "0747bebeb06b10954913149be9b9a8bdf6fad3e6fdcbd9f9524e7a94c13d2cea"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "70ca5e74d05e56c7cff516a340c03dad0d699a8513e1296ee0cc93463f590c6c",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -14169,13 +14591,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "ac912f699e83bc709b547e9cb3c9b406bd55e282d7da9923993ee4ee790f9b2d",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14197,7 +14613,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "7d932c02149b2ad27bac789c20d27a11ff1e07875660294193b9d2b539247c94",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14241,7 +14657,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "0f5fcbfd7ba1a06db7fbbc15be235fb49847acf0ed3369e46a3cab65b7f1cbce",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14263,7 +14679,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "7474e20c92a5da194788350636516dc13e17b678d661a44e3e9289e3ac1a687d",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14285,13 +14701,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "6aa3b4fc08361074528099d2b866b321b3b4151890afbb4d6947bb7518f84f7a",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14335,7 +14745,7 @@
           "sha256": "12e8f2deb66dc94bcd002b4257c67f165a15585896a8b91fd817457cd3b28603"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "cff727e81cd63ded8d9d8b9122f1baa7ae4526cab1e2066f689415fcfb68ebeb",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14379,7 +14789,7 @@
           "sha256": "f7e8b7069fb78f477175e34302c56b62e73aa0b70a48b64510817d6390094414"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "bfd96c2bbde543de8e61d6b5a9480d2e64ef3845c57460f5f9a2fee2bc2270ab",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14401,13 +14811,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "addddb2c907257aec12f70ec920d64d64dd36c40bfe37e9506817706668eb442",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14429,13 +14833,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "2cc3790ba9809d2a242c40e7b39e2951a91b9fe24b0b71c3f7d7e44ed55e7c11",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14457,7 +14855,7 @@
           "sha256": "86dfa68e0bbd9a3c151e4c97be48fe58bb56023eff2e796552668fd838a4b69a"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "e60fc8a8baf1f13ac43f59090e6462d4dcf1d4cb762d4b54c6c7f49f53740b5f",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14479,13 +14877,7 @@
           "sha256": "82f2a38e51f9013690c0cea086e901b33e51b5f0c3ba837941d7a58073c72917"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "d1ecf625e380932e8b243f1a09b3032e8dba8416f564d25856ab2aa25f48b088",
       "disposition": "reviewed: BSD-3-Clause; preserve notices and non-endorsement terms"
     },
@@ -14507,7 +14899,7 @@
           "sha256": "055e5433e596100f2f10cf4e591f3d480e2b00a44e0956f8aca974bc13cab244"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "504fb879822ee669c8b531d44f8bbeef5d4de97387fe2d54c05eef0e30633051",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14551,7 +14943,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "46659530711eb120733617bf07da6650746a6769bfe20d72d412757a77824db7",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14573,13 +14965,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "b9a324bdd480f776bd1306d97166de0da1c59c56d81231b2a6eac2fe3e6a19ef",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14623,7 +15009,7 @@
           "sha256": "3ded44a2c7935c8f5236f0543069406fdf7256b61b9eaeaddd007e80f19bc959"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "a3c5f983fc31acdbd795335ab42c5993a3598e2e2a8448da747391249550d098",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14689,7 +15075,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "53135c462b8a9695179d899c888183043711a9acda165baa144246bb456e32f7",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14711,13 +15097,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "89143c1bde00fcf3924ef7ccb3a63cfb2bb30cd478388af031e79d8233401eff",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14739,13 +15119,7 @@
           "sha256": "b8265327ab678f554800e71188b1cc6b1ff57522e292d2b1c0be66f27cf328b6"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "5de5cafef61aa1a415f9a53b28b7f1ffd6c41fd94d3db7f2312876bfd31332ef",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -14767,13 +15141,7 @@
           "sha256": "f5dff44740d51a1849b4d16b657eccf60577fb5d28d8ee46d33dcc780a11f94a"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "de7c1184226e3cb83bd8ab3c6b05b21340e76d9151f9dd59110806ccb32c5167",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14795,7 +15163,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "ae4f3476eb62b6565dce532283601266aeb0329ccef69cbfeed124d89a38b5b4",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14817,13 +15185,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "4ff892cdd0157b6c192c7e3599f1e02755155717f2ea0f943a2485724a9b59d1",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14845,7 +15207,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "a4f12e9a8f4aa4952b71af81467dbc1c674d99694f41004fcd64636870dd96ab",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14867,13 +15229,7 @@
           "sha256": "2bf785e778d67a4f5266cffcd4f2cc5bb98cde73791666e7efeb8002ba32dfa5"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "668578f032f5e4d4fb2595caf52f6619fd2be4f7ab77d520f692a203eb87b227",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -14895,7 +15251,7 @@
           "sha256": "667e7fd523c85aefbe152167ae59d6cdc0f944720c11d1f17ecef8783d1dcb9b"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "4bf22a9552b87f972ee4893b100e37d889676a560bba389b0f3eb6b83909195d",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14939,7 +15295,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "112d20311ca34463d22afa02bc1e7dc2113f719ca354a47cc9b6e2a610e77ea6",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -14961,13 +15317,7 @@
           "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "6900f57e64bf3b64c185e0444540c0eddb41652f4a34a6b075401edcc323a2d1",
       "disposition": "reviewed: ISC supplier terms and attribution retained in the inventory and distributed notices"
     },
@@ -14989,13 +15339,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "4b7f80575e5a0fac98bf0166fb0ba9ba27e57a1aecb2385823c51104f125e4b3",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -15017,13 +15361,7 @@
           "sha256": "7eea8533ea92bd8c32a901e89ecb0305890905bb12711449565ddff96891146d"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "28e8bca03fb0fe137ae99ce5c9759fa89e99159019312a8bc694e47f4909a045",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -15067,7 +15405,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "73905339296483ce17380f29b1d61cb4ba771c11f5f632f235410063eac32f1b",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -15089,13 +15427,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "3127579a9abec826c671e0cc6416ff34de4e2fdc6943d79977a85495aaf9c27c",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -15117,13 +15449,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "58c3b1dcece876040f8997520c84afe46cf8a264d0f6db8beed32c129ce6b56a",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -15145,13 +15471,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "0bc29cd3435017bb6eeb7a1e465e7f5d6b47d4cb4c3b7eff73c9fac8d3bb4ba9",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -15173,13 +15493,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "77b3c56d640f319137836aba67466f0090b54579b4e3fbfd9b7a8a3f0399db04",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -15223,7 +15537,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "b098a863265199d36434af70e6f29efde261e848082817675d5f87779047adf0",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -15245,7 +15559,7 @@
           "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "a549326777eaf91221f87f581b4a99a1ea38f70b9a8eb12bc122c330b20adefa",
       "disposition": "reviewed: permissive ISC; preserve supplied notices and attribution"
     },
@@ -15264,7 +15578,7 @@
           "sha256": "d01eb84ccce437dbf5fd40853bceea0f287930920acea066597a4a25ead63858"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "c44ba51675d0af14aca13026184a0f4f1347ca5d1bc1ed0e4f040879e3ef2f16",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -15330,7 +15644,7 @@
           "sha256": "5faab7526d055651be3aab769d58897be6bd91f3d39d137f25f12dba1b31d5dc"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "83210c09883c96f5839353c2d5536cfe2c0f4b9983d3d8816f9dc4890ba64111",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -15487,13 +15801,7 @@
           "sha256": "0b348fff56384b43dbb37593906904e56d0f9deb51eae590d4dc6d427fbf1808"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "7b1db27f626f9dfdbc6779516823043c736e02661c945942dc20ab39b108c829",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -15503,7 +15811,7 @@
       "repository": "https://github.com/felixge/node-delayed-stream",
       "author": {
         "url": "http://debuggable.com/",
-        "name": "Felix Geisendörfer",
+        "name": "Felix Geisend\u00f6rfer",
         "email": "felix@debuggable.com"
       },
       "registry": "https://registry.npmjs.org/delayed-stream/1.0.0",
@@ -15561,7 +15869,14 @@
           "sha256": "306fa513e39b23a6e8747520de761809d206b99800ef41907b530226574c59ae"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client",
+        "web-client-build"
+      ],
       "fingerprint": "adb0e43f01c8a11d103295fccc6027a832482434e740be527ecbd94d7655c53d",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -15586,6 +15901,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -15689,7 +16005,13 @@
           "sha256": "0ffe67fe630169de46df2d29dc18f5857b4c98f0f95b0cd9e3c21fef51f9a9b8"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "528bfaeac8b36cf8315756c82788e8496081950ef42670e9bb829f840ec920d0",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -15743,7 +16065,7 @@
           "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "44277967a1e04240ca69de6e29bfb4cdd4cd5cb263b47e6ee27c5fb4fcc95487",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -15907,7 +16229,7 @@
       "license": "EPL-2.0 OR GPL-3.0-or-later",
       "repository": "https://github.com/kieler/elkjs",
       "author": {
-        "name": "Ulf Rüegg",
+        "name": "Ulf R\u00fcegg",
         "email": "uruurumail@gmail.com"
       },
       "registry": "https://registry.npmjs.org/elkjs/0.12.1",
@@ -15920,7 +16242,7 @@
           "sha256": "637e81f4a1b6b4079535c499fca05e238cf7605c1ff5b76d60d7da7ce96700c9"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "ad1d33e6863148209fd482e6d83d4a18c0d59bb385b3dbd8026807cbea6bc64a",
       "disposition": "reviewed: EPL-2.0 option for report authoring engine; not embedded in offline HTML; retain license and upstream source link"
     },
@@ -16224,7 +16546,13 @@
           "sha256": "8a4b6c44eebfb026d23719a348145a661a555568dbfdc11618ff2d0dd9306b00"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "a4e6824f1b13776fcdff39762e26579a7f6bcf022f321883bf5d72064c057b83",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -16291,7 +16619,7 @@
           "sha256": "11ee5e3bce9b0a4dde7f73811caf98978e710228d891c3111ad8ef8d7d2a916f"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "03d2bd38b8da89617ab70e008e5eaca6f50eaca4e27991bea2f3a0bb5a102ea6",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -16313,6 +16641,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -16424,7 +16753,13 @@
           "sha256": "8a6dcbabe7179f9c8489c08a7d874d0f1e093ae7449e03756ccf87cb9d0e296e"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "d3ce89d2e0948493a0dbeddd7b8694215f1041cc482b32aa69304c686fa6ab0d",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -16592,7 +16927,13 @@
           "sha256": "7c6cc83c84eaa249a85bf12fe3eedd831bb50c696e8890b5248223ae68c7b408"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "88b2168ce6101ed6d3bb283f0adca9d1aa579b0ba89609d19335489cf97002a7",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -16919,6 +17260,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -16931,7 +17273,7 @@
       "repository": "https://github.com/node-fetch/fetch-blob",
       "author": {
         "url": "https://jimmy.warting.se",
-        "name": "Jimmy Wärting",
+        "name": "Jimmy W\u00e4rting",
         "email": "jimmy@warting.se"
       },
       "registry": "https://registry.npmjs.org/fetch-blob/3.2.0",
@@ -16966,7 +17308,13 @@
           "sha256": "0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "0918911a8abdab7daf0ae0dda2641f57c02e74999c1d2b1254ad6ff07b320b13",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -17055,7 +17403,13 @@
           "sha256": "148718606d34f467fd08a2176bb4c1ab275f999576f779368503d8d3e3642861"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "e8547083002461e3389941fbfd06daa1c47c65d75c81a025fa394c1f6102755e",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -17111,7 +17465,7 @@
       "repository": "https://github.com/form-data/form-data",
       "author": {
         "url": "http://debuggable.com/",
-        "name": "Felix Geisendörfer",
+        "name": "Felix Geisend\u00f6rfer",
         "email": "felix@debuggable.com"
       },
       "registry": "https://registry.npmjs.org/form-data/4.0.6",
@@ -17133,7 +17487,7 @@
       "license": "MIT",
       "repository": "https://github.com/jimmywarting/FormData",
       "author": {
-        "name": "Jimmy Wärting"
+        "name": "Jimmy W\u00e4rting"
       },
       "registry": "https://registry.npmjs.org/formdata-polyfill/4.0.10",
       "integrity": "sha512-buewHzMvYL29jdeQTVILecSaZKnt/RJWjoZCF5OW60Z67/GmSLBkOFM7qh1PI3zFNtJbaZL5eQu1vLfazOwj4g==",
@@ -17271,6 +17625,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -17651,7 +18006,7 @@
       "license": "MIT",
       "repository": "https://github.com/slicknode/graphql-query-complexity",
       "author": {
-        "name": "Ivo Meißner"
+        "name": "Ivo Mei\u00dfner"
       },
       "registry": "https://registry.npmjs.org/graphql-query-complexity/0.12.0",
       "integrity": "sha512-fWEyuSL6g/+nSiIRgIipfI6UXTI7bAxrpPlCY1c0+V3pAEUo1ybaKmSBgNr1ed2r+agm1plJww8Loig9y6s2dw==",
@@ -17762,7 +18117,7 @@
           "sha256": "5e807b516a9be9229ed459880bf353a336e2d947867247290680d437017be391"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "01f2f8519136dca0af7f272dd9b61b89ac9a8df7a85d0974921ca511db9a31af",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -18318,7 +18673,7 @@
       "repository": "https://github.com/kornelski/http-cache-semantics",
       "author": {
         "url": "https://kornel.ski/",
-        "name": "Kornel Lesiński",
+        "name": "Kornel Lesi\u0144ski",
         "email": "kornel@geekhood.net"
       },
       "registry": "https://registry.npmjs.org/http-cache-semantics/4.3.0",
@@ -18446,7 +18801,7 @@
           "sha256": "ac779f7314c74f232ef847ea86e714abe25cf6eeb5cc97b69451b74e2af6492d"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "27b7d7649c1001cfa0ee6ed24b67ce9759513ea7ce729245e950b664052dffbb",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -18557,7 +18912,7 @@
           "sha256": "8770a1a4b69ee722636643e81340ce4a8f0b8415b1c568487edc9062338bfcc7"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "332f4fb878e651f955c6301952ac83910e44e04d086d6e1d9fbf483bfe386734",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -18657,13 +19012,7 @@
           "sha256": "9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "2e550341d8179a5fd2d63bf11491d2c97652d8a33802ebbc1eaa6927b331cddb",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -18685,13 +19034,7 @@
           "sha256": "9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "a4a0391fba881c2e07ae8d2a07dc33278b2ffdb12032e2ad5f3e79bd2dae1c3c",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -19255,6 +19598,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -19388,6 +19732,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client",
         "web-client-build"
@@ -19752,7 +20097,7 @@
           "sha256": "766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "2f8f6d48f80013709ae89d553bc0be95d9928e8665d9274ca5f0a02302568e77",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -19771,7 +20116,7 @@
           "sha256": "66b333b0f66759a0b710459e03f7029abe17f4358114a128d2c972e642961b49"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "840b0ea401ff401b48dfbf8e259bd5d2f66c5650e81603dd4d3b5f0a0c10c163",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -19855,7 +20200,7 @@
           "sha256": "eabb762d8a95109a39c9be3247325529a5239a7aca327d909c3ccdc41f3a06bf"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "1c8cceea6f55fc8b17e8b189813a07b89597af216524eb817b240c263d97a5e4",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -19874,7 +20219,7 @@
           "sha256": "eabb762d8a95109a39c9be3247325529a5239a7aca327d909c3ccdc41f3a06bf"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "4655582cd547867cd4dd2847ed42f83e90f4009887c3d219599226409216c083",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -19917,6 +20262,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -19936,6 +20282,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -19955,6 +20302,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -19974,6 +20322,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -19993,6 +20342,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -20012,6 +20362,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -20031,6 +20382,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -20055,6 +20407,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -20074,6 +20427,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -20093,6 +20447,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -20112,6 +20467,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -20136,6 +20492,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -20265,7 +20622,7 @@
           "sha256": "f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "88f5f996d1a5ffa32e3c1b29ef6559fc09e9932337ef23cd23d4d4d00bcc3ab7",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -20707,7 +21064,13 @@
           "sha256": "433fc9dfe659dbfb1e91eed8351f13651e97bfa3ac6d03394c3d63f61d4bbc80"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "c2e5566bdcdaeb1fa83143a4768f20191982620971b61417e7ff8759703bed74",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -20726,7 +21089,13 @@
           "sha256": "1cbe51b907662f6cb1492b16c359384a595180bf0e4d101603ed525e75c4e484"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "f75e12483ecfa348b304047463289dc86c97e2c144545be17ef77dd470eae104",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -20831,7 +21200,7 @@
           "sha256": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "d9c5d102a2870d2c0923fda88b8af7e26857cc30f97a462dfecc641fbfa9af69",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -21436,7 +21805,7 @@
           "sha256": "ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80"
         }
       ],
-      "uses": ["report-authoring-build"],
+      "uses": ["application-runtime", "report-artifact"],
       "fingerprint": "a188cfd26b4e94fa1e7303c19a1050359138c0f8a6a3f22f4c67bede3f379100",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -23141,7 +23510,13 @@
           "sha256": "ba573393f24555ac0528612ad39665fab5bdcc80330a61096024bbf5f736526d"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "2d34e71d17449456d3b2e805096251016485fbe3eea8c4e887ebb94b65265121",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -23247,6 +23622,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -23277,7 +23653,7 @@
       "license": "MIT",
       "repository": "https://github.com/jimmywarting/node-domexception",
       "author": {
-        "name": "Jimmy Wärting"
+        "name": "Jimmy W\u00e4rting"
       },
       "registry": "https://registry.npmjs.org/node-domexception/1.0.0",
       "integrity": "sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ==",
@@ -23631,7 +24007,13 @@
           "sha256": "ee48679d379ca6b4493d5e231094d85f818dd9be40b1a4f234fb7ff657ee35d9"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "b72efcc14c9162bc4dd015ef4f60ca2891fcc09fb2f788e82fc8240e43cff3c5",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -23869,7 +24251,13 @@
           "sha256": "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "39890ba33e26723985e07c35657362be2f24cb31c11e53d7491e921745725289",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -23888,7 +24276,13 @@
           "sha256": "c211cc5336d2d47f21322aca35c8149699de621edc447294b617048d05a745ce"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "3974936d6bd054687b15e3a44976f809f5f9044d8463fb5643b5c237273f9da7",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -23907,7 +24301,13 @@
           "sha256": "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "1733dbefa58eda81ff6de9d33fb6bd9dd43faafdcfd9f76f9667ae9a74488f9b",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -24194,7 +24594,7 @@
           "sha256": "05c365176db3cc00e951c44b921c809c75b8e99d2d724f7daf00381e26fb0850"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "dee0b43a1d2ba3fb88e989e1dbb05a021bce4e8a91651c902654ef4d7742af59",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -24367,7 +24767,7 @@
           "sha256": "e9754a00aebde654e80f40bcf41dab667d6a41dfbbd2912bcf14fb07d468bf71"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "0436a9e26b54abb37c674f37f1e7b6861021ba5a2dc90dae9aa3fea038571bf0",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -24519,7 +24919,13 @@
           "sha256": "52e92576851154bad7737e90cc72818936f43665cb0e3f7428ed8edc8cc5709b"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "2a18150546f1433008845368e35aaace0328b8b67fdc4d343a4f0862683fc6b7",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -24588,6 +24994,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -24615,6 +25022,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -24803,6 +25211,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -24834,7 +25243,13 @@
           "sha256": "b17ac0bd6f4b8207e440639cc8e0ba1bf1d9eaf9b12236764ab93b346c7abd8e"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "1d8170ef40a7c45443982ca7e3fab5c08181647833a0a61c3d2d89b5f6151303",
       "disposition": "reviewed: Apache-2.0; preserve license, notices and attribution"
     },
@@ -24853,7 +25268,13 @@
           "sha256": "be75ef59c5cf59715588a17a82dff7dd3e83c4dba3c458676bb9311e05fbedc5"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "f1d78eb129982421668155c2a4f423ebf489e85ecd2f54bf3d670a9d15d6b7a0",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -24888,7 +25309,7 @@
           "sha256": "e9754a00aebde654e80f40bcf41dab667d6a41dfbbd2912bcf14fb07d468bf71"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "002ea81d87644beb3d99e1056e179d155f1b37a57081eb799a05b3f53a240103",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -24909,7 +25330,7 @@
           "sha256": "b6fc1f7f1d96a48bc97176f3dcef959e364c5c17ba44167511de421500a86c6c"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "04c1146de10a269680ed1d094083e5dbea95bc5614873d4219fb1ae5bcfea018",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -24953,6 +25374,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -25000,7 +25422,13 @@
           "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "4437b779429d2c405ba73e8e3931dbc63a76f524140cd572814ed7aab325badf",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -25428,7 +25856,13 @@
           "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "bafd57e94f1eaa8beb0450beecd76e98dcf3a3217580938974a059f070c8748a",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -26334,7 +26768,7 @@
       "repository": "https://github.com/tim-kos/node-retry",
       "author": {
         "url": "http://debuggable.com/",
-        "name": "Tim Koschützki",
+        "name": "Tim Kosch\u00fctzki",
         "email": "tim@debuggable.com"
       },
       "registry": "https://registry.npmjs.org/retry/0.13.1",
@@ -26391,13 +26825,7 @@
           "sha256": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd"
         }
       ],
-      "uses": [
-        "application-runtime",
-        "contributor-build",
-        "report-artifact",
-        "report-authoring-build",
-        "web-client"
-      ],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "4bb3fabbb967d7bca252cb26044e315bda9bb62c91589401079f2ce616898c8f",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -26419,7 +26847,7 @@
           "sha256": "dca9a392272606ac748ac0976a2a1133f14eef841c27beaa51a844d53c56a09d"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "d826b710d84e100211ce5fff4b693df1c2e9df4d5bbfea37e5ce9991984c6f3f",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -26486,7 +26914,7 @@
           "sha256": "e273680c43c2ab5bb3b50af28de6a08000b333396834db7bf6129cd6f130c9cd"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "b3e797d659ffd4d3a8f0305212ba4873bd8bae0047e38b79511b4fde3a95841a",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -26619,7 +27047,7 @@
           "sha256": "4bc935e71be198c67ddf3c2b5fddb195f6edc182bfc155a96a6db61b44b494b9"
         }
       ],
-      "uses": ["application-runtime", "contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "9e774e97a49f798840bbe7931c7432549c97530c478a09a137f19eea10c18066",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -26812,7 +27240,7 @@
       "repository": "https://github.com/kevva/shebang-command",
       "author": {
         "url": "github.com/kevva",
-        "name": "Kevin Mårtensson",
+        "name": "Kevin M\u00e5rtensson",
         "email": "kevinmartensson@gmail.com"
       },
       "registry": "https://registry.npmjs.org/shebang-command/2.0.0",
@@ -27024,7 +27452,13 @@
           "sha256": "ba573393f24555ac0528612ad39665fab5bdcc80330a61096024bbf5f736526d"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "223f827d371b6e667eb82231ce1a9b044f1609af42dc2f82c0d61339e4837c39",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -27179,6 +27613,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -27353,7 +27788,13 @@
           "sha256": "a6f36438e46fb911859f3b9c4cad045ba64e1af3d8f4512c60258fa2d7552d28"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "6d70a6d73c0d19b1692915124dc5cd0ba3930283dea9e0782aa082c46f4fd65b",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -27690,7 +28131,7 @@
           "sha256": "88c579c6ee44b41137a21321190d177982e5b17d4fa1b83a4a2e3ea325a8fc9a"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "97da90a22612aef91338b7030b8d66a9f77cd0a0b6a7833f02032089728fb863",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -27855,7 +28296,13 @@
           "sha256": "cebc084d54e6dd99e53292ddb4bc1cdb63d9bfcd9ce438fe3aa6eb106d79e2ea"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "4c2da96491ce602a795b739270d45a87cec6e4df52179014327080dbb5215516",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -27877,7 +28324,14 @@
           "sha256": "f95f668fe64081ddb4153b322e34fdd719b991285ed08177d5ad7133b7988d92"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client",
+        "web-client-build"
+      ],
       "fingerprint": "50009566f3e40c00cc2153a0ca48d67b5ff9c9e192d07cb091b6b6bff7b037b4",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -27899,6 +28353,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -27920,7 +28375,13 @@
           "sha256": "0d506ca1b2adc4ee63a9e2384a85d6cf9f014b4cf3d00c162cd60216450324fa"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "445788124a2c799f87a65c8475b73ce6f0bca5eb93309b7950bee670dc0cf8ae",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -27939,7 +28400,13 @@
           "sha256": "cebc084d54e6dd99e53292ddb4bc1cdb63d9bfcd9ce438fe3aa6eb106d79e2ea"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "05b09607e7417e8118c1604ea43b28ffd0107a8e394b090aeb3c2f62a4e080e6",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -27984,7 +28451,13 @@
           "sha256": "306fa513e39b23a6e8747520de761809d206b99800ef41907b530226574c59ae"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "8656e480071d64ca57f9c8502408e48250906b2f4254e15751b9638fc1e9b4af",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -28095,7 +28568,7 @@
           "sha256": "eff13095d9d762c3bd9dda74370c81e2130c28f2691bc455603abf973bac25b9"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client"],
+      "uses": ["application-runtime", "contributor-build", "report-artifact", "web-client"],
       "fingerprint": "f5204e6175476649af6e06f7fb7649147595864291013e42d482215ac4bd7534",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -28166,6 +28639,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -28221,7 +28695,7 @@
       "repository": "https://github.com/MichalLytek/type-graphql",
       "author": {
         "url": "https://github.com/MichalLytek",
-        "name": "Michał Lytek"
+        "name": "Micha\u0142 Lytek"
       },
       "registry": "https://registry.npmjs.org/type-graphql/2.0.0-rc.1",
       "integrity": "sha512-HCu4j3jR0tZvAAoO7DMBT3MRmah0DFRe5APymm9lXUghXA0sbhiMf6SLRafRYfk0R0KiUQYRduuGP3ap1RnF1Q==",
@@ -28305,6 +28779,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -28348,6 +28823,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -29012,7 +29488,7 @@
       "repository": "https://github.com/dreamyguy/validate-color",
       "author": {
         "url": "http://sidhree.com/",
-        "name": "Wallace Sidhrée",
+        "name": "Wallace Sidhr\u00e9e",
         "email": "i@dreamyguy.com"
       },
       "registry": "https://registry.npmjs.org/validate-color/2.2.4",
@@ -29264,7 +29740,13 @@
           "sha256": "a135edfb35a16b68d8cc0bf8915a0a157eda47877df6f675c0d74cdfd7adad52"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "1a3031f82f418b1f201374c4cd4f5477547454a2f048c035745f395416d1bb79",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -29283,7 +29765,13 @@
           "sha256": "7f3ddf93a2280ef07bddd352939f5a09d345e1ffe619c518c010021344f22312"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "552fe7893f36e85bdd8cbdf2e398d6acdac35bd8f53e9b612c60349a364d789c",
       "disposition": "reviewed: permissive MIT; preserve supplied notices and attribution"
     },
@@ -29484,7 +29972,13 @@
           "sha256": "6a134e51aa31496c15a741592fc5d782b2dbf8d8b6b8524e15c8520ae0cd6374"
         }
       ],
-      "uses": ["contributor-build", "report-authoring-build", "web-client-build"],
+      "uses": [
+        "application-runtime",
+        "contributor-build",
+        "report-artifact",
+        "report-authoring-build",
+        "web-client-build"
+      ],
       "fingerprint": "9d5661a1b1cb17b5e97371a4a7367c5527df6c93939f64891bdac5cb85456232",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
@@ -29622,6 +30116,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -29741,6 +30236,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -29810,6 +30306,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -29834,6 +30331,7 @@
       "uses": [
         "application-runtime",
         "contributor-build",
+        "report-artifact",
         "report-authoring-build",
         "web-client-build"
       ],
@@ -30234,60 +30732,60 @@
       "modifications": "Generated Base Nova components using shadcn 4.23.0; adapted utility imports, formatting and Base UI orientation selectors; relocated to shared presentation workspace"
     },
     {
-      "file": "packages/runtime/src/sandbox/ax-api/generated/api/ateapi/v1/ateapi_pb.ts",
+      "file": "packages/ax/src/protocol/generated/api/ateapi/v1/ateapi_pb.ts",
       "sha256": "a9101e314ad11f2a5ce93d0d98adcd4a32069324660ce3b93350e74b60edbd90",
       "license": "Apache-2.0",
       "upstream": "https://raw.githubusercontent.com/agent-substrate/substrate/b34fbee742906494b5eb4f1f36987176bf8770a4",
       "notice": "licenses/ax-protocol.txt",
-      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in packages/ax/src/protocol/README.md"
     },
     {
-      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/ax_pb.ts",
+      "file": "packages/ax/src/protocol/generated/pkg/apis/v1alpha1/ax_pb.ts",
       "sha256": "e1de01c7edcc887c56492aab53abe638dd98d559de7520c56617243f1f47c791",
       "license": "Apache-2.0",
       "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
       "notice": "licenses/ax-protocol.txt",
-      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in packages/ax/src/protocol/README.md"
     },
     {
-      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/common_pb.ts",
+      "file": "packages/ax/src/protocol/generated/pkg/apis/v1alpha1/common_pb.ts",
       "sha256": "f7795ca077f1a5a5114b5cde34ae18bf9e5bc50b748346763c4cfaa864588b7c",
       "license": "Apache-2.0",
       "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
       "notice": "licenses/ax-protocol.txt",
-      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in packages/ax/src/protocol/README.md"
     },
     {
-      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/gateway_pb.ts",
+      "file": "packages/ax/src/protocol/generated/pkg/apis/v1alpha1/gateway_pb.ts",
       "sha256": "6b3c5fdbaf181f6844b4b726945ca4af20730b1d2a0c701c95da70e610085040",
       "license": "Apache-2.0",
       "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
       "notice": "licenses/ax-protocol.txt",
-      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in packages/ax/src/protocol/README.md"
     },
     {
-      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/model_pb.ts",
+      "file": "packages/ax/src/protocol/generated/pkg/apis/v1alpha1/model_pb.ts",
       "sha256": "fa7c762f95a877f6d65ee48d0f3f54a05973d76439b268ad17674b47e3f058a3",
       "license": "Apache-2.0",
       "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
       "notice": "licenses/ax-protocol.txt",
-      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in packages/ax/src/protocol/README.md"
     },
     {
-      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/task_pb.ts",
+      "file": "packages/ax/src/protocol/generated/pkg/apis/v1alpha1/task_pb.ts",
       "sha256": "cd40e503d0522e6a048ccf0df078b5cd9f343f87c60c41129a7eb0b46912ebb3",
       "license": "Apache-2.0",
       "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
       "notice": "licenses/ax-protocol.txt",
-      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in packages/ax/src/protocol/README.md"
     },
     {
-      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/workspace_pb.ts",
+      "file": "packages/ax/src/protocol/generated/pkg/apis/v1alpha1/workspace_pb.ts",
       "sha256": "96a2381f983bbec9a4d576644a6fd93d8765eb5cd4633e8a622aac65fd066128",
       "license": "Apache-2.0",
       "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
       "notice": "licenses/ax-protocol.txt",
-      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in packages/ax/src/protocol/README.md"
     }
   ],
   "assets": [

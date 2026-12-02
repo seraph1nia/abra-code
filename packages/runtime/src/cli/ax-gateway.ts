@@ -8,16 +8,16 @@ import { AbsolutePath, LockKey } from "@abracode/contracts/identities";
 import { FileLocks } from "../storage/lock.ts";
 import { CrewError } from "../errors.ts";
 import { CredentialError } from "../sandbox/credential-material.ts";
-import { KubeOperator } from "../sandbox/operator-native.ts";
-import { ModelGateway } from "../sandbox/model-gateway.ts";
+import { KubeOperator } from "../operator/ax/operator-native.ts";
+import { ModelGateway } from "../operator/ax/model-gateway.ts";
 import { axRelease } from "../sandbox/ax-contract.ts";
-import { modelHost, modelNamespace } from "../sandbox/gateway-definition.ts";
-import { publishGatewayTrust } from "../sandbox/gateway-trust.ts";
+import { modelHost, modelNamespace } from "../operator/ax/gateway-definition.ts";
+import { publishGatewayTrust } from "../operator/ax/gateway-trust.ts";
 import {
   exportGateway,
   importComposeGateway,
   restoreGateway,
-} from "../sandbox/gateway-transfer.ts";
+} from "../operator/ax/gateway-transfer.ts";
 
 async function explicitLogin(gateway: ModelGateway, model?: string) {
   await gateway.initialize(model);

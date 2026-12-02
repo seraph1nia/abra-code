@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, readFile, rm, access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createServer } from "node:net";
 import {
   privateCommand,
   privateJson,
@@ -51,19 +50,6 @@ async function present(path: string) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;
   }
-}
-async function freePort() {
-  const server = createServer();
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw Error("No private control port available");
-  await new Promise<void>((resolve, reject) =>
-    server.close((error) => (error ? reject(error) : resolve())),
-  );
-  return address.port;
 }
 
 /** A daemon error is never evidence that a container, volume or image is absent. */
@@ -263,13 +249,6 @@ export class Acceptance {
       context: this.context,
     });
     plan.profile.containers[0].image = image;
-    const ports = new Set<number>();
-    for (const key of ["ax_port", "api_port", "router_port"]) {
-      let port = await freePort();
-      while (ports.has(port)) port = await freePort();
-      ports.add(port);
-      plan.ports[key] = port;
-    }
     delete plan.model_access;
     const planPath = join(this.root, "enrollment.json");
     await privateJson(planPath, plan);
@@ -284,7 +263,6 @@ export class Acceptance {
       join(this.state, "coding-execution.json"),
       "utf8",
     );
-    this.commands.env.ABRA_ROUTER_PORT = String(plan.ports.router_port);
     await run(
       "direct-api-without-litellm",
       [

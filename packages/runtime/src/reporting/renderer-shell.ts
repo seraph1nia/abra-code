@@ -58,29 +58,25 @@ export class RendererShell {
       const home = yield* realpath(this.home);
       let bytes = 0;
       const names = new Set(manifest.inputs.map((input) => input.file));
-      const { rendererStyleInputs } = yield* io(
-        () => import("@abracode/report-export/renderer-styles"),
+      const { rendererStyleInputs, requiredRendererInputs } = yield* io(
+        () => import("@abracode/report-export/build"),
       );
       const styleInputs = yield* io(() => rendererStyleInputs(home));
       if (styleInputs.some((path) => !names.has(RelativePath.make(path)))) return false;
-      for (const required of [
-        "apps/report/src/main.tsx",
-        "apps/report/index.html",
-        "apps/report/vite.config.ts",
-        "apps/report/scripts/renderer-manifest.ts",
-      ])
-        if (!names.has(RelativePath.make(required)))
-          return yield* new CrewError(
-            "REPORT_SHELL",
-            "Renderer manifest lacks a required source input",
-          );
+      if (requiredRendererInputs.some((required) => !names.has(RelativePath.make(required))))
+        return false;
       // Bound file descriptors and memory while overlapping independent filesystem reads.
       const current = yield* Effect.forEach(
         manifest.inputs,
         (input) =>
           Effect.gen(function* () {
             const path = resolve(home, input.file);
-            const actual = yield* io(() => nodeRealpath(path).catch(() => undefined));
+            const actual = yield* io(() =>
+              nodeRealpath(path).catch((error: NodeJS.ErrnoException) => {
+                if (error.code === "ENOENT") return undefined;
+                throw error;
+              }),
+            );
             if (actual !== path) return false;
             const stat = yield* lstat(path);
             bytes += Number(stat.size);
@@ -95,9 +91,12 @@ export class RendererShell {
       const linksCurrent = yield* Effect.forEach(
         manifest.links,
         ([linkPath, target]) =>
-          io(() => nodeRealpath(resolve(home, linkPath)).catch(() => undefined)).pipe(
-            Effect.map((actual) => actual === resolve(home, target)),
-          ),
+          io(() =>
+            nodeRealpath(resolve(home, linkPath)).catch((error: NodeJS.ErrnoException) => {
+              if (error.code === "ENOENT") return undefined;
+              throw error;
+            }),
+          ).pipe(Effect.map((actual) => actual === resolve(home, target))),
         { concurrency: 8 },
       );
       if (linksCurrent.some((valid) => !valid)) return false;
@@ -211,11 +210,10 @@ export class RendererShell {
             ({ directory }) =>
               Effect.gen({ self: this }, function* () {
                 const config = join(directory, "vite.config.mts");
-                yield* writeFile(
-                  config,
-                  `import {exportConfiguration} from ${JSON.stringify(join(this.home, "apps/report/vite.config.ts"))};\nconst deadline=setTimeout(()=>process.exit(124),45000);deadline.unref();\nexport default {...exportConfiguration({installationRoot:${JSON.stringify(this.home)},cacheDir:${JSON.stringify(join(directory, ".vite"))},portableShell:true}),root:${JSON.stringify(join(this.home, "apps/report"))},build:{sourcemap:false,modulePreload:false,outDir:${JSON.stringify(join(directory, "dist"))},emptyOutDir:true}};\n`,
-                  { flag: "wx" },
+                const { rendererBuildConfiguration } = yield* io(
+                  () => import("@abracode/report-export/build"),
                 );
+                yield* writeFile(config, rendererBuildConfiguration(this.home, directory));
                 yield* this.runner.run(
                   Executable.make(join(this.home, "node_modules/.bin/vp")),
                   [

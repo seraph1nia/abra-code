@@ -10,7 +10,7 @@ test("local pinned generation reproduces the committed AX contracts", async () =
 
 test("verification detects edits, extra and missing output without rewriting it", async () => {
   const root = await mkdtemp(join(tmpdir(), "abra-ax-generation-test-"));
-  const source = "packages/runtime/src/sandbox/ax-api/generated";
+  const source = "packages/ax/src/protocol/generated";
   const fixture = join(root, "generated");
   try {
     await cp(source, fixture, { recursive: true });

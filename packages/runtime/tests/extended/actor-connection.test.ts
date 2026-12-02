@@ -162,8 +162,8 @@ test.skipIf(!state || !template)(
     try {
       await substrate.resume(old);
       const delayed = new Ax(environment, substrate.access);
-      const get = delayed.get.bind(delayed);
-      delayed.get = async (name: string) => {
+      const get = delayed.operations.get.bind(delayed.operations);
+      delayed.operations.get = async (name: string) => {
         const observed = await get(name);
         if (current.uid === old.uid) {
           current = await replaceNativeActor(substrate, environment, old, identity);

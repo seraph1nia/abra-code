@@ -6,9 +6,9 @@ import {
   workerHistoryMessage,
   type WorkerHistoryQuery,
 } from "@abracode/contracts/web/worker-history";
-import { projectNativeMessage } from "../opencode/agui/messages.ts";
+import { projectNativeMessage } from "./agui/messages.ts";
 import { stripUndefined } from "../json-wire.ts";
-import { nativeDomain } from "../opencode/native-call.ts";
+import { nativeDomain } from "./native-call.ts";
 import { toolPresentation } from "../presentation/tool-presentation.ts";
 
 export const projectMessage = (message: SessionMessage.Info) =>

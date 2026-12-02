@@ -1,7 +1,7 @@
 import { selectionLabel } from "@abracode/contracts/web/resources";
 import { useMemo, useState } from "react";
 import type { TranscriptMessage } from "@abracode/contracts/web/contracts";
-import { selectedQuestion } from "@abracode/contracts/web/workspace-wire";
+import { selectedQuestion } from "@abracode/contracts/web/captured-message-text";
 import { CapturedRegion } from "./image-region.tsx";
 import { selectedReceiptQuery } from "../data.ts";
 import { RequestState } from "../request-state.tsx";

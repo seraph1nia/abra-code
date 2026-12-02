@@ -12,7 +12,7 @@ import type { ReportDocument } from "@abracode/contracts/presentation/report-doc
 export const prepareDiagrams = (diagrams: readonly DiagramInput[]) =>
   Effect.tryPromise({
     try: (signal) =>
-      import("@abracode/report-export/preparation")
+      import("@abracode/report-renderer/preparation")
         .then(({ diagramPreparer }) => diagramPreparer.prepare(diagrams, signal))
         .catch((cause: unknown) => {
           if (

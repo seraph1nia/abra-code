@@ -1,3 +1,4 @@
+import { resolveTree } from "../git/object-resolution.ts";
 import { tryDomainValue } from "../effect.ts";
 import { checkpoint } from "./worker-rpc.ts";
 import { repositorySetup } from "./commands.ts";
@@ -14,7 +15,6 @@ import { type SessionId } from "@abracode/contracts/identities";
 import type { PreparedAgent } from "@abracode/agents";
 import { hasReviewDelegate } from "../opencode/role-policy.ts";
 import { actorLocation, nativeWorkerConfig } from "./workspace.ts";
-import { GitTree } from "@abracode/contracts/identities";
 import { retainPlan } from "./planning-evidence.ts";
 
 import { workerSessionID } from "../workflow/worker-assignment.ts";
@@ -135,8 +135,10 @@ export class CodingWorkspace {
         role === "review"
           ? e.sandbox_actor!.candidate!.head
           : (e.sandbox_actor?.candidate?.head ?? e.base_commit);
-      const baseTree = GitTree.make(
-        yield* sandboxIO(() => git(root, "rev-parse", head + "^{tree}")),
+      const baseTree = yield* resolveTree(
+        { run: (_path, args) => sandboxIO(() => git(root, ...args)) },
+        root,
+        head,
       );
       const expected =
         role === "apply" || (role === "explore" && !e.sandbox_actor?.candidate)

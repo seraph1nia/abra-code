@@ -1,7 +1,7 @@
 import { tryDomainValue } from "../effect.ts";
 import { compileFunction } from "node:vm";
 import { createRequire } from "node:module";
-import type { createPreparedDiagrams } from "@abracode/report-export/preparation";
+import type { createPreparedDiagrams } from "@abracode/report-renderer/preparation";
 import { DiagramPreparationSchema } from "@abracode/contracts/presentation/diagrams";
 import { decode } from "../decode.ts";
 import { documentDiagrams } from "./diagrams.ts";

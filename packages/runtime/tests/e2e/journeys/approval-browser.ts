@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Effect, Exit, Scope } from "effect";
 import { AbsolutePath } from "@abracode/contracts/identities";
-import { reportBrowserExecutable } from "@abracode/report-export/browser";
+import { reportBrowserExecutable } from "@abracode/report-renderer/browser";
 import { NativeWebBackend } from "../../../src/web/backend.ts";
 import { workspaceServer } from "../../../src/web/server.ts";
 import type { NativeHarness } from "../native-harness.ts";

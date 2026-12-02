@@ -3,7 +3,7 @@ import { portableRpc } from "../helpers/portable-rpc.ts";
 import { configureMemosFixture } from "./memos-thoughts.ts";
 import { nativeObservation } from "../helpers/native-observation.ts";
 import { installNativeProbe } from "../helpers/native-probe.ts";
-import { reportBrowserExecutable } from "@abracode/report-export/browser";
+import { reportBrowserExecutable } from "@abracode/report-renderer/browser";
 import { safeEvidence } from "../operational/evidence.ts";
 import { command, installSource, installationRoot } from "./install.ts";
 import { removeFixture } from "../helpers/resources.ts";

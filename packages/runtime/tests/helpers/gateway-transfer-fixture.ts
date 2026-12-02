@@ -1,5 +1,5 @@
 import jsonpatch from "fast-json-patch";
-import { nativeObject } from "../../src/sandbox/operator-native.ts";
+import { nativeObject } from "../../src/operator/ax/operator-native.ts";
 import { GatewayFixtureNative, gatewayDefault } from "./gateway-fixture.ts";
 
 /** Fake Kubernetes owns persistent bytes independently of the operator's backup files. */

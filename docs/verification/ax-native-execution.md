@@ -12,7 +12,7 @@ AX name-only lifecycle RPCs do not atomically fence concurrent replacement.
 Use Linux with a running rootful Docker engine, kernel 6.8 or newer and sufficient
 memory for concurrent workers. This implementation qualifies AX **v0.4.0-rc.2**,
 its bundled Substrate **v1.0.0**, and Studio **v0.4.0-rc.2**. The checked
-[release contract](../../packages/runtime/src/sandbox/ax-release.json) records
+[release contract](../../packages/ax/src/release.json) records
 source revisions and immutable images. Do not select a separate Substrate release.
 
 ```sh
@@ -111,6 +111,13 @@ enrollment. Keep operator and routine directories separate and private.
 Copy `coding-execution.json` into the repository's `coding_execution` YAML
 section, then use `pnpm config:validate`, `pnpm config:apply` and `pnpm doctor`.
 Files survive process restarts; configuration operations never bootstrap AX.
+
+## Cluster endpoints
+
+Enrollment publishes private host endpoints for AX, the native API and the actor
+router. The controller uses those endpoints with routine port-forward grants
+denied. Follow [endpoint verification and maintenance](ax-endpoints.md) during
+cutover, renewal and native recovery.
 
 ## API-key mode
 
@@ -240,7 +247,7 @@ AX message schemas and the service client are committed Protobuf-ES output from
 the pinned descriptor and imports. Run `pnpm ax:generate` deliberately after
 reviewing a descriptor/toolchain change. `pnpm ax:generate:check` regenerates into
 temporary state, works offline and fails on changed, missing or extra output.
-It is required by `pnpm check` and CI. See the [descriptor documentation](../../packages/runtime/src/sandbox/ax-api/README.md).
+It is required by `pnpm check` and CI. See the [descriptor documentation](../../packages/ax/src/protocol/README.md).
 
 The cutover requires intent v3, qualification v4 and application enrollment v2.
 Old receipts cannot authorize active execution. Quiesce and explicitly retire

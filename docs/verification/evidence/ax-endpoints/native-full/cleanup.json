@@ -1,0 +1,7 @@
+{
+  "cluster_absent": true,
+  "owned_children_not_live": true,
+  "private_state_removed": true,
+  "gateway_current_state_preserved": true,
+  "errors": []
+}

@@ -1,7 +1,7 @@
 import { ThoughtSource } from "./thought-source.tsx";
 import type { SubmissionReceipt } from "@abracode/contracts/web/workspace-wire";
 import { deferred } from "@abracode/presentation/deferred";
-import { selectionMarker, thoughtSubmission } from "@abracode/contracts/web/workspace-wire";
+import { selectionMarker, thoughtSubmission } from "@abracode/contracts/web/captured-message-text";
 import { useContext, memo, useMemo } from "react";
 import type { TranscriptMessage } from "@abracode/contracts/web/contracts";
 

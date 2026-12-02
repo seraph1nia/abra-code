@@ -1,25 +1,61 @@
+import { sha256Json } from "../digest.ts";
 import type { AxEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../errors.ts";
 import { SandboxCredentials } from "./credentials.ts";
-import { ControllerRoute } from "./controller-route.ts";
-import { AxAccess } from "./ax-access.ts";
-import { AxApi } from "./ax-api.ts";
+import { NativeEndpointProbe } from "./native-endpoints.ts";
+import { connectAx, type AxConnection, type AxIdentity } from "@abracode/ax";
+import { Effect, Result } from "effect";
+import { readFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { Schema } from "effect";
+import { ClusterEndpoints } from "@abracode/contracts/config/cluster-endpoints";
 import { observeAxInputs } from "./ax-observations.ts";
-import { observeLocal } from "./ax-local.ts";
+import { assertAxInstallation, observeLocal } from "./ax-local.ts";
 const run = promisify(execFile);
 
-type Environment = Pick<typeof AxEnvironment.Type, "state_directory" | "api_port" | "router_port">;
+type Environment = Pick<typeof AxEnvironment.Type, "state_directory" | "endpoints">;
 /** Application-scoped local transport ownership; no actor lifecycle authority. */
 export class SandboxAccess {
   private readonly materials = new Map<string, SandboxCredentials>();
-  private readonly routes = new Map<string, ControllerRoute>();
-  private readonly axRoutes = new Map<string, AxAccess>();
+  private readonly routes = new Map<string, NativeEndpointProbe>();
+  private readonly enrolled = new Map<string, typeof ClusterEndpoints.Type>();
+  endpoints(environment: Environment) {
+    const endpoints = environment.endpoints ?? this.enrolled.get(environment.state_directory);
+    if (!endpoints)
+      throw new CrewError(
+        "AX_ENROLLMENT_REQUIRED",
+        "Enroll private endpoints for this installation.",
+      );
+    return endpoints;
+  }
+  private async loadEndpoints(environment: Environment) {
+    if (environment.endpoints) return environment.endpoints;
+    const raw = JSON.parse(
+      await readFile(join(environment.state_directory, "client/endpoints.json"), "utf8"),
+    );
+    const enrollment = Schema.decodeUnknownSync(
+      Schema.Struct({
+        installation: Schema.String,
+        endpoints: ClusterEndpoints,
+      }),
+    )(raw);
+    if (
+      "installation_uid" in environment &&
+      environment.installation_uid !== enrollment.installation
+    )
+      throw new CrewError(
+        "SANDBOX_IDENTITY",
+        "Endpoint enrollment identifies another installation.",
+      );
+    this.enrolled.set(environment.state_directory, enrollment.endpoints);
+    return enrollment.endpoints;
+  }
   private closed = false;
-  private readonly apis = new Map<string, AxApi>();
+  private readonly apis = new Map<string, AxConnection>();
+  private readonly acquiring = new Map<string, Promise<AxConnection>>();
+  private readonly tls = new Map<string, AxIdentity>();
   credentials(environment: Environment) {
     if (this.closed) throw new CrewError("SANDBOX_STOPPED", "Sandbox access is closed");
     const state = environment.state_directory;
@@ -34,12 +70,18 @@ export class SandboxAccess {
     const material = this.credentials(environment);
     if (!(await material.ensure())) return;
     if (this.closed) throw new CrewError("SANDBOX_STOPPED", "Sandbox access is closed");
-    const api = environment.api_port ?? 18443,
-      router = environment.router_port ?? 18444;
-    const key = JSON.stringify([environment.state_directory, api, router]);
+    const endpoints = await this.loadEndpoints(environment).catch((error) => {
+      if (error instanceof CrewError) throw error;
+      throw new CrewError(
+        "AX_ENROLLMENT_REQUIRED",
+        "Enroll private endpoints for this installation.",
+      );
+    });
+    if (this.closed) throw new CrewError("SANDBOX_STOPPED", "Sandbox access is closed");
+    const key = JSON.stringify([environment.state_directory, endpoints]);
     let route = this.routes.get(key);
     if (!route) {
-      route = new ControllerRoute(environment.state_directory, api, router);
+      route = new NativeEndpointProbe(endpoints);
       this.routes.set(key, route);
     }
     await route.ensure(await material.identity());
@@ -57,30 +99,57 @@ export class SandboxAccess {
       environment.state_directory,
       environment.installation_uid,
       environment.namespace,
-      environment.ax_port,
+      this.endpoints(environment).ax,
     ]);
-    let route = this.axRoutes.get(key);
-    if (!route) {
-      route = new AxAccess(environment);
-      this.axRoutes.set(key, route);
+    await assertAxInstallation(environment);
+    if (this.closed) throw new CrewError("SANDBOX_STOPPED", "AX access is closed");
+    const endpoint = this.endpoints(environment).ax;
+    const client = join(environment.state_directory, "client");
+    const [cert, ca] = await Promise.all([
+      readFile(join(client, "ax-client.pem")),
+      readFile(join(client, "ax-ca.pem")),
+    ]);
+    if (this.closed) throw new CrewError("SANDBOX_STOPPED", "AX access is closed");
+    this.tls.set(key, { cert, key: cert, ca, servername: endpoint.servername });
+    if (!this.apis.has(key)) {
+      let pending = this.acquiring.get(key);
+      if (!pending) {
+        pending = Effect.runPromise(
+          connectAx(endpoint.url, () => this.tls.get(key)!).pipe(Effect.result),
+        )
+          .then((result) => {
+            if (Result.isFailure(result))
+              throw new CrewError(result.failure.code, result.failure.message);
+            const api = result.success;
+            if (this.closed) {
+              api.close();
+              throw new CrewError("SANDBOX_STOPPED", "AX access is closed");
+            }
+            this.apis.set(key, api);
+            return api;
+          })
+          .finally(() => this.acquiring.delete(key));
+        this.acquiring.set(key, pending);
+      }
+      await pending;
     }
-    await route.ready();
   }
   axApi(environment: typeof AxEnvironment.Type) {
     if (this.closed) throw new CrewError("SANDBOX_STOPPED", "AX access is closed");
     const key = JSON.stringify([
       environment.state_directory,
       environment.installation_uid,
-      environment.ax_port,
+      environment.namespace,
+      this.endpoints(environment).ax,
     ]);
-    let api = this.apis.get(key);
-    if (!api) {
-      api = new AxApi(environment.ax_port);
-      this.apis.set(key, api);
-    }
+    const api = this.apis.get(key);
+    if (!api)
+      throw new CrewError("AX_UNAVAILABLE", "Acquire the enrolled AX connection before use.");
     return api;
   }
-  async qualificationInputs(environment: typeof AxEnvironment.Type) {
+  async qualificationInputs(
+    environment: typeof AxEnvironment.Type,
+  ): Promise<typeof import("./ax-contract.ts").AxInputs.Type> {
     await this.ready(environment);
     const command = async (bin: string, args: string[]) =>
       (await run(bin, args, { timeout: 6000, maxBuffer: 1024 * 1024 })).stdout;
@@ -89,7 +158,7 @@ export class SandboxAccess {
       join(environment.state_directory, "client/kubeconfig"),
       "--request-timeout=5s",
     ];
-    return observeAxInputs(
+    const inputs = await observeAxInputs(
       environment,
       (args) => command("kubectl", [...kube, ...args]),
       (args) =>
@@ -99,10 +168,15 @@ export class SandboxAccess {
           "--token-file",
           join(environment.state_directory, "client/api.token"),
           "--endpoint",
-          "127.0.0.1:" + (environment.api_port ?? 18443),
+          new URL(this.endpoints(environment).api.url).host,
           ...args,
         ]),
     );
+    const ca = await readFile(join(environment.state_directory, "client/ax-ca.pem"));
+    return {
+      ...inputs,
+      endpoints: sha256Json({ endpoints: this.endpoints(environment), ca: ca.toString("base64") }),
+    };
   }
   /** Exceptional physical-absence observation, never resource management. */
   async actorExists(environment: typeof AxEnvironment.Type, name: string) {
@@ -116,7 +190,7 @@ export class SandboxAccess {
           "--token-file",
           join(environment.state_directory, "client/api.token"),
           "--endpoint",
-          "127.0.0.1:" + (environment.api_port ?? 18443),
+          new URL(this.endpoints(environment).api.url).host,
           "get",
           "actors",
           "-a",
@@ -194,10 +268,9 @@ export class SandboxAccess {
     this.closed = true;
     for (const api of this.apis.values()) api.close();
     this.apis.clear();
+    this.tls.clear();
     for (const route of this.routes.values()) route.close();
-    for (const route of this.axRoutes.values()) route.close();
     this.routes.clear();
-    this.axRoutes.clear();
     this.materials.clear();
   }
 }

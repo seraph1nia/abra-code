@@ -50,7 +50,7 @@ For browser access, run `pnpm web:build` and `pnpm web`. The CopilotKit v2 works
 [Agent Package Manager (APM)](https://github.com/microsoft/apm) versions: run
 `mise trust` and `mise run setup`. Setup installs the pnpm-pinned agent-browser
 CLI and its Chrome for Testing binary, then restores the upstream agent-browser, A2UI,
-AG-UI A2UI integration, CopilotKit, React best practices, web design guidelines,
+AG-UI A2UI integration, CopilotKit, Effect, React best practices, web design guidelines,
 frontend design and Matt Pocock's retro, architecture and codebase design skills
 into `.agents/skills/`, shared by Codex and OpenCode. The required
 `writing-for-agents` and `grilling` companion skills are included.

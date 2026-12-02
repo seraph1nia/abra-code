@@ -15,7 +15,7 @@ import { run } from "../effects.ts";
 import { coveredReportDocument } from "../helpers/report-document.ts";
 import { ReactDocumentRenderer } from "../../src/reporting/report-export.ts";
 import { ProcessRunner } from "../../src/process.ts";
-import { launchReportBrowser } from "@abracode/report-export/browser";
+import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { installSource } from "../e2e/install.ts";
 
 test("report CLI reads a selected regular file through a directory alias and refuses a linked file", async (t) => {

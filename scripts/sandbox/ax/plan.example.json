@@ -149,11 +149,10 @@
     }
   },
   "trust_configmaps": ["abra-model-origin"],
-  "ports": {
-    "ax_port": 18446,
-    "api_port": 18443,
-    "router_port": 18444,
-    "preview_port": 3000
+  "endpoint_ports": {
+    "ax": 30446,
+    "api": 30443,
+    "router": 30444
   },
   "cluster": "ax-local",
   "context": "ax-local",

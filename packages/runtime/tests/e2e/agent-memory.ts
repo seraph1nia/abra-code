@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Effect, Exit, Scope } from "effect";
-import { reportBrowserExecutable } from "@abracode/report-export/browser";
+import { reportBrowserExecutable } from "@abracode/report-renderer/browser";
 import { AbsolutePath, RequestId } from "@abracode/contracts/identities";
 import { NativeWebBackend } from "../../src/web/backend.ts";
 import { workspaceServer } from "../../src/web/server.ts";

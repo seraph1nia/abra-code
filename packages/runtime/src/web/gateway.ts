@@ -1,3 +1,4 @@
+import { capturedMessageText } from "@abracode/contracts/web/captured-message-text";
 import { stripUndefined } from "../json-wire.ts";
 import { workerHistoryPage } from "../opencode/worker-history.ts";
 import type { SandboxObservation } from "../workflow/sandbox-observation.ts";
@@ -35,9 +36,6 @@ import { decode } from "../decode.ts";
 import { webGateway, type TeamControllerIdentity } from "./protocol.ts";
 
 import {
-  selectionMarker,
-  thoughtMarker,
-  thoughtSubmissionMarker,
   ReceiptSchema,
   ReceiptQuerySchema,
   type SubmissionReceipt,
@@ -102,10 +100,7 @@ export class WebAdmissions {
             );
           const excerpt = yield* this.capture(input.selection);
           capture = { selection: input.selection, excerpt };
-          nativeText =
-            input.text +
-            selectionMarker +
-            JSON.stringify({ request_id: input.request_id, ...capture });
+          nativeText = capturedMessageText(input.text, input.request_id, capture);
           if (nativeText.length > 32768)
             return yield* new CrewError(
               "SELECTION_LIMIT",
@@ -118,12 +113,7 @@ export class WebAdmissions {
           yield* this.verifyThought(input.thought).pipe(
             Effect.mapError((e) => new CrewError("SELECTION_THOUGHT", e.message)),
           );
-          nativeText =
-            (nativeText ?? input.text) +
-            thoughtSubmissionMarker +
-            input.request_id +
-            thoughtMarker +
-            JSON.stringify(input.thought);
+          nativeText = capturedMessageText(input.text, input.request_id, capture, input.thought);
           if (nativeText.length > 32768)
             return yield* new CrewError(
               "SELECTION_LIMIT",

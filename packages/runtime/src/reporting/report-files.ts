@@ -1,4 +1,4 @@
-import { captureTextFile } from "@abracode/report-export/renderer-cache";
+import { captureTextFile } from "@abracode/report-renderer/renderer-cache";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { Effect, Option } from "effect";

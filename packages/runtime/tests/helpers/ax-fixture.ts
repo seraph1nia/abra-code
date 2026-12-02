@@ -9,6 +9,12 @@ export const axFixtureEnvironment = {
   gateway: "gateway-v1",
   access_boundary: "isolated-installation" as const,
   ax_port: 18446,
+  endpoints: {
+    version: 1 as const,
+    ax: { url: "https://127.0.0.1:30446", servername: "ax.abra.internal" },
+    api: { url: "https://127.0.0.1:30443", servername: "api.ate-system.svc" },
+    router: { url: "https://127.0.0.1:30444", servername: "atenet-router.ate-system.svc" },
+  },
 };
 export const axFixtureTask = (name = "worker") => ({
   name,

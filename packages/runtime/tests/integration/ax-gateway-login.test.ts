@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, test, vi } from "vite-plus/test";
-import { ModelGateway } from "../../src/sandbox/model-gateway.ts";
+import { ModelGateway } from "../../src/operator/ax/model-gateway.ts";
 import { runAxGateway } from "../../src/cli/ax-gateway.ts";
 
 test("explicit login delegates only the upstream entrypoint and cleans its state Pod on success/failure", async () => {
