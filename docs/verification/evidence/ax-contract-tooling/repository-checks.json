@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "complete": true,
+  "checked_at": "2026-12-02T13:38:08.623Z",
+  "results": {
+    "check": "pass",
+    "tests": {
+      "files_passed": 177,
+      "tests_passed": 784,
+      "tests_skipped": 2,
+      "seconds": 108.49
+    },
+    "generation": "pass",
+    "plugin_build": "pass",
+    "licenses": {
+      "result": "pass",
+      "locked_components": 1421,
+      "distributed_sources": 44
+    },
+    "openspec": "strict pass"
+  },
+  "logs": {
+    "check": {
+      "file": "/tmp/abra-ax-final-check.log",
+      "sha256": "8f4f43d5acc7ef6930fafa56795db5945484cf2b1916d5b499d8c849993bb5d6"
+    },
+    "tests": {
+      "file": "/tmp/abra-ax-final-all.log",
+      "sha256": "3ff234820632a7a4fb0ce3ec5ee29340ea6c59ab43263fdf57dd9fe61770a140"
+    },
+    "generation": {
+      "file": "/tmp/abra-ax-final-generation.log",
+      "sha256": "8b34545283f208106e92daee78b3ebcd6331252e2a0e3a16686324e4007d9c5a"
+    },
+    "plugin_build": {
+      "file": "/tmp/abra-ax-plugin-build.log",
+      "sha256": "182c2c49f68a1fc15e63d1f3284bf6f219be3d9deab3e679386bed22bb0e0ab7"
+    },
+    "licenses": {
+      "file": "/tmp/abra-ax-licenses-check.log",
+      "sha256": "d3a5c8f616113ab6fd5f262798e44213730e0ad515e661517d9ce4772ae242a1"
+    },
+    "openspec": {
+      "file": "/tmp/abra-ax-openspec.log",
+      "sha256": "66ef47530fd371f524a82bddcef5c609455851ab23c9bc204cf681ea3836a630"
+    }
+  }
+}

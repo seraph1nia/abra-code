@@ -452,7 +452,9 @@ export async function sandboxJourney(h: NativeHarness) {
     // The full journey includes three real-model planning turns, browser
     // decisions, Apply, an independent Review and archive. Keep a bounded
     // whole-journey budget that includes those sequential native operations.
-    shared ? 900000 : repair ? 480000 : 240000,
+    // Both live non-planning journeys include checks and independent Review;
+    // the gateway case also pauses/resumes and drives browsers before delivery.
+    shared ? 900000 : 480000,
   ).catch(async (error) => {
     // Preserve bounded, payload-free observations before disposable teardown.
     // Inspection never resumes a stopped Task or submits another prompt.

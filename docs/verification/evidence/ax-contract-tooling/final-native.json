@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "complete": true,
+  "passed_cases": 14,
+  "cases": [
+    {
+      "case": "ax-local-operation",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/ax-local-operation"
+    },
+    {
+      "case": "ax-operations",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/ax-operations"
+    },
+    {
+      "case": "sandbox-continuity",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/sandbox-continuity"
+    },
+    {
+      "case": "sandbox-policy",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/sandbox-policy"
+    },
+    {
+      "case": "actor-connection",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/actor-connection"
+    },
+    {
+      "case": "sandbox-history",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/sandbox-history"
+    },
+    {
+      "case": "verifier-custody",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/verifier-custody"
+    },
+    {
+      "case": "sandbox-research",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/sandbox-research"
+    },
+    {
+      "case": "preview-ingress",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/preview-ingress"
+    },
+    {
+      "case": "sandbox-previews",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/sandbox-previews"
+    },
+    {
+      "case": "sandbox-setup",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/sandbox-setup"
+    },
+    {
+      "case": "sandbox-gateway",
+      "passed": true,
+      "run": 5,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-5/sandbox-gateway"
+    },
+    {
+      "case": "sandbox-repair",
+      "passed": true,
+      "run": 3,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-3/sandbox-repair"
+    },
+    {
+      "case": "sandbox-issue",
+      "passed": true,
+      "run": 4,
+      "evidence_directory": "/tmp/abra-ax-contract-native-final-20261202-4/sandbox-issue"
+    }
+  ],
+  "source_audit": {
+    "comparable_sha256": "b75685afc5fce7fcaef728d192ce976ccdce4e06ef89e27c06eab4980c8145c2",
+    "all_other_source_hashes_equal": true,
+    "absent_index_paths_normalized": [
+      "packages/runtime/tests/helpers/credential_manager_test.py",
+      "packages/runtime/tests/integration/native-acceptance-runner.test.ts",
+      "scripts/sandbox/acceptance.py",
+      "scripts/sandbox/ax_credentials.py",
+      "scripts/sandbox/ax_enroll.py",
+      "scripts/sandbox/ax_gateway.py",
+      "scripts/sandbox/ax_worker.py",
+      "scripts/sandbox/credential_material.py",
+      "scripts/sandbox/test_acceptance.py",
+      "scripts/sandbox/test_ax_enroll.py",
+      "scripts/sandbox/test_ax_gateway.py"
+    ],
+    "normalization_reason": "Repository autosave committed already-deleted files during run 3; their bytes were absent before and after. No existing file contents changed.",
+    "native_only_test_change": {
+      "path": "packages/runtime/tests/e2e/journeys/sandbox.ts",
+      "previous_wait_ms": 240000,
+      "final_wait_ms": 480000,
+      "shared_wait_ms": 900000,
+      "repair_wait_ms": 480000,
+      "only_exact_declared_change": true,
+      "acceptance_assertions_unchanged": true
+    }
+  },
+  "runs": [
+    {
+      "run": 3,
+      "source_revision": "f9cb9d584682ec2bc9ac96bdbd495cd04abab816",
+      "manifest_sha256": "72b625afe48f540583c458c676f2cfcffd78e195b0c090678986dfeb7f1eb510",
+      "overall_passed": false,
+      "failed_cases": ["sandbox-gateway", "sandbox-issue"],
+      "cleanup_complete": true
+    },
+    {
+      "run": 4,
+      "source_revision": "e1f9ee14a106c59535777ddd1459b2441fed1de9",
+      "manifest_sha256": "c7c59ac6219b31ae663cc6df201a41ca53e5fe837f65c5e8a1133a68b247df67",
+      "overall_passed": false,
+      "failed_cases": ["sandbox-gateway"],
+      "cleanup_complete": true
+    },
+    {
+      "run": 5,
+      "source_revision": "e1f9ee14a106c59535777ddd1459b2441fed1de9",
+      "manifest_sha256": "549064dc41aeb8b6754127db423e95dae5d68d82c7ce044c27f90862230275da",
+      "overall_passed": true,
+      "failed_cases": [],
+      "cleanup_complete": true
+    }
+  ],
+  "gateway_transfer": {
+    "single_writer": true,
+    "latest_state_returned": true,
+    "keys_preserved": true,
+    "original_backups_preserved": true
+  },
+  "recreation": {
+    "old_installation": "a8fb3da7-3733-48c8-8d20-390fcc13a8d9",
+    "new_installation": "ac1a5a05-2fc8-47ea-b238-302e013d154d",
+    "old_custody_refused": true,
+    "latest_login_and_keys_restored": true,
+    "new_qualification_required": true
+  },
+  "disposition": "Passing scenario evidence is composed across runs; earlier failed runs remain failed and are retained. The final focused gateway run must pass with all assertions and cleanup. Production implementation hashes agree across all runs."
+}

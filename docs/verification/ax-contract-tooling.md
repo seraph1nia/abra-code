@@ -41,7 +41,7 @@ establish passing native journeys.
 ## Routine verification
 
 The final serial suite passed on 2026-12-02: **177 files, 784 tests passed, two skipped**
-(127.05 seconds). Two earlier full runs also passed. An overlapping native/routine
+(108.49 seconds). Earlier full runs also passed. An overlapping native/routine
 run hit the existing five-second diagram-publication timeout; its isolated
 recheck and the final serial suite passed. The suite discovers the TypeScript enrollment,
 credential, gateway, worker, generation, runner and pidfd regressions normally;
@@ -93,5 +93,37 @@ and returned the latest gateway state to the original installation. Its
 original backups; `cleanup.json` confirms cluster/image-tag/process/private-state
 cleanup. The unrelated sentinel remained unchanged before deliberate fixture
 cluster deletion. The run honestly reports **11 passing and three failing cases**;
-its failures remain failures. Corrected-source native acceptance is running under
-`/tmp/abra-ax-contract-native-final-20261202-3`; its outcome remains pending.
+its failures remain failures.
+
+## Final native coverage
+
+[The audited coverage record](evidence/ax-contract-tooling/final-native.json) links
+passing evidence for **all 14 scenarios**. This is composed coverage, not a claim
+that one default run passed every case:
+
+- Run three passed 12 scenarios, including both corrected previews. Gateway
+  exceeded its overall Review wait; full engineering encountered a native
+  `ClientError` during editorial replanning. Both failures remain recorded.
+- Run four passed full engineering (548.86 seconds), including the actual plan
+  rejection/adoption/revision browser flow, implementation, checks and independent
+  Review. It again exceeded the gateway's overall four-minute wait.
+- The gateway wait now matches repair's existing bounded eight-minute window.
+  No acceptance assertion changed; full-spec and repair windows stayed unchanged.
+  Run five passed gateway in **361.14 seconds**, beyond the old window, then passed
+  inventory, recreation, old-custody refusal, fresh enrollment/qualification,
+  gateway return, secret scans and complete cleanup.
+
+The audit compares source manifests from runs three through five. Runtime and
+other execution source hashes agree. It verifies the exact native-only test wait
+change. Eleven absent paths are normalized explicitly: repository autosave
+committed already-deleted Python/bridge files during run three, changing Git's
+inventory without changing working-file bytes. That run's conservative source
+guard failure remains in its original summary. No source changes are concealed.
+
+Final evidence is retained privately at
+`/tmp/abra-ax-contract-native-final-20261202-{3,4,5}`. The final focused run's
+summary passes, and its cleanup confirms no owned cluster/process/private-state
+remains. Its gateway-transfer record confirms latest state returned with the same
+credential/TLS identity and unchanged original backups. Earlier `ClientError` and
+timeout observations are preserved; passing reruns do not erase them or establish
+that every native invocation will succeed.
