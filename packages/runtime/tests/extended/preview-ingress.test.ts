@@ -9,6 +9,7 @@ import { Client, buildConnector } from "undici/index.js";
 import { Effect, Schedule } from "effect";
 import { SessionId } from "@abracode/contracts/identities";
 import { Ax } from "../../src/sandbox/ax.ts";
+import { TaskState } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
 
 const state = process.env.ABRA_CODING_ENVIRONMENT ? nativeEnvironment().state_directory : undefined;
@@ -19,7 +20,7 @@ test.skipIf(!state || !template)(
   async (t) => {
     const substrate = new Ax(nativeEnvironment());
     t.onTestFinished(async () => substrate.close());
-    const actor = await substrate.provision({ preview_probe: randomUUID() }, {}, true);
+    const actor = await substrate.provision({ preview_probe: randomUUID() }, {}, "commands");
     const sockets = new Set<Socket>();
     let connections = 0;
     const cert = await readFile(join(state!, "client/client.pem"));
@@ -132,7 +133,7 @@ test.skipIf(!state || !template)(
         beforeWake,
         "the retained CONNECT itself can wake a suspended actor",
       );
-      assert.equal((await substrate.get(actor.name)).status.state, "TASK_STATE_RUNNING");
+      assert.equal((await substrate.get(actor.name)).status.state, TaskState.RUNNING);
       const evidence = process.env.ABRACODE_TEST_EVIDENCE_DIR;
       if (evidence) {
         await mkdir(evidence, { recursive: true });

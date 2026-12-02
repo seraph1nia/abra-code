@@ -107,12 +107,12 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
     for (let index = 0; index < 2; index++) {
       const started = Date.now();
       const identity = { fixture: namespace, index };
-      const actor = await infrastructure.provision(identity, {}, true);
+      const actor = await infrastructure.provision(identity, {}, "commands");
       actors.push(actor);
       if (index === 0) {
         const concurrent = await Promise.all([
-          infrastructure.provision(identity, {}, true, actor),
-          infrastructure.provision(identity, {}, true, actor),
+          infrastructure.provision(identity, {}, "commands", actor),
+          infrastructure.provision(identity, {}, "commands", actor),
         ]);
         assert.deepEqual(concurrent, [actor, actor]);
       }

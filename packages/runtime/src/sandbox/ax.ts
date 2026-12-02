@@ -22,55 +22,27 @@ import {
   type ProvisionIdentity,
   type WorkerConfiguration,
 } from "./task.ts";
-import type { AxApi } from "./ax-api.ts";
+import type { AxClient } from "./ax-api.ts";
+import type { CallOptions } from "@connectrpc/connect";
+import { TaskState } from "./ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
+import { taskLaunch, taskValue, sharedValue } from "./ax-values.ts";
+import { AxIntent, axLaunchContract, buildAxLaunch, type AxWorkload } from "./ax-launch.ts";
 
 import {
-  axRelease,
   AxResource as Resource,
   AxShared as Shared,
   AxQualification as Qualification,
   captureAx,
   publicAxProviders,
 } from "./ax-contract.ts";
-const revision = axRelease.ax_revision;
-const Task = Schema.Struct({
-  ...Resource.fields,
-  status: Schema.Struct({
-    actor: Schema.optional(Schema.String),
-    actorUid: Schema.optional(Schema.String),
-    state: Schema.String,
-    conditions: Schema.optional(
-      Schema.Array(
-        Schema.Struct({
-          type: Schema.String,
-          status: Schema.String,
-          reason: Schema.optional(Schema.String),
-        }),
-      ),
-    ),
-  }),
-});
-const Intent = Schema.Struct({
-  version: Schema.Literal(axRelease.intent_version),
-  revision: Schema.Literal(revision),
-  operation: Schema.String,
-  configuration: Schema.String,
-  launch: Schema.String,
-  profile_uid: ActorUid,
-  workspace: Shared,
-  gateway: Schema.optional(Shared),
-});
-type TaskValue = typeof Task.Type;
+type TaskValue = ReturnType<typeof taskValue>;
 const identityError = (detail: string) =>
   new CrewError(
     "SANDBOX_IDENTITY",
     detail + ". Preserve the captured AX Task and reconcile ownership.",
   );
 const capture = (resource: typeof Resource.Type) => captureAx(resource, sha256Json);
-const launch = (task: TaskValue) => {
-  const { config: _config, sessionId: _session, ...spec } = task.spec;
-  return spec;
-};
+const launch = (task: TaskValue) => taskLaunch(task.spec);
 
 /** AX is the sole resource owner. This module owns only Abra's custody checks and native transport. */
 export class Ax {
@@ -80,7 +52,7 @@ export class Ax {
   constructor(
     environment: typeof AxEnvironment.Type,
     access?: SandboxAccess,
-    private readonly api?: Pick<AxApi, "call">,
+    private readonly api?: AxClient,
   ) {
     this.environment = Schema.decodeSync(AxEnvironment, {
       onExcessProperty: "error",
@@ -92,22 +64,24 @@ export class Ax {
   close() {
     if (this.ownsAccess) this.access.close();
   }
-  private async call(method: string, input: unknown, timeout = 90000) {
+  private async call<T>(
+    method: keyof AxClient,
+    invoke: (api: AxClient, options: CallOptions) => Promise<T>,
+    timeout = 90000,
+  ): Promise<T> {
     const deadline = Date.now() + timeout;
     for (let attempt = 0; ; attempt++) {
       await this.access.axReady(this.environment);
       try {
-        return await (this.api ?? this.access.axApi(this.environment)).call(
-          method,
-          input,
-          Math.max(1, deadline - Date.now()),
-        );
+        return await invoke(this.api ?? this.access.axApi(this.environment).client, {
+          timeoutMs: Math.max(1, deadline - Date.now()),
+        });
       } catch (cause) {
         const error = ConnectError.from(cause);
         // A dying external forward may still accept TCP after a server restart.
         // Re-observe bounded reads only. Never replay a mutating RPC.
         if (
-          /^(Get|List)/.test(method) &&
+          /^(get|list)/.test(method) &&
           attempt < 2 &&
           Date.now() + 500 < deadline &&
           [
@@ -143,16 +117,23 @@ export class Ax {
     }
   }
   private async resource(kind: "Workspace" | "Gateway", name: string) {
-    const value = Schema.decodeUnknownSync(Resource)(
-      await this.call("Get" + kind, { atespace: this.environment.atespace, name }),
+    const request = { atespace: this.environment.atespace, name };
+    const value = sharedValue(
+      kind === "Workspace"
+        ? await this.call("getWorkspace", (api, options) => api.getWorkspace(request, options))
+        : await this.call("getGateway", (api, options) => api.getGateway(request, options)),
     );
     if (value.metadata.name !== name || value.metadata.atespace !== this.environment.atespace)
       throw identityError("AX returned another resource");
     return value;
   }
   async get(name: string, timeout = 90000) {
-    const value = Schema.decodeUnknownSync(Task)(
-      await this.call("GetTask", { atespace: this.environment.atespace, name }, timeout),
+    const value = taskValue(
+      await this.call(
+        "getTask",
+        (api, options) => api.getTask({ atespace: this.environment.atespace, name }, options),
+        timeout,
+      ),
     );
     if (
       value.metadata.name !== name ||
@@ -164,9 +145,11 @@ export class Ax {
   }
   private intent(task: TaskValue) {
     try {
-      return Schema.decodeUnknownSync(Schema.Struct({ abra: Intent }))(task.spec.config).abra;
+      return Schema.decodeUnknownSync(Schema.Struct({ abra: AxIntent }))(task.spec.config).abra;
     } catch {
-      throw identityError("The Task has no supported AX launch receipt");
+      throw identityError(
+        "The Task has no supported AX launch receipt (intent v3 required). Preserve old intent v2 evidence, explicitly clean selected owned work and create fresh work",
+      );
     }
   }
   private async custody(actor: RetainedActor) {
@@ -187,7 +170,7 @@ export class Ax {
       throw identityError("The versioned AX " + kind + " changed");
   }
   private ready(task: TaskValue) {
-    if (task.status.state === "TASK_STATE_QUEUED")
+    if (task.status.state === TaskState.QUEUED)
       throw new CrewError(
         "AX_CAPACITY_WAIT",
         `The original AX Task ${task.metadata.name} (${task.metadata.uid}) is queued; keep its reservation.`,
@@ -202,18 +185,18 @@ export class Ax {
         "The captured Workspace setup failed. Inspect its versioned recipe and preserve the original Task.",
       );
     return (
-      task.status.state === "TASK_STATE_RUNNING" &&
+      task.status.state === TaskState.RUNNING &&
       task.status.conditions?.some((c) => c.type === "Ready" && c.status === "True")
     );
   }
   async assertRunning(actor: ActorIdentity) {
     const { task } = await this.custody(actor);
-    if (task.status.state === "TASK_STATE_SUSPENDED")
+    if (task.status.state === TaskState.SUSPENDED)
       throw new CrewError(
         "AX_TASK_SUSPENDED",
         "The original AX Task is stopped (suspended). Resume its retained assignment explicitly; no input was admitted.",
       );
-    if (task.status.state !== "TASK_STATE_RUNNING")
+    if (task.status.state !== TaskState.RUNNING)
       throw new CrewError(
         "SANDBOX_STOPPED",
         "The original AX Task is stopped; explicit resume is required.",
@@ -224,7 +207,7 @@ export class Ax {
         "AX has not confirmed Workspace and runner readiness. Preserve the reservation and inspect the original Task.",
       );
   }
-  async qualification(commands = false, workspace?: typeof Resource.Type) {
+  async qualification(workload: AxWorkload = "writer", workspace?: typeof Resource.Type) {
     const e = this.environment;
     workspace ??= await this.resource("Workspace", e.workspace);
     let q: typeof Qualification.Type;
@@ -240,7 +223,7 @@ export class Ax {
     } catch {
       throw new CrewError(
         "AX_PROFILE_UNQUALIFIED",
-        "Run AX qualification for this installation and versioned Workspace before admitting work.",
+        "Run fresh AX qualification v4 for this installation and versioned Workspace before admitting work. Preserve historical qualification v3 bytes; they cannot authorize execution.",
       );
     }
     const gateway = await this.resource("Gateway", e.gateway);
@@ -249,6 +232,7 @@ export class Ax {
       : null;
     const inputs = await this.access.qualificationInputs(e);
     if (
+      q.launch_contract !== axLaunchContract ||
       q.installation_uid !== e.installation_uid ||
       q.atespace !== e.atespace ||
       canonicalJSON(q.workspace) !== canonicalJSON(capture(workspace)) ||
@@ -257,7 +241,7 @@ export class Ax {
         canonicalJSON(verification && capture(verification)) ||
       canonicalJSON(q.inputs) !== canonicalJSON(inputs) ||
       !inputs.declarations.some((d) => d.key === "profile" && d.uid === q.profile_uid) ||
-      !(commands ? q.workloads.commands : q.workloads.writer)
+      !q.workloads[workload]
     )
       throw new CrewError(
         "AX_PROFILE_UNQUALIFIED",
@@ -283,7 +267,7 @@ export class Ax {
   async provision(
     identity: ProvisionIdentity,
     config: WorkerConfiguration,
-    commands = false,
+    workload: AxWorkload = "writer",
     retained?: RetainedActor,
   ) {
     const e = this.environment,
@@ -299,53 +283,25 @@ export class Ax {
       if (await this.access.actorExists(e, name))
         throw identityError("An actor exists without its original AX Task receipt");
       const workspace = await this.resource("Workspace", e.workspace);
-      const q = await this.qualification(commands, workspace);
-      const gatewayName = commands ? e.verification_gateway : e.gateway;
+      const q = await this.qualification(workload, workspace);
+      const gatewayName = workload === "commands" ? e.verification_gateway : e.gateway;
       const gateway = gatewayName ? await this.resource("Gateway", gatewayName) : undefined;
-      const spec = {
-        workspace: { name: e.workspace },
-        ...(gateway && { gateway: { name: gateway.metadata.name } }),
-        commands: [
-          "/bin/sh",
-          "-ec",
-          'umask 077; printf %s "$ABRA_CONFIG" > /tmp/abra-worker.json; exec opencode serve --hostname 0.0.0.0 --port 4096',
-        ],
-        env: [
-          { name: "HOME", value: "/home/node" },
-          { name: "OPENCODE_CONFIG", value: "/tmp/abra-worker.json" },
-          { name: "OPENCODE_SERVER_PASSWORD", value: nativeProtocolMarker },
-          {
-            name: "ABRA_CONFIG",
-            value: JSON.stringify({
-              ...config,
-              plugins: ["/opt/abra/plugin"],
-              providers: commands ? {} : q.providers,
-            }),
-          },
-        ],
-      };
       const request = {
         apiVersion: "ax.io/v1alpha1",
         kind: "Task",
         metadata: { name, atespace: e.atespace },
-        spec: {
-          ...spec,
-          config: {
-            abra: {
-              version: axRelease.intent_version,
-              revision,
-              operation: sha256Json(identity),
-              configuration: sha256Json(config),
-              launch: sha256Json(spec),
-              profile_uid: q.profile_uid,
-              workspace: capture(workspace),
-              ...(gateway && { gateway: capture(gateway) }),
-            },
-          },
-        },
+        spec: buildAxLaunch({
+          workload,
+          configuration: config,
+          operation: sha256Json(identity),
+          profile_uid: q.profile_uid,
+          workspace,
+          gateway,
+          providers: q.providers,
+        }),
       };
       try {
-        await this.call("CreateTask", { task: request });
+        await this.call("createTask", (api, options) => api.createTask({ task: request }, options));
       } catch (error) {
         try {
           task = await this.get(name);
@@ -357,6 +313,7 @@ export class Ax {
     }
     const intent = this.intent(task);
     if (
+      intent.workload !== workload ||
       intent.operation !== sha256Json(identity) ||
       intent.configuration !== sha256Json(config) ||
       sha256Json(launch(task)) !== intent.launch
@@ -389,8 +346,10 @@ export class Ax {
     const { task, intent } = await this.custody(actor);
     await this.shared("Workspace", intent.workspace);
     if (intent.gateway) await this.shared("Gateway", intent.gateway);
-    if (task.status.state !== "TASK_STATE_RUNNING")
-      await this.call("ResumeTask", { atespace: this.environment.atespace, name: actor.name });
+    if (task.status.state !== TaskState.RUNNING)
+      await this.call("resumeTask", (api, options) =>
+        api.resumeTask({ atespace: this.environment.atespace, name: actor.name }, options),
+      );
     const deadline = Date.now() + 90000;
     while (true) {
       const observed = (await this.custody(actor)).task;
@@ -405,9 +364,11 @@ export class Ax {
   }
   async suspend(actor: ActorIdentity) {
     const { task } = await this.custody(actor);
-    if (task.status.state !== "TASK_STATE_SUSPENDED")
-      await this.call("SuspendTask", { atespace: this.environment.atespace, name: actor.name });
-    if ((await this.custody(actor)).task.status.state !== "TASK_STATE_SUSPENDED")
+    if (task.status.state !== TaskState.SUSPENDED)
+      await this.call("suspendTask", (api, options) =>
+        api.suspendTask({ atespace: this.environment.atespace, name: actor.name }, options),
+      );
+    if ((await this.custody(actor)).task.status.state !== TaskState.SUSPENDED)
       throw new CrewError(
         "SANDBOX_STOP_UNCONFIRMED",
         "AX did not confirm suspension of the original Task",
@@ -426,7 +387,9 @@ export class Ax {
     }
     await this.suspend(actor);
     await this.custody(actor);
-    await this.call("DeleteTask", { atespace: this.environment.atespace, name: actor.name });
+    await this.call("deleteTask", (api, options) =>
+      api.deleteTask({ atespace: this.environment.atespace, name: actor.name }, options),
+    );
     try {
       await this.get(actor.name);
     } catch (error) {
@@ -447,20 +410,17 @@ export class Ax {
     let pageToken = "";
     const deadline = Date.now() + 6000;
     do {
-      const page = Schema.decodeUnknownSync(
-        Schema.Struct({
-          tasks: Schema.optional(Schema.Array(Task)),
-          nextPageToken: Schema.optional(Schema.String),
-        }),
-      )(
-        await this.call(
-          "ListTasks",
-          { atespace: this.environment.atespace, pageSize: 1000, pageToken },
-          Math.max(1, deadline - Date.now()),
-        ),
+      const page = await this.call(
+        "listTasks",
+        (api, options) =>
+          api.listTasks(
+            { atespace: this.environment.atespace, pageSize: 1000, pageToken },
+            options,
+          ),
+        Math.max(1, deadline - Date.now()),
       );
-      tasks.push(...(page.tasks ?? []));
-      pageToken = page.nextPageToken ?? "";
+      tasks.push(...page.tasks.map(taskValue));
+      pageToken = page.nextPageToken;
       if (pageToken && Date.now() >= deadline)
         throw new CrewError(
           "AX_UNAVAILABLE",
@@ -470,7 +430,7 @@ export class Ax {
     return tasks.map((task) => ({
       name: task.metadata.name,
       uid: task.status.actorUid ?? "",
-      status: task.status.state.replace(/^TASK_STATE_/, "").toLowerCase(),
+      status: (TaskState[task.status.state] ?? "UNSPECIFIED").toLowerCase(),
     }));
   }
   listWorkerPods() {

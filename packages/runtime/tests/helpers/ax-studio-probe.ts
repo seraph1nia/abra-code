@@ -8,7 +8,7 @@ try {
     const actor = await tasks.provision(
       { fixture: "stock-studio", run: process.env.ABRACODE_ACCEPTANCE_RUN },
       {},
-      true,
+      "commands",
     );
     await writeFile(path, JSON.stringify(actor), { mode: 0o600 });
     await tasks.resume(actor);

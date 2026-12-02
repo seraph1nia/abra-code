@@ -55,6 +55,7 @@ export const AxQualification = Schema.Struct({
   verification_gateway: Schema.NullOr(AxShared),
   profile_uid: ActorUid,
   profile: Schema.Literal("memory"),
+  launch_contract: Schema.String,
   inputs: AxInputs,
   providers: Schema.Record(Schema.String, Schema.Json),
   workloads: Schema.Struct({ writer: Schema.Boolean, commands: Schema.Boolean }),

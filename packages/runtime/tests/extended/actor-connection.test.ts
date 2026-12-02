@@ -32,7 +32,7 @@ test.skipIf(!state || !template)(
     const actor = await substrate.provision(
       identity,
       { agent: { probe: { description: "Disposable diff probe", mode: "primary" } } },
-      true,
+      "commands",
     );
     try {
       await substrate.resume(actor);
@@ -157,7 +157,7 @@ test.skipIf(!state || !template)(
     const substrate = new Ax(environment);
     t.onTestFinished(async () => substrate.close());
     const identity = { fixture: randomUUID() };
-    const old = await substrate.provision(identity, {}, true);
+    const old = await substrate.provision(identity, {}, "commands");
     let current = old;
     try {
       await substrate.resume(old);

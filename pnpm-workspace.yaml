@@ -15,6 +15,7 @@ overrides:
   "vitest@*": 5.1.0
 
 allowBuilds:
+  "@bufbuild/buf": false
   "@scarf/scarf": false
   "@alibaba-group/open-code-review": false
   "@opencode/cli": true

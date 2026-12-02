@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vite-plus/test";
@@ -34,7 +34,7 @@ test("qualification observes finite nonsecret declarations, principal identity a
     name: key === "viewer" ? "default" : key,
   }));
   const enrollment = {
-    version: 1,
+    version: 2,
     ax_revision: axRelease.ax_revision,
     substrate_revision: axRelease.substrate_revision,
     installation_uid: environment.installation_uid,
@@ -126,4 +126,10 @@ test("qualification observes finite nonsecret declarations, principal identity a
   await save({ ...enrollment, declarations: declarations.slice(1) });
   await assert.rejects(observeAxInputs(environment, read, read));
   assert.ok(seen.every((args) => args[0] === "get" || args[0] === "auth"));
+  await save({ ...enrollment, version: 1 });
+  const before = await readFile(join(root, "client/ax-enrollment.json"), "utf8"),
+    count = seen.length;
+  await assert.rejects(observeAxInputs(environment, read, read), /enrollment v1.*historical/);
+  assert.equal(await readFile(join(root, "client/ax-enrollment.json"), "utf8"), before);
+  assert.equal(seen.length, count);
 });

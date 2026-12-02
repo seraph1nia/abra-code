@@ -1,0 +1,425 @@
+[
+  {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+      "name": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+      "name": "litellm",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "automountServiceAccountToken": false
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "Secret",
+    "metadata": {
+      "name": "litellm-private",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "stringData": {
+      "POSTGRES_USER": "@@POSTGRES_USER@@",
+      "POSTGRES_DB": "@@POSTGRES_DB@@",
+      "POSTGRES_PASSWORD": "@@POSTGRES_PASSWORD@@",
+      "DATABASE_URL": "@@DATABASE_URL@@",
+      "LITELLM_MASTER_KEY": "@@LITELLM_MASTER_KEY@@",
+      "ABRA_CHATGPT_MODEL": "@@ABRA_CHATGPT_MODEL@@"
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "Secret",
+    "metadata": {
+      "name": "litellm-tls",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "type": "kubernetes.io/tls",
+    "data": {
+      "tls.crt": "@@TLS_CERT@@",
+      "tls.key": "@@TLS_KEY@@"
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "ConfigMap",
+    "metadata": {
+      "name": "litellm-config",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "data": {
+      "litellm.yaml": "model_list:\n  - model_name: abra-apply\n    litellm_params:\n      model: os.environ/ABRA_CHATGPT_MODEL\ngeneral_settings:\n  master_key: os.environ/LITELLM_MASTER_KEY\n  database_url: os.environ/DATABASE_URL\nlitellm_settings:\n  turn_off_message_logging: true\n"
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "PersistentVolumeClaim",
+    "metadata": {
+      "name": "chatgpt-login",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "spec": {
+      "accessModes": ["ReadWriteOnce"],
+      "resources": {
+        "requests": {
+          "storage": "1Gi"
+        }
+      }
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "litellm-db",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "spec": {
+      "selector": {
+        "app": "litellm-db"
+      },
+      "ports": [
+        {
+          "port": 5432,
+          "targetPort": 5432
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "apps/v1",
+    "kind": "StatefulSet",
+    "metadata": {
+      "name": "litellm-db",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "spec": {
+      "serviceName": "litellm-db",
+      "replicas": 1,
+      "selector": {
+        "matchLabels": {
+          "app": "litellm-db"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "litellm-db"
+          }
+        },
+        "spec": {
+          "automountServiceAccountToken": false,
+          "securityContext": {
+            "fsGroup": 999
+          },
+          "containers": [
+            {
+              "name": "postgres",
+              "image": "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+              "envFrom": [
+                {
+                  "secretRef": {
+                    "name": "litellm-private"
+                  }
+                }
+              ],
+              "env": [
+                {
+                  "name": "PGDATA",
+                  "value": "/var/lib/postgresql/data/pgdata"
+                }
+              ],
+              "ports": [
+                {
+                  "containerPort": 5432
+                }
+              ],
+              "readinessProbe": {
+                "exec": {
+                  "command": ["pg_isready", "-U", "litellm"]
+                },
+                "periodSeconds": 3
+              },
+              "volumeMounts": [
+                {
+                  "name": "database",
+                  "mountPath": "/var/lib/postgresql/data"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "volumeClaimTemplates": [
+        {
+          "metadata": {
+            "name": "database",
+            "labels": {
+              "abra.code/owner": "@@OWNER@@"
+            }
+          },
+          "spec": {
+            "accessModes": ["ReadWriteOnce"],
+            "resources": {
+              "requests": {
+                "storage": "2Gi"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "litellm",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "spec": {
+      "selector": {
+        "app": "litellm"
+      },
+      "ports": [
+        {
+          "name": "https",
+          "port": 443,
+          "targetPort": 8443
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "litellm",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "spec": {
+      "replicas": 0,
+      "strategy": {
+        "type": "Recreate"
+      },
+      "selector": {
+        "matchLabels": {
+          "app": "litellm"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "litellm"
+          }
+        },
+        "spec": {
+          "serviceAccountName": "litellm",
+          "automountServiceAccountToken": false,
+          "terminationGracePeriodSeconds": 60,
+          "securityContext": {
+            "runAsUser": 65532,
+            "runAsGroup": 65532,
+            "fsGroup": 65532
+          },
+          "containers": [
+            {
+              "name": "litellm",
+              "image": "@@LITELLM_IMAGE@@",
+              "args": [
+                "--config",
+                "/etc/abra/litellm.yaml",
+                "--port",
+                "8443",
+                "--ssl_keyfile_path",
+                "/tls/tls.key",
+                "--ssl_certfile_path",
+                "/tls/tls.crt",
+                "--num_workers",
+                "1"
+              ],
+              "envFrom": [
+                {
+                  "secretRef": {
+                    "name": "litellm-private"
+                  }
+                }
+              ],
+              "env": [
+                {
+                  "name": "CHATGPT_TOKEN_DIR",
+                  "value": "/var/lib/litellm-login"
+                },
+                {
+                  "name": "WEB_CONCURRENCY",
+                  "value": "1"
+                }
+              ],
+              "ports": [
+                {
+                  "containerPort": 8443
+                }
+              ],
+              "volumeMounts": [
+                {
+                  "name": "login",
+                  "mountPath": "/var/lib/litellm-login"
+                },
+                {
+                  "name": "tls",
+                  "mountPath": "/tls",
+                  "readOnly": true
+                },
+                {
+                  "name": "config",
+                  "mountPath": "/etc/abra",
+                  "readOnly": true
+                }
+              ],
+              "readinessProbe": {
+                "httpGet": {
+                  "scheme": "HTTPS",
+                  "path": "/health/liveliness",
+                  "port": 8443
+                },
+                "initialDelaySeconds": 2,
+                "periodSeconds": 3
+              }
+            }
+          ],
+          "volumes": [
+            {
+              "name": "login",
+              "persistentVolumeClaim": {
+                "claimName": "chatgpt-login"
+              }
+            },
+            {
+              "name": "tls",
+              "secret": {
+                "secretName": "litellm-tls",
+                "defaultMode": 288
+              }
+            },
+            {
+              "name": "config",
+              "configMap": {
+                "name": "litellm-config"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
+      "name": "litellm",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "spec": {
+      "podSelector": {
+        "matchLabels": {
+          "app": "litellm"
+        }
+      },
+      "policyTypes": ["Ingress"],
+      "ingress": [
+        {
+          "from": [
+            {
+              "namespaceSelector": {
+                "matchLabels": {
+                  "kubernetes.io/metadata.name": "ate-system"
+                }
+              }
+            }
+          ],
+          "ports": [
+            {
+              "protocol": "TCP",
+              "port": 8443
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
+      "name": "litellm-db",
+      "namespace": "abra-model",
+      "labels": {
+        "abra.code/owner": "@@OWNER@@"
+      }
+    },
+    "spec": {
+      "podSelector": {
+        "matchLabels": {
+          "app": "litellm-db"
+        }
+      },
+      "policyTypes": ["Ingress"],
+      "ingress": [
+        {
+          "from": [
+            {
+              "podSelector": {
+                "matchLabels": {
+                  "app": "litellm"
+                }
+              }
+            }
+          ],
+          "ports": [
+            {
+              "protocol": "TCP",
+              "port": 5432
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

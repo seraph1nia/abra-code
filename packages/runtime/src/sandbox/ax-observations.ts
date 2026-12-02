@@ -6,66 +6,8 @@ import type { AxEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../errors.ts";
 import { sha256Json } from "../digest.ts";
 
-export const axObservationKeys = [
-  "principal",
-  "controller-namespace",
-  "trust-role",
-  "trust-binding",
-  "native-ingress",
-  "native-pool",
-  "release-server",
-  "release-api",
-  "release-platform",
-  "inventory-role",
-  "inventory-binding",
-  "controller-role",
-  "controller-binding",
-  "renewal-role",
-  "renewal-binding",
-  "ax-role",
-  "ax-binding",
-  "namespace-role",
-  "namespace-binding",
-  "observation-role",
-  "observation-binding",
-  "isolation",
-  "credential-policy",
-  "credential-provider",
-  "trust",
-  "viewer",
-  "profile",
-] as const;
-export const AxEnrollment = Schema.Struct({
-  version: Schema.Literal(1),
-  ax_revision: Schema.Literal(axRelease.ax_revision),
-  substrate_revision: Schema.Literal(axRelease.substrate_revision),
-  installation_uid: Schema.String,
-  atespace: Schema.String,
-  principal: Schema.String,
-  declarations: Schema.Array(
-    Schema.Struct({
-      key: Schema.String,
-      kind: Schema.Literals([
-        "namespace",
-        "service",
-        "persistentvolumeclaim",
-        "workerpool",
-        "serviceaccount",
-        "role",
-        "rolebinding",
-        "clusterrole",
-        "clusterrolebinding",
-        "networkpolicy",
-        "configmap",
-        "deployment",
-        "actor-template",
-        "access-policy",
-      ]),
-      name: Schema.String,
-      namespace: Schema.optional(Schema.String),
-    }),
-  ).check(Schema.isMaxLength(32)),
-});
+import { AxEnrollment } from "./ax-inputs.ts";
+export { AxEnrollment, axObservationKeys } from "./ax-inputs.ts";
 export const axDeclarationContent = (value: Record<string, unknown>) => {
   const { metadata, status: _status, apiVersion: _version, kind, ...content } = value;
   if (kind === "Namespace" && metadata && typeof metadata === "object" && "labels" in metadata) {
@@ -101,17 +43,16 @@ export async function observeAxInputs(
   substrate: (args: string[]) => Promise<string>,
 ) {
   try {
-    const enrolled = Schema.decodeUnknownSync(AxEnrollment)(
-      JSON.parse(await readFile(join(e.state_directory, "client/ax-enrollment.json"), "utf8")),
+    const stored: unknown = JSON.parse(
+      await readFile(join(e.state_directory, "client/ax-enrollment.json"), "utf8"),
     );
-    if (
-      enrolled.installation_uid !== e.installation_uid ||
-      enrolled.atespace !== e.atespace ||
-      axObservationKeys.some(
-        (key) => enrolled.declarations.filter((d) => d.key === key).length !== 1,
-      ) ||
-      new Set(enrolled.declarations.map((d) => d.key)).size !== enrolled.declarations.length
-    )
+    if (stored && typeof stored === "object" && "version" in stored && stored.version === 1)
+      throw new CrewError(
+        "AX_ENROLLMENT_UNSUPPORTED",
+        "Application enrollment v1 is historical. Preserve its bytes, explicitly clean selected owned work, enroll into fresh private state and run qualification v4 before execution.",
+      );
+    const enrolled = Schema.decodeUnknownSync(AxEnrollment)(stored);
+    if (enrolled.installation_uid !== e.installation_uid || enrolled.atespace !== e.atespace)
       throw Error("enrollment identity");
     const who = JSON.parse(await kube(["auth", "whoami", "-o", "json"])).status.userInfo;
     if (who.username !== enrolled.principal) throw Error("principal identity");

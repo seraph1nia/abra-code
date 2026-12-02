@@ -1,30 +1,12 @@
-import { execFile } from "node:child_process";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { Schema } from "effect";
 import { CrewError } from "../errors.ts";
+import { CredentialHealth as Health } from "./credential-material.ts";
+import { CredentialManager } from "./credential-renewal.ts";
 
-const Health = Schema.Struct({
-  schema_version: Schema.Literal(1),
-  state: Schema.Literals([
-    "healthy",
-    "degraded",
-    "waiting",
-    "identity_conflict",
-    "enrollment_required",
-    "enrollment_revoked",
-  ]),
-  reason: Schema.optional(Schema.String),
-  generation: Schema.optional(Schema.NullOr(Schema.String)),
-  expires_at: Schema.optional(Schema.NullOr(Schema.Finite)),
-  renew_after: Schema.optional(Schema.Finite),
-  retry_at: Schema.optional(Schema.Finite),
-  checked_at: Schema.optional(Schema.Finite),
-});
-export type CredentialHealth = typeof Health.Type;
+export type CredentialHealth = Health;
 const decodeHealth = Schema.decodeUnknownSync(Health);
-const run = promisify(execFile);
 export type RouterIdentity = { cert: Buffer; key: Buffer; ca: Buffer; servername: string };
 
 /** Owns only scoped client material; administration stays in the fixed platform helper. */
@@ -33,7 +15,10 @@ export class SandboxCredentials {
   private cached?: CredentialHealth;
   private checked = 0;
 
-  constructor(readonly state: string) {}
+  constructor(
+    readonly state: string,
+    private readonly manager: Pick<CredentialManager, "ensure"> = new CredentialManager(state),
+  ) {}
 
   private wait(health: CredentialHealth): never {
     throw new CrewError(
@@ -93,23 +78,8 @@ export class SandboxCredentials {
       throw new CrewError("SANDBOX_CREDENTIAL_WAIT", "Cannot read sandbox credential enrollment");
     }
     try {
-      const { stdout } = await run(
-        join(this.state, "bin/abra-credentials"),
-        ["ensure", this.state],
-        {
-          timeout: 60000,
-          maxBuffer: 32 * 1024,
-        },
-      );
-      return decodeHealth(JSON.parse(stdout));
-    } catch (error) {
-      if (error instanceof Error && "stdout" in error && typeof error.stdout === "string") {
-        try {
-          return decodeHealth(JSON.parse(error.stdout));
-        } catch {
-          /* No raw helper output. */
-        }
-      }
+      return await this.manager.ensure();
+    } catch {
       return {
         schema_version: 1 as const,
         state: "waiting" as const,

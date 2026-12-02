@@ -50,7 +50,7 @@ export const initializeProject = Effect.fn("Sandbox.initializeProject")(function
           execution: e.execution_id,
         },
         {},
-        true,
+        "commands",
       ),
     ));
   intent = { ...intent, actor };

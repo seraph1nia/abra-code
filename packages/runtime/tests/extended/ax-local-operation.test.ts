@@ -63,8 +63,11 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_AX_ENROLLM
       }
     }, 180000);
     await ax("apply", "-f", apply);
-    const info = () =>
-      tasks.access.axApi(e).call("GetTask", { atespace: e.atespace, name }) as Promise<any>;
+    const info = async () => {
+      const task = await tasks.access.axApi(e).client.getTask({ atespace: e.atespace, name });
+      assert.ok(task.metadata && task.status);
+      return { metadata: task.metadata, status: task.status };
+    };
     await tasks.access.axReady(e);
     const before = await info();
     const model = () =>

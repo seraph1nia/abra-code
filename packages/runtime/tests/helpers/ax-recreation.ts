@@ -12,7 +12,7 @@ if (phase === "capture") {
     const actor = await tasks.provision(
       { fixture: "cluster-recreation", run: process.env.ABRACODE_ACCEPTANCE_RUN },
       {},
-      true,
+      "commands",
     );
     await tasks.resume(actor);
     await tasks.suspend(actor);

@@ -95,13 +95,15 @@ Enrollment creates only application resources, uses the native `ate-workers/
 ax-workers` pool, preserves default labeled credential grants and independent
 Studio Tasks, appends the controller's ingress/viewer grants, and tightens the
 native AX API NetworkPolicy. Repetition reuses matching resource UIDs and recipes.
-An ownership/definition conflict is reported before publication. Interrupted
-publication without a confirmed receipt requires explicit inspection. There is
-no automatic adoption, deletion or credential rotation.
+An ownership/definition conflict is reported before publication. A private v2
+operation journal records intent before each change and captures resulting UIDs
+before proceeding. Retrying the same interrupted recipe reconciles those effects
+under an installation lock. Replaced identities or uncertain ownership require
+explicit inspection. No retry adopts a same-name replacement or rotates keys.
 
 Routine state includes `coding-execution.json`, public placeholder providers,
 scoped Kubernetes/token-file configuration, projected native TLS identity and a
-small renewal helper. It contains no administrator/publisher credential, model
+TypeScript renewal running inside the controller. It contains no administrator/publisher credential, model
 key or Secret-read grant. Renewal can request only its own tokens and copy its
 own tunnel's projected certificate. Expired/revoked delegation requires explicit
 enrollment. Keep operator and routine directories separate and private.
@@ -137,7 +139,8 @@ continuity, writer requests, command-worker isolation and denied native bypasses
 It admits no model prompt and rotates no key. Only passing probes with confirmed
 cleanup publish `STATE/ax/native/WORKSPACE_UID.json`. Never hand-author a receipt.
 
-Receipts bind release/images, actual Workspace/profile, both Gateway selections,
+Qualification v4 binds the generated/canonical launch contract, both workload modes,
+release/images, actual Workspace/profile, both Gateway selections,
 installation UID, principal and finite named access/trust declarations. Changed,
 recreated or unreadable inputs refuse new allocation. Status/resourceVersion
 updates and key-value rotation under the same approved reference are distinct
@@ -210,6 +213,50 @@ Failure to return that state preserves private recovery state and the cluster.
 Fixtures use disposable Git repositories/recording forges and never push to user
 remotes. Source-bound evidence and cleanup inventories stay outside credentials.
 Historical direct-platform and adapter evidence remains historical.
+
+The TypeScript runner enters a private Linux user/PID/mount namespace using
+`unshare`, with its own `/proc` and the caller's UID/GID. Its child cleanup cannot
+inspect or signal desktop applications. Temporary fixtures and browser sockets
+are private to the run. Docker access and networking remain shared; AX workloads
+run in the existing Kind containers. This is process isolation, not a disposable
+filesystem or a security boundary against untrusted code. Missing namespace or
+pidfd support refuses before cluster allocation. `--check` performs only the
+read-only prerequisites and retains its own summary, without running journeys.
+
+## Generated contracts and upgrading
+
+All Abra-owned enrollment, gateway, worker, renewal and acceptance code uses
+TypeScript. Upstream LiteLLM and Basic Memory retain their Python dependencies;
+the explicit LiteLLM login command executes its upstream authenticator in its
+container. Building `fs-ext` still uses node-gyp and its Python prerequisite.
+Abra ships no Python implementation, test or copied private-state executable.
+
+AX message schemas and the service client are committed Protobuf-ES output from
+the pinned descriptor and imports. Run `pnpm ax:generate` deliberately after
+reviewing a descriptor/toolchain change. `pnpm ax:generate:check` regenerates into
+temporary state, works offline and fails on changed, missing or extra output.
+It is required by `pnpm check` and CI. See the [descriptor documentation](../../packages/runtime/src/sandbox/ax-api/README.md).
+
+The cutover requires intent v3, qualification v4 and application enrollment v2.
+Old receipts cannot authorize active execution. Quiesce and explicitly retire
+selected old Tasks through the administrator's native AX interface, keeping their
+custody/history evidence. Export the current gateway before maintenance; preserve
+its login, keys, TLS, backups and unrelated resources. Enroll into a **new private
+controller directory** and qualify it before creating fresh work. Never rewrite
+old receipt versions, infer ownership from names or delete old state on startup.
+Existing private-state Python files remain historical bytes and are not executed.
+
+A new private directory does not adopt application resources from enrollment v1.
+For the clean cutover, use a fresh stock AX-local installation and its own private
+kubeconfig, restore the selected current gateway export there, and set that
+installation's cluster/context/administrator path in a fresh plan. Run enrollment
+and qualification against its new controller directory, then select that coding
+environment. Preserve the old installation and evidence; keep its old gateway
+writer quiesced after transfer. This preserves unrelated resources without
+inventing authority from an old receipt. Reusing the old installation instead
+requires deliberate administrator cleanup of the selected old application
+resources and references after verifying their ownership and unrelated dependents;
+there is no automatic namespace reset or profile adoption.
 
 Final source-bound scenario results, original timeout/interruption disposition,
 explicit recovery and owned cleanup are retained in the [verification record](evidence/ax-local/README.md#final-source-verification).

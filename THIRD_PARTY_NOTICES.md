@@ -16,6 +16,10 @@ The bundled codebase-design, domain-modeling and diagnosing-bugs procedures adap
 
 Browser primitives in `apps/web/src/components/ui/` adapt shadcn/ui Base Nova component source, generated with shadcn 4.23.0. Local changes adjust imports, formatting and Base UI orientation selectors. The [upstream copyright and full MIT terms](licenses/shadcn-ui.txt) are retained; the frozen source inventory records individual files.
 
+## Generated AX contracts
+
+The committed AX and imported Substrate TypeScript protocol definitions are generated from the pinned upstream APIs, under their [Apache-2.0 terms and source notices](licenses/ax-protocol.txt). The source inventory records every generated file. Local Buf 1.75.0 and Protobuf-ES 2.17.0 generate these files; their supplier terms and the TypeScript compiler notices are retained in the package inventory.
+
 ## Installed components
 
 The chart components use TanStack Charts 1.5.0, Copyright (c) 2026-present Tanner Linsley. [MIT license](licenses/texts/a09cf172b475f76e0cb456e3cd346b1aa3fe5169ae5454f9f7fbe98b3e93c85f.txt). The inventory also retains the individual D3 dependency notices distributed with the web client and saved reports.

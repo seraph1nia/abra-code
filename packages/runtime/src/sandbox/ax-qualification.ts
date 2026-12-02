@@ -8,15 +8,17 @@ import { ActorUid } from "@abracode/contracts/primitives";
 import * as Id from "@abracode/contracts/identities";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { Ax } from "./ax.ts";
-import { AxQualification, axRelease, captureAx, publicAxProviders } from "./ax-contract.ts";
+import { AxQualification, axRelease, captureAx } from "./ax-contract.ts";
+import { validateAxPublicInputs } from "./ax-inputs.ts";
 import { SandboxAccess } from "./access.ts";
-import { nativeProtocolMarker, type ActorIdentity } from "./task.ts";
+import { type ActorIdentity, type WorkerConfiguration } from "./task.ts";
 import { actorLocation } from "./workspace.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
 import type { AxEnvironment } from "../config/contracts.ts";
 import { sha256Json } from "../digest.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import { CrewError } from "../errors.ts";
+import { axLaunchContract, buildAxLaunch, type AxWorkload } from "./ax-launch.ts";
 
 export const AxProbeOptions = Schema.Struct({
   providers: Schema.Record(Schema.String, Schema.Json),
@@ -56,9 +58,9 @@ export async function qualifyAx(
   await mkdir(evidence, { recursive: true, mode: 0o700 });
   const retain = () => atomicJson(join(evidence, id + ".json"), { ...proof, stages, owned });
   const check = () => signal.throwIfAborted();
-  const call = async (method: string, input: unknown) => {
+  const client = async () => {
     await access.axReady(e);
-    return access.axApi(e).call(method, input, 90000);
+    return access.axApi(e).client;
   };
   let receipt: typeof AxQualification.Type | undefined;
   let failed = false;
@@ -69,18 +71,14 @@ export async function qualifyAx(
       try {
         if (entry.actor) await tasks.retire(entry.actor);
         else {
-          const observed = await call("GetTask", { atespace: e.atespace, name: entry.name });
-          const captured = Schema.decodeUnknownSync(
-            Schema.Struct({
-              metadata: Schema.Struct({
-                uid: Schema.String,
-                labels: Schema.Record(Schema.String, Schema.String),
-              }),
-            }),
-          )(observed);
-          if (captured.metadata.labels["abra-qualification"] !== id)
+          const observed = await (
+            await client()
+          ).getTask({ atespace: e.atespace, name: entry.name }, { timeoutMs: 90000 });
+          if (!observed.metadata?.uid || observed.metadata.labels["abra-qualification"] !== id)
             throw Error("Probe ownership conflict");
-          await call("DeleteTask", { atespace: e.atespace, name: entry.name });
+          await (
+            await client()
+          ).deleteTask({ atespace: e.atespace, name: entry.name }, { timeoutMs: 90000 });
           if (await access.actorExists(e, entry.name)) throw Error("Probe deletion is incomplete");
         }
       } catch (error) {
@@ -96,14 +94,13 @@ export async function qualifyAx(
     }
   };
   try {
+    validateAxPublicInputs(e, options.providers);
     const shared = await tasks.inspectResources();
     const inputs = await access.qualificationInputs(e);
     const profile = inputs.declarations.find((d) => d.key === "profile");
     if (!profile || !Schema.is(ActorUid)(profile.uid))
       throw Error("Qualified profile UID unavailable");
     const declaration = JSON.stringify(options.providers);
-    if (!publicAxProviders(options.providers))
-      throw Error("Provider configuration must contain public HTTPS settings and placeholders");
     for (const request of options.requests) {
       const url = new URL(request.url);
       if (
@@ -124,8 +121,7 @@ export async function qualifyAx(
       check();
       const name = id + "-" + index;
       const gateway = index === 2 ? shared.verification_gateway : shared.gateway;
-      const config = {
-        plugins: ["/opt/abra/plugin"],
+      const config: WorkerConfiguration = {
         agent: {
           probe: {
             description: "AX installation qualification",
@@ -133,47 +129,31 @@ export async function qualifyAx(
             permissions: [{ action: "*", resource: "*", effect: "allow" }],
           },
         },
-        providers: index === 2 ? {} : options.providers,
       };
-      const spec = {
-        workspace: { name: e.workspace },
-        ...(gateway && { gateway: { name: gateway.metadata.name } }),
-        commands: [
-          "/bin/sh",
-          "-ec",
-          'umask 077; printf %s "$ABRA_CONFIG" > /tmp/abra-worker.json; exec opencode serve --hostname 0.0.0.0 --port 4096',
-        ],
-        env: [
-          { name: "HOME", value: "/home/node" },
-          { name: "OPENCODE_CONFIG", value: "/tmp/abra-worker.json" },
-          { name: "OPENCODE_SERVER_PASSWORD", value: nativeProtocolMarker },
-          { name: "ABRA_CONFIG", value: JSON.stringify(config) },
-        ],
-      };
+      const workload: AxWorkload = index === 2 ? "commands" : "writer";
       owned.push({ name }); // Register cleanup before allocation, including lost replies.
       await retain();
-      await call("CreateTask", {
-        task: {
-          apiVersion: "ax.io/v1alpha1",
-          kind: "Task",
-          metadata: { name, atespace: e.atespace, labels: { "abra-qualification": id } },
-          spec: {
-            ...spec,
-            config: {
-              abra: {
-                version: axRelease.intent_version,
-                revision: axRelease.ax_revision,
-                operation: id,
-                configuration: sha256Json(config),
-                launch: sha256Json(spec),
-                profile_uid: profile.uid,
-                workspace: captureAx(shared.workspace, sha256Json),
-                ...(gateway && { gateway: captureAx(gateway, sha256Json) }),
-              },
-            },
+      await (
+        await client()
+      ).createTask(
+        {
+          task: {
+            apiVersion: "ax.io/v1alpha1",
+            kind: "Task",
+            metadata: { name, atespace: e.atespace, labels: { "abra-qualification": id } },
+            spec: buildAxLaunch({
+              workload,
+              configuration: config,
+              operation: id,
+              profile_uid: profile.uid,
+              workspace: shared.workspace,
+              gateway: gateway ?? undefined,
+              providers: options.providers,
+            }),
           },
         },
-      });
+        { timeoutMs: 90000 },
+      );
       const task = await tasks.get(name);
       if (!task.status.actorUid) throw Error("Probe actor receipt unavailable");
       const actor: ActorIdentity = {
@@ -309,6 +289,7 @@ export async function qualifyAx(
         shared.verification_gateway && captureAx(shared.verification_gateway, sha256Json),
       profile_uid: profile.uid,
       profile: "memory",
+      launch_contract: axLaunchContract,
       inputs,
       providers: options.providers,
       workloads: { writer: true, commands: true },

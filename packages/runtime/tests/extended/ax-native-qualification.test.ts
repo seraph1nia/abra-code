@@ -415,7 +415,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       const actor = await infrastructure.provision(
         { native_provider_probe: namespace, index },
         { agent: config.agent },
-        index === 2,
+        index === 2 ? "commands" : "writer",
       );
       const name = actor.name;
       const value = parse(await ax("get", "task", name));

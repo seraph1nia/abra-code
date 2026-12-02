@@ -1,6 +1,7 @@
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 import { replaceNativeActor } from "../helpers/native-actor-replacement.ts";
 import { Ax } from "../../src/sandbox/ax.ts";
+import { TaskState } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -108,7 +109,7 @@ test.skipIf(!state || !template)(
       for (let i = 0; i < 4; i++) {
         const identity = { preview_acceptance: randomUUID() };
         identities.push(identity);
-        const actor = await substrate.provision(identity, {}, true);
+        const actor = await substrate.provision(identity, {}, "commands");
         actors.push(actor);
         await substrate.resume(actor);
         const issue = Id.IssueId.make(i === 0 ? "abra-web" : "preview-" + i);
@@ -287,7 +288,7 @@ test.skipIf(!state || !template)(
       assert.equal(await pending, 503);
       race.mockRestore();
       for (let i = 0; i < 3; i++) assert.equal(await call(old), 404);
-      assert.equal((await substrate.get(actors[0]!.name)).status.state, "TASK_STATE_SUSPENDED");
+      assert.equal((await substrate.get(actors[0]!.name)).status.state, TaskState.SUSPENDED);
       assert.equal(await call(previews[1]!.url!), 200);
       const paused = (await Effect.runPromise(
         f.records.execution(routes[0]!.assignment.issue_id),
@@ -355,7 +356,7 @@ test.skipIf(!state || !template)(
       assert.equal(await pendingHandoff, 503);
       handoffRace.mockRestore();
       assert.equal(await call(handingOff.url!), 404);
-      assert.equal((await substrate.get(actors[2]!.name)).status.state, "TASK_STATE_SUSPENDED");
+      assert.equal((await substrate.get(actors[2]!.name)).status.state, TaskState.SUSPENDED);
       const unaffected = await Effect.runPromise(
         workers.observation.preview(routes[1]!.assignment.issue_id),
       );

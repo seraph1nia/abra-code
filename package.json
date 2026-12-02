@@ -5,7 +5,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "check": "pnpm format:check && pnpm lint:effect && pnpm check:packages && pnpm typecheck && pnpm check:lsp && pnpm check:lsp:agents",
+    "ax:generate": "tsx scripts/sandbox/ax-generate.ts --write",
+    "ax:generate:check": "tsx scripts/sandbox/ax-generate.ts",
+    "check": "pnpm ax:generate:check && pnpm format:check && pnpm lint:effect && pnpm check:packages && pnpm typecheck && pnpm check:lsp && pnpm check:lsp:agents",
     "contracts:check": "pnpm --filter @abracode/contracts check",
     "presentation:check": "pnpm --filter @abracode/presentation check",
     "test": "vp test run --project fast --project unit --project integration",
@@ -60,18 +62,20 @@
     "test:prepared": "vp test run --project fast --project unit --project integration --project e2e",
     "test:native": "vp test run --project extended --project e2e native",
     "test:core": "vp test run --project fast --project unit",
-    "sandbox:acceptance": "python3 -B scripts/sandbox/acceptance.py",
+    "sandbox:acceptance": "tsx scripts/sandbox/acceptance.ts",
     "test:extended": "vp test run --project extended",
     "ax:qualify": "tsx scripts/sandbox/ax-qualify.ts",
-    "ax:enroll": "python3 -B scripts/sandbox/ax_enroll.py",
-    "ax:gateway": "python3 -B scripts/sandbox/ax_gateway.py",
-    "ax:worker": "python3 -B scripts/sandbox/ax_worker.py"
+    "ax:enroll": "tsx scripts/sandbox/ax-enroll.ts",
+    "ax:gateway": "tsx scripts/sandbox/ax-gateway.ts",
+    "ax:worker": "tsx scripts/sandbox/ax-worker.ts"
   },
   "dependencies": {
     "@abracode/runtime": "workspace:*"
   },
   "devDependencies": {
     "@alibaba-group/open-code-review": "1.13.13",
+    "@bufbuild/buf": "1.75.0",
+    "@bufbuild/protoc-gen-es": "2.17.0",
     "@effect/tsgo": "0.69.0",
     "@fission-ai/openspec": "2.0.0",
     "@opencode/cli": "2.3.0",

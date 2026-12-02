@@ -170,7 +170,7 @@ export class CodingWorkspace {
             execution: e.execution_id,
           },
           config,
-          false,
+          "writer",
           existing
             ? {
                 name: existing.name,

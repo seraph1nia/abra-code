@@ -155,7 +155,7 @@ export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
       custody = provisioning;
       // Acquire and retain the native receipt before honoring cancellation. If
       // acquisition fails after external creation, the durable intent stays uncertain.
-      const offered = yield* sandboxIO(() => tasks.provision(identity, {}, true));
+      const offered = yield* sandboxIO(() => tasks.provision(identity, {}, "commands"));
       if (offered.name !== custody.name)
         return yield* new CrewError(
           "SANDBOX_IDENTITY",

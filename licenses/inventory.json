@@ -1,7 +1,7 @@
 {
   "version": 1,
   "distribution": "source clone; dependencies downloaded by the operator from their suppliers",
-  "lock_sha256": "a971e8488deb9aadab4863e94a96510a0b3f111f94bca265b0e0e7f62464e1a1",
+  "lock_sha256": "9cd4df625c62c6b3c31b633ae690c5cc290c4bfad23d0283ec215b882f3e5ffa",
   "packages": [
     {
       "id": "@0no-co/graphql.web@1.3.4",
@@ -2057,6 +2057,164 @@
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
     },
     {
+      "id": "@bufbuild/buf-darwin-arm64@1.75.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/buf",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fbuf-darwin-arm64/1.75.0",
+      "integrity": "sha512-QiQYSmtVUcKy9DK/d+zJ3+D4iUQmmiDQ3i8/yBr8cf7Nr28lqKMAIKznJE/uGRsjr90fHaUQO+Xsedec0ArN5g==",
+      "installed": false,
+      "category": "optional-platform-not-installed",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/buf/v1.75.0/LICENSE",
+          "sha256": "995b27237c0d8ef8c970d36da9e81f1472790ae18f3d7d5a966781b53d78f242",
+          "basis": "Same pinned Buf upstream Apache-2.0 terms for optional platform distribution"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "2e7c4a577d9f21f5bd71cd6afb65f074b4770d0e31e48fd1401e048d751b9a64",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
+      "id": "@bufbuild/buf-darwin-x64@1.75.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/buf",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fbuf-darwin-x64/1.75.0",
+      "integrity": "sha512-U2W+MRE9jJ7Am7x02ZWt87U5lfPrjKMdB1aZDslsuyOHo+fEUvZolupmhoW30v6syNAWBOfkoi0k5TLc2FNGqQ==",
+      "installed": false,
+      "category": "optional-platform-not-installed",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/buf/v1.75.0/LICENSE",
+          "sha256": "995b27237c0d8ef8c970d36da9e81f1472790ae18f3d7d5a966781b53d78f242",
+          "basis": "Same pinned Buf upstream Apache-2.0 terms for optional platform distribution"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "ca18fab9191848e06b840316638087d85d8847004905d8ee71062145a395d481",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
+      "id": "@bufbuild/buf-linux-aarch64@1.75.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/buf",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fbuf-linux-aarch64/1.75.0",
+      "integrity": "sha512-eX+XyokzJDqsNIFo8b1O3DBvbnksOozPJX4QVsNn61JqSUtWspyTNeYqwg8lRDancML+bDqZEDFPABjAsVCQGQ==",
+      "installed": false,
+      "category": "optional-platform-not-installed",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/buf/v1.75.0/LICENSE",
+          "sha256": "995b27237c0d8ef8c970d36da9e81f1472790ae18f3d7d5a966781b53d78f242",
+          "basis": "Same pinned Buf upstream Apache-2.0 terms for optional platform distribution"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "3b786f7d92edc2f81ab48e91c3001aaddb6095f807b9c5828a2e17ea95cb91fb",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
+      "id": "@bufbuild/buf-linux-armv7@1.75.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/buf",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fbuf-linux-armv7/1.75.0",
+      "integrity": "sha512-2RVhmr3vJ145DazYTk9dWAzeQPtcJ0SiSzY02v1Su/JIfgzhv9lgOm+y3nGuLjyZFF8UfTtmuHfHso5zDBgsCQ==",
+      "installed": false,
+      "category": "optional-platform-not-installed",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/buf/v1.75.0/LICENSE",
+          "sha256": "995b27237c0d8ef8c970d36da9e81f1472790ae18f3d7d5a966781b53d78f242",
+          "basis": "Same pinned Buf upstream Apache-2.0 terms for optional platform distribution"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "8d3c99236b9b0717356245271e697f382aee52d36590a937f64fd42e9ec5988f",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
+      "id": "@bufbuild/buf-linux-x64@1.75.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/buf",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fbuf-linux-x64/1.75.0",
+      "integrity": "sha512-YGGJAx0lpMCE7aMWjNOJcfoEaG/e+iYHnTC4SZ0P5eS4IffMryA9Z4/bb1m1wNXAEJ8ATFMEZOAk/5x9VE47ig==",
+      "installed": true,
+      "category": "supplier-installed-executable",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/buf/v1.75.0/LICENSE",
+          "sha256": "995b27237c0d8ef8c970d36da9e81f1472790ae18f3d7d5a966781b53d78f242"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "4088d7b603344b7dc62d81c48dea94055c8f7cc0ba7cf27596aa9a89714b502f",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
+      "id": "@bufbuild/buf-win32-arm64@1.75.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/buf",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fbuf-win32-arm64/1.75.0",
+      "integrity": "sha512-iRge6Ntta41gt0i7P8/EZFDWe3uLNnCEN86r1tKTWctumWxPET3UJcSzzYPyL4gxvzu1/1VTu+AB3+MYAqHy6Q==",
+      "installed": false,
+      "category": "optional-platform-not-installed",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/buf/v1.75.0/LICENSE",
+          "sha256": "995b27237c0d8ef8c970d36da9e81f1472790ae18f3d7d5a966781b53d78f242",
+          "basis": "Same pinned Buf upstream Apache-2.0 terms for optional platform distribution"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "7e3045a0d8db10848951bc0b82f6a35d1849729817d66418b4150420ae095242",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
+      "id": "@bufbuild/buf-win32-x64@1.75.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/buf",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fbuf-win32-x64/1.75.0",
+      "integrity": "sha512-/BgLt3VWndocuG4lbMdlBc1i41I+Bap4zm8R1Cnmov6DtoAQp4dy/leRrvT4aDArIUQ1o7W/Y92xTRITedU4ww==",
+      "installed": false,
+      "category": "optional-platform-not-installed",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/buf/v1.75.0/LICENSE",
+          "sha256": "995b27237c0d8ef8c970d36da9e81f1472790ae18f3d7d5a966781b53d78f242",
+          "basis": "Same pinned Buf upstream Apache-2.0 terms for optional platform distribution"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "5ee31a081d7fd1d7ca5121a75722a12942a6ade890b0de71d4e18b52c6e74b91",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
+      "id": "@bufbuild/buf@1.75.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/buf",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fbuf/1.75.0",
+      "integrity": "sha512-uMuBCULLDax9/3d5Lo9mea38vuPDv4mrRVE4XfSq3qPcD5UUxlg0RJ9hm84lYCzI3A3lIvLeChxrw9c1RUiD2w==",
+      "installed": true,
+      "category": "supplier-installed-executable",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/buf/v1.75.0/LICENSE",
+          "sha256": "995b27237c0d8ef8c970d36da9e81f1472790ae18f3d7d5a966781b53d78f242"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "9d730266df424f0b72009494d0d40cecc8380048adbd9cd0c5739c9753620fd9",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
       "id": "@bufbuild/protobuf@2.17.0",
       "license": "(Apache-2.0 AND BSD-3-Clause)",
       "repository": "https://github.com/bufbuild/protobuf-es",
@@ -2078,6 +2236,44 @@
       "uses": ["application-runtime", "contributor-build", "web-client"],
       "fingerprint": "ceb36415f524e991db104739e542b137fe71a152db2adc8f60c0d2016f14ae63",
       "disposition": "reviewed: (Apache-2.0 AND BSD-3-Clause) supplier grants; retained full terms and attribution in source inventory and generated web-client notices"
+    },
+    {
+      "id": "@bufbuild/protoc-gen-es@2.17.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/protobuf-es",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fprotoc-gen-es/2.17.0",
+      "integrity": "sha512-Uk8Hx145z76lDOEPhWChy53jtKITUnqG0vASuOiRybbZbBbx4oho9JDqt8QZsHemeTCNl6q4yy4Qpc2iV5outQ==",
+      "installed": true,
+      "category": "dependency-installation",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/protobuf-es/01a8c3b7c95d17758c641b2b9e8ee2f14a3ee9d7/LICENSE",
+          "sha256": "c04b4216f1cd4c5a4f7fb2f2a1b0ae70d847e9e0cac7c9dee9bf8cc03177c449"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "2e4b3af44f7b211032dfe51caba725e0d4f6b0c9a97e35ab493f87eb8026c6cb",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
+      "id": "@bufbuild/protoplugin@2.17.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/bufbuild/protobuf-es",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fprotoplugin/2.17.0",
+      "integrity": "sha512-4ExU8AGygKkwIx3U8D5kyBOn9rcCM1qnj4wCP95RbP1CRe73QvVGHQ/lOp6IQiyvQMh9BGrYGht+ZDa8gwC2fg==",
+      "installed": true,
+      "category": "dependency-installation",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/bufbuild/protobuf-es/01a8c3b7c95d17758c641b2b9e8ee2f14a3ee9d7/LICENSE",
+          "sha256": "c04b4216f1cd4c5a4f7fb2f2a1b0ae70d847e9e0cac7c9dee9bf8cc03177c449"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "85f5dcaee1480700640c844b0e9175a33f2347ff5331575954a3a59e504dc8bb",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
     },
     {
       "id": "@cfworker/json-schema@4.1.6",
@@ -2220,6 +2416,44 @@
       "uses": ["report-authoring-build"],
       "fingerprint": "b97372d6e6fa345bdd99d7e789580bb79b20a507dedac17f07cd6bd7405606c2",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
+    },
+    {
+      "id": "@connectrpc/connect-node@2.3.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/connectrpc/connect-es",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40connectrpc%2Fconnect-node/2.3.0",
+      "integrity": "sha512-kcQgV4GqFIESsl0MOHInC9/wNYU4aJDvG1OfGR5Lq6/l0gqycSGqEk+fixXGcUtPLc8vJBgS4V1nTmWlh4o9gw==",
+      "installed": true,
+      "category": "dependency-installation",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/connectrpc/connect-es/6b7c593d1a26db0be3c2c35500f50e9925354444/LICENSE",
+          "sha256": "445e3398edab2a40d8d5e5c1a1d533af6464fbae8378ecc0caaf2668e9bbea73"
+        }
+      ],
+      "uses": ["application-runtime"],
+      "fingerprint": "d3a90dc5c866aa64e22e5f7dae2cf18baa8f5f9bf54a036b45ee26d8780b0dbe",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
+      "id": "@connectrpc/connect@2.3.0",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/connectrpc/connect-es",
+      "author": null,
+      "registry": "https://registry.npmjs.org/%40connectrpc%2Fconnect/2.3.0",
+      "integrity": "sha512-rjAn8L9KbAZrkwiB8m1qzDsLs74hkYmwwM2iSWuxTPVOTRm/EZw31smKbQqPU50AXqJC5eKKpEnA6Uf/swQOgQ==",
+      "installed": true,
+      "category": "dependency-installation",
+      "evidence": [
+        {
+          "source": "https://raw.githubusercontent.com/connectrpc/connect-es/6b7c593d1a26db0be3c2c35500f50e9925354444/LICENSE",
+          "sha256": "445e3398edab2a40d8d5e5c1a1d533af6464fbae8378ecc0caaf2668e9bbea73"
+        }
+      ],
+      "uses": ["application-runtime"],
+      "fingerprint": "d3b07129a4335cc7ab2f170f6d5dd636b6aface78735876bf3b0f78bafd562cf",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
     },
     {
       "id": "@copilotkit/a2ui-renderer@1.88.0",
@@ -10875,6 +11109,27 @@
       ],
       "fingerprint": "776f28e669bd7e12b3b647fd6e66544d6ee1dcfbbd1aaee0689ebfb2fdca5728",
       "disposition": "reviewed: supplier-installed unmodified dependency; preserve supplied notices; select BSD-3-Clause/Apache-2.0 for OR expressions; no third-party code relicensed"
+    },
+    {
+      "id": "@typescript/vfs@1.6.6",
+      "license": "MIT",
+      "repository": "https://github.com/microsoft/TypeScript-Website",
+      "author": {
+        "name": "TypeScript team"
+      },
+      "registry": "https://registry.npmjs.org/%40typescript%2Fvfs/1.6.6",
+      "integrity": "sha512-gXw0+tpchiQUjTcbnNIPnyLFIhbwJ7M1VaxLQ1vXhjQxtTBK3sdDLY1ih0jxCu1I5K3V0dDxq8CkVZtIMspC3A==",
+      "installed": true,
+      "category": "dependency-installation",
+      "evidence": [
+        {
+          "source": "npm:@typescript/vfs@1.6.6/LICENSE",
+          "sha256": "5c124ba1707e9edeae4fa704df5c46b922a38b194b563c86650237bd172069ae"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "1c323f933a9980202edb3db4b6d474a2f1852efaea225753b20282c95033b386",
+      "disposition": "reviewed: MIT supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
     },
     {
       "id": "@ungap/structured-clone@1.4.0",
@@ -27936,6 +28191,31 @@
       "disposition": "reviewed: MIT supplier grants; retained full terms and attribution in source inventory and generated web-client notices"
     },
     {
+      "id": "typescript@5.4.5",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/Microsoft/TypeScript",
+      "author": {
+        "name": "Microsoft Corp."
+      },
+      "registry": "https://registry.npmjs.org/typescript/5.4.5",
+      "integrity": "sha512-vcI4UpRgg81oIRUFwR0WSIHKt11nJ7SAVlYNIu+QpqeyXP+gpQJy/Z4+F0aGxSE4MqwjyXvW/TzgkLAx2AGHwQ==",
+      "installed": true,
+      "category": "dependency-installation",
+      "evidence": [
+        {
+          "source": "npm:typescript@5.4.5/LICENSE.txt",
+          "sha256": "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47"
+        },
+        {
+          "source": "npm:typescript@5.4.5/ThirdPartyNoticeText.txt",
+          "sha256": "1af3c68039c57e539422da82a4faada506ce6d0ea6f90e0b699d02dbcdb7a90c"
+        }
+      ],
+      "uses": ["contributor-build"],
+      "fingerprint": "4968331cbf53e882964c3de34c7ace258d7282082920d7741ae926f8fb518441",
+      "disposition": "reviewed: Apache-2.0 supplier terms and retained notices; preserve attribution and license text in source inventory; external binaries remain supplier installations"
+    },
+    {
       "id": "typescript@7.0.2",
       "license": "Apache-2.0",
       "repository": "https://github.com/microsoft/TypeScript",
@@ -29609,7 +29889,7 @@
     },
     {
       "file": "packages/agents/assets/skills/diagnosing-bugs/SKILL.md",
-      "sha256": "b2cfecdf021f61a93429dd772a92b332bab3d2d7bbc98f68e75ff724730ceebb",
+      "sha256": "ce1d0609da2dee146148b61751b3f171c2a6cb230dc271231b731eed8b9df395",
       "license": "MIT",
       "upstream": "https://github.com/mattpocock/skills/tree/49dd158d1076134a641b33efb035946536778336",
       "notice": "licenses/aihero-skills.txt",
@@ -29641,7 +29921,7 @@
     },
     {
       "file": "packages/agents/assets/skills/openspec-execution/SKILL.md",
-      "sha256": "6565e80ea018fa5054664a43c493f84c36238496b530680813c0377f61ca653d",
+      "sha256": "c42fa871703425801a00748475bc00feff360fafa270573b08ae945e26e46015",
       "license": "MIT",
       "upstream": "https://github.com/Fission-AI/OpenSpec/tree/v1.13.2",
       "notice": "licenses/openspec.txt",
@@ -29681,7 +29961,7 @@
     },
     {
       "file": "packages/agents/assets/skills/verification/SKILL.md",
-      "sha256": "23ac2be116d30c1a1011c8a1114c73c03cb23ff840089b55c6155abc60bf53bc",
+      "sha256": "ce965e90738e366db75675344bea09052e3dcd079c8d69a11246438871fb902a",
       "license": "MIT",
       "upstream": "https://github.com/cursor/plugins/tree/0317eb8b858c991c57721358daaee19dbe8c814d/pstack",
       "notice": "licenses/pstack.txt",
@@ -29873,7 +30153,7 @@
     },
     {
       "file": "packages/agents/assets/skills/open-code-review-delegate/SKILL.md",
-      "sha256": "5d72f2a24fb9051d4ae9295c189beccd1b3fe9cc6cf83f7125116dd9f2cec26a",
+      "sha256": "2215deb361868f0bf7ca2c6bebbeb40cf4c34e97d8b7fb5599c85cabaaff951e",
       "license": "Apache-2.0",
       "upstream": "https://github.com/alibaba/open-code-review/blob/445ad9dea3057346986197385858a1a281253cc9/skills/open-code-review-delegate/SKILL.md",
       "notice": "licenses/open-code-review.txt",
@@ -29886,6 +30166,62 @@
       "upstream": "https://github.com/shadcn-ui/ui/tree/e62c9435fff729a175f38983dee73b2cb4f6a069",
       "notice": "licenses/shadcn-ui.txt",
       "modifications": "Generated Base Nova components using shadcn 4.23.0; adapted utility imports, formatting and Base UI orientation selectors; relocated to shared presentation workspace"
+    },
+    {
+      "file": "packages/runtime/src/sandbox/ax-api/generated/api/ateapi/v1/ateapi_pb.ts",
+      "sha256": "a9101e314ad11f2a5ce93d0d98adcd4a32069324660ce3b93350e74b60edbd90",
+      "license": "Apache-2.0",
+      "upstream": "https://raw.githubusercontent.com/agent-substrate/substrate/b34fbee742906494b5eb4f1f36987176bf8770a4",
+      "notice": "licenses/ax-protocol.txt",
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+    },
+    {
+      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/ax_pb.ts",
+      "sha256": "e1de01c7edcc887c56492aab53abe638dd98d559de7520c56617243f1f47c791",
+      "license": "Apache-2.0",
+      "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+      "notice": "licenses/ax-protocol.txt",
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+    },
+    {
+      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/common_pb.ts",
+      "sha256": "f7795ca077f1a5a5114b5cde34ae18bf9e5bc50b748346763c4cfaa864588b7c",
+      "license": "Apache-2.0",
+      "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+      "notice": "licenses/ax-protocol.txt",
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+    },
+    {
+      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/gateway_pb.ts",
+      "sha256": "6b3c5fdbaf181f6844b4b726945ca4af20730b1d2a0c701c95da70e610085040",
+      "license": "Apache-2.0",
+      "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+      "notice": "licenses/ax-protocol.txt",
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+    },
+    {
+      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/model_pb.ts",
+      "sha256": "fa7c762f95a877f6d65ee48d0f3f54a05973d76439b268ad17674b47e3f058a3",
+      "license": "Apache-2.0",
+      "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+      "notice": "licenses/ax-protocol.txt",
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+    },
+    {
+      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/task_pb.ts",
+      "sha256": "cd40e503d0522e6a048ccf0df078b5cd9f343f87c60c41129a7eb0b46912ebb3",
+      "license": "Apache-2.0",
+      "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+      "notice": "licenses/ax-protocol.txt",
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
+    },
+    {
+      "file": "packages/runtime/src/sandbox/ax-api/generated/pkg/apis/v1alpha1/workspace_pb.ts",
+      "sha256": "96a2381f983bbec9a4d576644a6fd93d8765eb5cd4633e8a622aac65fd066128",
+      "license": "Apache-2.0",
+      "upstream": "https://raw.githubusercontent.com/google/ax/f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+      "notice": "licenses/ax-protocol.txt",
+      "modifications": "Generated TypeScript schemas/service definitions with pinned local Buf and Protobuf-ES; descriptor/provenance retained in ax-api/README.md"
     }
   ],
   "assets": [
@@ -29895,7 +30231,7 @@
     },
     {
       "file": "THIRD_PARTY_NOTICES.md",
-      "sha256": "0afcc3af3312c3a86036bb99d48737936929f7350ab1e07dafc5ce10a06e47e7"
+      "sha256": "dd0fde963154ed44dc56f28f276f5ce0c48e2fd50e2544d6cfb5c9238cf6dd42"
     },
     {
       "file": "licenses/openspec.txt",
@@ -29912,6 +30248,10 @@
     {
       "file": "licenses/shadcn-ui.txt",
       "sha256": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f"
+    },
+    {
+      "file": "licenses/ax-protocol.txt",
+      "sha256": "76562928c000adeefcb0133fc66cf1a52689e5445227d07a94e44d9224b25c3f"
     }
   ]
 }

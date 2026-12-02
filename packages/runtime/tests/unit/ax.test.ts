@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test, type TestContext } from "vite-plus/test";
+import { create, fromJson, toJson } from "@bufbuild/protobuf";
+import { AX } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/ax_pb.ts";
+import { TaskSchema } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/task_pb.ts";
+import { WorkspaceSchema } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/workspace_pb.ts";
+import { GatewaySchema } from "../../src/sandbox/ax-api/generated/pkg/apis/v1alpha1/gateway_pb.ts";
+import { sharedValue } from "../../src/sandbox/ax-values.ts";
+import { createClient, createRouterTransport } from "@connectrpc/connect";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { AbsolutePath } from "@abracode/contracts/identities";
 import { Ax } from "../../src/sandbox/ax.ts";
@@ -12,6 +19,7 @@ import { sha256Json } from "../../src/digest.ts";
 import { axFixtureEnvironment } from "../helpers/ax-fixture.ts";
 
 import { axRelease, captureAx } from "../../src/sandbox/ax-contract.ts";
+import { axLaunchContract } from "../../src/sandbox/ax-launch.ts";
 
 const uid = (n: number) => "00000000-0000-4000-8000-" + n.toString().padStart(12, "0");
 async function fixture(t: TestContext) {
@@ -45,12 +53,13 @@ async function fixture(t: TestContext) {
     substrate_revision: axRelease.substrate_revision,
     installation_uid: environment.installation_uid,
     atespace: "abra",
-    workspace: captureAx(workspace, sha256Json),
-    gateway: captureAx(gateway, sha256Json),
+    workspace: captureAx(sharedValue(fromJson(WorkspaceSchema, workspace)), sha256Json),
+    gateway: captureAx(sharedValue(fromJson(GatewaySchema, gateway)), sha256Json),
     verification_gateway: null,
     inputs,
     profile_uid: uid(2),
     profile: "memory",
+    launch_contract: axLaunchContract,
     providers: {
       fixture: {
         settings: { baseURL: "https://provider.test/v1", apiKey: "ax-placeholder" },
@@ -88,48 +97,81 @@ async function fixture(t: TestContext) {
   access.actorExists = async () => state.actor;
   access.qualificationInputs = async () => state.inputs;
   t.onTestFinished(() => access.close());
-  const call = async (method: string, input: any) => {
+  const before = (method: string) => {
     state.calls.push(method);
     if (method === "GetTask" && state.failedReads-- > 0)
       throw new ConnectError("dying forward", state.failedReadCode);
     if (state.error) throw new ConnectError("fixture-private-detail", state.error);
-    if (method === "GetWorkspace") return state.workspace;
-    if (method === "GetGateway") return state.gateway;
-    if (method === "ListTasks") return { tasks: state.task ? [state.task] : [] };
-    if (method === "CreateTask") {
-      if (state.task) throw new ConnectError("exists", Code.AlreadyExists);
-      state.creates++;
-      state.actor = true;
-      if (state.orphan) throw new ConnectError("lost", Code.Unavailable);
-      state.task = {
-        ...input.task,
-        metadata: { ...input.task.metadata, uid: uid(3) },
-        status: {
-          actor: input.task.metadata.name,
+  };
+  const observed = () => {
+    if (!state.task) throw new ConnectError("absent", Code.NotFound);
+    return fromJson(TaskSchema, state.task);
+  };
+  const transport = createRouterTransport((router) =>
+    router.service(AX, {
+      getWorkspace() {
+        before("GetWorkspace");
+        return fromJson(WorkspaceSchema, state.workspace);
+      },
+      getGateway() {
+        before("GetGateway");
+        return fromJson(GatewaySchema, state.gateway);
+      },
+      listTasks() {
+        before("ListTasks");
+        return { tasks: state.task ? [observed()] : [] };
+      },
+      getTask() {
+        before("GetTask");
+        return observed();
+      },
+      createTask(input) {
+        before("CreateTask");
+        if (state.task) throw new ConnectError("exists", Code.AlreadyExists);
+        state.creates++;
+        state.actor = true;
+        if (state.orphan) throw new ConnectError("lost", Code.Unavailable);
+        const task = create(TaskSchema, input.task);
+        if (!task.metadata) throw Error("Missing Task metadata");
+        task.metadata.uid = uid(3);
+        state.task = toJson(TaskSchema, task);
+        state.task.status = {
+          actor: input.task?.metadata?.name,
           actorUid: uid(4),
           state: "TASK_STATE_SUSPENDED",
           conditions: [{ type: "Ready", status: "True" }],
-        },
-      };
-      if (state.lostCreate) throw new ConnectError("lost", Code.Unavailable);
-      return state.task;
-    }
-    if (!state.task) throw new ConnectError("absent", Code.NotFound);
-    if (method === "GetTask") return state.task;
-    state.mutations++;
-    if (method === "ResumeTask") {
-      state.task.status.state = "TASK_STATE_RUNNING";
-      if (state.lostResume) throw new ConnectError("lost reply", Code.Aborted);
-    } else if (method === "SuspendTask") state.task.status.state = "TASK_STATE_SUSPENDED";
-    else if (method === "DeleteTask") {
-      state.task = undefined;
-      state.actor = false;
-      if (state.lostDelete) throw new ConnectError("lost", Code.Unavailable);
-    } else throw Error("unexpected API " + method);
-    return {};
-  };
-  const client = () => new Ax(environment, access, { call });
-  return { root, environment, client, state, qualify, access, call };
+        };
+        if (state.lostCreate) throw new ConnectError("lost", Code.Unavailable);
+        return observed();
+      },
+      resumeTask() {
+        before("ResumeTask");
+        observed();
+        state.mutations++;
+        state.task.status.state = "TASK_STATE_RUNNING";
+        if (state.lostResume) throw new ConnectError("lost reply", Code.Aborted);
+        return observed();
+      },
+      suspendTask() {
+        before("SuspendTask");
+        observed();
+        state.mutations++;
+        state.task.status.state = "TASK_STATE_SUSPENDED";
+        return observed();
+      },
+      deleteTask() {
+        before("DeleteTask");
+        observed();
+        state.mutations++;
+        state.task = undefined;
+        state.actor = false;
+        if (state.lostDelete) throw new ConnectError("lost", Code.Unavailable);
+        return {};
+      },
+    }),
+  );
+  const client = () => new Ax(environment, access, createClient(AX, transport));
+  return { root, environment, client, state, qualify, access };
 }
 
 test("AX Tasks inherit one Workspace and contain placeholders with no private template or platform credentials", async (t) => {
@@ -159,7 +201,7 @@ test("AX recovers a lost create reply once and preserves captured identities acr
   const f = await fixture(t);
   f.state.lostCreate = true;
   const actor = await f.client().provision({ issue: "one" }, {});
-  assert.deepEqual(await f.client().provision({ issue: "one" }, {}, false, actor), actor);
+  assert.deepEqual(await f.client().provision({ issue: "one" }, {}, "writer", actor), actor);
   assert.equal(f.state.creates, 1);
   assert.equal(f.state.calls.filter((call) => call === "CreateTask").length, 1);
   await f.client().resume(actor);
@@ -238,7 +280,7 @@ test("AX qualifies writers separately and gives command Tasks no model grant", a
   const f = await fixture(t);
   await f.qualify({ workloads: { writer: false, commands: true } });
   await assert.rejects(f.client().provision({ issue: "writer" }, {}), /not qualified/);
-  await f.client().provision({ issue: "verifier" }, {}, true);
+  await f.client().provision({ issue: "verifier" }, {}, "commands");
   assert.equal(f.state.task.spec.gateway, undefined);
   assert.deepEqual(
     JSON.parse(f.state.task.spec.env.find((e: any) => e.name === "ABRA_CONFIG").value).providers,
@@ -259,13 +301,13 @@ test("captured Task remains attachable when a later default Workspace becomes av
   const f = await fixture(t);
   const actor = await f.client().provision({ issue: "one" }, {});
   await f.qualify({ workspace: { ...captureAx(f.state.workspace, sha256Json), uid: uid(9) } });
-  assert.deepEqual(await f.client().provision({ issue: "one" }, {}, false, actor), actor);
+  assert.deepEqual(await f.client().provision({ issue: "one" }, {}, "writer", actor), actor);
   assert.equal(f.state.creates, 1);
 });
 test("AX inventory is one read-only ListTasks and never wakes non-running Tasks", async (t) => {
   const f = await fixture(t);
   const actor = await f.client().provision({ issue: "one" }, {});
-  for (const state of ["QUEUED", "INITIALIZING", "CRASHED", "DELETING", "SUSPENDED"]) {
+  for (const state of ["QUEUED", "RESUMING", "CRASHED", "DELETING", "SUSPENDED"]) {
     f.state.task.status.state = "TASK_STATE_" + state;
     assert.deepEqual(await f.client().listActorStates(), [
       { name: actor.name, uid: actor.uid, status: state.toLowerCase() },
@@ -324,7 +366,7 @@ test("a lost Resume reply is reconciled by observing the original Task without r
 test("qualification binds Gateway selection, incarnation, enrollment and access declarations before allocation", async (t) => {
   for (const change of [
     (f: Awaited<ReturnType<typeof fixture>>) => {
-      f.state.gateway.spec.egress.push({ changed: true } as never);
+      f.state.gateway.spec.egress.push({ https: { hostnames: ["changed.test"] } } as never);
     },
     (f: Awaited<ReturnType<typeof fixture>>) => {
       f.state.gateway.metadata.uid = uid(99);
@@ -357,9 +399,52 @@ test("qualification binds Gateway selection, incarnation, enrollment and access 
     assert.equal(f.state.creates, 0);
   }
 });
-test("qualification version mismatches refuse before Task allocation", async (t) => {
+test("historical qualification and changed generated launch contracts refuse without rewriting evidence", async (t) => {
   const f = await fixture(t);
-  await f.qualify({ version: 2 });
-  await assert.rejects(f.client().provision({ issue: "version" }, {}), /qualification/);
-  assert.equal(f.state.creates, 0);
+  const path = join(f.environment.state_directory, "ax/native", uid(5) + ".json");
+  for (const change of [{ version: 3 }, { launch_contract: "old-generated-contract" }]) {
+    await f.qualify(change);
+    const before = await readFile(path, "utf8");
+    await assert.rejects(f.client().provision({ issue: "version" }, {}), /qualification|qualified/);
+    assert.equal(f.state.creates, 0);
+    assert.equal(await readFile(path, "utf8"), before);
+  }
+});
+
+test("AX binds both workload directions before reuse, grants or replacement allocation", async (t) => {
+  for (const [original, other] of [
+    ["writer", "commands"],
+    ["commands", "writer"],
+  ] as const) {
+    const f = await fixture(t);
+    const identity = { issue: "same-operation" };
+    f.state.lostCreate = true;
+    const actor = await f.client().provision(identity, {}, original);
+    assert.deepEqual(await f.client().provision(identity, {}, original, actor), actor);
+    const before = structuredClone(f.state.task);
+    await assert.rejects(f.client().provision(identity, {}, other), /immutable inputs differ/);
+    assert.deepEqual(f.state.task, before);
+    assert.equal(f.state.creates, 1);
+    assert.equal(f.state.mutations, 0);
+    assert.equal(f.state.task.spec.config.abra.workload, original);
+  }
+});
+
+test("missing, changed or old workload receipts never infer authority", async (t) => {
+  const f = await fixture(t);
+  const identity = { issue: "unsupported-intent" };
+  await f.client().provision(identity, {});
+  const original = structuredClone(f.state.task.spec.config.abra);
+  const missing = { ...original };
+  delete missing.workload;
+  for (const invalid of [
+    missing,
+    { ...original, workload: "unknown" },
+    { ...original, version: 2 },
+  ]) {
+    f.state.task.spec.config.abra = invalid;
+    await assert.rejects(f.client().provision(identity, {}), /supported AX launch receipt/);
+    assert.equal(f.state.mutations, 0);
+    assert.equal(f.state.creates, 1);
+  }
 });

@@ -23,11 +23,12 @@ export async function replaceNativeActor(
   const ate = (...command: string[]) =>
     invoke(join(environment.state_directory, "bin/kubectl-ate"), [...args, ...command]);
   const observed = await infrastructure.get(actor.name);
-  const profile = observed.spec.profile as { ateTemplate?: { name?: string } } | undefined;
-  const workspace = (await infrastructure.access
+  const profile = observed.spec.profile;
+  const workspace = await infrastructure.access
     .axApi(environment)
-    .call("GetWorkspace", { atespace: environment.atespace, name: environment.workspace })) as any;
-  const template = profile?.ateTemplate?.name ?? workspace.spec.profile.ateTemplate.name;
+    .client.getWorkspace({ atespace: environment.atespace, name: environment.workspace });
+  const template = profile?.ateTemplate?.name ?? workspace.spec?.profile?.ateTemplate?.name;
+  if (!template) throw Error("Captured native template unavailable");
   await ate("delete", "actor", actor.name, "-a", environment.atespace);
   await ate("create", "actor", actor.name, "-a", environment.atespace, "--template", template);
   const replacement = JSON.parse(

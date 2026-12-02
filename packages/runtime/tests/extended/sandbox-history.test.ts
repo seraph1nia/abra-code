@@ -33,7 +33,7 @@ test.skipIf(!state || !template)(
     const environment = nativeEnvironment();
     const substrate = new Ax(environment);
     t.onTestFinished(() => substrate.close());
-    const actor = await substrate.provision({ history_acceptance: randomUUID() }, {}, true);
+    const actor = await substrate.provision({ history_acceptance: randomUUID() }, {}, "commands");
     t.onTestFinished(() => substrate.retire(actor));
     await substrate.resume(actor);
     const makeRecords = () =>

@@ -38,7 +38,7 @@ export async function diagnoseAx(
     access: () => access!.axReady(environment),
     inputs: () => access!.qualificationInputs(environment),
     resources: () => tasks!.inspectResources(),
-    qualification: (commands: boolean) => tasks!.qualification(commands),
+    qualification: (commands: boolean) => tasks!.qualification(commands ? "commands" : "writer"),
   };
   const results: AxDiagnostic[] = [];
   const nativeChecks: Array<readonly [string, () => Promise<unknown>]> = supplied

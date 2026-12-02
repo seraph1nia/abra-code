@@ -1,26 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, unlink, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, unlink, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "vite-plus/test";
 import { SandboxCredentials } from "../../src/sandbox/credentials.ts";
 import { CrewError } from "../../src/errors.ts";
+import { CredentialHealth } from "../../src/sandbox/credential-material.ts";
+import { Schema } from "effect";
 
 async function fixture(t: { onTestFinished: (cleanup: () => Promise<void>) => void }) {
   const root = await mkdtemp(join(tmpdir(), "abra-credential-client-"));
   t.onTestFinished(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, "client"));
-  await mkdir(join(root, "bin"));
   await writeFile(join(root, "client/credential-enrollment.json"), "{}");
-  await writeFile(
-    join(root, "bin/abra-credentials"),
-    `#!/usr/bin/env node
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-process.stdout.write(readFileSync(join(process.argv[3], 'client/credential-health.json')));
-`,
-    { mode: 0o700 },
-  );
   const health = (state: string, extra: object = {}) =>
     writeFile(
       join(root, "client/credential-health.json"),
@@ -33,7 +25,12 @@ process.stdout.write(readFileSync(join(process.argv[3], 'client/credential-healt
         ...extra,
       }),
     );
-  const owner = new SandboxCredentials(root);
+  const owner = new SandboxCredentials(root, {
+    ensure: async () =>
+      Schema.decodeUnknownSync(CredentialHealth)(
+        JSON.parse(await readFile(join(root, "client/credential-health.json"), "utf8")),
+      ),
+  });
   return { root, health, owner };
 }
 
