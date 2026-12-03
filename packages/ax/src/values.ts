@@ -1,6 +1,6 @@
 import { create, toJson, type MessageInitShape } from "@bufbuild/protobuf";
 import { Schema } from "effect";
-import { ActorUid } from "@abracode/contracts/primitives";
+import { ActorUid, AxTaskUid } from "@abracode/contracts/identities";
 import { AxResource } from "./resources.ts";
 import {
   TaskSchema,
@@ -36,8 +36,16 @@ export function sharedValue(value: Workspace | Gateway) {
 export function taskValue(value: Task) {
   if (!value.metadata || !value.spec || !value.status)
     throw Error("AX Task is missing metadata, launch or status");
-  const uid = Schema.decodeSync(ActorUid)(value.metadata.uid);
-  return { ...value, metadata: { ...value.metadata, uid }, spec: value.spec, status: value.status };
+  const uid = Schema.decodeSync(AxTaskUid)(value.metadata.uid);
+  const actorUid = value.status.actorUid
+    ? Schema.decodeSync(ActorUid)(value.status.actorUid)
+    : undefined;
+  return {
+    ...value,
+    metadata: { ...value.metadata, uid },
+    spec: value.spec,
+    status: { ...value.status, actorUid },
+  };
 }
 
 // Referencing the schema here also keeps the projection coupled to the generated ABI.

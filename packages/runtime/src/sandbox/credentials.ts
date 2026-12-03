@@ -11,6 +11,10 @@ export type RouterIdentity = { cert: Buffer; key: Buffer; ca: Buffer; servername
 
 /** Owns only scoped client material; administration stays in the fixed platform helper. */
 export class SandboxCredentials {
+  private readonly owner = new AbortController();
+  close() {
+    this.owner.abort();
+  }
   private flight?: Promise<CredentialHealth | undefined>;
   private cached?: CredentialHealth;
   private checked = 0;
@@ -18,6 +22,8 @@ export class SandboxCredentials {
   constructor(
     readonly state: string,
     private readonly manager: Pick<CredentialManager, "ensure"> = new CredentialManager(state),
+    private readonly nowSeconds: () => number = () => Date.now() / 1000,
+    private readonly elapsedSeconds: () => number = () => performance.now() / 1000,
   ) {}
 
   private wait(health: CredentialHealth): never {
@@ -33,11 +39,12 @@ export class SandboxCredentials {
   }
 
   async ensure(): Promise<CredentialHealth | undefined> {
-    const now = Date.now() / 1000;
+    this.owner.signal.throwIfAborted();
+    const now = this.nowSeconds();
     if (
       this.cached &&
       ["healthy", "degraded"].includes(this.cached.state) &&
-      this.checked + 15 > now &&
+      this.checked + 15 > this.elapsedSeconds() &&
       (this.cached.expires_at ?? 0) > now + 10 &&
       (this.cached.renew_after ?? this.cached.retry_at ?? 0) > now
     )
@@ -48,10 +55,15 @@ export class SandboxCredentials {
       });
     }
     const health = await this.flight;
+    this.owner.signal.throwIfAborted();
     if (health) {
+      const observed = this.nowSeconds();
       this.cached = health;
-      this.checked = now;
-      if (!["healthy", "degraded"].includes(health.state) || (health.expires_at ?? 0) <= now + 10)
+      this.checked = this.elapsedSeconds();
+      if (
+        !["healthy", "degraded"].includes(health.state) ||
+        (health.expires_at ?? 0) <= observed + 10
+      )
         this.wait(health);
     }
     return health;
@@ -78,7 +90,7 @@ export class SandboxCredentials {
       throw new CrewError("SANDBOX_CREDENTIAL_WAIT", "Cannot read sandbox credential enrollment");
     }
     try {
-      return await this.manager.ensure();
+      return await this.manager.ensure(false, this.owner.signal);
     } catch {
       return {
         schema_version: 1 as const,
@@ -104,7 +116,7 @@ export class SandboxCredentials {
         JSON.parse(await readFile(join(this.state, "client/credential-health.json"), "utf8")),
       );
       return ["healthy", "degraded"].includes(health.state) &&
-        (health.expires_at ?? 0) <= Date.now() / 1000
+        (health.expires_at ?? 0) <= this.nowSeconds()
         ? { ...health, state: "waiting" as const, reason: "credential_expired" }
         : health;
     } catch {

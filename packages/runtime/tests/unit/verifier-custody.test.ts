@@ -49,7 +49,7 @@ async function fixture() {
     },
   });
   const assignment = {
-    actor_uid: randomUUID(),
+    actor_uid: Id.ActorUid.make(randomUUID()),
     role: "apply" as const,
     issue_id: f.execution.issue_id,
     execution_id: f.execution.execution_id,
@@ -70,7 +70,7 @@ async function fixture() {
         candidate,
         current: {
           name: "writer",
-          profile_uid: randomUUID(),
+          profile_uid: Id.AxProfileUid.make(randomUUID()),
           ax: axFixtureTask().ax,
           assignment,
           environment: f.execution.configuration_snapshot!.sandbox!,
@@ -86,8 +86,8 @@ test("interrupted verification retains confirmed cleanup after operation superse
   const entered = signal();
   const actor = {
     name: "verifier",
-    uid: randomUUID(),
-    profile_uid: randomUUID(),
+    uid: Id.ActorUid.make(randomUUID()),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
   };
   vi.spyOn(Ax.prototype, "provision").mockImplementation(async (identity) => ({
@@ -139,8 +139,8 @@ test("cancellation during creation waits for the receipt and cleans up even if i
     await release.promise;
     return {
       name: actorName(identity),
-      uid: randomUUID(),
-      profile_uid: randomUUID(),
+      uid: Id.ActorUid.make(randomUUID()),
+      profile_uid: Id.AxProfileUid.make(randomUUID()),
       ax: axFixtureTask().ax,
     };
   });
@@ -211,8 +211,8 @@ test("lost cleanup acknowledgement preserves verification failure and reconciles
   });
   vi.spyOn(Ax.prototype, "provision").mockImplementation(async (identity) => ({
     name: actorName(identity),
-    uid: randomUUID(),
-    profile_uid: randomUUID(),
+    uid: Id.ActorUid.make(randomUUID()),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
   }));
   vi.spyOn(Ax.prototype, "resume").mockRejectedValue(
@@ -243,8 +243,8 @@ test("a conflicting creation receipt is never activated or deleted", async (t) =
   });
   vi.spyOn(Ax.prototype, "provision").mockResolvedValue({
     name: "foreign-actor",
-    uid: randomUUID(),
-    profile_uid: randomUUID(),
+    uid: Id.ActorUid.make(randomUUID()),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
   });
   const resume = vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
@@ -273,8 +273,8 @@ test("a command returning after control changes cannot publish old results but c
   vi.spyOn(transfer, "sourceBundle").mockResolvedValue("fixture-bundle");
   vi.spyOn(Ax.prototype, "provision").mockImplementation(async (identity) => ({
     name: actorName(identity),
-    uid: randomUUID(),
-    profile_uid: randomUUID(),
+    uid: Id.ActorUid.make(randomUUID()),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
   }));
   vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);
@@ -330,8 +330,8 @@ test("restart blocks replacement on conflicting earlier custody without replayin
   });
   const actor = {
     name: "original-verifier",
-    uid: randomUUID(),
-    profile_uid: randomUUID(),
+    uid: Id.ActorUid.make(randomUUID()),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
   };
   let pending = await run(
@@ -362,7 +362,8 @@ test("restart blocks replacement on conflicting earlier custody without replayin
   const provision = vi.spyOn(Ax.prototype, "provision");
   const command = vi.spyOn(Ax.prototype, "withClient");
   await assert.rejects(run(verifyRemote(reopened, pending, access)), /different UID/);
-  assert.deepEqual(retire.mock.calls[0], [actor]);
+  assert.deepEqual(retire.mock.calls[0]?.[0], actor);
+  assert.ok(retire.mock.calls[0]?.[1]?.signal instanceof AbortSignal);
   assert.equal(provision.mock.calls.length, 0);
   assert.equal(command.mock.calls.length, 0);
   const retained = (await run(reopened.execution(pending.issue_id)))!;
@@ -383,8 +384,8 @@ test("uncertain command replies retain exact custody through failed cleanup, res
   vi.spyOn(transfer, "sourceBundle").mockResolvedValue("fixture-bundle");
   const provision = vi.spyOn(Ax.prototype, "provision").mockImplementation(async (identity) => ({
     name: actorName(identity),
-    uid: randomUUID(),
-    profile_uid: randomUUID(),
+    uid: Id.ActorUid.make(randomUUID()),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
   }));
   vi.spyOn(Ax.prototype, "resume").mockResolvedValue(undefined);

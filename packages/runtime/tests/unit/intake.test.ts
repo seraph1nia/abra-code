@@ -3,7 +3,7 @@ import { createWorkflow } from "../../src/opencode/application.ts";
 import * as Id from "@abracode/contracts/identities";
 import { CrewError } from "../../src/domain.ts";
 import { domainEffect, run } from "../effects.ts";
-import { Effect } from "effect";
+import { Scope, Effect } from "effect";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { fixture } from "../fixtures.ts";
@@ -130,7 +130,7 @@ test("a lost creation response recovers the authoritative issue across controlle
         f.runtime,
         f.delivery,
         f.locks,
-      ),
+      ).pipe(Scope.provide(f.scope)),
     )
   ).controller;
   const recovered = await run(

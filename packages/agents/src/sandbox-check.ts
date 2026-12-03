@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { Schema } from "effect";
+import { Effect, Exit, Schema, Scope } from "effect";
 import { canonicalJson } from "@abracode/contracts/canonical-json";
 import { CommandRequest as Check } from "@abracode/contracts/workflow/worker-channel";
 import type { Plugin } from "@opencode/plugin";
@@ -51,12 +51,14 @@ async function groupStopped(pid: number) {
 export async function executeVerifierCommand(
   cwd: string,
   c: Pick<typeof Check.Type, "argv" | "head" | "env" | "deadline_ms" | "max_output_bytes">,
+  signal?: AbortSignal,
 ) {
   if (
     (await git(cwd, "rev-parse", "HEAD")) !== c.head ||
     (await git(cwd, "status", "--porcelain=v1"))
   )
     throw Error("Verifier checkout differs from candidate");
+  signal?.throwIfAborted();
   const result = await new Promise<{
     exit: number;
     output: string;
@@ -85,9 +87,11 @@ export async function executeVerifierCommand(
       clearTimeout(timer);
       clearTimeout(cleanupTimer);
       clearInterval(poll);
+      signal?.removeEventListener("abort", stop);
       child.stdout.destroy();
       child.stderr.destroy();
-      if (error) reject(error);
+      if (error || signal?.aborted)
+        reject(error ?? Error("Verifier command interrupted; retained intent is uncertain"));
       else resolve({ exit, output: tail.toString(), timed_out, overflow });
     };
     let confirming = false;
@@ -131,6 +135,8 @@ export async function executeVerifierCommand(
         stop();
       }
     }
+    signal?.addEventListener("abort", stop, { once: true });
+    if (signal?.aborted) stop();
     child.stdout.on("data", drain);
     child.stderr.on("data", drain);
     child.once("error", (e) => finish(e));
@@ -150,8 +156,15 @@ export async function executeVerifierCommand(
     !!(await git(cwd, "status", "--porcelain=v1"));
   return { ...result, mutated };
 }
-export function verifierChecks(ctx: Plugin.Context, mailbox: WorkerMailbox) {
+export function verifierChecks(
+  ctx: Pick<Plugin.Context, "storage"> & {
+    location: Pick<Plugin.Context["location"], "directory">;
+  },
+  mailbox: WorkerMailbox,
+) {
   // Set intent before spawn. A process restart exposes the unresolved command instead of replaying it.
+  const scope = Scope.makeUnsafe();
+  let closed = false;
   const live = new Set<string>();
   let writes = Promise.resolve();
   const serialize = <A>(write: () => Promise<A>) => {
@@ -162,8 +175,9 @@ export function verifierChecks(ctx: Plugin.Context, mailbox: WorkerMailbox) {
     );
     return next;
   };
-  return (raw: unknown) =>
+  const checkCommand = (raw: unknown) =>
     serialize(async () => {
+      if (closed) throw Error("Verifier owner is closed");
       const check = Schema.decodeUnknownSync(Check, { onExcessProperty: "error" })(raw);
       await mailbox.assertBound(check.assignment);
       const key = "verify/" + check.index;
@@ -199,10 +213,38 @@ export function verifierChecks(ctx: Plugin.Context, mailbox: WorkerMailbox) {
         live.delete(key);
         throw e;
       }
-      void executeVerifierCommand(ctx.location.directory, check)
-        .then((result) => ctx.storage.set(key, { request, result }))
-        .catch(() => {})
-        .finally(() => live.delete(key));
+      const command = Effect.callback<Awaited<ReturnType<typeof executeVerifierCommand>>, Error>(
+        (resume) => {
+          const controller = new AbortController();
+          const running = executeVerifierCommand(
+            ctx.location.directory,
+            check,
+            controller.signal,
+          ).then(
+            (result) => resume(Effect.succeed(result)),
+            () => resume(Effect.fail(Error("Verifier command or cleanup is uncertain"))),
+          );
+          return Effect.promise(async () => {
+            controller.abort();
+            await running;
+          });
+        },
+      ).pipe(
+        Effect.flatMap((result) =>
+          Effect.promise(() => ctx.storage.set(key, { request, result })).pipe(
+            Effect.uninterruptible,
+          ),
+        ),
+        Effect.ignore,
+        Effect.ensuring(Effect.sync(() => live.delete(key))),
+      );
+      await Effect.runPromise(Effect.forkIn(command, scope));
       return { state: "running", result: null };
     });
+  return Object.assign(checkCommand, {
+    close: () => {
+      closed = true;
+      return serialize(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+    },
+  });
 }

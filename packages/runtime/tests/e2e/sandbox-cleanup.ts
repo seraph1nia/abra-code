@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Ax } from "../../src/sandbox/ax.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import type { Execution, SetupExecution } from "../../src/domain.ts";
-import type { AxCustody } from "../../src/storage/contracts.ts";
+import type { ActorIdentity } from "../../src/sandbox/task.ts";
 
 /** Called after the disposable controller exits, including after a failed browser assertion. */
 export async function retireFixtureActors(root: string) {
@@ -13,12 +13,7 @@ export async function retireFixtureActors(root: string) {
     const owned = new Map<
       string,
       {
-        actor: {
-          uid: string;
-          name: string;
-          profile_uid: string;
-          ax: typeof AxCustody.Type;
-        };
+        actor: ActorIdentity;
         environment: Route["environment"];
       }
     >();

@@ -2,21 +2,12 @@ import { Effect, Schema } from "effect";
 import { Tool } from "@opencode/schema/tool";
 import type { ToolEditor } from "@opencode/plugin/effect/tool";
 import { strictInput, toToolError } from "./tool-boundary.ts";
-import { digest, canonicalJson } from "./contracts.ts";
+import { digest, canonicalJson, ToolSchemaDigest, ContributionDescriptor } from "./contracts.ts";
 export type ToolAuthorization = (
-  descriptor: {
-    readonly id: string;
-    readonly revision: string;
-    readonly action: "read";
-    readonly schema_digest: string;
-  },
+  descriptor: typeof ContributionDescriptor.Type,
   context: Pick<Tool.Context, "sessionID" | "agent" | "messageID" | "id">,
 ) => Effect.Effect<void, Tool.Error>;
-export interface CustomTool {
-  readonly id: string;
-  readonly revision: string;
-  readonly action: "read";
-  readonly schema_digest: string;
+export interface CustomTool extends Readonly<typeof ContributionDescriptor.Type> {
   readonly input: Schema.Constraint;
   readonly output: Schema.Constraint;
   readonly register: (editor: ToolEditor, authorize: ToolAuthorization) => void;
@@ -31,7 +22,7 @@ export const customTool = <I, O, E>(options: {
   readonly output: Schema.Codec<O, unknown>;
   readonly run: (input: NoInfer<I>, context: Tool.Context) => Effect.Effect<NoInfer<O>, E>;
 }): CustomTool => {
-  const schema_digest =
+  const schema_digest = ToolSchemaDigest.make(
     Schema.isSchema(options.input) && Schema.isSchema(options.output)
       ? digest(
           canonicalJson({
@@ -40,7 +31,8 @@ export const customTool = <I, O, E>(options: {
             encoded_output: Schema.toJsonSchemaDocument(options.output),
           }),
         )
-      : "";
+      : "",
+  );
   return {
     id: options.id,
     revision: options.revision,

@@ -1,4 +1,5 @@
 import { sandboxRuntime } from "../sandbox/runtime.ts";
+import { SandboxAccess } from "../sandbox/access.ts";
 import { sandboxServices, type SandboxServices } from "../sandbox/services.ts";
 import { type InboxDetailCache } from "../work/inbox-cache.ts";
 import { answerSelection } from "../workflow/messaging/selected-requests.ts";
@@ -38,7 +39,9 @@ import { invalidationsLayer } from "../invalidations.ts";
 import { readBindings } from "../visibility/bindings.ts";
 import { AbsolutePath, IssueId, SessionId } from "@abracode/contracts/identities";
 import type { BindingSelection } from "@abracode/contracts/web/bindings";
-import { Context, Effect, Layer } from "effect";
+import { Clock, Context, Effect, FileSystem, Layer, Path } from "effect";
+import { ChildProcessSpawner } from "effect/process";
+import { HttpClient } from "effect/http";
 import { type Context as PluginContext } from "@opencode/plugin/effect/plugin";
 import { join } from "node:path";
 import { loadControllerConfig } from "../config/load.ts";
@@ -90,7 +93,11 @@ function createInfrastructure(
   git: Git,
   runtime: Runtime,
   locks: Locks,
-  resources: WorkflowResources & { operations: Operations },
+  resources: WorkflowResources & {
+    operations: Operations;
+    thoughts: PersonalThoughts;
+    memory: AgentMemory;
+  },
 ) {
   const sources = new RepositorySources(git, config.repository_root);
   const workspaces = new Workspaces(
@@ -118,8 +125,7 @@ function createInfrastructure(
   const scopes = new Scopes(records);
   const corrections = new Corrections(records, git, config);
   const inspection = new SessionInspection(runtime);
-  const thoughts = resources?.thoughts ?? new PersonalThoughts(config, work);
-  const memory = resources?.memory ?? new AgentMemory(config, records, thoughts);
+  const { thoughts, memory } = resources;
   return {
     details: resources?.details,
     catalog,
@@ -482,10 +488,23 @@ export function createWorkflow(
 ) {
   return Effect.gen(function* () {
     const operations =
-      resources?.operations ?? (yield* Operations.make(records, locks, records.coordination, work));
+      resources?.operations ??
+      (yield* Effect.acquireRelease(
+        Operations.make(records, locks, records.coordination, work),
+        (operations) => operations.close,
+      ));
+    const thoughts = resources?.thoughts ?? new PersonalThoughts(config, work);
+    const memory =
+      resources?.memory ??
+      (yield* Effect.acquireRelease(
+        Effect.sync(() => new AgentMemory(config, records, thoughts, resources?.team)),
+        (memory) => memory.close,
+      ));
     const infra = createInfrastructure(catalog, config, records, work, git, runtime, locks, {
       ...resources,
       operations,
+      thoughts,
+      memory,
     });
     const reports = createReporting(config, records, git, locks, work, runtime);
     const core = createWorkflowCore(
@@ -517,6 +536,7 @@ export function createWorkflow(
       attention,
       messages,
     );
+    yield* Effect.addFinalizer(() => controller.inbox.close);
     const { onboarding, setup, configuration, scheduler } = createConfigurationServices(
       config,
       records,
@@ -554,12 +574,23 @@ export class Crew extends Context.Service<
   }
 >()("abracode/Crew") {}
 /** The application entrypoint owns the live adapters; tests supply the same interfaces. */
-export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer = AgentsLive) =>
+type ApplicationDrivers =
+  | FileSystem.FileSystem
+  | Path.Path
+  | ChildProcessSpawner.ChildProcessSpawner
+  | HttpClient.HttpClient;
+export const applicationLayer = (
+  ctx: PluginContext,
+  home: string,
+  catalogLayer = AgentsLive,
+  drivers: Layer.Layer<ApplicationDrivers> = platformLayer,
+) =>
   Layer.effect(
     Crew,
     Effect.gen(function* () {
       const { config, team } = yield* loadControllerConfig(home);
-      const runner = new ProcessRunner();
+      const runner = yield* ProcessRunner.make;
+      const clock = yield* Clock.Clock;
       const git = new Git(runner);
       const catalog = yield* Agents;
       const store = new NativeStore(ctx.storage);
@@ -572,11 +603,11 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
       const nativeRuntime = new NativeRuntime(ctx, config, records);
       const viewers = team
         ? yield* Effect.acquireRelease(
-            Effect.try(() => new TeamSessions(team)),
+            Effect.try(() => new TeamSessions(team, () => clock.currentTimeMillisUnsafe())),
             (s) => Effect.sync(() => s.close()),
           )
         : undefined;
-      const sandbox = sandboxServices(records, undefined, viewers);
+      const sandbox = sandboxServices(records, new SandboxAccess(clock), viewers);
       yield* Effect.addFinalizer(() => sandbox.close);
       const routedRuntime = sandboxRuntime(nativeRuntime, sandbox, config);
       const thoughts = new PersonalThoughts(config, work);
@@ -606,7 +637,6 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
           team: !!team,
         },
       );
-      yield* Effect.addFinalizer(() => application.controller.inbox.close);
       const location = yield* realpath(ctx.location.directory);
       const central = location === config.home;
       const profiles = central ? yield* resolveAgentProfiles(catalog) : [];
@@ -659,7 +689,7 @@ export const applicationLayer = (ctx: PluginContext, home: string, catalogLayer 
     }),
   ).pipe(
     Layer.provideMerge(
-      catalogLayer.pipe(Layer.provideMerge(sourcesLayer()), Layer.provideMerge(platformLayer)),
+      catalogLayer.pipe(Layer.provideMerge(sourcesLayer()), Layer.provideMerge(drivers)),
     ),
     Layer.provideMerge(invalidationsLayer),
   );

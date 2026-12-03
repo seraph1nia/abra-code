@@ -32,10 +32,9 @@ const FeedbackReceipt = deferred<{ message: TranscriptMessage }>(
     })),
   "Review feedback",
 );
-const HistoricalThought = deferred<{ message: TranscriptMessage; request: string }>(
-  () => import("./historical-thought.tsx"),
-  "Notebook source",
-);
+const HistoricalThought = deferred<
+  React.ComponentProps<typeof import("./historical-thought.tsx").default>
+>(() => import("./historical-thought.tsx"), "Notebook source");
 const SelectedMessage = deferred<{ message: TranscriptMessage }>(
   () => import("./presentation/selected-message.tsx"),
   "Captured selection",

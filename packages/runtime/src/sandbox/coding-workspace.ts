@@ -162,7 +162,7 @@ export class CodingWorkspace {
       };
       const tasks = yield* tryDomainValue(() => this.connections.tasks(sandbox));
       // 2. Provision or recover the same actor; save its assignment before resuming it.
-      const actor = yield* sandboxIO(() =>
+      const actor = yield* sandboxIO((signal) =>
         tasks.provision(
           {
             ...(role === "review"
@@ -188,6 +188,7 @@ export class CodingWorkspace {
                   ...(workspace.ax && { ax: workspace.ax }),
                 }
               : undefined,
+          { signal },
         ),
       );
       if (
@@ -231,8 +232,10 @@ export class CodingWorkspace {
       // Reconciliation of a prepared assignment is observation, not permission
       // to undo an administrator's pause. Initial preparation and a new approved
       // role handoff may start their captured Task.
-      yield* sandboxIO(() =>
-        existing?.location_ready ? tasks.assertRunning(actor) : tasks.resume(actor),
+      yield* sandboxIO((signal) =>
+        existing?.location_ready
+          ? tasks.assertRunning(actor, { signal })
+          : tasks.resume(actor, { signal }),
       );
       // 3. Bind the mailbox before importing source; handoff retains the writer checkout.
       const binding = route.previous

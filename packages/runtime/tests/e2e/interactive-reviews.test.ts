@@ -1,3 +1,4 @@
+import { WebSubmissionId } from "@abracode/contracts/identities";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
@@ -182,7 +183,10 @@ test("interactive A2UI review shares drafts, enlarges designs, restores feedback
     const receipt = await response.json();
     if (!receipt) return route.fulfill({ response });
     conflicting++;
-    await route.fulfill({ response, json: { ...receipt, request_id: "other-feedback" } });
+    await route.fulfill({
+      response,
+      json: { ...receipt, request_id: WebSubmissionId.make("other-feedback") },
+    });
   });
   await page.route("**/api/review/submit", async (route) => {
     await route.fetch();
@@ -211,16 +215,22 @@ test("interactive A2UI review shares drafts, enlarges designs, restores feedback
   const receipt = await Effect.runPromise(
     admissions.receipt(
       fixture.source.sessionID,
-      [...store.values.keys()]
-        .find((k) => k.includes("/response/"))!
-        .split("/")
-        .at(-1)!,
+      WebSubmissionId.make(
+        [...store.values.keys()]
+          .find((k) => k.includes("/response/"))!
+          .split("/")
+          .at(-1)!,
+      ),
     ),
   );
   assert.ok(receipt);
   const next = await Effect.runPromise(
     owner.publish(fixture.source.sessionID, MessageId.make("msg_review_revised"), "revise", {
-      review: { ...review, title: "Revised first release", responds_to: receipt.request_id },
+      review: {
+        ...review,
+        title: "Revised first release",
+        responds_to: WebSubmissionId.make(receipt.request_id),
+      },
       previews,
     }),
   );

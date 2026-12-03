@@ -1,3 +1,4 @@
+import { WebSubmissionId } from "@abracode/contracts/identities";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Deferred, Effect, Fiber } from "effect";
@@ -8,7 +9,11 @@ import { SessionId, StorageKey, type MessageId } from "@abracode/contracts/ident
 import { MemoryStore, TestLocks } from "../fixtures.ts";
 
 const session = SessionId.make("ses_web");
-const input = { request_id: "stable-1", text: "Build this", delivery: "queue" as const };
+const input = {
+  request_id: WebSubmissionId.make("stable-1"),
+  text: "Build this",
+  delivery: "queue" as const,
+};
 
 test("exact receipt observation survives history growth and restart without another prompt or scan", async () => {
   const store = new MemoryStore();
@@ -34,7 +39,10 @@ test("exact receipt observation survives history growth and restart without anot
     Effect.fail(new CrewError("SCAN_FORBIDDEN", "Exact reads must not scan history"));
   const restarted = new WebAdmissions(store, runtime, new TestLocks());
   assert.deepEqual(await Effect.runPromise(restarted.receipt(session, input.request_id)), original);
-  assert.equal(await Effect.runPromise(restarted.receipt(session, "missing")), null);
+  assert.equal(
+    await Effect.runPromise(restarted.receipt(session, WebSubmissionId.make("missing"))),
+    null,
+  );
   assert.equal(
     await Effect.runPromise(restarted.receipt(SessionId.make("ses_foreign"), input.request_id)),
     null,
@@ -75,13 +83,14 @@ test("exact receipt reads reject unsafe keys and mismatched retained identity wi
   );
   const receipt = await Effect.runPromise(admissions.submit(session, input));
   const key = StorageKey.make(`web/receipt/${session}/${input.request_id}`);
-  const conflict = { ...receipt, request_id: "another-request" };
+  const conflict = { ...receipt, request_id: WebSubmissionId.make("another-request") };
   await Effect.runPromise(store.set(key, conflict));
   await assert.rejects(
     Effect.runPromise(admissions.receipt(session, input.request_id)),
     /identity does not match/,
   );
   for (const unsafe of ["../foreign", "", "a".repeat(101), "request/child"])
+    // @ts-expect-error Exercise runtime rejection of untrusted invalid identifiers.
     await assert.rejects(Effect.runPromise(admissions.receipt(session, unsafe)));
   assert.deepEqual(await Effect.runPromise(store.get(key)), conflict);
 });
@@ -226,7 +235,7 @@ test("selected submissions reconcile captured input across concurrent retries, e
       }),
   };
   const admissions = new WebAdmissions(store, runtime, locks, capture);
-  const chosen = { ...input, selection };
+  const chosen = { ...input, request_id: WebSubmissionId.make("_selection"), selection };
   const [original, retry] = await Effect.runPromise(
     Effect.all([admissions.submit(session, chosen), admissions.submit(session, chosen)], {
       concurrency: "unbounded",
@@ -248,11 +257,35 @@ test("selected submissions reconcile captured input across concurrent retries, e
     /different input/,
   );
   await assert.rejects(
-    Effect.runPromise(restarted.submit(session, { ...chosen, request_id: "new-id" })),
+    Effect.runPromise(
+      restarted.submit(session, { ...chosen, request_id: WebSubmissionId.make("new-id") }),
+    ),
     /Selection changed/,
   );
-  assert.equal(await Effect.runPromise(restarted.receipt(session, "new-id")), null);
+  assert.equal(
+    await Effect.runPromise(restarted.receipt(session, WebSubmissionId.make("new-id"))),
+    null,
+  );
   assert.equal(prompts, 1);
+  const { answerSelection } = await import("../../src/workflow/messaging/selected-requests.ts");
+  assert.equal(
+    await Effect.runPromise(
+      answerSelection(
+        store,
+        locks,
+        session,
+        chosen.request_id,
+        selection.issue_id,
+        "Use the captured source",
+      ),
+    ),
+    "Use the captured source",
+  );
+  assert.equal(
+    (await Effect.runPromise(restarted.receipt(session, chosen.request_id)))?.answer,
+    "Use the captured source",
+  );
+  assert.equal([...store.values.keys()].filter((key) => key.endsWith("/_selection")).length, 1);
 });
 
 test("lost steer delivery remains on the original Abra session and identity", async () => {

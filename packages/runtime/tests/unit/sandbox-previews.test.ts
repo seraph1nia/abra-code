@@ -45,7 +45,7 @@ test("preview observations require a current writer and never wake or retarget u
       issue_id: Id.IssueId.make("configured"),
       execution_id: Id.ExecutionId.make("preview-execution"),
       generation: 0,
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       session_id: Id.SessionId.make("ses_preview"),
       prompt_id: Id.MessageId.make("msg_preview"),
       role: "apply",

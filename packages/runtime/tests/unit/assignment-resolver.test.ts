@@ -17,14 +17,14 @@ async function assigned() {
   const f = await retainedExecution();
   const route: Route = {
     name: "writer",
-    profile_uid: randomUUID(),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
       generation: f.execution.control_generation,
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       session_id: Id.SessionId.make("ses_writer"),
       prompt_id: Id.MessageId.make("msg_writer"),
       role: "explore",
@@ -51,12 +51,12 @@ test("selection separates central, missing worker, shared writer history and ind
   const review: Route = {
     ...route,
     name: "review",
-    profile_uid: randomUUID(),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
     assignment: {
       ...route.assignment,
       role: "review",
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       session_id: Id.SessionId.make("ses_review"),
     },
   };
@@ -95,7 +95,10 @@ test("AX retained routes preserve captured custody across restart and refuse ins
       {
         ...saved,
         sandbox_actor: {
-          current: { ...route, ax: { ...route.ax, installation_uid: randomUUID() } },
+          current: {
+            ...route,
+            ax: { ...route.ax, installation_uid: Id.AxInstallationUid.make(randomUUID()) },
+          },
           earlier: [],
         },
       },
@@ -116,7 +119,7 @@ test("ambiguous sessions, UID conflicts and generation mismatch cannot select a 
         ...route,
         assignment: {
           ...route.assignment,
-          actor_uid: randomUUID(),
+          actor_uid: Id.ActorUid.make(randomUUID()),
           session_id: Id.SessionId.make("ses_other"),
         },
       },

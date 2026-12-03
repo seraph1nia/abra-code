@@ -157,7 +157,7 @@ test(
     const { supervisor } = await payments.connect();
     const viewer = (name: string) => {
       const token = sessions.issue({ issuer, subject: name, name, groups: ["Payments"] });
-      const digest = sha256(token);
+      const { digest } = sessions.lookup(token)!;
       return {
         headers: {
           cookie: "__Host-abra-session=" + token,

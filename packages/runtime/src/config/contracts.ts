@@ -10,6 +10,7 @@ import {
   GitRemote,
   BranchName,
   AgentId,
+  AxInstallationUid,
 } from "@abracode/contracts/identities";
 import {
   DeliveryPolicySchema,
@@ -58,7 +59,7 @@ export const AxEnvironment = Schema.Struct({
   setup: Schema.optional(VerificationSchema.check(Schema.isMaxLength(32))),
   mode: Schema.Literal("ax"),
   state_directory: AbsolutePath,
-  installation_uid: Schema.String.check(Schema.isUUID()),
+  installation_uid: AxInstallationUid,
   namespace: Schema.optional(axResourceName),
   atespace: axResourceName,
   workspace: axResourceName,

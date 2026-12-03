@@ -13,6 +13,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite-plus";
 import { launchReportBrowser } from "./browser.ts";
 import { createEngineScriptRenderer } from "./prepared-diagram-host.ts";
+import { DiagramError, rendered, type DiagramRenderResult } from "./diagram-error.ts";
 
 const sha256 = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
 
@@ -33,6 +34,7 @@ async function loadPreparedEngineScript(): Promise<string | undefined> {
     );
     for (const file of [
       "packages/report-renderer/src/mermaid-engine.ts",
+      "packages/report-renderer/src/diagram-error.ts",
       "packages/presentation/src/diagram-svg.ts",
       "packages/contracts/src/presentation/diagrams.ts",
     ]) {
@@ -105,17 +107,18 @@ export async function createDiagramRenderer(options: { cacheDir?: string } = {})
     return {
       async render(source: string): Promise<string> {
         blocked = false;
-        const svg = await page.evaluate(
+        const result = await page.evaluate(
           (source) =>
             (
               Reflect.get(globalThis, "__abracodeRenderDiagram") as (
                 source: string,
-              ) => Promise<string>
+              ) => Promise<DiagramRenderResult>
             )(source),
           source,
         );
-        if (blocked) throw new Error("FORBIDDEN: Diagram attempted a resource request");
-        return svg;
+        if (blocked)
+          throw new DiagramError("forbidden", "FORBIDDEN: Diagram attempted a resource request");
+        return rendered(result);
       },
       close,
     };

@@ -6,6 +6,7 @@ import type { AxEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../errors.ts";
 import { sha256Json } from "../digest.ts";
 import { axBackendIngress } from "./ax-boundary.ts";
+import { NativeWhoami, decodeNativeDeclaration } from "./native-observation.ts";
 
 import { AxEnrollment } from "./ax-inputs.ts";
 export { AxEnrollment, axObservationKeys } from "./ax-inputs.ts";
@@ -55,7 +56,9 @@ export async function observeAxInputs(
     const enrolled = Schema.decodeUnknownSync(AxEnrollment)(stored);
     if (enrolled.installation_uid !== e.installation_uid || enrolled.atespace !== e.atespace)
       throw Error("enrollment identity");
-    const who = JSON.parse(await kube(["auth", "whoami", "-o", "json"])).status.userInfo;
+    const who = Schema.decodeSync(Schema.fromJsonString(NativeWhoami))(
+      await kube(["auth", "whoami", "-o", "json"]),
+    ).status.userInfo;
     if (who.username !== enrolled.principal) throw Error("principal identity");
     const declarations = [];
     for (const d of enrolled.declarations) {
@@ -67,10 +70,12 @@ export async function observeAxInputs(
         "-o",
         "json",
       ];
-      const value = JSON.parse(
-        await (["actor-template", "access-policy"].includes(d.kind)
-          ? substrate([...args, "-a", e.atespace])
-          : kube(args)),
+      const value = decodeNativeDeclaration(
+        JSON.parse(
+          await (["actor-template", "access-policy"].includes(d.kind)
+            ? substrate([...args, "-a", e.atespace])
+            : kube(args)),
+        ),
       );
       if (
         d.key === "release-platform" &&
@@ -117,7 +122,7 @@ export async function observeAxInputs(
         );
       if (
         d.key === "model-image" &&
-        (value.spec.replicas !== 1 || !(value.status?.availableReplicas > 0))
+        (value.spec?.replicas !== 1 || !((value.status?.availableReplicas ?? 0) > 0))
       )
         throw new CrewError(
           "AX_MODEL_UNAVAILABLE",

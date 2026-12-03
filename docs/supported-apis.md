@@ -931,3 +931,31 @@ Native recovery can restore broader stock ingress defaults. The supported local
 procedure quiesces work and excludes unrelated clients for an isolated maintenance
 window, restores the enrolled restrictions and requalifies before reopening.
 See [endpoint operation and evidence](verification/ax-endpoints.md).
+
+### Effect ownership and embedding
+
+`applicationLayer` accepts a typed platform layer for filesystem, path, process and
+HTTP services. `ProcessRunner.make` captures its supplied process service;
+`new ProcessRunner()` retains the standalone convenience driver. `createWorkflow`
+requires a Scope for default operations, memory and inbox resources. Embedders must
+keep that scope open for their callbacks and close it before their storage owner.
+Caller-supplied resources retain their existing ownership.
+
+AX's Promise boundary runs one Effect-owned monotonic budget across acquisition,
+read retries and nested lifecycle reconciliation. Runtime callers pass cancellation
+through `sandboxIO`; Connect calls receive that signal. A dispatched mutation is
+never replayed by the read retry policy, and cancellation retains uncertainty.
+Shared readiness may complete for another caller, but cannot dispatch late work for
+the canceled operation. Application Clock also supplies login/session decisions,
+credential epoch seconds and elapsed cache age. Verifier jobs belong to the stock
+Promise plugin's cleanup callback through scoped fibers; their finalizers retain
+the existing process-group and pipe-closure confirmation.
+
+Unexpected AX invocation defects retain a distinct marker across the Promise
+boundary and are restored to the Effect defect channel by `sandboxIO`. They are
+not retried as Connect failures or normalized to routine credential waits.
+
+Diagram browser results carry an explicit failure reason in their serialized
+envelope. Live and portable renderers use the same bounded scheduler and error
+adapter. No Effect SQL driver, request resolver, alternate renderer scheduler or
+per-mount browser runtime is introduced by this change.

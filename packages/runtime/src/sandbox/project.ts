@@ -42,7 +42,7 @@ export const initializeProject = Effect.fn("Sandbox.initializeProject")(function
   e = yield* save(intent);
   const actor =
     intent.actor ??
-    (yield* sandboxIO(() =>
+    (yield* sandboxIO((signal) =>
       s.provision(
         {
           kind: "project-setup",
@@ -51,6 +51,8 @@ export const initializeProject = Effect.fn("Sandbox.initializeProject")(function
         },
         {},
         "commands",
+        undefined,
+        { signal },
       ),
     ));
   intent = { ...intent, actor };
@@ -65,7 +67,7 @@ export const initializeProject = Effect.fn("Sandbox.initializeProject")(function
     generation: e.control_generation,
   };
   if (!intent.head) {
-    yield* sandboxIO(() => s.resume(actor));
+    yield* sandboxIO((signal) => s.resume(actor, { signal }));
     yield* s
       .withClient(actor, (c) =>
         nativeDomain(c.rpc(workerChannel)).bind(assignment, { location: actorLocation }),
@@ -113,6 +115,6 @@ export const initializeProject = Effect.fn("Sandbox.initializeProject")(function
     intent = { ...intent, head: offered.head };
     e = yield* save(intent);
   }
-  yield* sandboxIO(() => s.retire(actor));
+  yield* sandboxIO((signal) => s.retire(actor, { signal }));
   return e;
 });

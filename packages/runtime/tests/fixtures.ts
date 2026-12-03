@@ -96,7 +96,7 @@ export const fixture = domainEffect(
         delivery,
         locks,
         join(root, "packages/agents/assets"),
-      );
+      ).pipe(Scope.provide(scope));
       const admitPrompt = runtime.prompt.bind(runtime);
       runtime.prompt = (id, text, prompt) =>
         admitPrompt(id, text, prompt).pipe(
@@ -115,6 +115,7 @@ export const fixture = domainEffect(
         );
       return {
         root,
+        scope,
         git,
         records,
         locks,

@@ -21,7 +21,7 @@ export const exactParseOptions = {
   reportInput: false,
 } as const;
 export const NonEmpty = Schema.NonEmptyString;
-export const ActorUid = Schema.String.check(Schema.isUUID());
+export { ActorUid } from "./identities.ts";
 export const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 export const Positive = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 export const Priority = Count.check(Schema.isLessThanOrEqualTo(4));

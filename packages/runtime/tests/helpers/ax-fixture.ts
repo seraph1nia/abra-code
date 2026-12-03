@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { AbsolutePath } from "@abracode/contracts/identities";
+import {
+  AbsolutePath,
+  ActorUid,
+  AxInstallationUid,
+  AxTaskUid,
+  AxProfileUid,
+} from "@abracode/contracts/identities";
 export const axFixtureEnvironment = {
   mode: "ax" as const,
   state_directory: AbsolutePath.make("/fixture"),
-  installation_uid: "00000000-0000-4000-8000-000000000001",
+  installation_uid: AxInstallationUid.make("00000000-0000-4000-8000-000000000001"),
   atespace: "abra",
   workspace: "workspace-v1",
   gateway: "gateway-v1",
@@ -18,11 +24,11 @@ export const axFixtureEnvironment = {
 };
 export const axFixtureTask = (name = "worker") => ({
   name,
-  uid: randomUUID(),
-  profile_uid: randomUUID(),
+  uid: ActorUid.make(randomUUID()),
+  profile_uid: AxProfileUid.make(randomUUID()),
   ax: {
     installation_uid: axFixtureEnvironment.installation_uid,
     atespace: axFixtureEnvironment.atespace,
-    task_uid: randomUUID(),
+    task_uid: AxTaskUid.make(randomUUID()),
   },
 });

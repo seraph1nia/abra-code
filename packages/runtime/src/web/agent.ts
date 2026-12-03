@@ -6,7 +6,11 @@ import {
 } from "../opencode/agui/adapter.ts";
 import { randomUUID } from "node:crypto";
 import { mergeChanges, type ChangeScope } from "@abracode/contracts/web/changes";
-import { semanticWorkspace } from "@abracode/contracts/web/observation";
+import {
+  semanticWorkspace,
+  FreshnessNotice,
+  ConnectionNotice,
+} from "@abracode/contracts/web/observation";
 import { CrewError } from "../domain.ts";
 import {
   Context,
@@ -41,7 +45,7 @@ type FeedEvent =
       projection_order?: ProjectionOrder;
     }
   | { type: "native"; native: NativeSessionView; projection_order?: ProjectionOrder }
-  | { type: "freshness"; at: string; epoch: string; sequence: number }
+  | ({ type: "freshness" } & typeof FreshnessNotice.Type)
   | { type: "reconnecting" };
 const same = (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
 const allSame = (pairs: readonly (readonly [unknown, unknown])[]) =>
@@ -371,7 +375,7 @@ export class AbraRunner extends AgentRunner {
                         : {
                             type: EventType.CUSTOM,
                             name: "abracode.connection",
-                            value: { status: "reconnecting" },
+                            value: ConnectionNotice.make({ status: "reconnecting" }),
                           },
                   },
           ),

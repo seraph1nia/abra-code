@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, test, vi, type TestContext } from "vite-plus/test";
 import { ModelGateway } from "../../src/operator/ax/model-gateway.ts";
 import { nativeObject } from "../../src/operator/ax/operator-native.ts";
+import { withGatewayResponse } from "../../src/operator/ax/gateway-http.ts";
 import { GatewayFixtureNative, gatewayDefault, gatewayKey } from "../helpers/gateway-fixture.ts";
 
 async function fixture(t: TestContext) {
@@ -152,6 +153,8 @@ test("foreign gateway resources and existing key conflicts refuse without replac
 
 test("gateway requests require trusted origin TLS and preserve streaming tool probes", async (t) => {
   const f = await fixture(t);
+  let malformed: string | undefined;
+  let stall = false;
   const server = createServer(
     {
       cert: await readFile(join(f.root, "tls/server.crt")),
@@ -161,6 +164,18 @@ test("gateway requests require trusted origin TLS and preserve streaming tool pr
       expect(request.headers.authorization).toBe("Bearer fixture-scoped-key");
       if (request.url === "/v1/chat/completions") {
         response.writeHead(200, { "content-type": "text/event-stream" });
+        if (stall) {
+          response.write("data: ");
+          return;
+        }
+        if (malformed) {
+          response.end("data: " + malformed + "\n\n");
+          return;
+        }
+        const content = Buffer.from('data: {"choices":[{"delta":{"content":"é"}}]}\n\n');
+        const split = content.indexOf(Buffer.from("é")) + 1;
+        response.write(content.subarray(0, split));
+        response.write(content.subarray(split));
         response.write(
           'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"record_"}}]}}]}\n\n',
         );
@@ -180,17 +195,52 @@ test("gateway requests require trusted origin TLS and preserve streaming tool pr
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   if (!address || typeof address === "string") throw Error("No HTTPS fixture port");
+  const closeForward = vi.fn(async () => {});
   vi.spyOn(f.native, "openForward").mockResolvedValue({
     port: address.port,
-    close: async () => {},
+    close: closeForward,
   });
   await writeFile(join(f.root, "scoped.key"), "fixture-scoped-key");
   expect(await f.gateway.probe()).toMatchObject({
     streaming: true,
     tool_invocation: true,
     tls_verified: true,
-    chunks: 2,
+    chunks: 3,
   });
+  for (const invalid of [
+    "{private-provider-body",
+    '{"choices":"private-provider-body"}',
+    '{"choices":[{"delta":{"tool_calls":[{"index":"private-provider-body"}]}}]}',
+  ]) {
+    malformed = invalid;
+    await expect(f.gateway.probe()).rejects.toThrow(/^gateway_stream_invalid$/);
+  }
+  stall = true;
+  const controller = new AbortController();
+  let reading!: () => void;
+  const active = new Promise<void>((resolve) => {
+    reading = resolve;
+  });
+  const before = closeForward.mock.calls.length;
+  const pending = withGatewayResponse(
+    f.native,
+    f.root,
+    "/v1/chat/completions",
+    "fixture-scoped-key",
+    {},
+    async (response) => {
+      reading();
+      for await (const _chunk of response) {
+        /* drain until cancellation */
+      }
+    },
+    10_000,
+    controller.signal,
+  );
+  await active;
+  controller.abort();
+  await expect(pending).rejects.toThrow();
+  expect(closeForward.mock.calls.length).toBe(before + 1);
   const other = await fixture(t);
   await writeFile(join(f.root, "tls/ca.pem"), await readFile(join(other.root, "tls/ca.pem")));
   await expect(f.gateway.request("/v1/models", "fixture-scoped-key")).rejects.toThrow(

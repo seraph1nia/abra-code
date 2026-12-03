@@ -1,6 +1,13 @@
 import * as oidc from "openid-client";
 import { sha256 } from "../digest.ts";
-import { secret, type TeamIdentity } from "./team-sessions.ts";
+import { secret, TeamIdentity } from "./team-sessions.ts";
+import { Schema } from "effect";
+
+const claimsProjection = Schema.Struct({
+  iss: Schema.NonEmptyString,
+  sub: Schema.NonEmptyString,
+  groups: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))),
+});
 
 export const demoIssuer = "http://dex.localhost:5556/dex";
 export const callbackPath = "/auth/callback";
@@ -47,9 +54,10 @@ export class BrowserLogin {
   constructor(
     private readonly client: oidc.Configuration,
     private readonly callback: string,
+    private readonly nowMillis: () => number = Date.now,
   ) {}
   async start() {
-    const now = Date.now();
+    const now = this.nowMillis();
     for (const [key, txn] of this.pending) if (txn.expires <= now) this.pending.delete(key);
     if (this.pending.size >= 1024) throw Error("Too many pending logins");
     const browser = secret();
@@ -76,7 +84,7 @@ export class BrowserLogin {
     const txn = this.pending.get(key);
     if (
       !txn ||
-      txn.expires <= Date.now() ||
+      txn.expires <= this.nowMillis() ||
       url.origin + url.pathname !== this.callback ||
       url.searchParams.get("state") !== txn.state
     )
@@ -89,17 +97,15 @@ export class BrowserLogin {
       idTokenExpected: true,
     });
     const claims = tokens.claims();
-    if (!claims || typeof claims.sub !== "string" || !claims.sub) throw Error("Invalid subject");
-    const groups = claims.groups ?? [];
-    if (!Array.isArray(groups) || !groups.every((g) => typeof g === "string"))
-      throw Error("Invalid group claims");
-    const name = [claims.name, claims.email, claims.preferred_username].find(
+    const verified = Schema.decodeUnknownSync(claimsProjection)(claims);
+    const groups = verified.groups ?? [];
+    const name = [claims?.name, claims?.email, claims?.preferred_username].find(
       (s): s is string => typeof s === "string" && s.length > 0,
     );
     return {
-      issuer: claims.iss,
-      subject: claims.sub,
-      name: name ?? claims.sub,
+      issuer: verified.iss,
+      subject: verified.sub,
+      name: name ?? verified.sub,
       groups,
     };
   }

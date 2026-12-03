@@ -16,6 +16,7 @@ import {
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
+import { ChildProcessSpawner } from "effect/process";
 import { type Context } from "@opencode/plugin/effect/plugin";
 import plugin from "../../src/plugin/index.ts";
 import { ProcessRunner } from "../../src/process.ts";
@@ -47,6 +48,34 @@ test("failed plugin setup releases scoped scheduler leadership", async (t) => {
       Id.LockKey.make("scheduler-leader"),
     ),
   );
+});
+
+test("a composed runner captures the supplied process adapter and preserves its defects", async () => {
+  const marker = Error("supplied process adapter");
+  let calls = 0;
+  const runner = await run(
+    Effect.gen(function* () {
+      const live = yield* ChildProcessSpawner.ChildProcessSpawner;
+      return yield* ProcessRunner.make.pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, {
+          ...live,
+          spawn: () => {
+            calls++;
+            return Effect.die(marker);
+          },
+        }),
+      );
+    }),
+  );
+  const result = await Effect.runPromiseExit(
+    runner.run(Id.Executable.make("must-not-run"), [], Id.AbsolutePath.make("/fixture")),
+  );
+  assert.equal(Exit.isFailure(result), true);
+  if (Exit.isFailure(result))
+    assert.ok(
+      result.cause.reasons.some((reason) => reason._tag === "Die" && reason.defect === marker),
+    );
+  assert.equal(calls, 1);
 });
 
 test("interrupting a command waits for an uncooperative child to stop", async (t) => {

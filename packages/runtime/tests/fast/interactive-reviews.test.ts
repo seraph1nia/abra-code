@@ -1,3 +1,4 @@
+import { WebSubmissionId } from "@abracode/contracts/identities";
 import { searchPublications } from "../../src/presentation/associations.ts";
 import { reviewDefinition } from "../helpers/interactive-reviews.ts";
 import { test } from "vite-plus/test";
@@ -300,7 +301,7 @@ test("feedback validates source and answers and reuses original admission after 
     review_id: ref.review_id,
     revision: ref.revision,
     hash: ref.hash,
-    request_id: "feedback-one",
+    request_id: WebSubmissionId.make("feedback-one"),
     answers: { direction: "simple", features: ["email"], comments: "Keep this focused" },
   });
   await assert.rejects(
@@ -326,7 +327,7 @@ test("feedback validates source and answers and reuses original admission after 
   );
   const evidence = await Effect.runPromise(f.reviews.receipt(session, input, f.admissions));
   assert.ok(evidence?.feedback?.choices.some((c) => c.answer === "Email login"));
-  const legacy = { ...input, request_id: "feedback-original-transport" };
+  const legacy = { ...input, request_id: WebSubmissionId.make("feedback-original-transport") };
   const legacyText = "Original queued feedback payload";
   await Effect.runPromise(
     f.store.set(StorageKey.make(`web/review/${session}/response/${legacy.request_id}`), {
@@ -345,7 +346,11 @@ test("feedback validates source and answers and reuses original admission after 
   assert.equal(f.prompts(), 2);
   await assert.rejects(
     Effect.runPromise(
-      restarted.submit(session, { ...input, request_id: "new-after-change" }, f.admissions),
+      restarted.submit(
+        session,
+        { ...input, request_id: WebSubmissionId.make("new-after-change") },
+        f.admissions,
+      ),
     ),
   );
   await assert.rejects(
@@ -376,7 +381,7 @@ test("unconfirmed native admissions remain uncertain without replaying a prompt"
     review_id: ref.review_id,
     revision: ref.revision,
     hash: ref.hash,
-    request_id: "uncertain",
+    request_id: WebSubmissionId.make("uncertain"),
     answers: { direction: "simple" },
   });
   assert.equal(

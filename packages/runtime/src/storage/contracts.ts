@@ -60,6 +60,9 @@ import {
   Timestamp,
   Fingerprint,
   GitTree,
+  AxInstallationUid,
+  AxTaskUid,
+  AxProfileUid,
 } from "@abracode/contracts/identities";
 
 import {
@@ -157,14 +160,14 @@ export const ProjectRecordSchema = Schema.Struct({
   delivery: DeliveryPolicySchema,
 });
 export const AxCustody = Schema.Struct({
-  installation_uid: Schema.String.check(Schema.isUUID()),
+  installation_uid: AxInstallationUid,
   atespace: NonEmpty,
-  task_uid: ActorUid,
+  task_uid: AxTaskUid,
 });
 const resourceActor = Schema.Struct({
   name: NonEmpty,
   uid: ActorUid,
-  profile_uid: ActorUid,
+  profile_uid: AxProfileUid,
   template_uid: Schema.optional(Schema.Never),
   ax: AxCustody,
 });
@@ -172,7 +175,7 @@ export const ActorRoute = Schema.Struct({
   location_ready: Schema.optional(Schema.Literal(true)),
   environment: CodingEnvironment,
   name: Schema.String,
-  profile_uid: ActorUid,
+  profile_uid: AxProfileUid,
   template_uid: Schema.optional(Schema.Never),
   ax: AxCustody,
   retired: Schema.optional(Schema.Boolean),

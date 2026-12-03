@@ -1,12 +1,12 @@
 import { Schema } from "effect";
-import { ActorUid } from "@abracode/contracts/primitives";
+import { AxResourceUid } from "@abracode/contracts/identities";
 export const AxShared = Schema.Struct({
   name: Schema.String,
-  uid: ActorUid,
+  uid: AxResourceUid,
   spec_hash: Schema.String,
 });
 export const AxResource = Schema.Struct({
-  metadata: Schema.Struct({ name: Schema.String, uid: ActorUid, atespace: Schema.String }),
+  metadata: Schema.Struct({ name: Schema.String, uid: AxResourceUid, atespace: Schema.String }),
   spec: Schema.Record(Schema.String, Schema.Json),
 });
 export const captureAx = (r: typeof AxResource.Type, hash: (v: unknown) => string) => ({

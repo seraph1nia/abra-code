@@ -77,3 +77,40 @@ test("a retained client loads each newly published TLS generation and reports ex
   await f.health("healthy", { expires_at: Date.now() / 1000 - 1 });
   assert.equal((await f.owner.health()).state, "waiting");
 });
+
+test("shared slow renewal cannot admit material that expired while awaiting its result", async (t) => {
+  const f = await fixture(t);
+  let seconds = 1000;
+  let calls = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const owner = new SandboxCredentials(
+    f.root,
+    {
+      ensure: async () => {
+        calls++;
+        await gate;
+        return { schema_version: 1, state: "healthy", expires_at: 1050, renew_after: 1040 };
+      },
+    },
+    () => seconds,
+    () => seconds,
+  );
+  const first = owner.ensure();
+  const second = owner.ensure();
+  seconds = 1060;
+  release();
+  const results = await Promise.allSettled([first, second]);
+  assert.equal(calls, 1);
+  for (const result of results) {
+    assert.equal(result.status, "rejected");
+    if (result.status === "rejected") assert.equal(result.reason.code, "SANDBOX_CREDENTIAL_WAIT");
+  }
+  await assert.rejects(
+    owner.ensure(),
+    (error) => error instanceof CrewError && error.code === "SANDBOX_CREDENTIAL_WAIT",
+  );
+  assert.equal(calls, 2);
+});

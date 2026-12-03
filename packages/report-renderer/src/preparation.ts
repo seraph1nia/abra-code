@@ -10,6 +10,7 @@ const identity = async () =>
     (
       await Promise.all([
         readFile(new URL("./mermaid-engine.ts", import.meta.url), "utf8"),
+        readFile(new URL("./diagram-error.ts", import.meta.url), "utf8"),
         readFile(new URL("./diagrams.ts", import.meta.url), "utf8"),
         readFile(new URL("./diagram-batch.ts", import.meta.url), "utf8"),
         readFile(new URL("./preparation.ts", import.meta.url), "utf8"),

@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./diagram-error": "./src/diagram-error.ts",
     "./browser": "./src/browser.ts",
     "./diagrams": "./src/diagrams.ts",
     "./preparation": "./src/preparation.ts",

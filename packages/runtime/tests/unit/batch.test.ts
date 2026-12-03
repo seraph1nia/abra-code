@@ -1,5 +1,5 @@
 import { createWorkflow } from "../../src/opencode/application.ts";
-import { Effect } from "effect";
+import { Scope, Effect } from "effect";
 
 import { CrewError } from "../../src/domain.ts";
 import assert from "node:assert/strict";
@@ -174,7 +174,7 @@ test("a lost batch response returns the original mapping after controller restar
         f.runtime,
         f.delivery,
         f.locks,
-      ),
+      ).pipe(Scope.provide(f.scope)),
     )
   ).controller;
   t.onTestFinished(() => run(restarted.close()));

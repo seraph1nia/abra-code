@@ -1,9 +1,9 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse as Response } from "effect/http";
 import { NodeHttpServerRequest } from "@effect/platform-node";
 import { sha256 } from "../digest.ts";
 import { BrowserLogin, callbackPath } from "./team-auth.ts";
-import { cookieValue, sessionLifetime, TeamSessions } from "./team-sessions.ts";
+import { cookieValue, sessionLifetime, SessionToken, TeamSessions } from "./team-sessions.ts";
 import type { WebBackend } from "./contracts.ts";
 
 export interface TeamWorkspace {
@@ -53,7 +53,7 @@ export class TeamAccess {
   }
   session(header: string | undefined) {
     const value = cookieValue(header, sessionCookie);
-    if (!value || !/^[\w-]{43}$/.test(value)) return;
+    if (!Schema.is(SessionToken)(value)) return;
     for (const team of this.teams) {
       const row = team.sessions.lookup(value);
       if (row) return { ...row, team, tag: sha256("document:" + row.digest) };
@@ -69,7 +69,7 @@ export class TeamAccess {
     const active = this.active.get(session.digest) ?? new Set<() => void>();
     this.active.set(session.digest, active);
     active.add(close);
-    const timer = setTimeout(close, Math.max(0, session.expires - Date.now()));
+    const timer = setTimeout(close, session.team.sessions.remainingMillis(session.expires));
     response.once("close", () => {
       clearTimeout(timer);
       active.delete(close);

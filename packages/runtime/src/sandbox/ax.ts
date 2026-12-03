@@ -1,4 +1,4 @@
-import { TaskOperations } from "@abracode/ax/tasks";
+import { TaskOperations, type AxOperation, type AxOperationOptions } from "@abracode/ax/tasks";
 import type { Socket } from "node:net";
 import type { PreviewTunnel } from "./preview-gateway.ts";
 import { readFile } from "node:fs/promises";
@@ -59,30 +59,38 @@ export class Ax {
     })(environment);
     this.access = access ?? new SandboxAccess();
     this.ownsAccess = !access;
-    this.operations = new TaskOperations(this.environment, async () => {
-      await this.access.axReady(this.environment);
-      return this.api ?? this.access.axApi(this.environment).client;
-    });
+    this.operations = new TaskOperations(
+      this.environment,
+      async () => {
+        await this.access.axReady(this.environment);
+        return this.api ?? this.access.axApi(this.environment).client;
+      },
+      this.access.clock,
+    );
   }
   close() {
     if (this.ownsAccess) this.access.close();
   }
-  private async resource(kind: "Workspace" | "Gateway", name: string) {
+  private async resource(kind: "Workspace" | "Gateway", name: string, budget?: AxOperation) {
     const request = { atespace: this.environment.atespace, name };
     const value = sharedValue(
       kind === "Workspace"
-        ? await this.operations.call("getWorkspace", (api, options) =>
-            api.getWorkspace(request, options),
+        ? await this.operations.call(
+            "getWorkspace",
+            (api, options) => api.getWorkspace(request, options),
+            budget,
           )
-        : await this.operations.call("getGateway", (api, options) =>
-            api.getGateway(request, options),
+        : await this.operations.call(
+            "getGateway",
+            (api, options) => api.getGateway(request, options),
+            budget,
           ),
     );
     if (value.metadata.name !== name || value.metadata.atespace !== this.environment.atespace)
       throw identityError("AX returned another resource");
     return value;
   }
-  get(name: string, timeout = 90000) {
+  get(name: string, timeout: number | AxOperation = 90000) {
     return this.operations.get(name, timeout);
   }
   private intent(task: TaskValue) {
@@ -94,11 +102,11 @@ export class Ax {
       );
     }
   }
-  private async custody(actor: RetainedActor) {
+  private async custody(actor: RetainedActor, budget: AxOperation) {
     const e = this.environment;
     if (actor.ax.installation_uid !== e.installation_uid || actor.ax.atespace !== e.atespace)
       throw identityError("The captured AX installation differs");
-    const task = await this.get(actor.name);
+    const task = await this.get(actor.name, budget);
     if (task.metadata.uid !== actor.ax.task_uid || task.status.actorUid !== actor.uid)
       throw identityError("The AX Task or actor incarnation changed");
     const intent = this.intent(task);
@@ -106,13 +114,20 @@ export class Ax {
       throw identityError("The captured Task launch configuration changed");
     return { task, intent };
   }
-  private async shared(kind: "Workspace" | "Gateway", captured: typeof Shared.Type) {
-    const value = await this.resource(kind, captured.name);
+  private async shared(
+    kind: "Workspace" | "Gateway",
+    captured: typeof Shared.Type,
+    budget: AxOperation,
+  ) {
+    const value = await this.resource(kind, captured.name, budget);
     if (value.metadata.uid !== captured.uid || sha256Json(value.spec) !== captured.spec_hash)
       throw identityError("The versioned AX " + kind + " changed");
   }
-  assertRunning(actor: ActorIdentity) {
-    return this.operations.assertRunning(actor);
+  assertRunning(actor: ActorIdentity, options?: AxOperationOptions) {
+    return this.operations.within(
+      (budget) => this.operations.assertRunning(actor, budget),
+      options,
+    );
   }
   private async readQualification(workspaceUid: string) {
     const e = this.environment;
@@ -129,8 +144,9 @@ export class Ax {
       );
     }
   }
-  private async qualifiedEndpoints(workspaceUid: string) {
+  private async qualifiedEndpoints(workspaceUid: string, budget?: AxOperation) {
     const q = await this.readQualification(workspaceUid);
+    budget?.remaining();
     const inputs = await this.access.qualificationInputs(this.environment);
     const routing = (value: typeof q.inputs) => ({
       principal: value.principal,
@@ -157,18 +173,26 @@ export class Ax {
         "Qualify the enrolled endpoints before attaching or resuming managed work. Preserve the original Task and assignment.",
       );
   }
-  async assertQualifiedEndpoints(actor: RetainedActor) {
-    const { intent } = await this.custody(actor);
-    await this.qualifiedEndpoints(intent.workspace.uid);
+  assertQualifiedEndpoints(actor: RetainedActor, options?: AxOperationOptions) {
+    return this.operations.within(async (budget) => {
+      const { intent } = await this.custody(actor, budget);
+      await this.qualifiedEndpoints(intent.workspace.uid, budget);
+      budget.remaining();
+    }, options);
   }
-  async qualification(workload: AxWorkload = "writer", workspace?: typeof Resource.Type) {
+  async qualification(
+    workload: AxWorkload = "writer",
+    workspace?: typeof Resource.Type,
+    budget?: AxOperation,
+  ) {
     const e = this.environment;
-    workspace ??= await this.resource("Workspace", e.workspace);
+    workspace ??= await this.resource("Workspace", e.workspace, budget);
     const q = await this.readQualification(workspace.metadata.uid);
-    const gateway = await this.resource("Gateway", e.gateway);
+    const gateway = await this.resource("Gateway", e.gateway, budget);
     const verification = e.verification_gateway
-      ? await this.resource("Gateway", e.verification_gateway)
+      ? await this.resource("Gateway", e.verification_gateway, budget)
       : null;
+    budget?.remaining();
     const inputs = await this.access.qualificationInputs(e);
     if (
       q.launch_contract !== axLaunchContract ||
@@ -208,99 +232,117 @@ export class Ax {
     config: WorkerConfiguration,
     workload: AxWorkload = "writer",
     retained?: RetainedActor,
+    options?: AxOperationOptions,
   ) {
-    const e = this.environment,
-      name = actorName(identity);
-    let task: TaskValue | undefined;
-    try {
-      task = await this.get(name);
-    } catch (error) {
-      if (!(error instanceof CrewError) || error.code !== "AX_NOT_FOUND") throw error;
-    }
-    const existing = task !== undefined;
-    if (!task) {
-      if (retained) throw identityError("The retained AX Task is missing");
-      if (await this.access.actorExists(e, name))
-        throw identityError("An actor exists without its original AX Task receipt");
-      const workspace = await this.resource("Workspace", e.workspace);
-      const q = await this.qualification(workload, workspace);
-      const gatewayName = workload === "commands" ? e.verification_gateway : e.gateway;
-      const gateway = gatewayName ? await this.resource("Gateway", gatewayName) : undefined;
-      const request = {
-        apiVersion: "ax.io/v1alpha1",
-        kind: "Task",
-        metadata: { name, atespace: e.atespace },
-        spec: buildAxLaunch({
-          workload,
-          configuration: config,
-          operation: sha256Json(identity),
-          profile_uid: q.profile_uid,
-          workspace,
-          gateway,
-          providers: q.providers,
-        }),
-      };
+    return this.operations.within(async (budget) => {
+      const e = this.environment,
+        name = actorName(identity);
+      let task: TaskValue | undefined;
       try {
-        await this.operations.call("createTask", (api, options) =>
-          api.createTask({ task: request }, options),
-        );
+        task = await this.get(name, budget);
       } catch (error) {
-        try {
-          task = await this.get(name);
-        } catch {
-          throw error;
-        }
+        if (!(error instanceof CrewError) || error.code !== "AX_NOT_FOUND") throw error;
       }
-      task ??= await this.get(name);
-    }
-    const intent = this.intent(task);
-    if (
-      intent.workload !== workload ||
-      intent.operation !== sha256Json(identity) ||
-      intent.configuration !== sha256Json(config) ||
-      sha256Json(launch(task)) !== intent.launch
-    )
-      throw identityError("The Task's immutable inputs differ from the original operation");
-    if (!task.status.actorUid || !Schema.is(ActorUid)(task.status.actorUid)) {
-      this.operations.checkReadiness(task);
-      throw identityError("AX has not returned the original actor UID");
-    }
-    const actor = {
-      name,
-      uid: task.status.actorUid,
-      profile_uid: intent.profile_uid,
-      ax: {
-        installation_uid: e.installation_uid,
-        atespace: e.atespace,
-        task_uid: task.metadata.uid,
-      },
-    };
-    if (
-      retained &&
-      (retained.name !== actor.name ||
-        retained.uid !== actor.uid ||
-        canonicalJSON(retained.ax) !== canonicalJSON(actor.ax))
-    )
-      throw identityError("The retained Task custody changed");
-    if (existing) await this.qualifiedEndpoints(intent.workspace.uid);
-    return actor;
+      const existing = task !== undefined;
+      if (!task) {
+        if (retained) throw identityError("The retained AX Task is missing");
+        budget.remaining();
+        if (await this.access.actorExists(e, name))
+          throw identityError("An actor exists without its original AX Task receipt");
+        const workspace = await this.resource("Workspace", e.workspace, budget);
+        const q = await this.qualification(workload, workspace, budget);
+        const gatewayName = workload === "commands" ? e.verification_gateway : e.gateway;
+        const gateway = gatewayName
+          ? await this.resource("Gateway", gatewayName, budget)
+          : undefined;
+        const request = {
+          apiVersion: "ax.io/v1alpha1",
+          kind: "Task",
+          metadata: { name, atespace: e.atespace },
+          spec: buildAxLaunch({
+            workload,
+            configuration: config,
+            operation: sha256Json(identity),
+            profile_uid: q.profile_uid,
+            workspace,
+            gateway,
+            providers: q.providers,
+          }),
+        };
+        try {
+          await this.operations.call(
+            "createTask",
+            (api, options) => api.createTask({ task: request }, options),
+            budget,
+          );
+        } catch (error) {
+          try {
+            task = await this.get(name, budget);
+          } catch {
+            throw error;
+          }
+        }
+        task ??= await this.get(name, budget);
+      }
+      const intent = this.intent(task);
+      if (
+        intent.workload !== workload ||
+        intent.operation !== sha256Json(identity) ||
+        intent.configuration !== sha256Json(config) ||
+        sha256Json(launch(task)) !== intent.launch
+      )
+        throw identityError("The Task's immutable inputs differ from the original operation");
+      if (!task.status.actorUid || !Schema.is(ActorUid)(task.status.actorUid)) {
+        this.operations.checkReadiness(task);
+        throw identityError("AX has not returned the original actor UID");
+      }
+      const actor = {
+        name,
+        uid: task.status.actorUid,
+        profile_uid: intent.profile_uid,
+        ax: {
+          installation_uid: e.installation_uid,
+          atespace: e.atespace,
+          task_uid: task.metadata.uid,
+        },
+      };
+      if (
+        retained &&
+        (retained.name !== actor.name ||
+          retained.uid !== actor.uid ||
+          canonicalJSON(retained.ax) !== canonicalJSON(actor.ax))
+      )
+        throw identityError("The retained Task custody changed");
+      if (existing) await this.qualifiedEndpoints(intent.workspace.uid, budget);
+      budget.remaining();
+      return actor;
+    }, options);
   }
-  async resume(actor: ActorIdentity) {
-    const { intent } = await this.custody(actor);
-    await this.shared("Workspace", intent.workspace);
-    if (intent.gateway) await this.shared("Gateway", intent.gateway);
-    await this.operations.resume(actor);
+  resume(actor: ActorIdentity, options?: AxOperationOptions) {
+    return this.operations.within(async (budget) => {
+      const { intent } = await this.custody(actor, budget);
+      await this.shared("Workspace", intent.workspace, budget);
+      if (intent.gateway) await this.shared("Gateway", intent.gateway, budget);
+      await this.operations.resume(actor, budget);
+    }, options);
   }
-  suspend(actor: ActorIdentity) {
-    return this.operations.suspend(actor);
+  suspend(actor: ActorIdentity, options?: AxOperationOptions) {
+    return this.operations.within((budget) => this.operations.suspend(actor, budget), options);
   }
-  async retire(actor: RetainedActor) {
-    await this.operations.retire(actor);
-    if (await this.access.actorExists(this.environment, actor.name))
-      throw identityError("Task deletion is incomplete");
+  retire(actor: RetainedActor, options?: AxOperationOptions) {
+    return this.operations.within(async (budget) => {
+      await this.operations.retire(actor, budget);
+      budget.remaining();
+      if (await this.access.actorExists(this.environment, actor.name))
+        throw identityError("Task deletion is incomplete");
+      budget.remaining();
+    }, options);
   }
-  listActorStates() {
-    return this.operations.listActorStates();
+  listActorStates(options?: AxOperationOptions) {
+    return this.operations.within((budget) => this.operations.listActorStates(budget), {
+      timeout: 6000,
+      ...options,
+    });
   }
   listWorkerPods() {
     return this.access.workerPods(this.environment);

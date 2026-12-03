@@ -9,6 +9,7 @@ import {
   PrepareFacts,
   Fragment,
   Identity,
+  ContributionDescriptor,
   profileRevision,
   digest,
   preparedDigest,
@@ -139,14 +140,12 @@ const AgentDefinitionContract = Schema.Struct({
 });
 
 const CustomToolContract = Schema.Struct({
+  ...ContributionDescriptor.fields,
   id: Identity.check(
     Schema.makeFilter(
       (id) => (!id.startsWith("abra-") && !RESERVED_TOOL_IDS.has(id)) || "Reserved tool identity",
     ),
   ),
-  revision: Schema.NonEmptyString,
-  action: Schema.Literal("read"),
-  schema_digest: Schema.NonEmptyString,
 });
 
 export const makeAgent = <R>(definition: AgentDefinition<R>) =>

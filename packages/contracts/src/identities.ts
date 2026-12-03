@@ -12,6 +12,17 @@ export { AbsolutePath, RelativePath } from "@opencode/schema/schema";
 export const Identifier = Schema.String.check(
   Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$/),
 );
+const uuid = Schema.String.check(Schema.isUUID());
+export const ActorUid = uuid.pipe(Schema.brand("abracode/ActorUid"));
+export type ActorUid = typeof ActorUid.Type;
+export const AxInstallationUid = uuid.pipe(Schema.brand("abracode/AxInstallationUid"));
+export type AxInstallationUid = typeof AxInstallationUid.Type;
+export const AxTaskUid = uuid.pipe(Schema.brand("abracode/AxTaskUid"));
+export type AxTaskUid = typeof AxTaskUid.Type;
+export const AxProfileUid = uuid.pipe(Schema.brand("abracode/AxProfileUid"));
+export type AxProfileUid = typeof AxProfileUid.Type;
+export const AxResourceUid = uuid.pipe(Schema.brand("abracode/AxResourceUid"));
+export type AxResourceUid = typeof AxResourceUid.Type;
 export const IssueId = Identifier.pipe(Schema.brand("abracode/IssueId"));
 export type IssueId = typeof IssueId.Type;
 export const RepositoryId = Identifier.pipe(Schema.brand("abracode/RepositoryId"));
@@ -20,7 +31,9 @@ export const ExecutionId = Identifier.pipe(Schema.brand("abracode/ExecutionId"))
 export type ExecutionId = typeof ExecutionId.Type;
 export const RequestId = Identifier.pipe(Schema.brand("abracode/RequestId"));
 export type RequestId = typeof RequestId.Type;
-export const WebSubmissionId = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,100}$/));
+export const WebSubmissionId = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,100}$/)).pipe(
+  Schema.brand("abracode/WebSubmissionId"),
+);
 export type WebSubmissionId = typeof WebSubmissionId.Type;
 export const LeadId = Identifier.pipe(Schema.brand("abracode/LeadId"));
 export type LeadId = typeof LeadId.Type;

@@ -88,8 +88,12 @@ test("a committed question survives a dropped event and a lost acknowledgement",
     message_id: "msg_question",
     call_id: "call_scope",
   };
+  const detached = new AbortController();
+  const left = mailbox.submit(report, detached.signal);
   const submitted = mailbox.submit(report, AbortSignal.timeout(5000));
   await pending;
+  detached.abort();
+  await assert.rejects(left, /interrupted/);
   assert.deepEqual((await new WorkerMailbox(storage).poll(assignment)).report, report);
   const id = [...values.keys()]
     .find((key) => key.startsWith("requests/"))!
@@ -102,6 +106,14 @@ test("a committed question survives a dropped event and a lost acknowledgement",
   assert.deepEqual(await resumed.submit(report, AbortSignal.timeout(5000)), receipt.response);
   assert.deepEqual(await resumed.poll(assignment), { report: null });
   assert.equal([...values.keys()].filter((key) => key.startsWith("answers/")).length, 1);
+  const waiting = resumed.submit(
+    { ...report, call_id: "call_other" },
+    new AbortController().signal,
+  );
+  const rejected = assert.rejects(waiting, /interrupted|closed/);
+  await resumed.close();
+  await rejected;
+  await mailbox.close();
 });
 
 test("worker contracts reject malformed handoffs and evidence", async () => {

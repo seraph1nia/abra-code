@@ -26,12 +26,17 @@ const unresolved = () =>
     "Could not confirm the reserved note. Retry with the same request ID and wording.",
   );
 
-function openReceiptDb(root: string): DatabaseSync {
+export function openReceiptDb(root: string): DatabaseSync {
   const db = new DatabaseSync(join(root, "receipts", "publications.sqlite"));
-  db.exec(
-    "PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS publications (request TEXT PRIMARY KEY, payload TEXT NOT NULL, target TEXT NOT NULL UNIQUE, title TEXT NOT NULL, markdown TEXT NOT NULL)",
-  );
-  return db;
+  try {
+    db.exec(
+      "PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS publications (request TEXT PRIMARY KEY, payload TEXT NOT NULL, target TEXT NOT NULL UNIQUE, title TEXT NOT NULL, markdown TEXT NOT NULL)",
+    );
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
 function receipt(db: DatabaseSync, input: MemoryPublication, projectName?: string) {

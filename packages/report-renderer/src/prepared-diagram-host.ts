@@ -1,5 +1,6 @@
 import { DiagramBatch } from "./diagram-batch.ts";
 import { launchBrowser } from "./browser-launch.ts";
+import { DiagramError, rendered, type DiagramRenderResult } from "./diagram-error.ts";
 
 export async function createEngineScriptRenderer(
   script: string,
@@ -18,17 +19,18 @@ export async function createEngineScriptRenderer(
     return {
       async render(source: string) {
         blocked = false;
-        const svg = await page.evaluate(
+        const result = await page.evaluate(
           (source) =>
             (
               Reflect.get(globalThis, "AbraDiagram") as {
-                renderDiagram(source: string): Promise<string>;
+                renderDiagram(source: string): Promise<DiagramRenderResult>;
               }
             ).renderDiagram(source),
           source,
         );
-        if (blocked) throw new Error("FORBIDDEN: Diagram attempted a resource request");
-        return svg;
+        if (blocked)
+          throw new DiagramError("forbidden", "FORBIDDEN: Diagram attempted a resource request");
+        return rendered(result);
       },
       close: () => browser.close(),
     };

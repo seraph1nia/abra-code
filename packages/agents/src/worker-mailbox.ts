@@ -20,13 +20,21 @@ const hash = (value: unknown) => createHash("sha256").update(canonicalJson(value
 
 export class WorkerMailbox {
   private readonly changed = new EventEmitter();
+  private readonly lifetime = new AbortController();
+  async close() {
+    this.lifetime.abort();
+    await this.writes;
+  }
   constructor(
     private readonly storage: StorageDomain,
     private readonly pendingChanged?: (id: WorkerAssignment["session_id"]) => Promise<void>,
   ) {}
   private writes = Promise.resolve();
   private serialize<A>(write: () => Promise<A>) {
-    const operation = this.writes.then(write);
+    const operation = this.writes.then(() => {
+      if (this.lifetime.signal.aborted) throw Error("Worker mailbox is closed");
+      return write();
+    });
     this.writes = operation.then(
       () => {},
       () => {},
@@ -128,10 +136,10 @@ export class WorkerMailbox {
       return answer;
     });
     if (existing !== undefined) return existing;
-    while (!signal.aborted) {
+    while (!signal.aborted && !this.lifetime.signal.aborted) {
       const answer = await this.wait(
         id,
-        AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+        AbortSignal.any([signal, this.lifetime.signal, AbortSignal.timeout(15000)]),
         result,
       );
       if (answer !== undefined) return answer;

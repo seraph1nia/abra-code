@@ -13,6 +13,7 @@ import {
 } from "@abracode/ax/protocol/pkg/apis/v1alpha1/gateway_pb";
 import { sha256Json } from "../../src/digest.ts";
 import { buildAxLaunch } from "../../src/sandbox/ax-launch.ts";
+import { AxProfileUid } from "@abracode/contracts/identities";
 
 const uid = "00000000-0000-4000-8000-000000000001";
 test("generated values canonicalize scalar defaults and exclude AX-assigned session IDs", () => {
@@ -71,7 +72,7 @@ test("qualification and production launch semantics share one builder with separ
     configuration: {},
     workspace,
     gateway,
-    profile_uid: uid,
+    profile_uid: AxProfileUid.make(uid),
     providers: { public: { settings: { apiKey: "ax-placeholder" } } },
   };
   const production = buildAxLaunch({ ...input, operation: "managed-operation" });

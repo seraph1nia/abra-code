@@ -140,6 +140,7 @@ export function rendererManifest(installation: string): Plugin {
         "packages/report-renderer/src/diagrams.ts",
         "packages/report-renderer/src/preparation.ts",
         "packages/report-renderer/src/diagram-batch.ts",
+        "packages/report-renderer/src/diagram-error.ts",
         "packages/report-renderer/src/prepared-diagram-host.ts",
         "packages/contracts/src/presentation/diagrams.ts",
         "packages/report-renderer/src/mermaid-engine.ts",

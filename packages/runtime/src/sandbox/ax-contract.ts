@@ -1,6 +1,6 @@
 import release from "@abracode/ax/release" with { type: "json" };
 import { Schema } from "effect";
-import { ActorUid } from "@abracode/contracts/primitives";
+import { AxInstallationUid, AxProfileUid } from "@abracode/contracts/identities";
 
 export const axRelease = Schema.decodeSync(
   Schema.Struct({
@@ -37,12 +37,12 @@ export const AxQualification = Schema.Struct({
   version: Schema.Literal(axRelease.qualification_version),
   ax_revision: Schema.Literal(axRelease.ax_revision),
   substrate_revision: Schema.Literal(axRelease.substrate_revision),
-  installation_uid: ActorUid,
+  installation_uid: AxInstallationUid,
   atespace: Schema.String,
   workspace: AxShared,
   gateway: AxShared,
   verification_gateway: Schema.NullOr(AxShared),
-  profile_uid: ActorUid,
+  profile_uid: AxProfileUid,
   profile: Schema.Literal("memory"),
   launch_contract: Schema.String,
   inputs: AxInputs,

@@ -90,8 +90,10 @@ export class KubeOperator {
     ]);
     return raw.toString().trim() ? nativeObject(JSON.parse(raw.toString())) : undefined;
   }
-  async openForward(namespace: string, target: string, remote: number) {
+  async openForward(namespace: string, target: string, remote: number, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const port = await availablePort();
+    signal?.throwIfAborted();
     const child = spawn(
       "kubectl",
       this.kubeArgs([
@@ -105,18 +107,20 @@ export class KubeOperator {
       { stdio: "ignore" },
     );
     child.on("error", () => {});
-    const deadline = Date.now() + 10000;
+    const deadline = performance.now() + 10000;
     try {
       while (!(await listening(port))) {
+        signal?.throwIfAborted();
         if (
           !child.pid ||
-          Date.now() >= deadline ||
+          performance.now() >= deadline ||
           child.exitCode !== null ||
           child.signalCode !== null
         )
           throw Error("Native observation forward is unavailable");
-        await delay(100);
+        await delay(100, undefined, { signal });
       }
+      signal?.throwIfAborted();
       return { port, close: () => stopForward(child) };
     } catch (error) {
       await stopForward(child);

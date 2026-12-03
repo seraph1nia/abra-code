@@ -2,9 +2,10 @@ import { sha256Json } from "../digest.ts";
 import type { AxEnvironment } from "../config/contracts.ts";
 import { CrewError } from "../errors.ts";
 import { SandboxCredentials } from "./credentials.ts";
+import { CredentialManager } from "./credential-renewal.ts";
 import { NativeEndpointProbe } from "./native-endpoints.ts";
 import { connectAx, type AxConnection, type AxIdentity } from "@abracode/ax";
-import { Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 import { readFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -18,6 +19,8 @@ const run = promisify(execFile);
 type Environment = Pick<typeof AxEnvironment.Type, "state_directory" | "endpoints">;
 /** Application-scoped local transport ownership; no actor lifecycle authority. */
 export class SandboxAccess {
+  constructor(readonly clock?: Clock.Clock) {}
+  readonly metrics = { acquired: 0, reused: 0, joined: 0, active: 0 };
   private readonly materials = new Map<string, SandboxCredentials>();
   private readonly routes = new Map<string, NativeEndpointProbe>();
   private readonly enrolled = new Map<string, typeof ClusterEndpoints.Type>();
@@ -61,7 +64,18 @@ export class SandboxAccess {
     const state = environment.state_directory;
     let material = this.materials.get(state);
     if (!material) {
-      material = new SandboxCredentials(state);
+      const nowSeconds = this.clock
+        ? () => this.clock!.currentTimeMillisUnsafe() / 1000
+        : () => Date.now() / 1000;
+      const elapsedSeconds = this.clock
+        ? () => Number(this.clock!.monotonicTimeNanosUnsafe()) / 1_000_000_000
+        : () => performance.now() / 1000;
+      material = new SandboxCredentials(
+        state,
+        new CredentialManager(state, undefined, nowSeconds),
+        nowSeconds,
+        elapsedSeconds,
+      );
       this.materials.set(state, material);
     }
     return material;
@@ -81,7 +95,7 @@ export class SandboxAccess {
     const key = JSON.stringify([environment.state_directory, endpoints]);
     let route = this.routes.get(key);
     if (!route) {
-      route = new NativeEndpointProbe(endpoints);
+      route = new NativeEndpointProbe(endpoints, this.clock);
       this.routes.set(key, route);
     }
     await route.ensure(await material.identity());
@@ -126,13 +140,15 @@ export class SandboxAccess {
               throw new CrewError("SANDBOX_STOPPED", "AX access is closed");
             }
             this.apis.set(key, api);
+            this.metrics.acquired++;
+            this.metrics.active++;
             return api;
           })
           .finally(() => this.acquiring.delete(key));
         this.acquiring.set(key, pending);
-      }
+      } else this.metrics.joined++;
       await pending;
-    }
+    } else this.metrics.reused++;
   }
   axApi(environment: typeof AxEnvironment.Type) {
     if (this.closed) throw new CrewError("SANDBOX_STOPPED", "AX access is closed");
@@ -266,6 +282,8 @@ export class SandboxAccess {
   }
   close() {
     this.closed = true;
+    this.metrics.active = 0;
+    for (const material of this.materials.values()) material.close();
     for (const api of this.apis.values()) api.close();
     this.apis.clear();
     this.tls.clear();

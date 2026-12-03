@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { Effect, Schedule, Schema } from "effect";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Agent } from "@opencode/schema/agent";
-import { ActorUid } from "@abracode/contracts/primitives";
 import * as Id from "@abracode/contracts/identities";
 import { workerChannel } from "@abracode/contracts/workflow/worker-channel";
 import { Ax } from "../../sandbox/ax.ts";
@@ -98,7 +97,7 @@ export async function qualifyAx(
     const shared = await tasks.inspectResources();
     const inputs = await access.qualificationInputs(e);
     const profile = inputs.declarations.find((d) => d.key === "profile");
-    if (!profile || !Schema.is(ActorUid)(profile.uid))
+    if (!profile || !Schema.is(Id.AxProfileUid)(profile.uid))
       throw Error("Qualified profile UID unavailable");
     const declaration = JSON.stringify(options.providers);
     for (const request of options.requests) {

@@ -1,16 +1,19 @@
 import { CrewError } from "@abracode/contracts/errors";
+import { Clock, Data, Duration, Effect, Metric } from "effect";
+import { setTimeout as delay } from "node:timers/promises";
 import { Code, ConnectError, type CallOptions } from "@connectrpc/connect";
 import { TaskState } from "./protocol/generated/pkg/apis/v1alpha1/task_pb.ts";
 import type { AxClient } from "./client.ts";
 import { taskValue } from "./values.ts";
+import type { ActorUid, AxInstallationUid, AxTaskUid } from "@abracode/contracts/identities";
 
 export type ActorIdentity = {
   readonly name: string;
-  readonly uid: string;
+  readonly uid: ActorUid;
   readonly ax: {
-    readonly installation_uid: string;
+    readonly installation_uid: AxInstallationUid;
     readonly atespace: string;
-    readonly task_uid: string;
+    readonly task_uid: AxTaskUid;
   };
 };
 type RetainedActor = ActorIdentity;
@@ -21,31 +24,101 @@ const identityError = (detail: string) =>
     detail + ". Preserve the captured AX Task and reconcile ownership.",
   );
 
+export interface AxOperationOptions {
+  readonly timeout?: number;
+  readonly signal?: AbortSignal;
+}
+export interface AxOperation {
+  readonly signal: AbortSignal;
+  readonly remaining: () => number;
+}
+const uncertain = () =>
+  new CrewError(
+    "AX_OPERATION_UNCERTAIN",
+    "AX did not confirm the original operation. Inspect its captured Task before retrying; no replacement was allocated.",
+  );
+export class AxBoundaryDefect extends Data.TaggedError("AxBoundaryDefect")<{
+  readonly cause: unknown;
+}> {}
+export const axOperationDuration = Metric.histogram("abracode.ax.operation.duration_ms", {
+  boundaries: [10, 100, 1000, 5000, 30000, 90000],
+});
+
 export class TaskOperations {
   constructor(
-    readonly environment: { readonly installation_uid: string; readonly atespace: string },
+    readonly environment: {
+      readonly installation_uid: AxInstallationUid;
+      readonly atespace: string;
+    },
     private readonly readClient: () => Promise<AxClient>,
+    private readonly clock?: Clock.Clock,
   ) {}
+  /** Promise boundary for native callers; nested work shares one interruptible budget. */
+  within<A>(
+    use: (operation: AxOperation) => Promise<A>,
+    options: AxOperationOptions = {},
+  ): Promise<A> {
+    const timeout = options.timeout ?? 90_000;
+    const effect = Effect.gen(function* () {
+      const clock = yield* Clock.Clock;
+      const start = clock.monotonicTimeNanosUnsafe();
+      return yield* Effect.tryPromise({
+        try: (signal) =>
+          use({
+            signal,
+            remaining: () => {
+              signal.throwIfAborted();
+              const remaining =
+                timeout - Number(clock.monotonicTimeNanosUnsafe() - start) / 1_000_000;
+              if (remaining <= 0) throw uncertain();
+              return remaining;
+            },
+          }),
+        catch: (error) =>
+          error instanceof CrewError ? error : new AxBoundaryDefect({ cause: error }),
+      }).pipe(Effect.catchTag("AxBoundaryDefect", (error) => Effect.die(error)));
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: Duration.millis(timeout),
+        orElse: () => Effect.fail(uncertain()),
+      }),
+      Effect.withSpan("Ax.operation"),
+      Effect.trackDuration(axOperationDuration, Duration.toMillis),
+    );
+    return Effect.runPromise(
+      this.clock ? Effect.provideService(effect, Clock.Clock, this.clock) : effect,
+      { signal: options.signal },
+    );
+  }
   async call<T>(
     method: keyof AxClient,
     invoke: (api: AxClient, options: CallOptions) => Promise<T>,
-    timeout = 90000,
+    budget: number | AxOperation = 90000,
   ): Promise<T> {
-    const deadline = Date.now() + timeout;
+    if (typeof budget === "number")
+      return this.within((operation) => this.call(method, invoke, operation), { timeout: budget });
     for (let attempt = 0; ; attempt++) {
+      budget.remaining();
       const client = await this.readClient();
+      budget.remaining();
       try {
-        return await invoke(client, {
-          timeoutMs: Math.max(1, deadline - Date.now()),
+        const value = await invoke(client, {
+          timeoutMs: Math.ceil(budget.remaining()),
+          signal: budget.signal,
         });
+        budget.remaining();
+        return value;
       } catch (cause) {
-        const error = ConnectError.from(cause);
+        budget.remaining();
+        if (cause instanceof CrewError) throw cause;
+        if (!(cause instanceof ConnectError)) throw cause;
+        const error = cause;
         // A stale connection may fail while an endpoint restarts.
         // Re-observe bounded reads only. Never replay a mutating RPC.
         if (
           /^(get|list)/.test(method) &&
           attempt < 2 &&
-          Date.now() + 500 < deadline &&
+          budget.remaining() > 500 &&
           [
             Code.Unavailable,
             Code.Canceled,
@@ -55,7 +128,7 @@ export class TaskOperations {
             Code.DeadlineExceeded,
           ].includes(error.code)
         ) {
-          await new Promise((resolve) => setTimeout(resolve, 500));
+          await delay(500, undefined, { signal: budget.signal });
           continue;
         }
         if (error.code === Code.NotFound)
@@ -78,12 +151,14 @@ export class TaskOperations {
       }
     }
   }
-  async get(name: string, timeout = 90000) {
+  async get(name: string, budget: number | AxOperation = 90000): Promise<TaskValue> {
+    if (typeof budget === "number")
+      return this.within((operation) => this.get(name, operation), { timeout: budget });
     const value = taskValue(
       await this.call(
         "getTask",
         (api, options) => api.getTask({ atespace: this.environment.atespace, name }, options),
-        timeout,
+        budget,
       ),
     );
     if (
@@ -95,13 +170,13 @@ export class TaskOperations {
     return value;
   }
 
-  private async custody(actor: ActorIdentity) {
+  private async custody(actor: ActorIdentity, budget: AxOperation) {
     if (
       actor.ax.installation_uid !== this.environment.installation_uid ||
       actor.ax.atespace !== this.environment.atespace
     )
       throw identityError("The captured AX installation differs");
-    const task = await this.get(actor.name);
+    const task = await this.get(actor.name, budget);
     if (task.metadata.uid !== actor.ax.task_uid || task.status.actorUid !== actor.uid)
       throw identityError("The AX Task or actor incarnation changed");
     return { task };
@@ -126,8 +201,9 @@ export class TaskOperations {
       task.status.conditions?.some((c) => c.type === "Ready" && c.status === "True")
     );
   }
-  async assertRunning(actor: ActorIdentity) {
-    const { task } = await this.custody(actor);
+  async assertRunning(actor: ActorIdentity, budget?: AxOperation): Promise<void> {
+    if (!budget) return this.within((operation) => this.assertRunning(actor, operation));
+    const { task } = await this.custody(actor, budget);
     if (task.status.state === TaskState.SUSPENDED)
       throw new CrewError(
         "AX_TASK_SUSPENDED",
@@ -144,52 +220,58 @@ export class TaskOperations {
         "AX has not confirmed Workspace and runner readiness. Preserve the reservation and inspect the original Task.",
       );
   }
-  async resume(actor: ActorIdentity) {
-    const { task } = await this.custody(actor);
+  async resume(actor: ActorIdentity, budget?: AxOperation): Promise<void> {
+    if (!budget) return this.within((operation) => this.resume(actor, operation));
+    const { task } = await this.custody(actor, budget);
     if (task.status.state !== TaskState.RUNNING)
-      await this.call("resumeTask", (api, options) =>
-        api.resumeTask({ atespace: this.environment.atespace, name: actor.name }, options),
+      await this.call(
+        "resumeTask",
+        (api, options) =>
+          api.resumeTask({ atespace: this.environment.atespace, name: actor.name }, options),
+        budget,
       );
-    const deadline = Date.now() + 90000;
     while (true) {
-      const observed = (await this.custody(actor)).task;
+      const observed = (await this.custody(actor, budget)).task;
       if (this.checkReadiness(observed)) return;
-      if (Date.now() > deadline)
-        throw new CrewError(
-          "AX_INITIALIZING",
-          "The original Task has not become ready; preserve custody and inspect its Workspace and worker capacity.",
-        );
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await delay(200, undefined, { signal: budget.signal });
     }
   }
-  async suspend(actor: ActorIdentity) {
-    const { task } = await this.custody(actor);
+  async suspend(actor: ActorIdentity, budget?: AxOperation): Promise<void> {
+    if (!budget) return this.within((operation) => this.suspend(actor, operation));
+    const { task } = await this.custody(actor, budget);
     if (task.status.state !== TaskState.SUSPENDED)
-      await this.call("suspendTask", (api, options) =>
-        api.suspendTask({ atespace: this.environment.atespace, name: actor.name }, options),
+      await this.call(
+        "suspendTask",
+        (api, options) =>
+          api.suspendTask({ atespace: this.environment.atespace, name: actor.name }, options),
+        budget,
       );
-    if ((await this.custody(actor)).task.status.state !== TaskState.SUSPENDED)
+    if ((await this.custody(actor, budget)).task.status.state !== TaskState.SUSPENDED)
       throw new CrewError(
         "SANDBOX_STOP_UNCONFIRMED",
         "AX did not confirm suspension of the original Task",
       );
   }
-  async retire(actor: RetainedActor) {
+  async retire(actor: RetainedActor, budget?: AxOperation): Promise<void> {
+    if (!budget) return this.within((operation) => this.retire(actor, operation));
     try {
-      await this.custody(actor);
+      await this.custody(actor, budget);
     } catch (error) {
       if (error instanceof CrewError && error.code === "AX_NOT_FOUND") {
         return;
       }
       throw error;
     }
-    await this.suspend(actor);
-    await this.custody(actor);
-    await this.call("deleteTask", (api, options) =>
-      api.deleteTask({ atespace: this.environment.atespace, name: actor.name }, options),
+    await this.suspend(actor, budget);
+    await this.custody(actor, budget);
+    await this.call(
+      "deleteTask",
+      (api, options) =>
+        api.deleteTask({ atespace: this.environment.atespace, name: actor.name }, options),
+      budget,
     );
     try {
-      await this.get(actor.name);
+      await this.get(actor.name, budget);
     } catch (error) {
       if (error instanceof CrewError && error.code === "AX_NOT_FOUND") {
         return;
@@ -201,10 +283,13 @@ export class TaskOperations {
       "Task deletion is not yet confirmed; retain custody and reconcile the original delete.",
     );
   }
-  async listActorStates() {
+  async listActorStates(
+    budget?: AxOperation,
+  ): Promise<{ name: string; uid: string; status: string }[]> {
+    if (!budget)
+      return this.within((operation) => this.listActorStates(operation), { timeout: 6000 });
     const tasks = [];
     let pageToken = "";
-    const deadline = Date.now() + 6000;
     do {
       const page = await this.call(
         "listTasks",
@@ -213,15 +298,10 @@ export class TaskOperations {
             { atespace: this.environment.atespace, pageSize: 1000, pageToken },
             options,
           ),
-        Math.max(1, deadline - Date.now()),
+        budget,
       );
       tasks.push(...page.tasks.map(taskValue));
       pageToken = page.nextPageToken;
-      if (pageToken && Date.now() >= deadline)
-        throw new CrewError(
-          "AX_UNAVAILABLE",
-          "AX inventory exceeded its bounded observation window; retry observation without changing custody.",
-        );
     } while (pageToken);
     return tasks.map((task) => ({
       name: task.metadata.name,

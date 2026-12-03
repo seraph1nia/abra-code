@@ -4,7 +4,7 @@ import { freshMs } from "../../src/work/inbox-index.ts";
 import { workBriefing } from "../../src/visibility/briefing.ts";
 import assert from "node:assert/strict";
 import { test, vi } from "vite-plus/test";
-import { Clock, ConfigProvider, Deferred, Effect, SynchronizedRef } from "effect";
+import { Scope, Clock, ConfigProvider, Deferred, Effect, SynchronizedRef } from "effect";
 import { githubHosts } from "../../src/git/inbox.ts";
 import { join } from "node:path";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
@@ -182,7 +182,7 @@ async function setup(t: Parameters<typeof workDatabase>[0]) {
           f.runtime,
           f.delivery,
           f.locks,
-        ),
+        ).pipe(Scope.provide(f.scope)),
       )
     ).controller;
   const c = await open(graph);

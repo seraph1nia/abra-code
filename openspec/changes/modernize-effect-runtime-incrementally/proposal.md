@@ -1,0 +1,26 @@
+# Simplify runtime ownership with Effect, incrementally
+
+## Outcome
+
+Make AbraCode's runtime easier to reason about and change through **less manual lifecycle machinery, stronger compiler guarantees, deterministic timing tests, and unchanged durable evidence and authorization behavior**. Cover the full Effect audit in one change, including the ambitious queue, worker, browser-observation and SQL candidates. Implement small, independently verified tasks; retain a refactor only when it makes its module cleaner.
+
+## Scope and choices
+
+- Use the installed Effect 4.1.4 APIs for focused services/layers, scoped acquisition, fibers, queues, deferred replies, schemas, typed errors, clocks, durations and observation reuse. Start from the existing [application assembly](../../../packages/runtime/src/opencode/application.ts), [AX operations](../../../packages/ax/src/tasks.ts), [resource adapters](../../../packages/runtime/src/sandbox/services.ts) and [installed guide](../../../packages/runtime/node_modules/effect/AGENTS.md). Keep deterministic policy and presentation functions ordinary functions.
+- Include AX cancellation and whole-operation deadlines; team session decoding/time and safe database initialization; keyed connection ownership; operation, inbox and memory lifetimes; diagram scheduling/errors; verifier jobs and mailboxes; preview/socket/operator cleanup; external JSON/stream schemas; semantic brands and schema-derived types; observation deduplication and browser scheduling; focused dependency tests, tracing, piping and Predicate cleanup. The [task inventory](tasks.md) covers every audit finding.
+- Evaluate the diagram queue, browser observation and Effect SQL candidates at their existing module seams. Start a replacement only after source/API feasibility shows a credible reduction in duplicated state or lifecycle rules; assess one bounded module before expansion. A source-backed non-adoption decision can complete an evaluation. Keep a smaller implementation when it meets every acceptance condition more cleanly. SQL must preserve the database format, synchronous transaction invariants, cross-process behavior and supported Node/OpenCode hosts; no prerequisite data migration or second production backend is authorized.
+- Preserve existing OpenCode RPC, generated AX gRPC and typed HTTP contracts, OIDC verification, public error codes, identity grammars, canonical hashes, restart evidence, preview isolation and controller-owned lifecycle gates. Resource caches grant no cached authorization. No Effect upgrade, cluster/distributed runtime, new background daemon or blanket conversion of React components/build scripts is included. Honor the completed [team login](../add-oidc-team-workspaces/specs/team-workspace-access/spec.md) and [isolation](../harden-team-workspace-boundaries/specs/team-workspace-access/spec.md) deltas, which are not yet synced to main specs; this change adds team decoding/time guarantees under typed-contracts without resynchronizing or redefining that capability.
+- Every task has a before/after check and a cleanliness review: fewer duplicated rules and lifecycle flags, a small interface, explicit ownership, and no parallel old/new production paths or casts that merely suppress new type errors. If it gets messier, simplify it or reverse only that task's changes and verify the restored state before proceeding. The inventory records opportunities rather than an adoption quota: revise or decline an opportunity with concrete evidence when the cleaner result warrants it, updating its task and any new requirement affected. Preserve established product guarantees and distinguish declined work from implemented behavior in the record.
+
+## Acceptance
+
+The retained mechanism choices and their source evidence are recorded in [implementation decisions](decisions.md). Observation reuse was evaluated and declined for aggregate worker reads because those reads target independent actor-native endpoints; no read-count reduction is claimed.
+
+AX adapter checks prove cancellation during stalled acquisition, active RPC, retry sleep and readiness polling; dispatched mutations retain uncertainty. Late results cannot advance stale generations; resource acquisition, partial failure and shutdown release the correct resources. Timers, admission overflow, shared waiters, session expiry, observer repair and SQL transactions retain their documented behavior under focused regressions. Supported records, approvals, hashes and native transport boundaries survive restart unchanged.
+
+Each completed task records its focused verification and keep/simplify/revert decision. Final acceptance requires `pnpm check`, `pnpm test:all`, relevant disposable native/browser/SQL journeys and strict OpenSpec validation. Failed experiments leave no production scaffolding; required outcomes cannot be waived for a passing test count.
+
+## Capabilities
+
+- New: [runtime-services](specs/runtime-services/spec.md) — scoped ownership and explicit dependency substitution.
+- Modified: [execution-coordination](specs/execution-coordination/spec.md), [ax-native-execution](specs/ax-native-execution/spec.md), [typed-contracts](specs/typed-contracts/spec.md), [report-template](specs/report-template/spec.md), [work-visibility](specs/work-visibility/spec.md), [native-supervision](specs/native-supervision/spec.md).

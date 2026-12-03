@@ -68,8 +68,8 @@ export class AssignmentLifecycle {
                 ),
               ),
             );
-          yield* sandboxIO(() =>
-            this.connections.tasks(route.environment).suspend(sandboxIdentity(route)),
+          yield* sandboxIO((signal) =>
+            this.connections.tasks(route.environment).suspend(sandboxIdentity(route), { signal }),
           );
           yield* this.connections.resolver.replace(route, { ...route, stopped: reason });
           this.connections.forget(session_id);
@@ -96,9 +96,9 @@ export class AssignmentLifecycle {
         );
       const tasks = yield* tryDomainValue(() => this.connections.tasks(route.environment));
       const actor = sandboxIdentity(route);
-      yield* sandboxIO(() => tasks.assertQualifiedEndpoints(actor));
+      yield* sandboxIO((signal) => tasks.assertQualifiedEndpoints(actor, { signal }));
       yield* this.evidence.archive.invalidate(route);
-      yield* sandboxIO(() => tasks.resume(actor));
+      yield* sandboxIO((signal) => tasks.resume(actor, { signal }));
       yield* tasks
         .withClient(actor, (client) =>
           nativeDomain(client.session)
@@ -146,7 +146,7 @@ export class AssignmentLifecycle {
       const tasks = yield* tryDomainValue(() => this.connections.tasks(route.environment));
       const resource = sandboxIdentity(route);
       yield* Effect.uninterruptibleMask((restore) =>
-        sandboxIO(() => tasks.resume(resource)).pipe(
+        sandboxIO((signal) => tasks.resume(resource, { signal })).pipe(
           Effect.andThen(
             restore(
               tasks
@@ -156,7 +156,9 @@ export class AssignmentLifecycle {
                 .pipe(Effect.timeout("30 seconds"), Effect.mapError(CrewError.from)),
             ),
           ),
-          Effect.ensuring(sandboxIO(() => tasks.suspend(resource)).pipe(Effect.orDie)),
+          Effect.ensuring(
+            sandboxIO((signal) => tasks.suspend(resource, { signal })).pipe(Effect.orDie),
+          ),
         ),
       );
       yield* this.evidence.archive.assertComplete(route);

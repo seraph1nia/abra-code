@@ -180,6 +180,40 @@ test("removed enrollment remains revoked after file restoration and explicit iss
   expect((await f.manager.ensure(true)).state).toBe("enrollment_revoked");
 });
 
+test("interrupted issuer work preserves the committed private generation and releases its lock", async (t) => {
+  const f = await fixture(t);
+  const first = await f.manager.ensure();
+  const before = await readFile(join(f.state, "client/metadata.json"), "utf8");
+  let started!: () => void;
+  const active = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const manager = new CredentialManager(
+    f.state,
+    {
+      verify: async () => {},
+      issue: async (_enrollment, signal) => {
+        started();
+        return new Promise((_resolve, reject) =>
+          signal!.addEventListener(
+            "abort",
+            () => reject(new CredentialError("issuer_unavailable")),
+            { once: true },
+          ),
+        );
+      },
+    },
+    f.clock,
+  );
+  const owner = new AbortController();
+  const pending = manager.ensure(true, owner.signal);
+  await active;
+  owner.abort();
+  await expect(pending).rejects.toThrow();
+  expect(await readFile(join(f.state, "client/metadata.json"), "utf8")).toBe(before);
+  expect((await f.manager.ensure()).generation).toBe(first.generation);
+});
+
 test("killed lock owner releases the kernel lock and retains the committed generation", async (t) => {
   const f = await fixture(t);
   const first = await f.manager.ensure();

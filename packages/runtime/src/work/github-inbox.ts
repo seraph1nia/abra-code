@@ -81,7 +81,7 @@ export class GithubInbox {
     private readonly details = new InboxDetailCache(),
   ) {}
   get close() {
-    return this.details.clear.pipe(Effect.andThen(Scope.close(this.scope, Exit.void)));
+    return Scope.close(this.scope, Exit.void).pipe(Effect.ensuring(this.details.clear));
   }
   private get deliveries() {
     return Effect.gen({ self: this }, function* () {

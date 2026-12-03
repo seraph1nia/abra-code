@@ -307,5 +307,9 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
           return { data: (await readOwned(root, source.path, 2 * 1024 * 1024)).toString("base64") };
         },
       });
+      return async () => {
+        await mailbox.close();
+        await runCheck.close();
+      };
     },
   });

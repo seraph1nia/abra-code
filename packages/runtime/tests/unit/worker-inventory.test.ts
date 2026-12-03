@@ -61,8 +61,11 @@ test("verifier custody identifies an actor even when no check receipt was commit
 });
 
 test("configured projects and captured execution installations keep independent inventory", async () => {
-  const other = { ...axFixtureEnvironment, installation_uid: randomUUID() };
-  const ax = { ...axFixtureEnvironment, installation_uid: randomUUID() };
+  const other = {
+    ...axFixtureEnvironment,
+    installation_uid: Id.AxInstallationUid.make(randomUUID()),
+  };
+  const ax = { ...axFixtureEnvironment, installation_uid: Id.AxInstallationUid.make(randomUUID()) };
   const { execution } = await retainedExecution({
     active_role: "apply",
     configuration_snapshot: {

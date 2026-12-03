@@ -1,6 +1,10 @@
-import { Schema } from "effect";
+import { Predicate, Schema } from "effect";
 import { browserVisibility } from "../document-visibility.ts";
-import { observationDecision } from "@abracode/contracts/web/observation";
+import {
+  observationDecision,
+  FreshnessNotice,
+  ConnectionNotice,
+} from "@abracode/contracts/web/observation";
 import { mergeChanges, type ChangeScope, type Observation } from "@abracode/contracts/web/changes";
 import {
   WorkspaceStateJson,
@@ -44,7 +48,7 @@ const clock: ObservationClock = {
   },
 };
 const record = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+  Predicate.isObjectOrArray(value);
 
 const reconnectBaseMs = 1000;
 const reconnectMaxMs = 30_000;
@@ -203,20 +207,14 @@ export class WorkspaceObservation {
   private custom(event: { name: string; value: unknown }) {
     if (this.disposed || !record(event.value)) return;
     const value = event.value;
-    if (event.name === "abracode.freshness") {
+    if (event.name === "abracode.freshness" && Schema.is(FreshnessNotice)(value)) {
       const order = this.value.workspace.observation;
-      if (
-        order &&
-        value.epoch === order.epoch &&
-        value.sequence === order.sequence &&
-        typeof value.at === "string" &&
-        Number.isFinite(Date.parse(value.at))
-      ) {
+      if (order && value.epoch === order.epoch && value.sequence === order.sequence) {
         this.reconnectAttempts = 0;
         this.update({ workspace: { ...this.value.workspace, at: value.at }, connectionError: "" });
       }
     }
-    if (event.name === "abracode.connection" && value.status === "reconnecting")
+    if (event.name === "abracode.connection" && Schema.is(ConnectionNotice)(value))
       this.update({
         connectionError:
           "Native observation unavailable. Reconnecting; showing the last valid state.",

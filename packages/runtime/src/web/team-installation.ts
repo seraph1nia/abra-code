@@ -1,7 +1,6 @@
 import { dirname, resolve, sep } from "node:path";
 import { readFileSync, realpathSync } from "node:fs";
-import { z } from "zod";
-import { Effect, Exit, FileSystem, Scope } from "effect";
+import { Clock, Effect, Exit, FileSystem, Schema, Scope } from "effect";
 import { Service } from "@opencode/client/effect/service";
 import { AbsolutePath, LockKey } from "@abracode/contracts/identities";
 import { OPENCODE_VERSION, makeClient } from "../opencode/client.ts";
@@ -20,19 +19,22 @@ import { BrowserLogin, callbackPath, discoverIssuer } from "./team-auth.ts";
 import { TeamSessions } from "./team-sessions.ts";
 import { NativeWebBackend } from "./backend.ts";
 
-const word = z.string().trim().min(1);
-const configSchema = z
-  .object({
-    issuer: word,
-    clientId: word,
-    teams: z.array(z.object({ name: word, group: word, home: word }).strict()).length(2),
-  })
-  .strict();
+const word = Schema.Trim.check(Schema.isMinLength(1));
+const configSchema = Schema.Struct({
+  issuer: word,
+  clientId: word,
+  teams: Schema.Array(Schema.Struct({ name: word, group: word, home: word })).check(
+    Schema.isMinLength(2),
+    Schema.isMaxLength(2),
+  ),
+});
 const contains = (parent: string, child: string) => child.startsWith(parent + sep);
 const overlap = (a: string, b: string) => a === b || contains(a, b) || contains(b, a);
 
 export function readTeamInstallation(file: string) {
-  const config = configSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+  const config = Schema.decodeSync(Schema.fromJsonString(configSchema), {
+    onExcessProperty: "error",
+  })(readFileSync(file, "utf8"));
   const teams = config.teams.map((t) => ({
     ...t,
     home: AbsolutePath.make(realpathSync(resolve(dirname(file), t.home))),
@@ -77,6 +79,8 @@ const install = (file: string, clientSecret: string, port: number) =>
       catch: () => new CrewError("TEAM_OIDC", "OIDC discovery failed"),
     });
     const fs = yield* FileSystem.FileSystem;
+    const clock = yield* Clock.Clock;
+    const nowMillis = () => clock.currentTimeMillisUnsafe();
     const teams: TeamWorkspace[] = [];
     const admitted = new Map<string, { identity: TeamControllerIdentity; url: string }>();
     for (const team of cfg.teams) {
@@ -136,14 +140,14 @@ const install = (file: string, clientSecret: string, port: number) =>
       );
       yield* backend.verifyConnection();
       const sessions = yield* Effect.acquireRelease(
-        Effect.try(() => new TeamSessions(directory)),
+        Effect.try(() => new TeamSessions(directory, nowMillis)),
         (s) => Effect.sync(() => s.close()),
       );
       teams.push({ name: team.name, group: team.group, backend, sessions });
     }
     return new TeamAccess(
       teams,
-      new BrowserLogin(client, `http://web.abra.localhost:${port}${callbackPath}`),
+      new BrowserLogin(client, `http://web.abra.localhost:${port}${callbackPath}`, nowMillis),
     );
   });
 

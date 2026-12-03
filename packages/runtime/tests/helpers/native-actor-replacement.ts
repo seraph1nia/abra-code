@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { CodingEnvironment } from "../../src/config/contracts.ts";
 import type { Ax } from "../../src/sandbox/ax.ts";
 import type { ProvisionIdentity } from "../../src/sandbox/task.ts";
+import { ActorUid } from "@abracode/contracts/identities";
 
 /** Administrative fault injection in the runner-owned cluster; never used by product recovery. */
 export async function replaceNativeActor(
@@ -39,5 +40,5 @@ export async function replaceNativeActor(
     atespace: environment.atespace,
     name: actor.name,
   });
-  return { ...actor, uid: replacement.metadata.uid as string };
+  return { ...actor, uid: ActorUid.make(replacement.metadata.uid) };
 }

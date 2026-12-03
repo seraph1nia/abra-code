@@ -76,14 +76,14 @@ test("typed candidate adoption retains exact objects once and refuses foreign bi
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
       generation: 0,
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       role: "apply" as const,
       session_id: f.execution.apply_session_id!,
       prompt_id: f.execution.prompt_id!,
     };
     const route: Route = {
       name: "writer",
-      profile_uid: randomUUID(),
+      profile_uid: Id.AxProfileUid.make(randomUUID()),
       ax: axFixtureTask().ax,
       assignment,
       environment: axFixtureEnvironment,
@@ -94,7 +94,10 @@ test("typed candidate adoption retains exact objects once and refuses foreign bi
     await assert.rejects(
       Effect.runPromise(
         adoptCandidate(f.records, e, assignment, () =>
-          Effect.succeed({ ...bundle, assignment: { ...assignment, actor_uid: randomUUID() } }),
+          Effect.succeed({
+            ...bundle,
+            assignment: { ...assignment, actor_uid: Id.ActorUid.make(randomUUID()) },
+          }),
         ),
       ),
       /another base or assignment/,

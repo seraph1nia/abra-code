@@ -11,7 +11,7 @@ import { GatewaySchema } from "@abracode/ax/protocol/pkg/apis/v1alpha1/gateway_p
 import { sharedValue } from "@abracode/ax/values";
 import { createClient, createRouterTransport } from "@connectrpc/connect";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { AbsolutePath } from "@abracode/contracts/identities";
+import { AbsolutePath, AxProfileUid } from "@abracode/contracts/identities";
 import { Ax } from "../../src/sandbox/ax.ts";
 import { SandboxAccess } from "../../src/sandbox/access.ts";
 import { nativeProtocolMarker } from "../../src/sandbox/task.ts";
@@ -175,6 +175,29 @@ async function fixture(t: TestContext) {
   return { root, environment, client, state, qualify, access };
 }
 
+test("public AX lifecycle budgets include stalled nested readiness without late mutation", async (t) => {
+  const f = await fixture(t);
+  const client = f.client();
+  const actor = await client.provision({ issue: "budget" }, {});
+  for (const method of ["resume", "suspend", "retire"] as const) {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    f.access.axReady = () => gate;
+    const mutations = f.state.mutations;
+    await assert.rejects(client[method](actor, { timeout: 25 }), {
+      code: "AX_OPERATION_UNCERTAIN",
+    });
+    release();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(f.state.mutations, mutations);
+  }
+  f.access.axReady = async () => {};
+  await client.resume(actor);
+  assert.equal(f.state.mutations, 1);
+});
+
 test("AX Tasks inherit one Workspace and contain placeholders with no private template or platform credentials", async (t) => {
   const f = await fixture(t);
   const actor = await f.client().provision({ issue: "credentials" }, {});
@@ -252,7 +275,7 @@ test("AX fences changed launch inputs and versioned Workspace or Gateway before 
   const f = await fixture(t);
   const actor = await f.client().provision({ issue: "one" }, {});
   await assert.rejects(
-    f.client().resume({ ...actor, profile_uid: uid(9) }),
+    f.client().resume({ ...actor, profile_uid: AxProfileUid.make(uid(9)) }),
     /launch configuration changed/,
   );
   f.state.task.spec.commands.push("changed");
@@ -301,7 +324,12 @@ test("AX refuses unqualified edits and credential-bearing provider metadata befo
 test("captured Task remains attachable when a later default Workspace becomes available", async (t) => {
   const f = await fixture(t);
   const actor = await f.client().provision({ issue: "one" }, {});
-  await f.qualify({ workspace: { ...captureAx(f.state.workspace, sha256Json), uid: uid(9) } });
+  await f.qualify({
+    workspace: {
+      ...captureAx(sharedValue(fromJson(WorkspaceSchema, f.state.workspace)), sha256Json),
+      uid: uid(9),
+    },
+  });
   assert.deepEqual(await f.client().provision({ issue: "one" }, {}, "writer", actor), actor);
   assert.equal(f.state.creates, 1);
 });

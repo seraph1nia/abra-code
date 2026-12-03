@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { Schema } from "effect";
-import { ActorUid } from "@abracode/contracts/primitives";
+import { AxProfileUid, AxResourceUid } from "@abracode/contracts/identities";
 import { sha256Json } from "../digest.ts";
 import { axRelease, AxResource, AxShared, captureAx } from "./ax-contract.ts";
 import { nativeProtocolMarker, type WorkerConfiguration } from "./task.ts";
@@ -16,7 +16,7 @@ export const AxIntent = Schema.Struct({
   configuration: Schema.String,
   workload: AxWorkload,
   launch: Schema.String,
-  profile_uid: ActorUid,
+  profile_uid: AxProfileUid,
   workspace: AxShared,
   gateway: Schema.optional(AxShared),
 });
@@ -28,7 +28,7 @@ export function buildAxLaunch(input: {
   operation: string;
   workspace: typeof AxResource.Type;
   gateway?: typeof AxResource.Type;
-  profile_uid: string;
+  profile_uid: AxProfileUid;
   providers: Readonly<Record<string, Schema.Json>>;
 }) {
   const { workload, configuration, operation, workspace, gateway, profile_uid, providers } = input;
@@ -79,11 +79,11 @@ export const axLaunchContract = sha256Json({
         workload,
         configuration: { agent: { contract: { description: "Launch contract", mode: "primary" } } },
         operation: "contract",
-        profile_uid: "00000000-0000-4000-8000-000000000001",
+        profile_uid: AxProfileUid.make("00000000-0000-4000-8000-000000000001"),
         workspace: {
           metadata: {
             name: "workspace",
-            uid: "00000000-0000-4000-8000-000000000002",
+            uid: AxResourceUid.make("00000000-0000-4000-8000-000000000002"),
             atespace: "contract",
           },
           spec: {},
@@ -91,7 +91,7 @@ export const axLaunchContract = sha256Json({
         gateway: {
           metadata: {
             name: "gateway",
-            uid: "00000000-0000-4000-8000-000000000003",
+            uid: AxResourceUid.make("00000000-0000-4000-8000-000000000003"),
             atespace: "contract",
           },
           spec: {},

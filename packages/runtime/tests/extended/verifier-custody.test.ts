@@ -22,6 +22,7 @@ import { retainedExecution } from "../helpers/retained-execution.ts";
 import { removeFixture } from "../helpers/resources.ts";
 import { eventually } from "../e2e/native-timing.ts";
 import { run } from "../effects.ts";
+import type { ActorIdentity } from "../../src/sandbox/task.ts";
 
 const state = process.env.ABRA_CODING_ENVIRONMENT ? nativeEnvironment().state_directory : undefined,
   template = process.env.ABRA_CODING_ENVIRONMENT;
@@ -42,14 +43,7 @@ test.skipIf(!state || !template)(
       substrate = new Ax(environment, access);
     t.onTestFinished(() => access.close());
     const retire = substrate.retire.bind(substrate);
-    let actor:
-      | {
-          name: string;
-          uid: string;
-          profile_uid: string;
-          ax: typeof import("../../src/storage/contracts.ts").AxCustody.Type;
-        }
-      | undefined;
+    let actor: ActorIdentity | undefined;
     t.onTestFinished(async () => {
       vi.restoreAllMocks();
       if (actor) await retire(actor);
@@ -98,7 +92,7 @@ test.skipIf(!state || !template)(
         },
       });
       const assignment = {
-        actor_uid: randomUUID(),
+        actor_uid: Id.ActorUid.make(randomUUID()),
         role: "apply" as const,
         issue_id: f.execution.issue_id,
         execution_id: f.execution.execution_id,
@@ -114,11 +108,11 @@ test.skipIf(!state || !template)(
             earlier: [],
             current: {
               name: "preserved-writer",
-              profile_uid: randomUUID(),
+              profile_uid: Id.AxProfileUid.make(randomUUID()),
               ax: {
                 installation_uid: environment.installation_uid,
                 atespace: environment.atespace,
-                task_uid: randomUUID(),
+                task_uid: Id.AxTaskUid.make(randomUUID()),
               },
               assignment,
               environment,

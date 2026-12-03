@@ -58,7 +58,7 @@ async function mailbox(role: "review" | "research" = "review") {
     issue_id: f.execution.issue_id,
     execution_id: f.execution.execution_id,
     generation: 0,
-    actor_uid: randomUUID(),
+    actor_uid: Id.ActorUid.make(randomUUID()),
     role,
     session_id: session,
     prompt_id: prompt,
@@ -69,7 +69,7 @@ async function mailbox(role: "review" | "research" = "review") {
         current: {
           assignment,
           name: "review",
-          profile_uid: randomUUID(),
+          profile_uid: Id.AxProfileUid.make(randomUUID()),
           ax: axFixtureTask().ax,
           environment: axFixtureEnvironment,
         },

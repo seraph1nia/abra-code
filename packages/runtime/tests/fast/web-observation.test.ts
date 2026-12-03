@@ -100,6 +100,23 @@ function fixture(initial: WorkspaceSnapshot = snapshot("first", 1, true)) {
   };
 }
 
+test("custom payload validation preserves the last valid observation", () => {
+  const f = fixture();
+  const initial = f.owner.current();
+  for (const value of [
+    null,
+    [],
+    { epoch: "first", sequence: "1", at: new Date().toISOString() },
+    { epoch: "first", sequence: 1, at: "invalid" },
+  ]) {
+    f.custom({ name: "abracode.freshness", value });
+  }
+  assert.deepEqual(f.owner.current(), initial);
+  f.custom({ name: "abracode.connection", value: { status: 1 } });
+  assert.equal(f.owner.current().connectionError, initial.connectionError);
+  f.owner.dispose();
+});
+
 test("recent-window rollover retains loaded messages, exact attachments and unchanged identities across cleanup", () => {
   const f = fixture();
   const base = snapshot("first", 2);

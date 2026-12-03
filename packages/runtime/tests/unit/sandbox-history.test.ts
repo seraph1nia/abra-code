@@ -48,14 +48,14 @@ async function fixture(
   const f = await retainedExecution();
   const route: Route = {
     name: "history",
-    profile_uid: randomUUID(),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
       generation: 0,
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       session_id: Id.SessionId.make("ses_history"),
       prompt_id: Id.MessageId.make("msg_prompt"),
       role: "apply",
@@ -173,7 +173,7 @@ test("provisional, foreign, corrupt and resumed archives cannot authorize retire
     run(
       f.services.evidence.archive.assertComplete({
         ...f.route,
-        assignment: { ...f.route.assignment, actor_uid: randomUUID() },
+        assignment: { ...f.route.assignment, actor_uid: Id.ActorUid.make(randomUUID()) },
       }),
     ),
     /assignment changed/,

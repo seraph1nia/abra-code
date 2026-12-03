@@ -16,6 +16,9 @@ export const AssignmentRole = Schema.Union([
 ]);
 export type AssignmentRole = typeof AssignmentRole.Type;
 export const Identity = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,63}$/));
+export const ProfileRevision = Schema.String.pipe(Schema.brand("abracode/ProfileRevision"));
+export const PreparedDigest = Schema.String.pipe(Schema.brand("abracode/PreparedDigest"));
+export const ToolSchemaDigest = Schema.String.pipe(Schema.brand("abracode/ToolSchemaDigest"));
 export const Fragment = Schema.Struct({
   name: Identity,
   content: Schema.String.check(Schema.isMaxLength(32768)),
@@ -25,7 +28,7 @@ export const ContributionDescriptor = Schema.Struct({
   id: Identity,
   revision: Schema.NonEmptyString,
   action: Schema.Literal("read"),
-  schema_digest: Schema.NonEmptyString,
+  schema_digest: ToolSchemaDigest.check(Schema.isMinLength(1)),
 });
 export const StaticProfile = Schema.Struct({
   version: Schema.Literal(1),
@@ -33,7 +36,7 @@ export const StaticProfile = Schema.Struct({
   implementation: Schema.NonEmptyString,
   role: AssignmentRole,
   id: NativeAgent.ID,
-  revision: Schema.String,
+  revision: ProfileRevision,
   description: Schema.NonEmptyString,
   system: Schema.String,
   instruction_sources: Schema.Array(
@@ -61,7 +64,7 @@ export const StaticProfile = Schema.Struct({
 export type StaticProfile = typeof StaticProfile.Type;
 // Only task-independent, relocatable content contributes to a shared profile identity.
 export const profileRevision = (profile: Omit<StaticProfile, "revision" | "id">) =>
-  digest(canonicalJson(profile));
+  ProfileRevision.make(digest(canonicalJson(profile)));
 export const validProfile = (profile: StaticProfile) => {
   const { id, revision, ...material } = profile;
   const baseline = profileBaseline(profile);
@@ -94,7 +97,7 @@ export const PreparedAgent = Schema.Struct({
   model: Schema.optional(Model.Ref),
   delivery: Schema.Literals(["native", "external"]),
   native_agent: NativeAgent.ID,
-  digest: Schema.String,
+  digest: PreparedDigest,
 }).check(
   Schema.makeFilter(
     (p) =>
@@ -117,21 +120,21 @@ export const PrepareFacts = Schema.Struct({
   }),
 });
 export const preparedDigest = (prepared: Omit<PreparedAgent, "digest">) =>
-  digest(
-    canonicalJson({
-      version: prepared.version,
-      profile: prepared.profile,
-      fragments: prepared.fragments,
-      model: prepared.model,
-      delivery: prepared.delivery,
-      native_agent: prepared.native_agent,
-    }),
+  PreparedDigest.make(
+    digest(
+      canonicalJson({
+        version: prepared.version,
+        profile: prepared.profile,
+        fragments: prepared.fragments,
+        model: prepared.model,
+        delivery: prepared.delivery,
+        native_agent: prepared.native_agent,
+      }),
+    ),
   );
-export interface PrepareAgentInput {
+export interface PrepareAgentInput extends Readonly<typeof PrepareFacts.Type> {
   readonly role: AssignmentRole;
   readonly workflow?: typeof PolicySchema.Type;
-  readonly task: Readonly<{ id: string; title: string; description: string }>;
-  readonly repository: Readonly<{ id: string; directory: string; base: string }>;
   readonly configuredModel?: Model.Ref;
   readonly nativeOverride?: NativeAgent.ID;
   readonly captured?: StaticProfile;

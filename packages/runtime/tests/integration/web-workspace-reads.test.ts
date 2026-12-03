@@ -1,3 +1,4 @@
+import { WebSubmissionId } from "@abracode/contracts/identities";
 import { SessionId, Timestamp, RepositoryId } from "@abracode/contracts/identities";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
@@ -104,7 +105,7 @@ test("typed exact admission reads are independent of recent history and never su
   t.onTestFinished(web.close);
   const original = await Effect.runPromise(
     web.backend.submit({
-      request_id: "old-admission",
+      request_id: WebSubmissionId.make("old-admission"),
       text: "Preserve this input",
       delivery: "queue",
     }),
@@ -120,7 +121,7 @@ test("typed exact admission reads are independent of recent history and never su
   assert.deepEqual(
     await Effect.runPromise(
       web.client.workspace.receipt({
-        query: { request_id: original.request_id },
+        query: { request_id: WebSubmissionId.make(original.request_id) },
       }),
     ),
     original,
@@ -128,7 +129,7 @@ test("typed exact admission reads are independent of recent history and never su
   assert.equal(
     await Effect.runPromise(
       web.client.workspace.receipt({
-        query: { request_id: "missing" },
+        query: { request_id: WebSubmissionId.make("missing") },
       }),
     ),
     null,

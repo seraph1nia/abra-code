@@ -56,7 +56,7 @@ class VerifierCustody {
         );
       // Validate retained custody before any native deletion, including recovery.
       yield* this.update({ ...custody, actor }, () => ({}));
-      if (actor) yield* sandboxIO(() => this.tasks.retire(actor));
+      if (actor) yield* sandboxIO((signal) => this.tasks.retire(actor, { signal }));
       yield* this.update({ ...custody, actor }, (retained, current) => ({
         verifier_custody: { ...retained, actor, state: "retired", error: undefined },
         ...(actor &&
@@ -155,7 +155,9 @@ export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
       custody = provisioning;
       // Acquire and retain the native receipt before honoring cancellation. If
       // acquisition fails after external creation, the durable intent stays uncertain.
-      const offered = yield* sandboxIO(() => tasks.provision(identity, {}, "commands"));
+      const offered = yield* sandboxIO((signal) =>
+        tasks.provision(identity, {}, "commands", undefined, { signal }),
+      );
       if (offered.name !== custody.name)
         return yield* new CrewError(
           "SANDBOX_IDENTITY",

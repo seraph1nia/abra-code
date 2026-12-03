@@ -1,4 +1,11 @@
-import { cookieValue, secret, type TeamSessions } from "../web/team-sessions.ts";
+import {
+  cookieValue,
+  secret,
+  PreviewTicket,
+  PreviewViewerToken,
+  type TeamSessions,
+} from "../web/team-sessions.ts";
+import { Schema } from "effect";
 import { randomUUID } from "node:crypto";
 import { createServer, request, type IncomingMessage } from "node:http";
 import { type Socket } from "node:net";
@@ -49,7 +56,8 @@ export class PreviewGateway {
         const match = /^ticket=([A-Za-z0-9_-]{43})$/.exec(body);
         let value: string | undefined;
         try {
-          if (match) value = this.sessions!.redeem(match[1]!, host, req.headers.origin!);
+          if (match)
+            value = this.sessions!.redeem(PreviewTicket.make(match[1]!), host, req.headers.origin!);
         } catch {
           res.writeHead(503, { "cache-control": "no-store" }).end();
           return;
@@ -205,7 +213,9 @@ export class PreviewGateway {
   }
   private viewer(credential: string | undefined, host: string) {
     try {
-      return credential ? this.sessions?.viewer(credential, host) : undefined;
+      return Schema.is(PreviewViewerToken)(credential)
+        ? this.sessions?.viewer(credential, host)
+        : undefined;
     } catch {
       // A closed or unavailable session database also terminates active viewers.
       return undefined;
@@ -252,7 +262,7 @@ export class PreviewGateway {
     const controller = new AbortController();
     // The web listener can revoke this viewer from another process.
     const expiry = viewer
-      ? setTimeout(() => controller.abort(), Math.max(0, viewer.expires - Date.now()))
+      ? setTimeout(() => controller.abort(), this.sessions!.remainingMillis(viewer.expires))
       : undefined;
     const revoked = viewer
       ? setInterval(() => {

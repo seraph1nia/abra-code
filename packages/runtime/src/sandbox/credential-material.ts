@@ -38,12 +38,13 @@ export function privateCommand(
   input?: Buffer | string,
   timeout = 15000,
   maxBuffer = 8 * 1024 * 1024,
+  signal?: AbortSignal,
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const child = execFile(
       argv[0],
       argv.slice(1),
-      { encoding: "buffer", timeout, maxBuffer },
+      { encoding: "buffer", timeout, maxBuffer, signal },
       (error, stdout) =>
         error ? reject(new CredentialError("issuer_unavailable")) : resolve(stdout),
     );

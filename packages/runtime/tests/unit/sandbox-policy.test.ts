@@ -28,11 +28,11 @@ test("old actor inventories cannot admit broader shell access or validate a new 
   });
   const route: Route = {
     name: "old-worker",
-    profile_uid: randomUUID(),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       role: "research" as const,
       session_id: f.execution.research_session_id!,
       prompt_id: f.execution.prompt_id!,

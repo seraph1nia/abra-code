@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vite-plus/test";
-import { Commit } from "@abracode/contracts/identities";
+import { Commit, AbsolutePath } from "@abracode/contracts/identities";
 import { executeVerifierCommand, verifierChecks } from "../../src/sandbox-check.ts";
 import { temporaryGit, git } from "../../src/sandbox-git.ts";
 import { WorkerMailbox } from "../../src/worker-mailbox.ts";
@@ -10,6 +10,90 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+
+test("verifier owner shutdown waits for its process group and retains an uncertain intent", async () => {
+  await temporaryGit(async (evidence) =>
+    temporaryGit(async (root) => {
+      await git(root, "init", "-q");
+      await git(
+        root,
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@localhost",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "Candidate",
+      );
+      const head = Commit.make(await git(root, "rev-parse", "HEAD"));
+      const values = new Map<string, Schema.Json>();
+      const storage = {
+        get: async (key: string) => values.get(key),
+        set: async (key: string, value: Schema.Json) => {
+          values.set(key, value);
+        },
+        remove: async (key: string) => {
+          values.delete(key);
+        },
+        scan: async ({ prefix }: { prefix: string }) => ({
+          entries: [...values]
+            .filter(([key]) => key.startsWith(prefix))
+            .map(([key, value]) => ({ key, value })),
+        }),
+      };
+      const mailbox = new WorkerMailbox(storage);
+      const assignment = await mailbox.bind({
+        actor_uid: randomUUID(),
+        issue_id: "issue",
+        execution_id: "execution",
+        generation: 0,
+        session_id: "ses_verifier",
+        prompt_id: "msg_verifier",
+      });
+      const pidFile = join(evidence, "pid");
+      const check = verifierChecks(
+        { storage, location: { directory: AbsolutePath.make(root) } },
+        mailbox,
+      );
+      const command = {
+        assignment,
+        head,
+        index: 0,
+        deadline_ms: 20_000,
+        argv: [
+          "node",
+          "-e",
+          `require('fs').writeFileSync(${JSON.stringify(pidFile)},String(process.pid));setTimeout(()=>{},20000)`,
+        ],
+      };
+      try {
+        assert.equal((await check(command)).state, "running");
+        assert.equal((await check(command)).state, "running");
+        await vi.waitFor(async () => assert.ok(Number(await readFile(pidFile, "utf8"))));
+        const pid = Number(await readFile(pidFile, "utf8"));
+        await check.close();
+        assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+        const retained = values.get("verify/0");
+        assert.ok(retained && typeof retained === "object" && !("result" in retained));
+        await assert.rejects(check(command), /closed/);
+        const restarted = verifierChecks(
+          { storage, location: { directory: AbsolutePath.make(root) } },
+          mailbox,
+        );
+        try {
+          assert.equal((await restarted(command)).state, "uncertain");
+        } finally {
+          await restarted.close();
+        }
+      } finally {
+        await check.close();
+        await mailbox.close();
+        await cleanupGroup(pidFile);
+      }
+    }),
+  );
+});
 
 async function cleanupGroup(pidFile: string, kill = process.kill.bind(process)) {
   const pid = Number(await readFile(pidFile, "utf8").catch(() => "0"));

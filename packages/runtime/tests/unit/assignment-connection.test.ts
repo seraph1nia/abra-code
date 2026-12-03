@@ -21,14 +21,14 @@ test("active reads reuse their client, reject late results, and drain independen
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
       generation: 0,
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       session_id: Id.SessionId.make("ses_first"),
       prompt_id: Id.MessageId.make("msg_first"),
       role: "apply",
     },
     environment: axFixtureEnvironment,
     name: "first",
-    profile_uid: randomUUID(),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
   };
   const other = {
@@ -36,7 +36,7 @@ test("active reads reuse their client, reject late results, and drain independen
     name: "other",
     assignment: {
       ...route.assignment,
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       issue_id: Id.IssueId.make("other"),
       execution_id: Id.ExecutionId.make("other"),
       session_id: Id.SessionId.make("ses_other"),
@@ -142,14 +142,14 @@ test("a quiet observer reconciles a missed event and reconnects without rebuildi
     const { records, execution } = await retainedExecution();
     const route: Route = {
       name: "writer",
-      profile_uid: randomUUID(),
+      profile_uid: Id.AxProfileUid.make(randomUUID()),
       ax: axFixtureTask().ax,
       environment: axFixtureEnvironment,
       assignment: {
         issue_id: execution.issue_id,
         execution_id: execution.execution_id,
         generation: execution.control_generation,
-        actor_uid: randomUUID(),
+        actor_uid: Id.ActorUid.make(randomUUID()),
         session_id: Id.SessionId.make("ses_watch"),
         prompt_id: Id.MessageId.make("msg_watch"),
         role: "apply",
@@ -246,14 +246,14 @@ test("the issue retains its last workspace diff across a role change and disconn
   });
   const first: Route = {
     name: "writer",
-    profile_uid: randomUUID(),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
       issue_id: execution.issue_id,
       execution_id: execution.execution_id,
       generation: 0,
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       session_id: Id.SessionId.make("ses_explore"),
       prompt_id: Id.MessageId.make("msg_explore"),
       role: "explore",
@@ -328,14 +328,14 @@ test("a late observation cannot cross a role change even when the actor and gene
   const f = await retainedExecution();
   const route: Route = {
     name: "writer",
-    profile_uid: randomUUID(),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
       generation: 0,
-      actor_uid: randomUUID(),
+      actor_uid: Id.ActorUid.make(randomUUID()),
       role: "apply",
       session_id: Id.SessionId.make("ses_role"),
       prompt_id: Id.MessageId.make("msg_role"),

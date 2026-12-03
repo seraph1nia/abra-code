@@ -6,6 +6,10 @@ export const providerFailures = Metric.counter("abracode.worker.failures", { inc
 export const reconcileDuration = Metric.histogram("abracode.reconcile.duration_ms", {
   boundaries: [10, 50, 100, 500, 1000, 5000, 30000, 120000],
 });
+export const credentialRenewalDuration = Metric.histogram(
+  "abracode.credentials.check.duration_ms",
+  { boundaries: [10, 100, 1000, 5000, 15000, 60000] },
+);
 export const observerRequest = (
   method:
     | "githubInbox"

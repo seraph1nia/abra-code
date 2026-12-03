@@ -76,7 +76,7 @@ async function fixture(root: string) {
     generation: 1,
     session_id: writer,
     prompt_id: Id.MessageId.make("msg_producer"),
-    actor_uid: randomUUID(),
+    actor_uid: Id.ActorUid.make(randomUUID()),
     role: "apply" as const,
   };
   const review = {
@@ -84,13 +84,13 @@ async function fixture(root: string) {
     generation: 4,
     session_id: reviewer,
     prompt_id: Id.MessageId.make("msg_reviewer"),
-    actor_uid: randomUUID(),
+    actor_uid: Id.ActorUid.make(randomUUID()),
     role: "review" as const,
   };
   const route = {
     assignment: review,
     name: "review",
-    profile_uid: randomUUID(),
+    profile_uid: Id.AxProfileUid.make(randomUUID()),
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
   };

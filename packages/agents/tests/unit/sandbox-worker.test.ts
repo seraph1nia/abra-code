@@ -120,7 +120,7 @@ async function actorFixture(
     throw Error("Unused checkpoint");
   }).setup!(ctx);
   const assignment: WorkerAssignment = {
-    actor_uid: randomUUID(),
+    actor_uid: Id.ActorUid.make(randomUUID()),
     issue_id: Id.IssueId.make("issue"),
     execution_id: Id.ExecutionId.make("execution"),
     generation: 0,

@@ -1,7 +1,7 @@
 import { createWorkflow } from "../../src/opencode/application.ts";
 import assert from "node:assert/strict";
 import { test, vi } from "vite-plus/test";
-import { Effect, Schema } from "effect";
+import { Scope, Effect, Schema } from "effect";
 import { Agent } from "@opencode/schema/agent";
 import * as Id from "@abracode/contracts/identities";
 import { CrewError } from "../../src/domain.ts";
@@ -138,7 +138,7 @@ test("lead registration persists session intent before creation and retries the 
         f.runtime,
         f.delivery,
         f.locks,
-      ),
+      ).pipe(Scope.provide(f.scope)),
     )
   ).controller;
   await run(restarted.leads.control(parent, declaration));

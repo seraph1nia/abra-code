@@ -23,6 +23,7 @@ import {
   StorageKey,
   StoragePrefix,
   timestamp,
+  WebSubmissionId,
 } from "@abracode/contracts/identities";
 import { CrewError } from "../domain.ts";
 import { decode } from "../decode.ts";
@@ -66,9 +67,12 @@ export type ReviewSourceReader = (
 export interface ReviewAdmissions {
   submit(
     session: SessionId,
-    input: { request_id: string; text: string; delivery: "queue" | "steer" },
+    input: { request_id: WebSubmissionId; text: string; delivery: "queue" | "steer" },
   ): Effect.Effect<SubmissionReceipt, CrewError>;
-  receipt(session: SessionId, request: string): Effect.Effect<SubmissionReceipt | null, CrewError>;
+  receipt(
+    session: SessionId,
+    request: WebSubmissionId,
+  ): Effect.Effect<SubmissionReceipt | null, CrewError>;
 }
 
 /** Immutable reviews, assets and response reservations; observation never writes. */

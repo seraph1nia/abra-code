@@ -94,6 +94,24 @@ test("qualification observes finite nonsecret declarations, principal identity a
     });
   };
   const first = await observeAxInputs(environment, read, read);
+  for (const malformed of [
+    { status: { userInfo: { username: "controller", uid: 3 } } },
+    { status: { userInfo: { username: ["controller"], uid: "sa-uid" } } },
+  ]) {
+    const invalidWho = (args: string[]) =>
+      args[0] === "auth" ? Promise.resolve(JSON.stringify(malformed)) : read(args);
+    await assert.rejects(observeAxInputs(environment, invalidWho, invalidWho), {
+      code: "AX_INPUTS_UNVERIFIED",
+    });
+  }
+  const invalidDeclaration = async (args: string[]) => {
+    const value = JSON.parse(await read(args));
+    if (args[2] === "release-server") value.spec.template.spec.containers[0].image = [];
+    return JSON.stringify(value);
+  };
+  await assert.rejects(observeAxInputs(environment, invalidDeclaration, invalidDeclaration), {
+    code: "AX_INPUTS_UNVERIFIED",
+  });
   apiImage = "unsupported@sha256:" + "a".repeat(64);
   await assert.rejects(
     observeAxInputs(environment, read, read),

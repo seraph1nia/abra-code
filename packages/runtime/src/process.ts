@@ -1,6 +1,6 @@
 import { type AbsolutePath, type Executable } from "@abracode/contracts/identities";
 import { Clock, Effect, Semaphore, Stream, type Schema } from "effect";
-import { ChildProcess } from "effect/process";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { processDriver } from "./platform.ts";
 import { CrewError } from "./domain.ts";
 import { decodeJSON } from "./decode.ts";
@@ -28,6 +28,12 @@ export interface Runner {
   ): Effect.Effect<string, CrewError>;
 }
 export class ProcessRunner implements Runner {
+  static readonly make = Effect.map(
+    ChildProcessSpawner.ChildProcessSpawner,
+    (spawner) => new ProcessRunner(spawner),
+  );
+  /** Omit the adapter only for standalone callers using the documented Node driver. */
+  constructor(private readonly spawner?: typeof ChildProcessSpawner.ChildProcessSpawner.Service) {}
   run(
     file: Executable,
     args: string[],
@@ -35,6 +41,7 @@ export class ProcessRunner implements Runner {
     env?: NodeJS.ProcessEnv,
     options?: RunOptions,
   ) {
+    const driver = this.spawner ? Effect.succeed(this.spawner) : processDriver;
     return Effect.suspend(() => {
       const deadline = options?.deadline_ms ?? 120_000;
       const limit = options?.max_output_bytes ?? 8 * 1024 * 1024;
@@ -54,7 +61,7 @@ export class ProcessRunner implements Runner {
         return Effect.fail(new CrewError("COMMAND_OPTIONS", "Invalid semantic exit code"));
       return Effect.scoped(
         Effect.gen(function* () {
-          const spawner = yield* processDriver;
+          const spawner = yield* driver;
           const child = yield* spawner.spawn(
             ChildProcess.make(file, args, {
               cwd,

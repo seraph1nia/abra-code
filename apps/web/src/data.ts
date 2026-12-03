@@ -13,7 +13,7 @@ import { Atom, AtomRegistry, AtomHttpApi, Reactivity } from "effect/reactivity";
 import { Form } from "@opencode/schema/form";
 import { Permission } from "@opencode/schema/permission";
 import { workspaceApi } from "@abracode/contracts/web/http-api";
-import { IssueId } from "@abracode/contracts/identities";
+import { IssueId, type WebSubmissionId } from "@abracode/contracts/identities";
 import { PrepareDiagramSelectionSchema } from "@abracode/contracts/web/diagram-actions";
 
 export class WorkspaceApi extends AtomHttpApi.Service<WorkspaceApi>()("WorkspaceApi", {
@@ -34,7 +34,7 @@ export const memoryEnabledQuery = WorkspaceApi.query("workspace", "memoryEnabled
 });
 export const repositoriesQuery = WorkspaceApi.query("workspace", "repositories", {});
 /** An uncached exact read; missing admission evidence must be checked afresh. */
-export const readReceipt = (request_id: string) =>
+export const readReceipt = (request_id: WebSubmissionId) =>
   Effect.flatMap(WorkspaceApi, (client) => client.workspace.receipt({ query: { request_id } }));
 
 /** Each invocation owns its result even while other callers use the same HTTP client. */
@@ -51,7 +51,7 @@ export function useWorkspaceCall<I, A, E>(call: (input: I) => Effect.Effect<A, E
     [registry, call],
   );
 }
-export const selectedReceiptQuery = (request_id: string, issue: string) =>
+export const selectedReceiptQuery = (request_id: WebSubmissionId, issue: string) =>
   WorkspaceApi.query("workspace", "receipt", { query: { request_id }, ...queryOptions(issue) });
 export const historyQuery = (cursor: string) =>
   WorkspaceApi.query("workspace", "history", { query: { cursor }, timeToLive: "30 seconds" });

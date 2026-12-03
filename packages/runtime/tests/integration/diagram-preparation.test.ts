@@ -4,6 +4,38 @@ import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { DiagramPreparer } from "@abracode/report-renderer/preparation";
+import { DiagramError } from "@abracode/report-renderer/diagram-error";
+
+test("renderer status follows typed reason regardless of message wording", async () => {
+  for (const reason of ["syntax", "limit", "forbidden"] as const) {
+    const owner = new DiagramPreparer({
+      compiler: "typed-" + reason,
+      factory: async () => ({
+        render: async () => {
+          throw new DiagramError(reason, "Changed diagnostic");
+        },
+        close: async () => {},
+      }),
+    });
+    assert.equal(
+      (await owner.prepare([{ id: "one", source: "flowchart LR\nA --> B" }])).results[0]?.status,
+      reason,
+    );
+  }
+  const owner = new DiagramPreparer({
+    compiler: "unclassified",
+    factory: async () => ({
+      render: async () => {
+        throw Error("User text includes SYNTAX: and FORBIDDEN:");
+      },
+      close: async () => {},
+    }),
+  });
+  assert.equal(
+    (await owner.prepare([{ id: "one", source: "flowchart LR\nA --> B" }])).results[0]?.status,
+    "render",
+  );
+});
 
 test(
   "batch preparation shares real compilation and preserves mixed diagnostic identities",
@@ -139,6 +171,11 @@ test("two renderer cleanup failures release capacity for a queued batch", async 
   await failures;
   assert.equal((await third).verified, true);
   assert.equal(launches, 3);
+  assert.deepEqual(owner.pressure, { active: 0, waiting: 0 });
+  assert.equal(
+    owner.metrics.accepted,
+    owner.metrics.completed + owner.metrics.failed + owner.metrics.timeout + owner.metrics.canceled,
+  );
 });
 
 test("derived cache evicts bounded results and refuses aggregate prepared-output overflow", async () => {
@@ -221,7 +258,7 @@ test("canceling a queued diagram frees its place before launch and omits an inva
       return {
         render: async () => {
           if (gates[index]) await gates[index].promise;
-          throw new Error("SYNTAX: line 0");
+          throw new DiagramError("syntax", "SYNTAX: line 0");
         },
         close: async () => {},
       };

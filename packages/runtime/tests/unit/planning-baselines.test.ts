@@ -54,14 +54,14 @@ async function fixture() {
         earlier: [],
         current: {
           name: "writer",
-          profile_uid: randomUUID(),
+          profile_uid: Id.AxProfileUid.make(randomUUID()),
           ax: axFixtureTask().ax,
           environment: axFixtureEnvironment,
           assignment: {
             issue_id: f.execution.issue_id,
             execution_id: f.execution.execution_id,
             generation: 0,
-            actor_uid: randomUUID(),
+            actor_uid: Id.ActorUid.make(randomUUID()),
             role: "explore",
             session_id: Id.SessionId.make("ses_explore"),
             prompt_id: Id.MessageId.make("msg_explore"),

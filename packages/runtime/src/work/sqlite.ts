@@ -115,35 +115,42 @@ function isCurrentDatabase(db: DatabaseSync): boolean {
   return false;
 }
 
-export function openWorkDatabase(path: AbsolutePath | ":memory:") {
-  return Effect.gen(function* () {
-    if (path !== ":memory:") yield* mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    const db = yield* Effect.acquireRelease(
-      sqlEffect(() => new DatabaseSync(path)),
-      (connection) =>
-        sqlEffect(() => connection.close()).pipe(
-          Effect.catch((error) => Effect.logWarning("Resource cleanup failed", error)),
-        ),
-    );
-    // SQLite lower() is ASCII-only; preserve the existing JavaScript Unicode search.
-    db.function("abracode_lower", { deterministic: true }, (value) => String(value).toLowerCase());
-    const validatedVersion = yield* sqlEffect(() => {
-      db.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
-      if (!runTransaction(db, () => isCurrentDatabase(db), false)) {
-        runTransaction(db, () => {
-          if (!isCurrentDatabase(db)) initialize(db);
-        });
+export const openWorkDatabase = Effect.fn("WorkDatabase.open")(function* (
+  path: AbsolutePath | ":memory:",
+) {
+  if (path !== ":memory:") yield* mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  return yield* Effect.acquireRelease(
+    sqlEffect(() => {
+      const db = new DatabaseSync(path);
+      try {
+        // SQLite lower() is ASCII-only; preserve JavaScript Unicode search.
+        db.function("abracode_lower", { deterministic: true }, (value) =>
+          String(value).toLowerCase(),
+        );
+        db.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
+        if (!runTransaction(db, () => isCurrentDatabase(db), false)) {
+          runTransaction(db, () => {
+            if (!isCurrentDatabase(db)) initialize(db);
+          });
+        }
+        db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;");
+        const validatedVersion = runTransaction(
+          db,
+          () => {
+            const empty = !db.prepare("SELECT 1 FROM dependencies LIMIT 1").get();
+            return empty ? readDataVersion(db) : undefined;
+          },
+          false,
+        );
+        return { db, validatedVersion };
+      } catch (error) {
+        db.close();
+        throw error;
       }
-      db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;");
-      return runTransaction(
-        db,
-        () => {
-          const empty = !db.prepare("SELECT 1 FROM dependencies LIMIT 1").get();
-          return empty ? readDataVersion(db) : undefined;
-        },
-        false,
-      );
-    });
-    return { db, validatedVersion };
-  });
-}
+    }),
+    ({ db }) =>
+      sqlEffect(() => db.close()).pipe(
+        Effect.catch((error) => Effect.logWarning("Resource cleanup failed", error)),
+      ),
+  );
+});

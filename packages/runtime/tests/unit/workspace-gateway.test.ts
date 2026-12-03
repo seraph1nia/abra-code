@@ -1,3 +1,4 @@
+import { WebSubmissionId } from "@abracode/contracts/identities";
 import type { SandboxObservation } from "../../src/workflow/sandbox-observation.ts";
 import { WorkerHistoryPageSchema } from "@abracode/contracts/web/worker-history";
 import { SessionId, timestampAt } from "@abracode/contracts/identities";
@@ -283,7 +284,7 @@ test("parallel native reads rediscover one connection after restart, while an un
   await run(Effect.all([web.repositories, web.repositories], { concurrency: 2 }));
   assert.equal(discoveries, 2);
   await assert.rejects(
-    run(web.submit({ request_id: "lost", text: "test", delivery: "queue" })),
+    run(web.submit({ request_id: WebSubmissionId.make("lost"), text: "test", delivery: "queue" })),
     /Response lost/,
   );
   assert.equal(writes, 1);

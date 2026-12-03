@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import assert from "node:assert/strict";
-import { test, vi } from "vite-plus/test";
+import { test } from "vite-plus/test";
 import * as oidc from "openid-client";
 import { BrowserLogin, discoverIssuer } from "../../src/web/team-auth.ts";
 
@@ -9,7 +9,7 @@ const issuer = "https://issuer.example.test",
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const other = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-function provider() {
+function provider(nowMillis: () => number = () => Date.now()) {
   const config = new oidc.Configuration(
     {
       issuer,
@@ -58,7 +58,7 @@ function provider() {
     });
   };
   oidc.enableNonRepudiationChecks(config);
-  const login = new BrowserLogin(config, callback);
+  const login = new BrowserLogin(config, callback, nowMillis);
   const start = async () => {
     const txn = await login.start();
     authorization = new URL(txn.url);
@@ -125,12 +125,9 @@ test("browser-bound code exchange checks PKCE, state, nonce and signed claims", 
 });
 
 test("login transactions expire five minutes after initiation", async () => {
-  const p = provider();
+  let now = Date.now();
+  const p = provider(() => now);
   const { browser, url } = await p.start();
-  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 300_001);
-  try {
-    await assert.rejects(p.login.finish(browser, url), /Invalid login transaction/);
-  } finally {
-    clock.mockRestore();
-  }
+  now += 300_001;
+  await assert.rejects(p.login.finish(browser, url), /Invalid login transaction/);
 });

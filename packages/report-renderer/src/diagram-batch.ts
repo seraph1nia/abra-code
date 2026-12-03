@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { DiagramError } from "./diagram-error.ts";
 import {
   diagramBudget,
   diagramSourcePolicy,
@@ -23,7 +24,21 @@ export class DiagramBatch {
   private bytes = 0;
   private pending = new Map<string, Compilation>();
 
-  readonly metrics = { launches: 0, compilations: 0, hits: 0 };
+  readonly metrics = {
+    launches: 0,
+    compilations: 0,
+    hits: 0,
+    accepted: 0,
+    busy: 0,
+    queue_wait_ms: 0,
+    completed: 0,
+    timeout: 0,
+    canceled: 0,
+    failed: 0,
+  };
+  get pressure() {
+    return { active: this.active, waiting: this.queue.length };
+  }
   constructor(
     private options: {
       factory: () => Promise<Renderer>;
@@ -59,8 +74,12 @@ export class DiagramBatch {
     const budget = diagramBudget(inputs);
     if (budget) return error("limit", budget);
     if (signal?.aborted) return error("unavailable", "Diagram preparation canceled");
-    if (this.active >= 2 && this.queue.length >= 8)
+    if (this.active >= 2 && this.queue.length >= 8) {
+      this.metrics.busy++;
       return error("busy", "Diagram preparation queue is full");
+    }
+    this.metrics.accepted++;
+    const admitted = performance.now();
     let renderer: Promise<Renderer> | undefined;
     let started = false,
       expired = false;
@@ -83,6 +102,7 @@ export class DiagramBatch {
         });
       if (expired) return error("timeout", "Diagram preparation exceeded its deadline");
       started = true;
+      this.metrics.queue_wait_ms += Math.max(0, performance.now() - admitted);
       this.active++;
       const metrics = { compilations: 0, launches: 0, hits: 0 };
       const results: DiagramResult[] = [],
@@ -112,19 +132,23 @@ export class DiagramBatch {
                     this.metrics.launches++;
                     metrics.launches++;
                     renderer = this.options.factory().catch((error) => {
-                      throw new Error(
+                      throw new DiagramError(
+                        "unavailable",
                         `UNAVAILABLE: ${error instanceof Error ? error.message : String(error)}`,
                       );
                     });
                   }
                   const active = await renderer;
                   if (abandoned)
-                    throw new Error("TIMEOUT: Diagram preparation exceeded its deadline");
+                    throw new DiagramError(
+                      "timeout",
+                      "TIMEOUT: Diagram preparation exceeded its deadline",
+                    );
                   this.metrics.compilations++;
                   metrics.compilations++;
                   const compiled = await active.render(input.source);
                   if (Buffer.byteLength(compiled) > diagramLimits.output)
-                    throw new Error("LIMIT: Prepared diagram exceeds 8 MiB");
+                    throw new DiagramError("limit", "LIMIT: Prepared diagram exceeds 8 MiB");
                   if (!abandoned) this.remember(key, compiled);
                   return compiled;
                 })();
@@ -169,17 +193,7 @@ export class DiagramBatch {
             });
           } catch (cause) {
             const detail = cause instanceof Error ? cause.message : String(cause);
-            const status = detail.includes("SYNTAX:")
-              ? "syntax"
-              : detail.includes("FORBIDDEN:")
-                ? "forbidden"
-                : detail.includes("LIMIT:")
-                  ? "limit"
-                  : detail.includes("TIMEOUT:")
-                    ? "timeout"
-                    : /UNAVAILABLE:|Could not launch/.test(detail)
-                      ? "unavailable"
-                      : "render";
+            const status = cause instanceof DiagramError ? cause.reason : "render";
             const line = /(?:line |line: ?)(\d+)/i.exec(detail)?.[1];
             results.push({
               id: input.id,
@@ -231,10 +245,12 @@ export class DiagramBatch {
     });
     // Caller cancellation detaches only this waiter; shared compilation keeps its bounded deadline.
     let detach: (() => void) | undefined;
+    let cancellation: DiagramPreparation | undefined;
     const canceled = new Promise<DiagramPreparation>((resolve) => {
       detach = () => {
         expire();
-        resolve(error("unavailable", "Diagram preparation canceled"));
+        cancellation = error("unavailable", "Diagram preparation canceled");
+        resolve(cancellation);
       };
       signal?.addEventListener("abort", detach, { once: true });
     });
@@ -244,6 +260,18 @@ export class DiagramBatch {
         signal?.removeEventListener("abort", detach!);
       })
       .catch(() => {});
-    return Promise.race([work, timeout, canceled]);
+    return Promise.race([work, timeout, canceled]).then(
+      (result) => {
+        if (result.verified) this.metrics.completed++;
+        else if (result === cancellation) this.metrics.canceled++;
+        else if (result.results.some((item) => item.status === "timeout")) this.metrics.timeout++;
+        else this.metrics.failed++;
+        return result;
+      },
+      (error) => {
+        this.metrics.failed++;
+        throw error;
+      },
+    );
   }
 }

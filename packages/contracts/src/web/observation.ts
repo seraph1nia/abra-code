@@ -1,6 +1,17 @@
 import type { WorkspaceSnapshot } from "./contracts.ts";
 import type { DeliveryOutcome } from "../workflow/delivery-contracts.ts";
 import type { Observation } from "./changes.ts";
+import { ObservationSchema } from "./changes.ts";
+import { Schema } from "effect";
+
+export const FreshnessNotice = Schema.Struct({
+  at: Schema.String.check(
+    Schema.makeFilter((value) => Number.isFinite(Date.parse(value)) || "Invalid freshness time"),
+  ),
+  epoch: ObservationSchema.fields.epoch,
+  sequence: ObservationSchema.fields.sequence,
+});
+export const ConnectionNotice = Schema.Struct({ status: Schema.Literal("reconnecting") });
 
 function semanticOutcome(outcome: DeliveryOutcome) {
   const { observed_at: _observed, finishing, ...evidence } = outcome;
