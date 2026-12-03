@@ -1,0 +1,11 @@
+{
+  "actor_uid": "9ccae1d4-1658-4b98-9b2e-61d011a972e6",
+  "session_id": "ses_36697887d47c40e392700715369bb30c",
+  "native_messages": 20,
+  "pages": 4,
+  "full_tool_bytes": 78000,
+  "full_tool_sha256": "afa350bdb5239e52c355d95691c97d6b975d84935507eff3e210b7b4090523cd",
+  "resumed_after_page_failure": true,
+  "retired": true,
+  "durable_reopen": true
+}

@@ -9,6 +9,7 @@
     "./bundled": "./src/bundled.ts",
     "./proposal-reader": "./src/proposal-reader.ts",
     "./worker-file": "./src/worker-file.ts",
+    "./process-group": "./src/process-group.ts",
     "./sandbox-git": "./src/sandbox-git.ts",
     "./sandbox-worker": "./src/sandbox-worker.ts",
     "./policy": "./src/policy.ts",

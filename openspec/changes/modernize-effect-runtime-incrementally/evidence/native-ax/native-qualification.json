@@ -1,0 +1,45 @@
+{
+  "tasks": [
+    {
+      "name": "abra-5302f5fc84b06d4e2fc2ed7adda410e0318c068cc253",
+      "uid": "325e9a2e-19c3-49c4-8f96-3520a20b5241",
+      "actor_uid": "0810496b-a642-4c79-8028-71ac8dc342f8"
+    },
+    {
+      "name": "abra-0de1fcbfe964f56fcb8ef623a1db622f7bb1af194a43",
+      "uid": "9762c71e-6d15-4e9f-a96c-0ad1e273c2e7",
+      "actor_uid": "a6f857e9-15e8-4b33-b4de-f9957d290717"
+    },
+    {
+      "name": "abra-4c47708f8afb2bc2f057ef16e83bc892e7488881d225",
+      "uid": "f484c2a4-d037-4263-a00b-93dc84a4faac",
+      "actor_uid": "a24d2880-2bab-41e7-90b5-aa93f8ad42fb"
+    }
+  ],
+  "shared_workspace": "abra-workspace-v1",
+  "inherited_profile": true,
+  "native_direct_api_qualification": true,
+  "litellm_required": false,
+  "litellm_absent_during_direct_probe": true,
+  "native_default_credential_policy_preserved": true,
+  "independent_writes": true,
+  "guest_credentials": false,
+  "per_worker_native_secret": false,
+  "public_native_protocol_marker": true,
+  "replaced_original": {
+    "name": "abra-5302f5fc84b06d4e2fc2ed7adda410e0318c068cc253",
+    "uid": "ba26efd9-5902-4fb3-ae9e-20524ef93443",
+    "actor_uid": "db1f3fbd-db5f-4f6a-9266-4bc856b41aeb"
+  },
+  "stale_replacement_input_refused": true,
+  "credential_refresh_ms": 442,
+  "verifier_denied": true,
+  "revoked_task_stopped": true,
+  "other_task_continued": true,
+  "neighbor_tls": {
+    "denied": true
+  },
+  "neighbor_plain": {
+    "denied": true
+  }
+}

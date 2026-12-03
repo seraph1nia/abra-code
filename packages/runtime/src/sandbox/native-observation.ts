@@ -8,7 +8,7 @@ export const NativeWhoami = Schema.Struct({
 });
 const annotations = Schema.Record(Schema.String, Schema.String);
 export const NativeDeclaration = Schema.Struct({
-  kind: Schema.String,
+  kind: Schema.optionalKey(Schema.String),
   metadata: Schema.Struct({
     name: Schema.NonEmptyString,
     uid: Schema.optionalKey(Schema.String),

@@ -1,0 +1,24 @@
+{
+  "old": {
+    "name": "abra-e59d1cc956d222f7f419b3578a27f5c8f76331d0c2a4",
+    "uid": "7ae390ec-012a-48e1-ac75-5ff1998615ef",
+    "profile_uid": "4de9434e-2e42-474f-abe9-16cef5933042",
+    "ax": {
+      "installation_uid": "22a4726c-7dc8-4262-bbaa-a5a1629c958e",
+      "atespace": "default",
+      "task_uid": "d8039e7e-f5a7-42c5-a7e3-21d455746786"
+    }
+  },
+  "replacement": {
+    "name": "abra-e59d1cc956d222f7f419b3578a27f5c8f76331d0c2a4",
+    "uid": "ed28a134-1164-4d44-b29c-5b8172e18010",
+    "profile_uid": "4de9434e-2e42-474f-abe9-16cef5933042",
+    "ax": {
+      "installation_uid": "22a4726c-7dc8-4262-bbaa-a5a1629c958e",
+      "atespace": "default",
+      "task_uid": "d8039e7e-f5a7-42c5-a7e3-21d455746786"
+    }
+  },
+  "stale_route_write_rejected": true,
+  "fresh_route_session": "ses_replacementproof"
+}

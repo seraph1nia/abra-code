@@ -94,6 +94,12 @@ test("qualification observes finite nonsecret declarations, principal identity a
     });
   };
   const first = await observeAxInputs(environment, read, read);
+  const nativeApi = async (args: string[]) => {
+    const value = JSON.parse(await read(args));
+    if (["actor-template", "access-policy"].includes(args[1])) delete value.kind;
+    return JSON.stringify(value);
+  };
+  assert.deepEqual(await observeAxInputs(environment, read, nativeApi), first);
   for (const malformed of [
     { status: { userInfo: { username: "controller", uid: 3 } } },
     { status: { userInfo: { username: ["controller"], uid: "sa-uid" } } },

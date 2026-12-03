@@ -941,8 +941,10 @@ requires a Scope for default operations, memory and inbox resources. Embedders m
 keep that scope open for their callbacks and close it before their storage owner.
 Caller-supplied resources retain their existing ownership.
 
-AX's Promise boundary runs one Effect-owned monotonic budget across acquisition,
-read retries and nested lifecycle reconciliation. Runtime callers pass cancellation
+AX's Promise boundary (`TaskOperations.within`) creates one bound `AxOperation`
+executor across acquisition, read retries and nested lifecycle reconciliation.
+Nested executor methods accept neither a timeout nor an optional budget, and a
+completed executor cannot dispatch further work. Runtime callers pass cancellation
 through `sandboxIO`; Connect calls receive that signal. A dispatched mutation is
 never replayed by the read retry policy, and cancellation retains uncertainty.
 Shared readiness may complete for another caller, but cannot dispatch late work for
@@ -950,6 +952,19 @@ the canceled operation. Application Clock also supplies login/session decisions,
 credential epoch seconds and elapsed cache age. Verifier jobs belong to the stock
 Promise plugin's cleanup callback through scoped fibers; their finalizers retain
 the existing process-group and pipe-closure confirmation.
+
+Private credential issuer commands use the Effect 4.1.4 scoped process driver
+with binary stdin/stdout, independently bounded output streams, detached POSIX
+process groups and one-second SIGTERM escalation. Driver scope closure is followed
+by the same live-member/thread confirmation used by the verifier, including a
+descendant whose leader has exited. Linux zombies alone do not count as live work.
+No native command error, private response or environment enters public diagnostics.
+After five seconds of unconfirmed cleanup the private boundary exposes
+`issuer_cleanup_uncertain` with a continuing cleanup owner. Renewal publishes that
+safe waiting status and retains its uninterruptible kernel lock until confirmation,
+even if canceled or writing the status fails. Independent controllers cannot enter
+an overlapping issuer. Windows and intentional process-session escapes are outside
+the supported contract. Real subprocess and lock regressions cover these boundaries.
 
 Unexpected AX invocation defects retain a distinct marker across the Promise
 boundary and are restored to the Effect defect channel by `sandboxIO`. They are

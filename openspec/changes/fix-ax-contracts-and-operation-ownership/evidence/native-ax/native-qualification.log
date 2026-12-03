@@ -1,0 +1,10 @@
+$ vp test run packages/runtime/tests/extended/effect-native-acceptance.test.ts --maxWorkers=1
+
+ RUN  v5.1.0 /home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  18:30:27
+   Duration  187.72s (tests 99%, import 1%)
+

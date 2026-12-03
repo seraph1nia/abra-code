@@ -5,7 +5,13 @@ import { mkdtemp, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { expect, test, type TestContext } from "vite-plus/test";
+import { expect, test, vi, type TestContext } from "vite-plus/test";
+import { groupStopped } from "@abracode/agents/process-group";
+import { Effect } from "effect";
+import { AbsolutePath, LockKey } from "@abracode/contracts/identities";
+import { FileLocks } from "../../src/storage/lock.ts";
+import { privateIssuer } from "../helpers/private-issuer.ts";
+import { IssuerCleanupUncertain } from "../../src/sandbox/private-command.ts";
 import { CredentialManager } from "../../src/sandbox/credential-renewal.ts";
 import {
   CredentialError,
@@ -234,4 +240,117 @@ test("killed lock owner releases the kernel lock and retains the committed gener
     first.generation,
   );
   expect(await f.count()).toBe("1");
+});
+
+test("real issuer cancellation retains the renewal lock until descendant cleanup and preserves publication", async (t) => {
+  const f = await fixture(t);
+  const first = await f.manager.ensure();
+  const before = await readFile(join(f.state, "client/metadata.json"), "utf8");
+  const issuer = await privateIssuer(t, "descendant");
+  const manager = new CredentialManager(
+    f.state,
+    {
+      verify: async () => {},
+      issue: async (_enrollment, signal) => {
+        await issuer.run(signal);
+        throw Error("Canceled issuer must not produce a candidate");
+      },
+    },
+    f.clock,
+  );
+  const pending = manager.ensure(true, issuer.owner.signal);
+  void pending.catch(() => {});
+  const { group } = await issuer.started();
+  let entered = false;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const competitor = new CredentialManager(
+    f.state,
+    {
+      verify: async () => {},
+      issue: async (enrollment) => {
+        entered = true;
+        expect(await groupStopped(group)).toBe(true);
+        expect(await readFile(join(f.state, "client/metadata.json"), "utf8")).toBe(before);
+        await gate;
+        return f.issuer.issue(enrollment);
+      },
+    },
+    f.clock,
+  );
+  t.onTestFinished(() => {
+    release();
+  });
+  const next = competitor.ensure(true);
+  void next.catch(() => {});
+  issuer.owner.abort();
+  await issuer.terminated();
+  expect(entered).toBe(false);
+  await expect(
+    Effect.runPromise(
+      new FileLocks(AbsolutePath.make(join(f.state, "client"))).with(
+        LockKey.make("credentials"),
+        () => Effect.void,
+        { waitSeconds: 0 },
+      ),
+    ),
+  ).rejects.toMatchObject({ code: "LOCKED" });
+  await expect(pending).rejects.toThrow();
+  await vi.waitFor(() => expect(entered).toBe(true));
+  release();
+  const renewed = await next;
+  expect(renewed.state).toBe("healthy");
+  expect(renewed.generation).not.toBe(first.generation);
+});
+
+test("cleanup uncertainty remains observable without releasing renewal ownership", async (t) => {
+  const f = await fixture(t);
+  const first = await f.manager.ensure();
+  let confirm!: () => void;
+  const stopped = new Promise<void>((resolve) => {
+    confirm = resolve;
+  });
+  const owner = new AbortController();
+  const manager = new CredentialManager(
+    f.state,
+    {
+      verify: async () => {},
+      issue: async () => {
+        throw new IssuerCleanupUncertain(stopped);
+      },
+    },
+    f.clock,
+  );
+  let settled = false;
+  const pending = manager.ensure(true, owner.signal).finally(() => {
+    settled = true;
+  });
+  void pending.catch(() => {});
+  t.onTestFinished(async () => {
+    confirm();
+    await pending.catch(() => {});
+  });
+  await vi.waitFor(async () =>
+    expect(await manager.status()).toMatchObject({
+      state: "waiting",
+      reason: "issuer_cleanup_uncertain",
+      generation: first.generation,
+    }),
+  );
+  owner.abort();
+  expect(settled).toBe(false);
+  await expect(
+    Effect.runPromise(
+      new FileLocks(AbsolutePath.make(join(f.state, "client"))).with(
+        LockKey.make("credentials"),
+        () => Effect.void,
+        { waitSeconds: 0 },
+      ),
+    ),
+  ).rejects.toMatchObject({ code: "LOCKED" });
+  confirm();
+  await expect(pending).rejects.toThrow();
+  expect((await f.manager.ensure(true)).state).toBe("healthy");
 });

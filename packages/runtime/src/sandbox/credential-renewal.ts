@@ -5,6 +5,7 @@ import { credentialRenewalDuration } from "../observability.ts";
 import { AbsolutePath, LockKey } from "@abracode/contracts/identities";
 import { FileLocks } from "../storage/lock.ts";
 import { NativeWhoami } from "./native-observation.ts";
+import { IssuerCleanupUncertain } from "./private-command.ts";
 import {
   CredentialEnrollment,
   CredentialError,
@@ -209,6 +210,22 @@ export class CredentialManager {
       this.metrics.renewed++;
       return this.healthy(next, this.clock());
     } catch (error) {
+      if (error instanceof IssuerCleanupUncertain) {
+        try {
+          await this.retain({
+            schema_version: 1,
+            state: "waiting",
+            reason: error.code,
+            checked_at: this.clock(),
+            generation: metadata?.generation ?? null,
+            expires_at: metadata?.expires_at ?? null,
+          });
+          // Publish safe uncertainty while the uninterruptible action retains the lock.
+          // A canceled caller must not release ownership of still-unconfirmed work.
+        } finally {
+          await error.stopped;
+        }
+      }
       if (signal?.aborted) this.metrics.canceled++;
       else this.metrics.failed++;
       signal?.throwIfAborted();

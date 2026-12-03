@@ -1,0 +1,10 @@
+
+ RUN  v5.1.0 /home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test
+
+
+ Test Files  5 passed (5)
+      Tests  6 passed (6)
+   Start at  18:31:50
+   Duration  97.99s (tests 94%, import 6%)
+
+$ vp test run packages/runtime/tests/extended/actor-connection.test.ts packages/runtime/tests/extended/verifier-custody.test.ts packages/runtime/tests/extended/sandbox-history.test.ts packages/runtime/tests/extended/preview-ingress.test.ts packages/runtime/tests/extended/sandbox-previews.test.ts --maxWorkers=1

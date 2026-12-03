@@ -1,0 +1,56 @@
+import { mkdir, readFile, writeFile, copyFile } from "node:fs/promises";
+import { join } from "node:path";
+import { Acceptance } from "file:///home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test/scripts/sandbox/acceptance-run.ts";
+import { processCleanup, preflightProcessCleanup } from "file:///home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test/scripts/sandbox/process-cleanup.ts";
+import { prepareWorkerRegistry, publishWorker } from "file:///home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test/scripts/sandbox/worker.ts";
+import { verifyInterruptedEnrollment } from "file:///home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test/scripts/sandbox/acceptance-enrollment.ts";
+if (process.pid !== 1) throw Error("Private PID namespace required");
+process.umask(0o077);
+const evidence = process.argv[2];
+await mkdir(evidence, { mode: 0o700 });
+const native = await processCleanup();
+const abort = new AbortController();
+process.on("SIGINT", () => abort.abort());
+process.on("SIGTERM", () => abort.abort());
+const owner = new Acceptance(evidence, "/home/bart/.ax/bin/ax", native, abort.signal, []);
+let passed = false;
+let cleanup = false;
+try {
+  await owner.initialize();
+  console.log("EVIDENCE " + evidence);
+  console.log("OWNED_ROOT " + owner.root);
+  console.log("OWNED_CLUSTER " + owner.cluster);
+  await preflightProcessCleanup(native);
+  const run = owner.commands.run.bind(owner.commands);
+  await run("docker-ready", ["docker", "info"], { timeout: 30 });
+  const version = await run("ax-version", [owner.ax, "version"], { timeout: 15 });
+  if (!version.includes("ax version v0.4.0-rc.2")) throw Error("Pinned AX CLI required");
+  if (await owner.nodes()) throw Error("Owned cluster name already exists");
+  owner.allocated = true;
+  await run("native-start", [owner.ax, "local", "start", "--name", owner.cluster], { timeout: 900 });
+  await prepareWorkerRegistry((argv) => run("worker-registry", argv).then(s => s.trim()));
+  owner.tag = "localhost:5001/abra-worker:" + owner.cluster;
+  const image = await publishWorker((name, argv) => run(name, argv, { timeout: 1200 }), owner.tag);
+  const plan = await owner.prepareModelInputs();
+  Object.assign(plan, { admin_kubeconfig: owner.admin, ax_cli: owner.ax, ate_cli: "/home/bart/.ax/bin/kubectl-ate", owner: owner.cluster, cluster: owner.cluster, context: owner.context });
+  plan.profile.containers[0].image = image;
+  delete plan.model_access;
+  const planPath = join(owner.root, "enrollment.json");
+  await writeFile(planPath, JSON.stringify(plan), { mode: 0o600 });
+  owner.commands.env.ABRA_AX_ENROLLMENT_PLAN = planPath;
+  await verifyInterruptedEnrollment(owner.commands, { root: owner.root, state: owner.state, plan: planPath });
+  owner.commands.env.ABRA_CODING_ENVIRONMENT = await readFile(join(owner.state, "coding-execution.json"), "utf8");
+  const probes = join(evidence, "native-probes");
+  await mkdir(probes, { mode: 0o700 });
+  await copyFile("packages/runtime/tests/extended/effect-native-acceptance.test.ts", join(evidence, "acceptance-source.test.ts"));
+  await run("local-provider-runtime-acceptance", ["pnpm", "test:one", "packages/runtime/tests/extended/effect-native-acceptance.test.ts", "--maxWorkers=1"], { timeout: 1500, env: { ...owner.commands.env, ABRACODE_TEST_EVIDENCE_DIR: probes } });
+  await owner.assertSource();
+  passed = true;
+} catch (error) {
+  console.error(error instanceof Error ? error.message : "Native acceptance failed");
+} finally {
+  try { cleanup = await owner.cleanup(); }
+  finally { native.close(); }
+  await writeFile(join(evidence, "result.json"), JSON.stringify({ passed, cleanup, existing_gateway_used: false, provider: "local fixture", source: owner.source }, null, 2));
+  process.exitCode = passed && cleanup ? 0 : 1;
+}

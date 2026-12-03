@@ -1,0 +1,31 @@
+{
+  "actor": {
+    "name": "abra-daf73ae3ac1c0202c809ce8b117685e95f86a0740c48",
+    "uid": "20781405-4671-42a6-b590-7cb9fedc25a9",
+    "profile_uid": "4de9434e-2e42-474f-abe9-16cef5933042",
+    "ax": {
+      "installation_uid": "22a4726c-7dc8-4262-bbaa-a5a1629c958e",
+      "atespace": "default",
+      "task_uid": "47b9c4c9-c9d8-4c3f-8915-433e12ed941b"
+    }
+  },
+  "base": "86fad46b7ec533ac91c9cb9b1b00768256bd8ed6",
+  "assignment": {
+    "actor_uid": "20781405-4671-42a6-b590-7cb9fedc25a9",
+    "role": "apply",
+    "issue_id": "probe",
+    "execution_id": "abra-51c92071-60c4-43b4-bb28-70d0b8b52d02",
+    "generation": 1,
+    "session_id": "ses_assignmentprobe",
+    "prompt_id": "msg_assignmentprobe"
+  },
+  "next": {
+    "actor_uid": "20781405-4671-42a6-b590-7cb9fedc25a9",
+    "role": "apply",
+    "issue_id": "probe",
+    "execution_id": "abra-51c92071-60c4-43b4-bb28-70d0b8b52d02",
+    "generation": 1,
+    "session_id": "ses_secondprobe",
+    "prompt_id": "msg_assignmentprobe"
+  }
+}

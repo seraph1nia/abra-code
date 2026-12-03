@@ -422,15 +422,15 @@ Hint: [observability](../../../packages/runtime/src/observability.ts), [progress
 
 - [x] 14.1 Reconcile the complete audit coverage table below with task evidence; every candidate has a kept/simplified/reverted/already-satisfied disposition, and no reverted required fix is marked complete.
 
-  Evidence: All 36 audit findings map to completed implementation/evaluation evidence in this task inventory and decisions.md. Retained substantive identity/schema/clock/cancellation/ownership fixes; declined redundant keyed-service facades, mailbox queue replacement, renderer queue workers, request resolver, browser runtime and SQL driver with concrete seam reasons. Live AX acceptance remains independently outstanding.
+  Evidence: All 36 audit findings map to completed implementation/evaluation evidence in this task inventory and decisions.md. Retained substantive identity/schema/clock/cancellation/ownership fixes; declined redundant keyed-service facades, mailbox queue replacement, renderer queue workers, request resolver, browser runtime and SQL driver with concrete seam reasons. Disposable live AX acceptance also passed seven native tests; see verification.md.
 
 - [x] 14.2 Run `pnpm check` and `pnpm test:all` on the finished retained implementation; record exact results, starting state and material failures separately from focused retries, rerunning only checks invalidated by a later edit.
 
-  Evidence: Final retained source passed pnpm check with zero Effect errors/warnings and pnpm test:all with 825 passed, 3 skipped across 189 passing files (140.59s). First integration had 824 passed before the additional late-result regression; baseline's pre-edit preview timeout did not recur. Exact starting, focused, integrated and live prerequisite results are recorded in verification.md.
+  Evidence: Final retained source, including the native compatibility fix, passed pnpm check with zero Effect errors/warnings and pnpm test:all with 825 passed, 3 skipped across 189 passing files (143.54s). First integration had 824 passed before the additional late-result regression; baseline's pre-edit preview timeout did not recur. Exact starting, focused, integrated and disposable live results are recorded in verification.md.
 
-- [ ] 14.3 Run affected disposable native AX/worker journeys covering admission/restart, explicit pause/resume, same-name identity drift, verifier custody, preview revocation and retained history; retain sanitized evidence and clean only owned fixtures.
+- [x] 14.3 Run affected disposable native AX/worker journeys covering admission/restart, explicit pause/resume, same-name identity drift, verifier custody, preview revocation and retained history; retain sanitized evidence and clean only owned fixtures.
 
-  Acceptance pending: ABRA_CODING_ENVIRONMENT is unset and no qualified coding-execution.json was found. The two applicable extended files reported three skipped tests. A disposable configuration path has been requested; existing live Docker/gateway state was not adopted or changed. See verification.md for the precise evidence gap. This checkbox remains open.
+  Evidence: Provisioned and removed a task-owned native AX installation using the existing acceptance lifecycle and a local provider. Qualification passed (1 test, 131.22s including follow-ups); actor connection/replacement, verifier custody, native history, ingress and preview lifecycle passed (5 files, 6 tests, 76.64s), with no skips. Sanitized proofs, source manifest and cleanup assertions are retained under evidence/native-ax and linked from verification.md. Existing services and gateway state were preserved; all owned installation resources were removed.
 
 - [x] 14.4 Run the disposable team OIDC/browser journey for session expiry, per-viewer HTTP/WebSocket revocation, team isolation, deep links and account switching, plus listener succession for the changed ownership path.
 
@@ -446,11 +446,11 @@ Hint: [observability](../../../packages/runtime/src/observability.ts), [progress
 
 - [x] 14.7 Review the complete retained diff against the goal and per-task cleanliness decisions; simplify or revert any newly exposed complexity and reverify the affected scenarios before accepting the change.
 
-  Evidence: Reviewed the complete retained source/type/fixture diff against the goal. Kept the smaller existing SQL, renderer queue, browser and keyed access owners. Review found and fixed post-RPC deadline checks and Promise defect preservation; 31 affected AX/resource tests passed afterward. Required integrated checks were restarted for those final source edits.
+  Evidence: Reviewed the complete retained source/type/fixture diff against the goal. Kept the smaller existing SQL, renderer queue, browser and keyed access owners. Review found and fixed post-RPC deadline checks and Promise defect preservation; 31 affected AX/resource tests passed afterward. Live native verification also corrected optional declaration kind decoding and preserved operation arguments in the replacement test. Seven native tests and the required integrated checks passed after those final edits.
 
 - [x] 14.8 Run `openspec validate modernize-effect-runtime-incrementally --strict`; record final verification and adoption decisions, leave unresolved required tasks open and hand off only the implementation actually verified.
 
-  Evidence: Strict OpenSpec validation passed with all proposal/spec/task artifacts present. Decisions and exact final verification are recorded; live AX task 14.3 remains unchecked because its qualified environment is unavailable. The change is left unarchived, with only the implementation actually verified represented as completed.
+  Evidence: Strict OpenSpec validation passed with all proposal/spec/task artifacts present. Decisions, exact final verification and sanitized live AX evidence are recorded. All 95 tasks are resolved; the change is left unarchived, with only the implementation actually verified represented as completed.
 
 Hint: use the [verification recipe](../../../docs/verification/README.md), [team evidence](../../../docs/verification/team-workspaces.md) and current AX-native recipe. For interactive verification load the project-local agent-browser core skill, use a task-owned named session, retain reproduction steps/snapshots/screenshots and close only that session. Native or provider prerequisites that are unavailable are missing acceptance evidence, not a passing journey. Full project checks belong at finished integration; each earlier task already has its focused checkpoint.
 

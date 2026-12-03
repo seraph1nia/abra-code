@@ -179,23 +179,49 @@ test("public AX lifecycle budgets include stalled nested readiness without late 
   const f = await fixture(t);
   const client = f.client();
   const actor = await client.provision({ issue: "budget" }, {});
-  for (const method of ["resume", "suspend", "retire"] as const) {
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    f.access.axReady = () => gate;
-    const mutations = f.state.mutations;
-    await assert.rejects(client[method](actor, { timeout: 25 }), {
-      code: "AX_OPERATION_UNCERTAIN",
-    });
-    release();
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(f.state.mutations, mutations);
+  for (const ending of ["expiry", "cancellation"]) {
+    for (const method of ["resume", "suspend", "retire"] as const) {
+      let release!: () => void;
+      let start!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const started = new Promise<void>((resolve) => {
+        start = resolve;
+      });
+      f.access.axReady = () => {
+        start();
+        return gate;
+      };
+      const owner = new AbortController();
+      const mutations = f.state.mutations;
+      const pending = client[method](actor, {
+        timeout: ending === "expiry" ? 25 : 1000,
+        signal: owner.signal,
+      });
+      await started;
+      if (ending === "cancellation") owner.abort();
+      await assert.rejects(pending);
+      release();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(f.state.mutations, mutations);
+    }
   }
   f.access.axReady = async () => {};
   await client.resume(actor);
   assert.equal(f.state.mutations, 1);
+});
+
+test("resume readiness polling expires within its original action without replaying the mutation", async (t) => {
+  const f = await fixture(t);
+  const client = f.client();
+  const actor = await client.provision({ issue: "readiness-budget" }, {});
+  f.state.task.status.conditions = [];
+  f.state.calls.length = 0;
+  await assert.rejects(client.resume(actor, { timeout: 75 }), { code: "AX_OPERATION_UNCERTAIN" });
+  assert.equal(f.state.mutations, 1);
+  assert.equal(f.state.calls.filter((call) => call === "GetTask").length, 3);
+  assert.equal(f.state.calls.filter((call) => call === "ResumeTask").length, 1);
 });
 
 test("AX Tasks inherit one Workspace and contain placeholders with no private template or platform credentials", async (t) => {

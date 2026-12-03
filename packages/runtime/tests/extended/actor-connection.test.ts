@@ -162,19 +162,24 @@ test.skipIf(!state || !template)(
     try {
       await substrate.resume(old);
       const delayed = new Ax(environment, substrate.access);
-      const get = delayed.operations.get.bind(delayed.operations);
-      delayed.operations.get = async (name: string) => {
-        const observed = await get(name);
-        if (current.uid === old.uid) {
-          current = await replaceNativeActor(substrate, environment, old, identity);
-          await Effect.runPromise(
-            substrate
-              .withClient(current, (c) => nativeDomain(c.session).list({}))
-              .pipe(Effect.retry({ times: 20, schedule: Schedule.spaced("300 millis") })),
-          );
-        }
-        return observed;
-      };
+      const within = delayed.operations.within.bind(delayed.operations);
+      delayed.operations.within = (use, options) =>
+        within((operation) => {
+          const get = operation.get.bind(operation);
+          operation.get = async (name) => {
+            const observed = await get(name);
+            if (current.uid === old.uid) {
+              current = await replaceNativeActor(substrate, environment, old, identity);
+              await Effect.runPromise(
+                substrate
+                  .withClient(current, (c) => nativeDomain(c.session).list({}))
+                  .pipe(Effect.retry({ times: 20, schedule: Schedule.spaced("300 millis") })),
+              );
+            }
+            return observed;
+          };
+          return use(operation);
+        }, options);
       const create = { id: SessionId.make("ses_replacementproof"), location: actorLocation };
       await assert.rejects(
         Effect.runPromise(delayed.withClient(old, (c) => nativeDomain(c.session).create(create))),

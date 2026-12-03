@@ -1,0 +1,2 @@
+import { inProcessScope } from "file:///home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test/scripts/sandbox/process-scope.ts";
+process.exitCode = await inProcessScope(process.execPath, ["--import", "file:///home/bart/.herdr/worktrees/abra-code/sandbox-substrate-test/node_modules/.pnpm/tsx%404.23.15/node_modules/tsx/dist/loader.mjs", "/tmp/abra-effect-native-main.mjs", process.argv[2]]);

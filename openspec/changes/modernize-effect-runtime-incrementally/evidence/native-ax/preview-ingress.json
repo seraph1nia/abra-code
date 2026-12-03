@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "name": "abra-1308a0342417b256ea57de969f70c42f74e12c705817",
+    "uid": "b4c48c70-23f0-44ae-a712-dc1d20380e1f",
+    "profile_uid": "bc6eb30f-30b1-47ba-ae2d-b7eb59190920",
+    "ax": {
+      "installation_uid": "fcc1340e-6900-471d-9748-d98089d601e3",
+      "atespace": "default",
+      "task_uid": "320bb378-a5fc-466f-bd85-cad97ab70764"
+    }
+  },
+  "observed": {
+    "host": "preview-probe.localhost:3000",
+    "origin": "http://preview-probe.localhost:3000",
+    "actor": "b4c48c70-23f0-44ae-a712-dc1d20380e1f"
+  },
+  "streamedChunks": 2,
+  "websocket": true,
+  "reusedConnectWake": true,
+  "connections": 2,
+  "nativeVersion": "v1.0.1",
+  "cleanup": "actor and template retired in finally"
+}

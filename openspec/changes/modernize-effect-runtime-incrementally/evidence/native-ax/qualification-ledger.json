@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "run": "abra-qualify-2973ab53",
+  "complete": true,
+  "release": {
+    "ax_tag": "v0.4.0-rc.2",
+    "studio_tag": "v0.4.0-rc.2",
+    "ax_server_image": "ghcr.io/google/ax/ax-server@sha256:0f2e31a9c6e143df613dd7cb03460b8ea48169305268022f92a96503894aefbd",
+    "runner_image": "ghcr.io/google/ax/ax-runner@sha256:0937ebe5ad2d8db6bb25e88ded44d2d65de1b1bd8f0a9a97c6bb3787407d9947",
+    "worker_image": "ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.0@sha256:f8987236c6256f58c4b2625e543b43f4ae4bdded6ee6821c03d966effb7c0f17",
+    "api_server_image": "ghcr.io/agent-substrate/substrate/ateapi:v1.0.0@sha256:2f1ee444b126b6e3620045b61d2a87507fb0f889da0249656c474ab59dc2beaf",
+    "litellm_image": "ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46",
+    "runner_volume_image": "ghcr.io/google/ax/ax-runner-volume@sha256:a85dc4ac3e4b060d9157e3f80c01463544e79a0e92106bacad1e4f3f3cf5e4d5",
+    "protocol_substrate_tag": "v1.0.0",
+    "descriptor_sha256": "cb678e7edc41e0f3222b6af5f9b3a724fe3ac72da38666e0d1844f0a2657e6c2",
+    "ax_revision": "f4fe6429d4c07442cfefda27ce0d1d9f9aed5868",
+    "substrate_tag": "v1.0.0",
+    "substrate_revision": "b34fbee742906494b5eb4f1f36987176bf8770a4",
+    "qualification_version": 4,
+    "intent_version": 3
+  },
+  "stages": [
+    "shared-preparation-independent-writes-native-authentication",
+    "memory-continuity",
+    "writer-provider-access-command-isolation-no-key-rotation"
+  ],
+  "inputs": {
+    "principal": "system:serviceaccount:abra-client:controller@b5b2c896-b144-4629-ad66-9a3b8f9af8c2",
+    "declarations": [
+      {
+        "key": "ax-binding",
+        "uid": "fe9f19ef-84b5-40e6-9a85-7161434eb45d",
+        "hash": "b69e96dfec335f69e5c1ea056b14e1b4a775f1fc2f1c50464bbc468935bd7882"
+      },
+      {
+        "key": "ax-role",
+        "uid": "7966f586-2259-4a22-a948-5f8b9b245cfe",
+        "hash": "39f8ba9a02c8ede7c7105fc57695eb5017c602df2b9ac57fed8f03c77a5c97c4"
+      },
+      {
+        "key": "controller-binding",
+        "uid": "31ef48a2-74a5-4c3b-8d90-1e42a7aff982",
+        "hash": "0954c848ae498ff364007d09397369f5d1117780949fc0d10d5887d145e0023b"
+      },
+      {
+        "key": "controller-namespace",
+        "uid": "ac145253-78ef-4403-8f21-dcf2c27e9030",
+        "hash": "266029372c93ba4d94386cb606b1d6e1dd135149e27b0d6016f91a929ecb95f1"
+      },
+      {
+        "key": "controller-role",
+        "uid": "677cdd8a-04f5-43bb-a4fb-413f2e284ca8",
+        "hash": "3cc5a363c07d6d183eb257d55c56973834a211c283bf56510f6854e0f888b829"
+      },
+      {
+        "key": "credential-policy",
+        "uid": "f6d14568-d6ee-4dd9-8080-816882d3eb4f",
+        "hash": "3fb4208710009420f03b0590508a0aeeeed3c234aeabc872f0f2011a199d1821"
+      },
+      {
+        "key": "credential-provider",
+        "uid": "1a3b4074-6d49-450c-a35b-7ad0767b12be",
+        "hash": "7fd72eddf5426f1e68d67ef3a3459aa7a563057067c8d6639d78389c633660e1"
+      },
+      {
+        "key": "endpoint-code",
+        "uid": "50771832-311a-420a-8656-01f653db3aa4",
+        "hash": "6b71ecbd419c8a6632a17f500ef224673dae52af8615c0911b94ac87ac20c472"
+      },
+      {
+        "key": "endpoint-deployment",
+        "uid": "186e72cc-1480-408e-b1b5-b81e51b8c414",
+        "hash": "a6edfdb402cf33bd93d42054e9e3d63181dfe41c3d054a06d66b0b56e6dcbfe2"
+      },
+      {
+        "key": "endpoint-service",
+        "uid": "15736d95-511f-4466-9d42-d562e8db19fe",
+        "hash": "f038aa073c424a71f9b6a163c23699fe6d7b8216e693ab9e9bbef33925e97fba"
+      },
+      {
+        "key": "inventory-binding",
+        "uid": "f5e1efc2-ac74-400c-935f-b62522572e07",
+        "hash": "40394f113f75b92f25495dc596f24c04d873ba4c43557828d257313c1f83f3a6"
+      },
+      {
+        "key": "inventory-role",
+        "uid": "be153a13-194f-4509-b052-c8b7c69dcc15",
+        "hash": "43bc3656fb9349542368bb0e09e3646dccdf768dbe3788ced4b5d2079bcd259a"
+      },
+      {
+        "key": "isolation",
+        "uid": "771ddd6b-4c71-4bb3-a3cd-0706227961ea",
+        "hash": "3586d1340f5b183e85206777f1ed3f704fb8e8e5f90181f879aa04ce6b5abe06"
+      },
+      {
+        "key": "namespace-binding",
+        "uid": "7665c404-09a0-4334-bd98-50ec17afe834",
+        "hash": "c4f55dd3af50f70b48bf32aef92f68c8b15b53f245857a368bf2753da0af0360"
+      },
+      {
+        "key": "namespace-role",
+        "uid": "bff83aa0-f51f-4222-a115-c595501aded7",
+        "hash": "d9788552e9b2600bf99bb332245d41a02dfa3bbc2316ad42c0ddf73c5ed3a3b1"
+      },
+      {
+        "key": "native-ingress",
+        "uid": "3a9240db-7eb7-4876-9112-e13666a3626a",
+        "hash": "62d93d53acac829afe8f85c153cc3c00575e1a28bb4b40bb628a0576d787337f"
+      },
+      {
+        "key": "native-pool",
+        "uid": "e1166068-9e18-4afb-92c0-e7c131b9b017",
+        "hash": "daef75d81fb9bf9e140c8fa78a9df26eb28c2619d31f51b174ad5be3f3778a03"
+      },
+      {
+        "key": "observation-binding",
+        "uid": "96807ad9-49e6-48ba-83b1-5663468526de",
+        "hash": "4645ffbf92fb17cd2721154256ee8d8c4d355abac96b1ca1cbd35af813734328"
+      },
+      {
+        "key": "observation-role",
+        "uid": "0ebf3d9b-c2ff-44d3-adc2-c9a800ba809d",
+        "hash": "0d786800967c2c36d153ed22e1c3b795e7dbb1064c811b7b14884dd89f0665ef"
+      },
+      {
+        "key": "principal",
+        "uid": "b5b2c896-b144-4629-ad66-9a3b8f9af8c2",
+        "hash": "2e5fcb57598d921ed68edd1b91e60679fa8f15f4ac7e183db11df58d16e65325"
+      },
+      {
+        "key": "profile",
+        "uid": "bc6eb30f-30b1-47ba-ae2d-b7eb59190920",
+        "hash": "68876bb3c2fc82be94bc12036be21d52216996130f30635ffd529c2096d04548"
+      },
+      {
+        "key": "release-api",
+        "uid": "f4835325-4e43-4774-ad93-be2a73aa2694",
+        "hash": "69f4026b46536df9e1ff3403d64f3695b974b84769b156059feeea6e08424d77"
+      },
+      {
+        "key": "release-platform",
+        "uid": "1f4bb5dd-46d2-41a3-a31e-8ec9a1036ed2",
+        "hash": "ffb01667aaf02605a79ed3c572c478bbc1b087bd7414672f98ac7d7078761e06"
+      },
+      {
+        "key": "release-server",
+        "uid": "6c04ff9c-9107-4695-a14f-a6e2c55cde99",
+        "hash": "8488cd2aeba53efbdc040b55203175b962f40ad55ce289b68e50a03b1cb6eaab"
+      },
+      {
+        "key": "renewal-binding",
+        "uid": "ccfeeca5-8085-456e-94b2-5c22a2ccef00",
+        "hash": "2a56a21759ea2985477cada2d8a5bd375c9cde54407e73c2cec3575e16cbd9ec"
+      },
+      {
+        "key": "renewal-role",
+        "uid": "a4d8b5dd-7a93-4357-912d-b1b9589ce485",
+        "hash": "303fcc96f9ba0ea4e87f31ccf67278760b1997e135417afa168e71a5cdc5b5c4"
+      },
+      {
+        "key": "trust",
+        "uid": "020ac8a4-c0f9-4b77-a0bc-f5ea690f6e08",
+        "hash": "4218dae37ae4be9813060a2a04b440ee99e0d07e7378687b99266ae3f19fb901"
+      },
+      {
+        "key": "trust-0",
+        "uid": "f9cc3d99-97f2-4532-a11d-55eaa928061d",
+        "hash": "f28dc6fcdb55b5c48c8c2704e6009b16cc763bf3a6189b0a47fb7a75182fe588"
+      },
+      {
+        "key": "trust-binding",
+        "uid": "7f812fbe-4a04-45c8-9690-053654db28a5",
+        "hash": "257dc711850973b2b2f43e56172db2cd7a308e7980104d0406de44df0c345a02"
+      },
+      {
+        "key": "trust-role",
+        "uid": "b5538a6f-c784-48e3-bf6e-738ea31d07a5",
+        "hash": "c3d1b11dd442791c616fc32d90bd19831b97d3f193a17b00fce77b385a50d5c0"
+      },
+      {
+        "key": "viewer",
+        "uid": "215e9687-4cce-4d3a-b041-0cadb36803fa",
+        "hash": "e3742af2019c48bc9ca201e4d7858cdb7e2d39ae0d9a131a6d047c5807461c4d"
+      }
+    ],
+    "endpoints": "74560bbad7190fa6726572594ef47bcefe002c0e28f1601528dec27b8b88867c"
+  },
+  "shared": {
+    "workspace": {
+      "metadata": {
+        "name": "abra-workspace-v1",
+        "uid": "4bf8109f-684d-4649-9065-d137195303c1",
+        "atespace": "default"
+      },
+      "spec": {
+        "profile": {
+          "ateTemplate": {
+            "name": "abra-worker-v1",
+            "atespace": "default"
+          }
+        },
+        "setup": {
+          "commands": ["git init -q", "date +%s%N > /opt/abra-workspace-prepared"]
+        }
+      }
+    },
+    "gateway": {
+      "metadata": {
+        "name": "abra-native-f42eacc5",
+        "uid": "1c00a285-3948-4b59-8c2c-08912a6df706",
+        "atespace": "default"
+      },
+      "spec": {
+        "egress": [
+          {
+            "https": {
+              "hostnames": ["provider.abra-native-f42eacc5.svc.cluster.local"],
+              "effects": {
+                "replaceHeaders": [
+                  {
+                    "header": "Authorization",
+                    "prefix": "Bearer ",
+                    "credentialUri": "ate-secret://k8s.io/default/ax-system/abra-native-f42eacc5/key"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "verification_gateway": null
+  },
+  "cleanup_complete": true,
+  "owned": [
+    {
+      "name": "abra-qualify-2973ab53-0",
+      "actor": {
+        "name": "abra-qualify-2973ab53-0",
+        "uid": "a4d0530f-a1b0-4ad1-a0cf-88c37854c40e",
+        "profile_uid": "bc6eb30f-30b1-47ba-ae2d-b7eb59190920",
+        "ax": {
+          "installation_uid": "fcc1340e-6900-471d-9748-d98089d601e3",
+          "atespace": "default",
+          "task_uid": "22c5c16e-7a95-4bc4-a1a3-ff094d031cb6"
+        }
+      }
+    },
+    {
+      "name": "abra-qualify-2973ab53-1",
+      "actor": {
+        "name": "abra-qualify-2973ab53-1",
+        "uid": "5c9e2bd2-a095-4c69-8510-173628f0f9ba",
+        "profile_uid": "bc6eb30f-30b1-47ba-ae2d-b7eb59190920",
+        "ax": {
+          "installation_uid": "fcc1340e-6900-471d-9748-d98089d601e3",
+          "atespace": "default",
+          "task_uid": "ba0b5093-aead-404a-8285-31dcfb1b1458"
+        }
+      }
+    },
+    {
+      "name": "abra-qualify-2973ab53-2",
+      "actor": {
+        "name": "abra-qualify-2973ab53-2",
+        "uid": "2ad0b1b3-d3b5-49c8-9d74-8165a6da211e",
+        "profile_uid": "bc6eb30f-30b1-47ba-ae2d-b7eb59190920",
+        "ax": {
+          "installation_uid": "fcc1340e-6900-471d-9748-d98089d601e3",
+          "atespace": "default",
+          "task_uid": "ad1fde40-adb5-43c7-abc3-942354a61f59"
+        }
+      }
+    }
+  ]
+}

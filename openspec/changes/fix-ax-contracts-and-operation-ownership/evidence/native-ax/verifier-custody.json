@@ -1,0 +1,112 @@
+{
+  "template": "{\"endpoints\":{\"version\":1,\"ax\":{\"url\":\"https://172.25.0.4:30446\",\"servername\":\"ax.abra.internal\"},\"api\":{\"url\":\"https://172.25.0.4:30443\",\"servername\":\"api.ate-system.svc\"},\"router\":{\"url\":\"https://172.25.0.4:30444\",\"servername\":\"atenet-router.ate-system.svc\"}},\"mode\":\"ax\",\"state_directory\":\"/tmp/abra-TsPCxC/state\",\"installation_uid\":\"22a4726c-7dc8-4262-bbaa-a5a1629c958e\",\"atespace\":\"default\",\"workspace\":\"abra-workspace-v1\",\"gateway\":\"abra-native-6d053892\",\"access_boundary\":\"isolated-installation\"}",
+  "actor": {
+    "name": "abra-44d415b3e7c932ec91cc2dbc0066937ffeadae90258c",
+    "uid": "08f19e95-aa56-4422-a4ec-a415dc5802c8",
+    "profile_uid": "4de9434e-2e42-474f-abe9-16cef5933042",
+    "ax": {
+      "installation_uid": "22a4726c-7dc8-4262-bbaa-a5a1629c958e",
+      "atespace": "default",
+      "task_uid": "0d1bbb5d-b54d-4a6c-bd13-b98e8aa705fe"
+    }
+  },
+  "active": {
+    "operation_id": "verify-native",
+    "generation": 0,
+    "head": "3a60b134db7b617514e7ebc7351dd7c724d2d1c8",
+    "name": "abra-44d415b3e7c932ec91cc2dbc0066937ffeadae90258c",
+    "state": "active",
+    "actor": {
+      "name": "abra-44d415b3e7c932ec91cc2dbc0066937ffeadae90258c",
+      "uid": "08f19e95-aa56-4422-a4ec-a415dc5802c8",
+      "profile_uid": "4de9434e-2e42-474f-abe9-16cef5933042",
+      "ax": {
+        "installation_uid": "22a4726c-7dc8-4262-bbaa-a5a1629c958e",
+        "atespace": "default",
+        "task_uid": "0d1bbb5d-b54d-4a6c-bd13-b98e8aa705fe"
+      }
+    }
+  },
+  "interrupted": {
+    "operation_id": "verify-native",
+    "generation": 0,
+    "head": "3a60b134db7b617514e7ebc7351dd7c724d2d1c8",
+    "name": "abra-44d415b3e7c932ec91cc2dbc0066937ffeadae90258c",
+    "state": "active",
+    "actor": {
+      "name": "abra-44d415b3e7c932ec91cc2dbc0066937ffeadae90258c",
+      "uid": "08f19e95-aa56-4422-a4ec-a415dc5802c8",
+      "profile_uid": "4de9434e-2e42-474f-abe9-16cef5933042",
+      "ax": {
+        "installation_uid": "22a4726c-7dc8-4262-bbaa-a5a1629c958e",
+        "atespace": "default",
+        "task_uid": "0d1bbb5d-b54d-4a6c-bd13-b98e8aa705fe"
+      }
+    },
+    "error": "Injected lost retirement acknowledgement"
+  },
+  "recovered": {
+    "operation_id": "verify-native",
+    "generation": 0,
+    "head": "3a60b134db7b617514e7ebc7351dd7c724d2d1c8",
+    "name": "abra-44d415b3e7c932ec91cc2dbc0066937ffeadae90258c",
+    "state": "retired",
+    "actor": {
+      "name": "abra-44d415b3e7c932ec91cc2dbc0066937ffeadae90258c",
+      "uid": "08f19e95-aa56-4422-a4ec-a415dc5802c8",
+      "profile_uid": "4de9434e-2e42-474f-abe9-16cef5933042",
+      "ax": {
+        "installation_uid": "22a4726c-7dc8-4262-bbaa-a5a1629c958e",
+        "atespace": "default",
+        "task_uid": "0d1bbb5d-b54d-4a6c-bd13-b98e8aa705fe"
+      }
+    }
+  },
+  "writer_preserved": true,
+  "verification_accepted": false,
+  "cleanup_confirmed": true,
+  "inherited_pipe_result": {
+    "head": "3a60b134db7b617514e7ebc7351dd7c724d2d1c8",
+    "actor_uid": "93a5d508-e979-4d03-a9d0-bad3407dc708",
+    "actor": {
+      "name": "abra-fd622b80a46ef43332fc4976ebad756170706cf5a4af",
+      "uid": "93a5d508-e979-4d03-a9d0-bad3407dc708",
+      "profile_uid": "4de9434e-2e42-474f-abe9-16cef5933042",
+      "ax": {
+        "installation_uid": "22a4726c-7dc8-4262-bbaa-a5a1629c958e",
+        "atespace": "default",
+        "task_uid": "3ab37781-56ac-4207-a1b5-780d10501ff8"
+      }
+    },
+    "operation_id": "verify-native-pipes",
+    "results": [
+      {
+        "exit": 0,
+        "output": "",
+        "timed_out": false,
+        "overflow": false,
+        "mutated": false,
+        "command": "node -e require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},20000)'],{stdio:'inherit'}).unref()",
+        "index": 0
+      }
+    ],
+    "retired": true
+  },
+  "inherited_pipe_cleanup": {
+    "operation_id": "verify-native-pipes",
+    "generation": 0,
+    "head": "3a60b134db7b617514e7ebc7351dd7c724d2d1c8",
+    "name": "abra-fd622b80a46ef43332fc4976ebad756170706cf5a4af",
+    "state": "retired",
+    "actor": {
+      "name": "abra-fd622b80a46ef43332fc4976ebad756170706cf5a4af",
+      "uid": "93a5d508-e979-4d03-a9d0-bad3407dc708",
+      "profile_uid": "4de9434e-2e42-474f-abe9-16cef5933042",
+      "ax": {
+        "installation_uid": "22a4726c-7dc8-4262-bbaa-a5a1629c958e",
+        "atespace": "default",
+        "task_uid": "3ab37781-56ac-4207-a1b5-780d10501ff8"
+      }
+    }
+  }
+}

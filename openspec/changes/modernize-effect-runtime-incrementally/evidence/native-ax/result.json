@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "cleanup": true,
+  "existing_gateway_used": false,
+  "provider": "local fixture"
+}

@@ -1,14 +1,10 @@
-import { execFile } from "node:child_process";
 import { createPrivateKey, randomUUID, X509Certificate } from "node:crypto";
 import { lstat, mkdir, open, readFile, realpath, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { Schema } from "effect";
 
-export class CredentialError extends Error {
-  constructor(readonly code: string) {
-    super(code);
-  }
-}
+export { CredentialError, privateCommand } from "./private-command.ts";
+import { CredentialError } from "./private-command.ts";
 
 export async function privateDirectory(requested: string, create = false) {
   const path = resolve(requested);
@@ -30,27 +26,6 @@ export async function privateDirectory(requested: string, create = false) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-}
-
-/** Native errors can quote submitted keys. Keep only a bounded classification. */
-export function privateCommand(
-  argv: readonly string[],
-  input?: Buffer | string,
-  timeout = 15000,
-  maxBuffer = 8 * 1024 * 1024,
-  signal?: AbortSignal,
-): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      argv[0],
-      argv.slice(1),
-      { encoding: "buffer", timeout, maxBuffer, signal },
-      (error, stdout) =>
-        error ? reject(new CredentialError("issuer_unavailable")) : resolve(stdout),
-    );
-    child.stdin!.on("error", () => {});
-    child.stdin!.end(input);
-  });
 }
 
 export async function atomicPrivate(path: string, value: string | Buffer) {

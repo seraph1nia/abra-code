@@ -1,0 +1,55 @@
+- navigation "Workspace":
+  - link "Chat":
+    - /url: /
+  - link "Work":
+    - /url: /work
+  - link "GitHub":
+    - /url: /github
+  - link "Thoughts":
+    - /url: /thoughts
+  - link "Attention":
+    - /url: /attention
+  - button "Switch to dark theme"
+  - link "Settings":
+    - /url: /settings
+- banner:
+  - link "AbraCode":
+    - /url: /
+  - heading "Chat" [level=1]
+  - button "Search"
+  - link "1 active task":
+    - /url: /work?collection=%7B%22section%22%3A%22capacity%22%7D
+  - group "Workspace layout":
+    - button "Chat"
+    - button "Split"
+    - button "Expand canvas"
+- main:
+  - log "Conversation with Abra":
+    - heading "Abra" [level=2]
+    - paragraph: Your persistent supervisor. Coordinate tasks, review plans and diffs, or open any hub in the Canvas beside this thread.
+  - textbox "Message Abra":
+    - /placeholder: Message Abra…
+  - text: Using the current model
+  - button "Send message" [disabled]
+  - paragraph: Connected to the main Abra thread · Work continues when you close this page
+- separator "Chat width"
+- complementary "Work inspector":
+  - heading "Preview" [level=2]
+  - text: Build a single workspace · abra-web
+  - button "Refresh canvas"
+  - button "Close inspector"
+  - tablist "Work details":
+    - tab "Overview"
+    - tab "Plan"
+    - tab "Diff"
+    - tab "Preview" [selected]
+    - tab "Verification"
+    - tab "Activity"
+    - tab "Reports"
+  - region "Application preview":
+    - status: App server responded. If the preview stays blank, open it in your browser.
+    - button "Reload app"
+    - link "Open in browser":
+      - /url: http://0a2d0ad7-e991-48db-b797-f56623594781.localhost:33305
+    - paragraph: If the app cannot be embedded, open it in your browser. Preview does not start or resume work.
+    - iframe
