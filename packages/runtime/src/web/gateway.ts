@@ -405,13 +405,15 @@ export function registerWebGateway(
       ),
       projects: sessionHandler(() => projects()),
       history: sessionHandler(({ issue_id, artifact_offset }) =>
-        controller.queries.execution(issue_id).pipe(
-          Effect.map((e) => ({
+        Effect.gen(function* () {
+          yield* controller.queries.issue(issue_id);
+          const e = yield* controller.queries.execution(issue_id);
+          return {
             decisions: e?.decisions ?? [],
             waits: e?.waits ?? [],
             ...artifactPage(e?.visual_reports ?? [], artifact_offset),
-          })),
-        ),
+          };
+        }),
       ),
       artifactDocument: sessionHandler(({ issue_id, request_id, hash }) =>
         controller.reports.readDocument(issue_id, request_id, hash),

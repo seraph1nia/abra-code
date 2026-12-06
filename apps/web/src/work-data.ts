@@ -8,6 +8,8 @@ import {
   SessionId,
   RequestId,
   ContentHash,
+  CampaignId,
+  OperationId,
 } from "@abracode/contracts/identities";
 import type { EvidenceQuery } from "@abracode/contracts/web/worker-evidence";
 import type { LeadEvidenceQuery } from "@abracode/contracts/visibility/lead-observation";
@@ -49,6 +51,18 @@ const ticketQuery = <A, E>(
     );
   });
 export const queries = {
+  mission: Atom.family((key: string) => {
+    const [controller, id, receipt] = key.split(":");
+    return WorkspaceApi.query("work", "mission", {
+      query: {
+        campaign_id: CampaignId.make(id!),
+        controller_id: ContentHash.make(controller!),
+        ...(receipt ? { operation_id: OperationId.make(receipt) } : {}),
+      },
+      reactivityKeys: ["work-observed", "work-finder"],
+      timeToLive: "0 seconds",
+    });
+  }),
   preview: ticketQuery((options) => WorkspaceApi.query("workspace", "preview", options)),
   leads: (query: typeof LeadEvidenceQuery.Type) =>
     WorkspaceApi.query("work", "leads", {

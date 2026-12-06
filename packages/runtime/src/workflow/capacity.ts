@@ -16,6 +16,7 @@ import {
   type Role,
 } from "../domain.ts";
 import { removeOwnedField, type ExecutionPatch, type Records } from "../storage/store.ts";
+import type { CampaignCommandReservation } from "../storage/contracts.ts";
 
 export const consumesWorker = (e: ManagedExecution) =>
   e.current_phase !== "completed" &&
@@ -31,6 +32,7 @@ export const consumesRetained = (e: ManagedExecution) =>
 
 type Owners = ReadonlyMap<ExecutionId, IssueId>;
 export type CapacitySummary = {
+  commandCheck?: typeof CampaignCommandReservation.Type;
   retained: Owners;
   active: Owners;
   retainedByRepository: ReadonlyMap<RepositoryId, Owners>;
@@ -38,7 +40,10 @@ export type CapacitySummary = {
   byRole: ReadonlyMap<Role, Owners>;
 };
 
-export function summarizeCapacity(executions: readonly ManagedExecution[]): CapacitySummary {
+export function summarizeCapacity(
+  executions: readonly ManagedExecution[],
+  commandCheck?: typeof CampaignCommandReservation.Type,
+): CapacitySummary {
   const retained = new Map<ExecutionId, IssueId>();
   const active = new Map<ExecutionId, IssueId>();
   const retainedByRepository = new Map<RepositoryId, Map<ExecutionId, IssueId>>();
@@ -59,7 +64,7 @@ export function summarizeCapacity(executions: readonly ManagedExecution[]): Capa
     const role = execution.capacity_reservation?.role ?? execution.active_role;
     if (role) add(byRole, role, execution);
   }
-  return { retained, active, retainedByRepository, activeByRepository, byRole };
+  return { retained, active, retainedByRepository, activeByRepository, byRole, commandCheck };
 }
 
 export function capacitySummaryBlockers(
@@ -76,24 +81,32 @@ export function capacitySummaryBlockers(
     label: string,
     owners: Owners | undefined,
     limit: number,
+    extra = 0,
   ) => {
-    const count = (owners?.size ?? 0) - (own && owners?.has(own) ? 1 : 0);
+    const count = (owners?.size ?? 0) - (own && owners?.has(own) ? 1 : 0) + extra;
     if (count < limit) return;
     const consuming = [...(owners ?? [])].flatMap(([id, issue]) => (id === own ? [] : [issue]));
     blockers.push({
       code: "capacity",
       capacity_kind: kind,
       consuming,
-      message: `${label} capacity reached (${consuming.join(", ")})`,
+      message: `${label} capacity reached (${consuming.join(", ")}${extra ? `${consuming.length ? ", " : ""}campaign check ${summary.commandCheck!.operation_id}` : ""})`,
     });
   };
   if (newExecution || (own && !summary.retained.has(own))) {
-    add("retained", "Global execution slot", summary.retained, config.max_executions);
+    add(
+      "retained",
+      "Global execution slot",
+      summary.retained,
+      config.max_executions,
+      summary.commandCheck ? 1 : 0,
+    );
     add(
       "retained",
       "Repository execution slot",
       summary.retainedByRepository.get(project.id),
       project.max_executions,
+      summary.commandCheck?.repositories.includes(project.id) ? 1 : 0,
     );
   }
   add("active", "Global active worker", summary.active, config.max_workers);
@@ -122,11 +135,12 @@ export function capacityBlockers(
   role: Role,
   newExecution: boolean,
   own?: ExecutionId,
+  commandCheck?: typeof CampaignCommandReservation.Type,
 ) {
   return capacitySummaryBlockers(
     config,
     project,
-    summarizeCapacity(executions),
+    summarizeCapacity(executions, commandCheck),
     role,
     newExecution,
     own,
@@ -185,6 +199,7 @@ export class Capacity {
     return this.records.withActiveIndex(() =>
       Effect.gen({ self: this }, function* () {
         const scan = yield* this.records.capacityRecords();
+        const commandCheck = yield* this.records.campaignCommandReservation;
         if (newExecution && scan.diagnostics.length) return yield* unknownCapacity();
         const blockers: ReadinessBlocker[] = scan.diagnostics.length
           ? [{ code: "execution", message: unavailable }]
@@ -195,6 +210,7 @@ export class Capacity {
               role,
               newExecution,
               e.execution_id,
+              commandCheck,
             );
         let patch: ExecutionPatch;
         if (blockers.length) {

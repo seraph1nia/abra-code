@@ -6,8 +6,10 @@ import { Ax } from "../sandbox/ax.ts";
 import type { RetainedActor } from "../sandbox/task.ts";
 import type { Route } from "../sandbox/assignments.ts";
 import type { Execution } from "../domain.ts";
-import { Schema } from "effect";
-import { ExecutionRecordSchema } from "../storage/contracts.ts";
+import { Effect, Schema } from "effect";
+import { ExecutionRecordSchema, CampaignCommandReservation } from "../storage/contracts.ts";
+import { CampaignCheckRepository } from "../work/campaign-check-repository.ts";
+import { OperationId } from "@abracode/contracts/identities";
 
 const { values } = parseArgs({
   options: {
@@ -27,7 +29,7 @@ const namespace = "plugin:00610062007200610063006f00640065:";
 try {
   if (
     db.prepare("PRAGMA application_id").get()?.application_id !== 0x41425241 ||
-    db.prepare("PRAGMA user_version").get()?.user_version !== 1
+    ![1, 2].includes(Number(db.prepare("PRAGMA user_version").get()?.user_version))
   )
     throw Error("Select the Abra work graph for this installation.");
   db.prepare("ATTACH DATABASE ? AS oc").run(native);
@@ -44,6 +46,63 @@ try {
   const objects = new Set<string>();
   const sessions = new Set<string>();
   const prompts = new Set<string>();
+  const version = Number(db.prepare("PRAGMA user_version").get()?.user_version);
+  const checkOperations = new Set<string>();
+  if (version === 2) {
+    const repository = new CampaignCheckRepository(db);
+    for (const row of db.prepare("SELECT operation_id FROM campaign_checks").all()) {
+      const check = await Effect.runPromise(
+        repository.get(OperationId.make(String(row.operation_id))),
+      );
+      checkOperations.add(check.operation_id);
+      const expected = join(home, ".abracode/campaigns", check.operation_id + ".git");
+      if (
+        check.custody.artifact_path !== expected ||
+        (check.custody.composite && check.custody.composite.directory !== expected)
+      )
+        throw Error("Unexpected campaign artifact path.");
+      if (
+        await stat(expected).catch((error: NodeJS.ErrnoException) =>
+          error.code === "ENOENT" ? undefined : Promise.reject(error),
+        )
+      ) {
+        if ((await realpath(expected)) !== expected)
+          throw Error("Campaign artifact is redirected.");
+        objects.add(expected);
+      }
+      if (check.custody.state !== "retired") {
+        if (!check.custody.actor && check.custody.state !== "prepared")
+          throw Error(
+            "Campaign provisioning is uncertain. Reconcile the original AX Task before resetting.",
+          );
+        if (check.custody.actor)
+          actors.set(check.custody.actor.uid, {
+            env: check.custody.environment,
+            actor: check.custody.actor,
+          });
+      }
+    }
+  }
+  const reservationRow = rows.find(
+    (row) => String(row.key) === namespace + "campaign-check/reservation",
+  );
+  if (
+    reservationRow &&
+    Schema.is(Schema.Struct({ state: Schema.Literal("released") }))(
+      JSON.parse(String(reservationRow.value)),
+    )
+  )
+    keys.add(String(reservationRow.key));
+  else if (reservationRow && JSON.parse(String(reservationRow.value)) !== null) {
+    const reservation = Schema.decodeUnknownSync(CampaignCommandReservation)(
+      JSON.parse(String(reservationRow.value)),
+    );
+    if (!checkOperations.has(reservation.operation_id))
+      throw Error(
+        "Command reservation has no owned campaign operation; preserve it for inspection.",
+      );
+    keys.add(String(reservationRow.key));
+  }
   for (const row of rows) {
     const key = String(row.key).slice(namespace.length);
     if (!key.startsWith("execution/") || !issues.has(key.slice(10))) continue;
@@ -160,6 +219,17 @@ try {
     try {
       const remove = db.prepare("DELETE FROM oc.kv WHERE key=?");
       for (const key of keys) remove.run(key);
+      if (version === 2) {
+        db.exec("UPDATE campaign_stages SET accepted_operation_id=NULL");
+        for (const table of [
+          "campaign_members",
+          "campaign_events",
+          "campaign_checks",
+          "campaign_stages",
+          "campaigns",
+        ])
+          db.exec("DELETE FROM " + table);
+      }
       for (const table of [
         "batch_items",
         "work_batches",

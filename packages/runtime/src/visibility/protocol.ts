@@ -1,4 +1,5 @@
 import { ProposalReviewView } from "@abracode/contracts/visibility/proposal-review";
+import { MissionQuery, MissionView, MissionSelection } from "@abracode/contracts/web/missions";
 import {
   PlanBriefSchema,
   PlanStepsSchema,
@@ -173,6 +174,7 @@ const snapshot = Schema.Struct({
   closed_page: Schema.optional(Count),
 });
 const overview = Schema.Struct({
+  mission: Schema.optional(MissionSelection),
   work,
   description: Schema.String,
   intent: Schema.optional(TaskIntentSchema),
@@ -249,6 +251,7 @@ export const visibility = Rpc.define({
     evidence: method(EvidenceQuerySchema, EvidenceDataSchema),
     verification: method(WorkQuery, VerificationViewSchema),
     overview: method(WorkQuery, overview),
+    mission: method(MissionQuery, MissionView),
     detail: method(WorkQuery, detail),
   },
   events: {

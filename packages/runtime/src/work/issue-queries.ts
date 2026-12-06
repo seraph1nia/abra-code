@@ -310,7 +310,8 @@ export class IssueQueries {
   }
   revision() {
     return sqlEffect(() => {
-      const row = this.sql.get`SELECT COALESCE(MAX(sequence), 0) AS revision FROM work_events`;
+      const row = this.sql
+        .get`SELECT (SELECT COALESCE(MAX(sequence),0) FROM work_events)+(SELECT COALESCE(MAX(sequence),0) FROM campaign_events) AS revision`;
       return String(row?.revision ?? 0);
     });
   }

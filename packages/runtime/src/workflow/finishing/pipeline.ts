@@ -25,6 +25,7 @@ import { timestamp } from "@abracode/contracts/identities";
 import { SessionMessage } from "@opencode/schema/session-message";
 import { MAX_OUTBOX_ATTEMPTS, nextAttemptCount, nextCheckAt } from "../messaging/outbox.ts";
 interface Dependencies {
+  campaigns?: import("../campaign-guards.ts").CampaignGuards;
   finishing: Finishing;
   feedback: PRFeedback;
   operations: import("../operations.ts").Operations;
@@ -42,6 +43,15 @@ interface Dependencies {
 /** Reviewed content proceeds through archival, delivery evidence and safe retirement. */
 export class Finalization {
   constructor(private c: Dependencies) {}
+  publicationPreflight = (e: Execution) =>
+    this.c.campaigns?.beforePublication(e) ??
+    (e.campaign_source
+      ? Effect.fail(
+          new WorkflowError("CAMPAIGN_UNAVAILABLE", "Campaign publication guard is unavailable"),
+        )
+      : Effect.void);
+  publicationObservation = (e: Execution) =>
+    this.c.campaigns?.afterPublication(e) ?? Effect.succeed(e);
   recoverFinalization = Effect.fn("Finalization.recoverFinalization")(
     { self: this },
     function* (e: Execution, p: Project) {
@@ -308,6 +318,16 @@ export class Finalization {
     };
     e = yield* this.c.records.saveFinishing(e, ["publication", "synchronization"]);
     const result = yield* this.c.delivery.deliver(p, e, {
+      beforeSubmit: () =>
+        this.c.campaigns?.beforePublication(e) ??
+        (e.campaign_source
+          ? Effect.fail(
+              new WorkflowError(
+                "CAMPAIGN_UNAVAILABLE",
+                "Campaign publication guard is unavailable",
+              ),
+            )
+          : Effect.void),
       commit,
       destination: bound?.pr ? { ...destination, pr: bound.pr } : destination,
     });
@@ -333,6 +353,7 @@ export class Finalization {
       delivered_commit: result.commit,
       pull_request_reference: result.pr ?? removeOwnedField,
     }));
+    if (this.c.campaigns) e = yield* this.c.campaigns.afterPublication(e);
     yield* this.c.transitions.notice(
       e,
       p.delivery === "branch"
@@ -461,6 +482,12 @@ export class Finalization {
                     "FINISHING_CHANGED",
                     "Current publication binding is unavailable or changed",
                   );
+                if (this.c.campaigns) yield* this.c.campaigns.beforePublication(e);
+                else if (e.campaign_source)
+                  return yield* new WorkflowError(
+                    "CAMPAIGN_UNAVAILABLE",
+                    "Campaign publication guard is unavailable",
+                  );
               });
             yield* guard();
             const result = yield* this.c.delivery.merge(p, e, clearance.assessment, guard);
@@ -488,6 +515,7 @@ export class Finalization {
           delivery_receipt: yield* this.c.delivery.evidence(p, e),
           delivery_wait: removeOwnedField,
         });
+        if (this.c.campaigns) e = yield* this.c.campaigns.afterPublication(e);
       }
       return yield* this.cleanup(e, p);
     },

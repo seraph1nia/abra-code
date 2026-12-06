@@ -53,8 +53,20 @@ export class Operations {
       const running = yield* FiberMap.make<IssueId, unknown, CrewError>().pipe(
         Scope.provide(scope),
       );
+      const checks = yield* FiberMap.make<OperationId, void, CrewError>().pipe(
+        Scope.provide(scope),
+      );
       const controlEvents = yield* PubSub.sliding<IssueId>(64);
-      return new Operations(records, locks, coordination, work, scope, running, controlEvents);
+      return new Operations(
+        records,
+        locks,
+        coordination,
+        work,
+        scope,
+        running,
+        controlEvents,
+        checks,
+      );
     });
   }
   get close() {
@@ -70,7 +82,27 @@ export class Operations {
     private scope: Scope.Closeable,
     private running: FiberMap.FiberMap<IssueId, unknown, CrewError>,
     private controlEvents: PubSub.PubSub<IssueId>,
+    private checks: FiberMap.FiberMap<OperationId, void, CrewError>,
   ) {}
+  launchCheck(id: OperationId, body: () => Effect.Effect<void, CrewError>) {
+    return FiberMap.run(
+      this.checks,
+      id,
+      this.locks
+        .with(LockKey.make("campaign-check-" + sha256(id).slice(0, 40)), body, { waitSeconds: 0 })
+        .pipe(
+          Effect.catch((error) =>
+            error.code === "LOCKED"
+              ? Effect.void
+              : Effect.logWarning("Campaign check waiting", error.code),
+          ),
+        ),
+      { onlyIfMissing: true },
+    ).pipe(Effect.asVoid);
+  }
+  stopCheck(id: OperationId) {
+    return Effect.forkIn(FiberMap.remove(this.checks, id), this.scope).pipe(Effect.asVoid);
+  }
   /** Reapply the same owner-checked SQLite change after interruption or a lost acknowledgement. */
   reflectIssue(e: Execution) {
     return this.coordination.with(() =>

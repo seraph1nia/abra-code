@@ -37,7 +37,7 @@ export const CommandResult = Schema.Struct({
   overflow: Schema.Boolean,
   mutated: Schema.Boolean,
 });
-const commandReceipt = Schema.Union([
+export const CommandReceipt = Schema.Union([
   Schema.Struct({ state: Schema.Literal("complete"), result: CommandResult }),
   Schema.Struct({ state: Schema.Literals(["running", "uncertain"]), result: Schema.Null }),
 ]);
@@ -89,7 +89,7 @@ export const workerChannel = Rpc.define({
       }),
       Schema.Union([ReviewInventory, ReviewRules]),
     ),
-    check: method(CommandRequest, commandReceipt),
+    check: method(CommandRequest, CommandReceipt),
     source: method(
       Schema.Struct({ ...scoped, data: bundle, previous: Schema.optional(Commit) }),
       Schema.Struct({ base: Commit }),

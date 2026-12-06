@@ -31,6 +31,7 @@ export { executionBlocker, retainedReadiness };
 export type ExternalReadinessContext = {
   declarations: { digests: Map<RepositoryId, string>; error?: string };
   authority?: ReadinessBlocker;
+  campaigns?: ReadonlyMap<IssueId, ReadinessBlocker | undefined>;
 };
 
 export type CaptureFn = <A>(
@@ -41,6 +42,9 @@ export type SnapshotDeps = {
   config: Config;
   records: Records;
   work: WorkGraph;
+  campaignReadiness?: (
+    issues: readonly IssueId[],
+  ) => Effect.Effect<ReadonlyMap<IssueId, ReadinessBlocker | undefined>, CrewError>;
   automaticAuthority: () => Effect.Effect<
     { session_id?: SessionId; blocker?: ReadinessBlocker },
     CrewError
@@ -172,6 +176,7 @@ export class SnapshotQueries {
             executions: this.deps.records.executionScan,
             setups: this.deps.records.setupScan,
             recordsRevision: this.deps.records.observationRevision,
+            commandCheck: this.deps.records.campaignCommandReservation,
             exported: includeRecords ? this.deps.records.export : Effect.undefined,
           },
           { concurrency: "unbounded" },
@@ -188,6 +193,7 @@ export class SnapshotQueries {
           executions: scans.executions.values,
           setups: scans.setups.values,
           recordsRevision: scans.recordsRevision,
+          commandCheck: scans.commandCheck,
           diagnostics: [
             ...scans.projects.diagnostics,
             ...scans.executions.diagnostics,
@@ -223,9 +229,14 @@ export class SnapshotQueries {
         ? (capacity.activeByRepository.get(project.id)?.size ?? 0)
         : capacity.active.size,
       worker_limit: limits.max_workers,
-      retained: project
-        ? (capacity.retainedByRepository.get(project.id)?.size ?? 0)
-        : capacity.retained.size,
+      retained:
+        (project
+          ? (capacity.retainedByRepository.get(project.id)?.size ?? 0)
+          : capacity.retained.size) +
+        (capacity.commandCheck &&
+        (!project || capacity.commandCheck.repositories.includes(project.id))
+          ? 1
+          : 0),
       retained_limit: limits.max_executions,
     };
   }
@@ -296,26 +307,33 @@ export class SnapshotQueries {
             stamp: yield* this.nextStamp(),
             revision: bundle.recordsRevision,
             setupOverview: setupOverview(bundle.projects, bundle.setups),
-            capacity: summarizeCapacity([...bundle.executions, ...bundle.setups]),
+            capacity: summarizeCapacity(
+              [...bundle.executions, ...bundle.setups],
+              bundle.commandCheck,
+            ),
             recordsUnavailable: bundle.diagnostics.length > 0,
           }
         : yield* this.capture(() =>
             Effect.all(
               {
                 revision: this.deps.records.observationRevision,
+                commandCheck: this.deps.records.campaignCommandReservation,
                 projects: this.deps.records.projectScan,
                 executions: this.deps.records.executionScan,
                 setups: this.deps.records.setupScan,
               },
               { concurrency: 4 },
             ).pipe(
-              Effect.flatMap(({ revision, projects, executions, setups }) =>
+              Effect.flatMap(({ revision, projects, executions, setups, commandCheck }) =>
                 this.nextStamp().pipe(
                   Effect.map((stamp) => ({
                     stamp,
                     revision,
                     setupOverview: setupOverview(projects.values, setups.values),
-                    capacity: summarizeCapacity([...executions.values, ...setups.values]),
+                    capacity: summarizeCapacity(
+                      [...executions.values, ...setups.values],
+                      commandCheck,
+                    ),
                     recordsUnavailable: [projects, executions, setups].some(
                       ({ diagnostics }) => diagnostics.length > 0,
                     ),
@@ -394,6 +412,13 @@ export class SnapshotQueries {
       const projects = new Map(retained.projects);
       const selected = query.repository_id && projects.get(query.repository_id);
       const observedCapacity = retained.summary?.recordsUnavailable ? undefined : retained.summary;
+      const campaignReadiness = this.deps.campaignReadiness
+        ? yield* this.deps.campaignReadiness(
+            retained.page.entries
+              .filter((issue) => issue.status !== "closed")
+              .map((issue) => issue.id),
+          )
+        : new Map();
       return {
         ...retained.page,
         capacity: observedCapacity && this.slotUsage(observedCapacity),
@@ -419,6 +444,7 @@ export class SnapshotQueries {
                     declarationError: declarations.error,
                     capacity: retained.summary?.capacity,
                     authority: retained.summary?.authority,
+                    campaign: campaignReadiness.get(issue.id),
                     recordsUnavailable:
                       Boolean(retained.summary?.recordsUnavailable) ||
                       result._tag === "Failure" ||
@@ -460,11 +486,13 @@ export class SnapshotQueries {
           explanation: this.deps.work.explainSelected(ids),
           projects: this.deps.records.projectScan,
           scan: this.deps.records.capacityRecords(ids),
+          commandCheck: this.deps.records.campaignCommandReservation,
         },
         { concurrency: "unbounded" },
       ).pipe(
-        Effect.map(({ explanation, projects, scan }) => ({
+        Effect.map(({ explanation, projects, scan, commandCheck }) => ({
           explanation,
+          commandCheck,
           projects: projects.values,
           executions: scan.executions,
           setups: scan.setups,
@@ -493,34 +521,45 @@ export class SnapshotQueries {
       executions,
       diagnostics,
       setups,
-    }: Pick<ReadBundle, "explanation" | "projects" | "executions" | "diagnostics" | "setups">,
+      commandCheck,
+    }: Pick<
+      ReadBundle,
+      "explanation" | "projects" | "executions" | "diagnostics" | "setups" | "commandCheck"
+    >,
     external?: ExternalReadinessContext,
   ) {
     return Effect.gen({ self: this }, function* () {
       const { declarations, authority } = external ?? (yield* this.readinessContext());
-      const capacity = summarizeCapacity([...executions, ...setups]);
+      const capacity = summarizeCapacity([...executions, ...setups], commandCheck);
       const byID = new Map(executions.map((e) => [e.issue_id, e]));
       const projectsByID = new Map(projects.map((p) => [p.id, p]));
       const blocked = new Map(explanation.blocked.map((row) => [row.id, row.blocked_by]));
-      return [...explanation.ready, ...explanation.blocked]
-        .filter((issue) => issue.status !== "closed")
-        .map((issue) => ({
-          ...retainedReadiness(
-            this.deps.config,
-            issue,
-            blocked.get(issue.id) ?? [],
-            projectsByID.get(issue.repository_id),
-            byID.get(issue.id),
-            {
-              declarationDigest: declarations.digests.get(issue.repository_id),
-              declarationError: declarations.error,
-              authority,
-              capacity,
-              recordsUnavailable: diagnostics.length > 0,
-            },
-          ),
-          dependencies: blocked.get(issue.id) ?? issue.dependencies,
-        }));
+      const issues = [...explanation.ready, ...explanation.blocked].filter(
+        (issue) => issue.status !== "closed",
+      );
+      const campaigns =
+        external?.campaigns ??
+        (this.deps.campaignReadiness
+          ? yield* this.deps.campaignReadiness(issues.map((issue) => issue.id))
+          : new Map());
+      return issues.map((issue) => ({
+        ...retainedReadiness(
+          this.deps.config,
+          issue,
+          blocked.get(issue.id) ?? [],
+          projectsByID.get(issue.repository_id),
+          byID.get(issue.id),
+          {
+            declarationDigest: declarations.digests.get(issue.repository_id),
+            declarationError: declarations.error,
+            authority,
+            campaign: campaigns.get(issue.id),
+            capacity,
+            recordsUnavailable: diagnostics.length > 0,
+          },
+        ),
+        dependencies: blocked.get(issue.id) ?? issue.dependencies,
+      }));
     });
   }
 }

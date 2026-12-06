@@ -17,6 +17,7 @@ export type ReadinessEvidence = {
   declarationError?: string;
   authority?: ReadinessBlocker;
   capacity?: CapacitySummary;
+  campaign?: ReadinessBlocker;
   recordsUnavailable: boolean;
 };
 
@@ -37,6 +38,7 @@ export function retainedReadiness(
   const block = (code: ReadinessBlocker["code"], message: string) =>
     blocker_details.push({ code, message });
   if (evidence.authority) blocker_details.push(evidence.authority);
+  if (evidence.campaign) blocker_details.push(evidence.campaign);
   if (evidence.recordsUnavailable)
     block("execution", "Unavailable durable records require inspection before new admission");
   if (dependencies.length)

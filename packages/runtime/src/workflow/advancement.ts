@@ -313,7 +313,9 @@ export class Advancement {
             "DRAFT_UNSUPPORTED",
             "Delivery adapter does not support provisional publication",
           );
-        const draft = yield* this.c.delivery.provisional(p, e);
+        const draft = yield* this.c.delivery.provisional(p, e, () =>
+          this.c.finalization.publicationPreflight(e),
+        );
         if (!draft.pr)
           return yield* new WorkflowError(
             "DRAFT_PR",
@@ -329,6 +331,7 @@ export class Advancement {
         };
         e = { ...e, pull_request_reference: draft.pr };
         e = yield* this.c.records.saveOwned(e, ["provisional", "pull_request_reference"]);
+        e = yield* this.c.finalization.publicationObservation(e);
       }
       if (completedRole === "review" && !e.review_receipt)
         return yield* new WorkflowError(

@@ -1,3 +1,5 @@
+import { IssueId } from "@abracode/contracts/identities";
+import { CrewError } from "../../src/domain.ts";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Effect } from "effect";
@@ -32,4 +34,18 @@ test("invalid resource capabilities are rejected before any ownership read", asy
   ])
     await assert.rejects(run(resolveOwnedResource(queries, target)), /Resource selection/);
   assert.equal(reads, 0);
+});
+
+test("diff ownership errors remain refusals and owned content failures remain unavailable observations", async (t) => {
+  const f = await run(fixture);
+  t.onTestFinished(() => run(f.close()));
+  const id = IssueId.make("owned-diff-boundary");
+  await assert.rejects(run(f.controller.queries.diff(id, "all")), { code: "ISSUE_MISSING" });
+  f.seed.named(id);
+  assert.deepEqual((await run(f.controller.queries.diff(id, "all"))).files, []);
+  f.controller.queries.execution = () =>
+    Effect.fail(new CrewError("FIXTURE_CONTENT", "Owned content temporarily unavailable"));
+  const unavailable = await run(f.controller.queries.diff(id, "all"));
+  assert.deepEqual(unavailable.files, []);
+  assert.match(unavailable.message!, /Owned content temporarily unavailable/);
 });

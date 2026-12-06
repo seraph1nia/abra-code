@@ -1,4 +1,4 @@
-import { WebSubmissionId } from "@abracode/contracts/identities";
+import { WebSubmissionId, IssueId } from "@abracode/contracts/identities";
 import type { SandboxObservation } from "../../src/workflow/sandbox-observation.ts";
 import { WorkerHistoryPageSchema } from "@abracode/contracts/web/worker-history";
 import { SessionId, timestampAt } from "@abracode/contracts/identities";
@@ -343,4 +343,27 @@ test("retained worker history is normalized for native JSON RPC after schema pro
   );
   const wire = Schema.decodeUnknownSync(Schema.Json)(result);
   assert.ok(JSON.stringify(wire).includes("retained output"));
+});
+
+test("artifact and decision history refuses unknown issues before reading retained execution, while owned unstarted issues stay empty", async (t) => {
+  const f = await run(fixture);
+  t.onTestFinished(() => run(f.close()));
+  const workspace = new WorkspaceFixture();
+  const { id, dispatch } = await registeredGateway(f, workspace);
+  const execution = vi.spyOn(f.controller.queries, "execution");
+  t.onTestFinished(() => execution.mockRestore());
+  await assert.rejects(run(dispatch.history!({ session_id: id, issue_id: "foreign-cell-issue" })), {
+    code: "ISSUE_MISSING",
+  });
+  assert.equal(execution.mock.calls.length, 0);
+  const issue = IssueId.make("owned-unstarted-history");
+  f.seed.named(issue);
+  assert.deepEqual(await run(dispatch.history!({ session_id: id, issue_id: issue })), {
+    decisions: [],
+    waits: [],
+    artifacts: [],
+    total: 0,
+    offset: 0,
+    limit: 8,
+  });
 });

@@ -8,6 +8,7 @@ import { Markdown } from "../markdown.tsx";
 import { ExecutionContractSummary } from "../presentation/execution-contract.tsx";
 import { ThoughtSource } from "../thought-source.tsx";
 import { workControl } from "../workspace-commands.ts";
+import { Link } from "@tanstack/react-router";
 
 export function Overview({
   detail,
@@ -40,6 +41,11 @@ export function Overview({
 
   return (
     <div className="inspector-stack">
+      {detail.mission && (
+        <Link to="/work" search={{ collection: { mission: detail.mission } }}>
+          Open this mission
+        </Link>
+      )}
       <SectionCard
         title={
           <span className="detail-status">

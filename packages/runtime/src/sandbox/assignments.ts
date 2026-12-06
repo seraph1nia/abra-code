@@ -87,7 +87,18 @@ export function selectAssignment(e: Execution | undefined, session: SessionId): 
   )
     return unavailable("Retained sandbox name, UID, profile or environment conflicts");
   const current = e.sandbox_actor?.current === route;
-  if (current && !route.stopped && !route.retired && a.generation !== e.control_generation)
+  const revokedForStop =
+    current &&
+    e.stop_status === "requested" &&
+    e.current_phase === "interrupted" &&
+    a.generation + 1 === e.control_generation;
+  if (
+    current &&
+    !route.stopped &&
+    !route.retired &&
+    a.generation !== e.control_generation &&
+    !revokedForStop
+  )
     return unavailable("Current worker generation differs from its execution");
   const role = assignmentRole(a);
   if (roles.some((r) => r !== role))
@@ -97,7 +108,9 @@ export function selectAssignment(e: Execution | undefined, session: SessionId): 
     execution: e,
     route,
     role,
-    disposition: route.retired ? "retired" : (route.stopped ?? (current ? "active" : "historical")),
+    disposition: route.retired
+      ? "retired"
+      : (route.stopped ?? (current && !revokedForStop ? "active" : "historical")),
   };
 }
 

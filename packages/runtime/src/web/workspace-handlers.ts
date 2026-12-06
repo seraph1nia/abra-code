@@ -57,6 +57,7 @@ function refused(error: CrewError) {
       "ISSUE_MISSING",
       "EXECUTION_MISSING",
       "PROJECT_MISSING",
+      "CAMPAIGN_MISSING",
       "NOT_FOUND",
     ].includes(code)
   )

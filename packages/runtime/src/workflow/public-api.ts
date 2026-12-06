@@ -10,6 +10,7 @@ import type { BindingRead, BindingSelection } from "@abracode/contracts/web/bind
 import type { Scope } from "../work/scope.ts";
 import type { WorkInput } from "../work/intake.ts";
 import type { BatchInput, BatchResultSchema } from "../work/batch.ts";
+import type { CampaignInput, CampaignIntakeResult } from "../work/campaign.ts";
 import type { Issue } from "../work/model.ts";
 import type { Queries } from "./queries.ts";
 import type { PRFeedback } from "./pr/supervision.ts";
@@ -27,6 +28,11 @@ import type { LeadActions as Leads } from "./leads/actions.ts";
 type Result<A> = Effect.Effect<A, CrewError>;
 export type ReadyWork = Effect.Success<ReturnType<Queries["ready"]>>[number];
 export interface AdmissionCommands {
+  checkCampaign: import("./campaign-checks.ts").CampaignChecks["command"];
+  createCampaign(
+    input: CampaignInput,
+    supervisor: SessionId,
+  ): Result<typeof CampaignIntakeResult.Type>;
   createWork(
     input: WorkInput,
     supervisor: SessionId,
@@ -95,6 +101,7 @@ export interface LeadCommands extends Pick<
   "principal" | "control" | "action" | "scan" | "prompt"
 > {}
 export interface ControllerServices {
+  readonly campaigns?: import("./campaign-checks.ts").CampaignChecks;
   readonly answerSelection: (
     session: import("@abracode/contracts/identities").SessionId,
     request: import("@abracode/contracts/identities").WebSubmissionId,

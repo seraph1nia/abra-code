@@ -18,6 +18,7 @@ import { TeamAccess, type TeamWorkspace } from "./team-access.ts";
 import { BrowserLogin, callbackPath, discoverIssuer } from "./team-auth.ts";
 import { TeamSessions } from "./team-sessions.ts";
 import { NativeWebBackend } from "./backend.ts";
+import { canonicalJSON } from "../presentation/identity.ts";
 
 const word = Schema.Trim.check(Schema.isMinLength(1));
 const configSchema = Schema.Struct({
@@ -25,11 +26,38 @@ const configSchema = Schema.Struct({
   clientId: word,
   teams: Schema.Array(Schema.Struct({ name: word, group: word, home: word })).check(
     Schema.isMinLength(2),
-    Schema.isMaxLength(2),
+    Schema.isMaxLength(10),
   ),
 });
 const contains = (parent: string, child: string) => child.startsWith(parent + sep);
 const overlap = (a: string, b: string) => a === b || contains(a, b) || contains(b, a);
+export function controllerResourcesConflict(
+  identity: TeamControllerIdentity,
+  other: TeamControllerIdentity,
+  url: string,
+  otherURL: string,
+) {
+  const paths = [
+    identity.home,
+    identity.memory_reservation,
+    ...identity.coding_installations.map((c) => c.state_directory),
+  ];
+  const peers = [
+    other.home,
+    other.memory_reservation,
+    ...other.coding_installations.map((c) => c.state_directory),
+  ];
+  return (
+    url === otherURL ||
+    identity.session_id === other.session_id ||
+    (identity.notebook_origin !== undefined &&
+      identity.notebook_origin === other.notebook_origin) ||
+    paths.some((a) => peers.some((b) => overlap(a, b))) ||
+    identity.coding_installations.some((a) =>
+      other.coding_installations.some((b) => a.installation_uid === b.installation_uid),
+    )
+  );
+}
 
 export function readTeamInstallation(file: string) {
   const config = Schema.decodeSync(Schema.fromJsonString(configSchema), {
@@ -39,9 +67,17 @@ export function readTeamInstallation(file: string) {
     ...t,
     home: AbsolutePath.make(realpathSync(resolve(dirname(file), t.home))),
   }));
-  const [a, b] = teams;
-  if (!a || !b || overlap(a.home, b.home) || a.name === b.name || a.group === b.group)
-    throw Error("Expected independent teams, groups and controller homes");
+  for (const [index, a] of teams.entries())
+    for (const b of teams.slice(index + 1)) {
+      const paths = [a.home, reservedTeamMemory(a.home)];
+      const peers = [b.home, reservedTeamMemory(b.home)];
+      if (
+        paths.some((p) => peers.some((q) => overlap(p, q))) ||
+        a.name === b.name ||
+        a.group === b.group
+      )
+        throw Error("Expected independent teams, groups and controller homes");
+    }
   return { ...config, teams };
 }
 
@@ -49,7 +85,7 @@ const install = (file: string, clientSecret: string, port: number) =>
   Effect.gen(function* () {
     const cfg = yield* Effect.try({
       try: () => readTeamInstallation(file),
-      catch: () => new CrewError("TEAM_CONFIG", "Expected a manifest with two independent teams"),
+      catch: () => new CrewError("TEAM_CONFIG", "Expected a manifest with 2–10 independent teams"),
     });
     if (!clientSecret)
       return yield* new CrewError("TEAM_CONFIG", "Set ABRACODE_OIDC_CLIENT_SECRET");
@@ -110,6 +146,12 @@ const install = (file: string, clientSecret: string, port: number) =>
         discover,
         (identity, { url }) =>
           Effect.gen(function* () {
+            const previous = admitted.get(team.home);
+            if (previous && canonicalJSON(previous.identity) !== canonicalJSON(identity))
+              return yield* new CrewError(
+                "TEAM_CONFIG",
+                "Returning controller has conflicting resources or identity; preserve its original cell binding",
+              );
             if (
               identity.session_directory !== directory ||
               !contains(team.home, identity.work_database) ||
@@ -118,18 +160,10 @@ const install = (file: string, clientSecret: string, port: number) =>
             )
               return yield* new CrewError("TEAM_CONFIG", "Expected private controller resources");
 
-            const paths = [identity.home, identity.memory_reservation];
             for (const [home, peer] of admitted) {
               if (home === team.home) continue;
               const other = peer.identity;
-              if (
-                url === peer.url ||
-                identity.session_id === other.session_id ||
-                (identity.notebook_origin && identity.notebook_origin === other.notebook_origin) ||
-                paths.some(
-                  (path) => overlap(path, other.home) || overlap(path, other.memory_reservation),
-                )
-              )
+              if (controllerResourcesConflict(identity, other, url, peer.url))
                 return yield* new CrewError(
                   "TEAM_CONFIG",
                   "Team controllers have conflicting resources",

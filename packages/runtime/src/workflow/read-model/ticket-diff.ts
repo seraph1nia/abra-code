@@ -35,6 +35,18 @@ export class TicketDiff {
     ) {
       yield* tryDomainValue(identifier, issueID);
       yield* this.c.issue(issueID);
+      return yield* this.compare(issueID, scope, selected, filesOnly, session);
+    },
+  );
+  private compare = Effect.fn("TicketDiff.compare")(
+    { self: this },
+    function* (
+      issueID: IssueId,
+      scope: DiffScope,
+      selected?: RelativePath,
+      filesOnly = false,
+      session?: import("@abracode/contracts/identities").SessionId,
+    ) {
       const e = yield* this.c.execution(issueID);
       const at = yield* timestamp;
       const empty = (message: string): WorkDiff => ({

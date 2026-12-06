@@ -6,6 +6,7 @@ export function useWorkspaceNavigation(route: WorkspaceSearch, beforeNavigate: (
   const navigate = useWorkspaceNavigate();
   const collectionPosition = useRef<{ element: HTMLElement; top: number } | undefined>(undefined);
   const inspectorOrigin = useRef<HTMLElement | null>(null);
+  const closingInspector = useRef(false);
   const returnInspectorFocus = () => {
     const origin = inspectorOrigin.current;
     return (
@@ -52,7 +53,15 @@ export function useWorkspaceNavigation(route: WorkspaceSearch, beforeNavigate: (
         requestAnimationFrame(() => {
           previous.element.scrollTop = previous.top;
         });
-      if (origin?.checkVisibility()) origin.focus({ preventScroll: true });
+      // Native form navigation owns focus at its hash destination. Ordinary
+      // navigation (including Chat/back links) still returns to the opener.
+      if (!window.location.hash.startsWith("#form-")) {
+        const target = origin?.checkVisibility()
+          ? origin
+          : closingInspector.current && returnInspectorFocus();
+        if (target) target.focus({ preventScroll: true });
+      }
+      closingInspector.current = false;
     }
     wasInspecting.current = inspecting;
   }, [inspecting]);
@@ -60,15 +69,11 @@ export function useWorkspaceNavigation(route: WorkspaceSearch, beforeNavigate: (
     void navigate({ search: { collection: route.collection, issue: selected, tab } });
   };
   const closeInspector = (focus?: HTMLElement | null) => {
+    closingInspector.current = true;
     if (focus) inspectorOrigin.current = focus;
     cancel();
     beforeNavigate();
-    void navigate({ search: { collection: route.collection }, resetScroll: false }).then(() => {
-      requestAnimationFrame(() => {
-        const origin = returnInspectorFocus();
-        if (origin) origin.focus({ preventScroll: true });
-      });
-    });
+    void navigate({ search: { collection: route.collection }, resetScroll: false });
   };
   const focusDecision = useCallback(
     (issue: string, decision: NonNullable<WorkspaceSearch["decision"]>) => {

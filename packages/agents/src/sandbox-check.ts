@@ -121,6 +121,25 @@ export function verifierChecks(
   },
   mailbox: WorkerMailbox,
 ) {
+  return retainedCommandChecks(
+    ctx,
+    Schema.decodeUnknownSync(Check, { onExcessProperty: "error" }),
+    (check) => mailbox.assertBound(check.assignment),
+    "verify/",
+  );
+}
+
+/** Shared process/result lifetime; callers supply their own immutable ownership contract. */
+export function retainedCommandChecks<
+  C extends Pick<typeof Check.Type, "argv" | "head" | "index" | "deadline_ms" | "max_output_bytes">,
+>(
+  ctx: Pick<Plugin.Context, "storage"> & {
+    location: Pick<Plugin.Context["location"], "directory">;
+  },
+  decode: (raw: unknown) => C,
+  assertBound: (check: C) => Promise<void>,
+  prefix: string,
+) {
   // Set intent before spawn. A process restart exposes the unresolved command instead of replaying it.
   const scope = Scope.makeUnsafe();
   let closed = false;
@@ -137,9 +156,9 @@ export function verifierChecks(
   const checkCommand = (raw: unknown) =>
     serialize(async () => {
       if (closed) throw Error("Verifier owner is closed");
-      const check = Schema.decodeUnknownSync(Check, { onExcessProperty: "error" })(raw);
-      await mailbox.assertBound(check.assignment);
-      const key = "verify/" + check.index;
+      const check = decode(raw);
+      await assertBound(check);
+      const key = prefix + check.index;
       const previous = await ctx.storage.get(key);
       if (previous !== undefined) {
         const retained = Schema.decodeUnknownSync(
@@ -155,7 +174,7 @@ export function verifierChecks(
       // A different index cannot bypass an unresolved command, including after restart.
       let after: string | undefined;
       do {
-        const page = await ctx.storage.scan({ prefix: "verify/", after, limit: 100 });
+        const page = await ctx.storage.scan({ prefix, after, limit: 100 });
         if (
           page.entries.some(
             ({ value }) => !Schema.is(Schema.Struct({ result: Schema.Json }))(value),

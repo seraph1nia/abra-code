@@ -6,13 +6,80 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Effect, Exit, Scope } from "effect";
 import { test } from "vite-plus/test";
-import { SessionId } from "@abracode/contracts/identities";
+import { AbsolutePath, SessionId } from "@abracode/contracts/identities";
 import { TeamSessions } from "../../src/web/team-sessions.ts";
 import { TeamAccess } from "../../src/web/team-access.ts";
-import { readTeamInstallation } from "../../src/web/team-installation.ts";
+import {
+  controllerResourcesConflict,
+  readTeamInstallation,
+} from "../../src/web/team-installation.ts";
 import { workspaceServer } from "../../src/web/server.ts";
 import { WorkspaceFixture } from "../helpers/web.ts";
 import { sha256 } from "../../src/digest.ts";
+
+test("every native cell pair rejects shared installation identity and overlapping state", () => {
+  const cells = Array.from({ length: 10 }, (_, n) => ({
+    home: AbsolutePath.make(`/private/cell-${n}`),
+    session_id: SessionId.make(`ses_cell_${n}`),
+    session_directory: AbsolutePath.make(`/private/cell-${n}/sessions`),
+    work_database: AbsolutePath.make(`/private/cell-${n}/work.sqlite`),
+    repository_root: AbsolutePath.make(`/private/cell-${n}/repositories`),
+    memory_reservation: AbsolutePath.make(`/private/cell-${n}.memory`),
+    coding_installations: [
+      {
+        installation_uid: `installation-${n}`,
+        atespace: "default",
+        state_directory: AbsolutePath.make(`/native/cell-${n}`),
+      },
+    ],
+  }));
+  for (let size = 2; size <= 10; size++)
+    for (let a = 0; a < size; a++)
+      for (let b = a + 1; b < size; b++) {
+        const left = cells[a]!,
+          right = cells[b]!;
+        const conflict = (other: typeof right) =>
+          controllerResourcesConflict(
+            left,
+            other,
+            `http://127.0.0.1:${4100 + a}`,
+            `http://127.0.0.1:${4100 + b}`,
+          );
+        assert.equal(conflict(right), false);
+        assert.equal(
+          conflict({
+            ...right,
+            coding_installations: [
+              {
+                ...right.coding_installations[0]!,
+                installation_uid: left.coding_installations[0]!.installation_uid,
+                atespace: "different",
+              },
+            ],
+          }),
+          true,
+        );
+        for (const path of [
+          left.coding_installations[0]!.state_directory,
+          left.coding_installations[0]!.state_directory + "/child",
+          left.home + "/native",
+          left.memory_reservation + "/native",
+        ])
+          assert.equal(
+            conflict({
+              ...right,
+              coding_installations: [
+                { ...right.coding_installations[0]!, state_directory: AbsolutePath.make(path) },
+              ],
+            }),
+            true,
+          );
+        assert.equal(
+          conflict({ ...right, memory_reservation: left.coding_installations[0]!.state_directory }),
+          true,
+        );
+      }
+});
 
 test("rejects aliased controller homes and ambiguous group configuration", (t) => {
   const root = mkdtempSync(join(tmpdir(), "abra-config-"));
@@ -35,6 +102,35 @@ test("rejects aliased controller homes and ambiguous group configuration", (t) =
   assert.throws(() => check([a!, { ...b!, group: a!.group }]));
   symlinkSync(a!.home, join(root, "alias"));
   assert.throws(() => check([a!, { ...b!, home: join(root, "alias") }]));
+  const cells = Array.from({ length: 10 }, (_, i) => ({
+    name: "Cell" + i,
+    group: "Group" + i,
+    home: join(root, "cell-" + i),
+  }));
+  for (const cell of cells) mkdirSync(cell.home);
+  assert.throws(() => check(cells.slice(0, 1)));
+  assert.throws(() => check([...cells, { name: "Overflow", group: "Overflow", home: a!.home }]));
+  for (let size = 2; size <= 10; size++) {
+    const admitted = cells.slice(0, size);
+    assert.equal(check(admitted).teams.length, size);
+    // Every pair is exercised, including collisions exclusively in later entries.
+    for (let i = 0; i < size; i++)
+      for (let j = i + 1; j < size; j++)
+        for (const field of ["name", "group", "home"] as const) {
+          const bad = admitted.map((cell, index) =>
+            index === j ? { ...cell, [field]: admitted[i]![field] } : cell,
+          );
+          assert.throws(() => check(bad));
+        }
+  }
+  symlinkSync(cells[0]!.home, join(root, "cell-alias"));
+  assert.throws(() =>
+    check([cells[0]!, cells[1]!, { ...cells[2]!, home: join(root, "cell-alias") }]),
+  );
+  mkdirSync(cells[1]!.home + ".memory");
+  assert.throws(() =>
+    check([cells[0]!, cells[1]!, { ...cells[2]!, home: cells[1]!.home + ".memory" }]),
+  );
 });
 
 test("global guard admits only the callback navigation, selects one team's routes and drains the signed-out observer", async (t) => {

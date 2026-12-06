@@ -183,6 +183,11 @@ export const createPlugin = (
           evidence: read((query) => c.queries.evidence(query)),
           verification: read(({ issue_id }) => c.queries.verification(issue_id)),
           overview: read(({ issue_id }) => observer.overview(issue_id), "overview"),
+          mission: read(({ campaign_id, controller_id, operation_id }) =>
+            central
+              ? c.queries.missions.read(campaign_id, controller_id, operation_id)
+              : Effect.fail(new CrewError("ABRA_REQUIRED", "Use the central mission workspace")),
+          ),
           detail: read(({ issue_id }) => observer.detail(issue_id), "detail"),
         });
         const invalidations = Context.get(services, Invalidations);

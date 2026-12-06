@@ -168,7 +168,7 @@ export function sandboxRuntime(
               outcome:
                 route.stopped === "completed" ? ("succeeded" as const) : ("interrupted" as const),
             });
-          return connections.withClient(route, (c) =>
+          return connections.withOwnedClient(route, (c) =>
             observeSession(c.session, resolver.records.store, c, id, prompt),
           );
         },
@@ -221,7 +221,7 @@ export function sandboxRuntime(
         (route) => {
           if (route.stopped) return Effect.void;
           return connections
-            .withClient(route, (c) =>
+            .withOwnedClient(route, (c) =>
               Effect.gen(function* () {
                 const owned = new Set([prompt, ...(additional ?? [])]);
                 const inbox = nativeDomain(c.session.inbox);

@@ -78,7 +78,7 @@ export class WorkIntake {
       return request;
     },
   );
-  createBatch = Effect.fn("WorkIntake.createBatch")(
+  prepareBatch = Effect.fn("WorkIntake.prepareBatch")(
     { self: this },
     function* (input: BatchInput, supervisor: SessionId) {
       const batch = {
@@ -106,7 +106,13 @@ export class WorkIntake {
             `Batch task ${client_key} requires a complete goal, acceptance and constraints contract`,
           );
       }
-      return yield* this.work.createBatch(batch);
+      return batch;
+    },
+  );
+  createBatch = Effect.fn("WorkIntake.createBatch")(
+    { self: this },
+    function* (input: BatchInput, supervisor: SessionId) {
+      return yield* this.work.createBatch(yield* this.prepareBatch(input, supervisor));
     },
   );
 }

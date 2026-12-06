@@ -59,5 +59,6 @@ export function assertCheckpointClaim(
         : current.issue_id !== expected.issue_id)
     )
       return yield* new WorkflowError("STALE_FORM", "Checkpoint owner changed");
+    return current;
   });
 }

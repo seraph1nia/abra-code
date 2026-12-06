@@ -1,9 +1,11 @@
 import { ActorSpec } from "../openspec/contracts.ts";
+import { CampaignBase } from "@abracode/contracts/workflow/campaign-check";
 import {
   ActorUid,
   ReportReceipt,
   WorkerAssignment,
 } from "@abracode/contracts/workflow/worker-report";
+import { CampaignId, ContentHash } from "@abracode/contracts/identities";
 import { ProposalReviewSelection } from "@abracode/contracts/visibility/proposal-review";
 import { ReviewRevision } from "../workflow/proposal-review-contracts.ts";
 import {
@@ -164,12 +166,20 @@ export const AxCustody = Schema.Struct({
   atespace: NonEmpty,
   task_uid: AxTaskUid,
 });
-const resourceActor = Schema.Struct({
+export const resourceActor = Schema.Struct({
   name: NonEmpty,
   uid: ActorUid,
   profile_uid: AxProfileUid,
   template_uid: Schema.optional(Schema.Never),
   ax: AxCustody,
+});
+export const CampaignCommandReservation = Schema.Struct({
+  kind: Schema.Literal("campaign-check"),
+  operation_id: OperationId,
+  campaign_id: CampaignId,
+  input_hash: ContentHash,
+  name: NonEmpty.check(Schema.isMaxLength(128)),
+  repositories: Schema.Array(RepositoryId).check(Schema.isMinLength(2), Schema.isMaxLength(3)),
 });
 export const ActorRoute = Schema.Struct({
   location_ready: Schema.optional(Schema.Literal(true)),
@@ -187,6 +197,14 @@ export const ActorRoute = Schema.Struct({
   stopped: Schema.optional(Schema.Literals(["completed", "interrupted", "paused"])),
 });
 const fields = {
+  campaign_source: Schema.optional(CampaignBase),
+  campaign_stale: Schema.optional(
+    Schema.Struct({
+      at: Timestamp,
+      code: Schema.NonEmptyString,
+      reason: Schema.String.check(Schema.isMaxLength(4096)),
+    }),
+  ),
   setup_runtime: Schema.optional(
     Schema.Struct({
       session: SessionId,

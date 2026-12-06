@@ -1,5 +1,6 @@
 import { tryDomainValue } from "../effect.ts";
 import { stripUndefined } from "../json-wire.ts";
+import { canonicalJson } from "@abracode/contracts/canonical-json";
 import { randomUUID } from "node:crypto";
 import {
   IssueId,
@@ -34,6 +35,7 @@ import {
   ProjectRecordSchema,
   SetupRecordSchema,
   executionRecordFields,
+  CampaignCommandReservation,
   type RecordDiagnostic,
 } from "./contracts.ts";
 import {
@@ -49,6 +51,7 @@ const executionSchema = ExecutionRecordSchema;
 const setupSchema = SetupRecordSchema;
 const projectSchema = ProjectRecordSchema;
 const observationKey = StorageKey.make("observation/records-revision");
+const campaignReservationKey = StorageKey.make("campaign-check/reservation");
 const projectOwnedFields = new Set(Object.keys(ProjectRecordSchema.fields));
 const executionOwnedFields = new Set(Object.keys(executionRecordFields));
 /** Identity/control replacement is separate from a writer's explicitly owned fields. */
@@ -105,6 +108,64 @@ export class Records {
   readonly observationRevision = Effect.suspend(() => this.store.get(observationKey)).pipe(
     Effect.flatMap((value) => decode(Schema.UndefinedOr(Schema.String), value, observationKey)),
   );
+  get campaignCommandReservation() {
+    return this.store.get(campaignReservationKey).pipe(
+      Effect.flatMap((value) =>
+        decode(
+          Schema.UndefinedOr(
+            Schema.NullOr(
+              Schema.Union([
+                CampaignCommandReservation,
+                Schema.Struct({ state: Schema.Literal("released") }),
+              ]),
+            ),
+          ),
+          value,
+          "Campaign command reservation",
+        ),
+      ),
+      Effect.map((value) => (value && "kind" in value ? value : undefined)),
+    );
+  }
+  reserveCampaignCommand(input: typeof CampaignCommandReservation.Type) {
+    return this.coordinateCommit(() =>
+      Effect.gen({ self: this }, function* () {
+        const value = yield* decode(
+          CampaignCommandReservation,
+          input,
+          "Campaign command reservation",
+        );
+        const old = yield* this.campaignCommandReservation;
+        if (old) {
+          ensure(
+            canonicalJson(old) === canonicalJson(value),
+            "CAMPAIGN_CAPACITY",
+            "Another campaign command operation retains capacity",
+          );
+          return;
+        }
+        yield* this.store.set(observationKey, randomUUID());
+        yield* this.store.set(campaignReservationKey, value);
+        yield* committedScope({ finder: true, work_all: true });
+      }),
+    );
+  }
+  releaseCampaignCommand(expected: typeof CampaignCommandReservation.Type) {
+    return this.coordinateCommit(() =>
+      Effect.gen({ self: this }, function* () {
+        const old = yield* this.campaignCommandReservation;
+        if (!old || old.operation_id !== expected.operation_id) return;
+        ensure(
+          canonicalJson(old) === canonicalJson(expected),
+          "CAMPAIGN_CHECK_IDENTITY",
+          "Command reservation belongs to changed inputs",
+        );
+        yield* this.store.set(observationKey, randomUUID());
+        yield* this.store.set(campaignReservationKey, { state: "released" });
+        yield* committedScope({ finder: true, work_all: true });
+      }),
+    );
+  }
 
   coordinateCommit<A, E, R>(
     action: () => Effect.Effect<A, E, R>,

@@ -18,7 +18,11 @@ import { type Forge, type PR } from "./forge.ts";
 import { prContent, updateSummary } from "./pr-content.ts";
 import { type Git } from "./repository.ts";
 
-export type Publication = { commit: Commit; destination: PublicationDestination };
+export type Publication = {
+  commit: Commit;
+  destination: PublicationDestination;
+  beforeSubmit?: () => Effect.Effect<void, CrewError>;
+};
 export type InspectPR = (
   p: Project,
   e: ManagedExecution,
@@ -78,7 +82,7 @@ export function deliverPublication(
   inspect: InspectPR,
   p: Project,
   e: ManagedExecution,
-  { commit, destination }: Publication,
+  { commit, destination, beforeSubmit }: Publication,
   draft = false,
 ): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl }, CrewError> {
   return completedProgress("deliver")(
@@ -140,6 +144,7 @@ export function deliverPublication(
             head: predecessor,
           });
         }
+        if (beforeSubmit) yield* beforeSubmit();
         yield* git.run(objects, [
           "push",
           `--force-with-lease=${ref}:${predecessor ?? ""}`,
@@ -230,6 +235,7 @@ export function provisionalPublication(
   inspect: InspectPR,
   p: Project,
   e: ManagedExecution,
+  beforeSubmit?: () => Effect.Effect<void, CrewError>,
 ): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl }, CrewError> {
   return Effect.gen(function* () {
     if (e.setup)
@@ -253,7 +259,7 @@ export function provisionalPublication(
       inspect,
       p,
       e,
-      { commit, destination: publicationDestination(e) },
+      { commit, destination: publicationDestination(e), beforeSubmit },
       true,
     );
   });

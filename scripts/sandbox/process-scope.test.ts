@@ -57,3 +57,30 @@ test.skipIf(!supported)(
     }
   },
 );
+
+test.skipIf(!supported)(
+  "mission scope reaps detached service orphans before native shutdown observes them",
+  async () => {
+    const [command, ...args] = processScopeCommand(
+      process.execPath,
+      [
+        "-e",
+        `
+    const {spawn}=require('node:child_process');
+    const intermediary=spawn(process.execPath,['-e', 'const c=require("node:child_process").spawn(process.execPath,["-e","setTimeout(()=>{},100)"],{detached:true,stdio:"ignore"});console.log(c.pid);c.unref()'],{stdio:['ignore','pipe','inherit']});
+    let output='';intermediary.stdout.on('data',v=>output+=v);
+    intermediary.on('exit',()=>{const pid=Number(output.trim());const until=Date.now()+3000;const timer=setInterval(()=>{try{process.kill(pid,0);if(Date.now()>until)process.exit(2)}catch(e){if(e.code!=='ESRCH')throw e;clearInterval(timer);console.log('reaped')}},20)});
+  `,
+      ],
+      { reap: true },
+    );
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", (value) => {
+      output += value;
+    });
+    const [code] = await once(child, "exit");
+    expect(code).toBe(0);
+    expect(output).toBe("reaped\n");
+  },
+);

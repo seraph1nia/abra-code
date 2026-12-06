@@ -17,6 +17,7 @@ export { FeedbackPageSchema } from "../workflow/feedback-contracts.ts";
 export { WorkerInspectionSchema } from "../visibility/worker.ts";
 import { Schema } from "effect";
 import { RelativePath, Timestamp, ContentHash } from "../identities.ts";
+import { MissionSelection } from "./missions.ts";
 import {
   VisualBuildSummarySchema,
   ReportDocumentReceiptSchema,
@@ -44,6 +45,7 @@ export const WorkSnapshotSchema = Schema.Struct({
   closed_page: Schema.optional(Count),
 });
 export const WorkOverviewSchema = Schema.Struct({
+  mission: Schema.optional(MissionSelection),
   work: WorkItemSchema,
   description: Schema.String,
   intent: Schema.optional(TaskIntentSchema),

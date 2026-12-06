@@ -191,8 +191,8 @@ export class Authorizations {
         return yield* new WorkflowError("STALE_FORM", "Checkpoint changed");
       yield* this.records.coordinateCommit(() =>
         Effect.gen({ self: this }, function* () {
-          yield* assertCheckpointClaim(this.records, e, session, form);
-          yield* this.records.commitOwned(e, (current) => {
+          const currentOwner = yield* assertCheckpointClaim(this.records, e, session, form);
+          yield* this.records.commitOwned(currentOwner, (current) => {
             const receipt = current.approval_receipts.find(
               (r) =>
                 r.form_id === form && r.session_id === session && r.fingerprint === fingerprint,

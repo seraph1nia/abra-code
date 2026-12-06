@@ -19,6 +19,8 @@ import { retainedExecution } from "../helpers/retained-execution.ts";
 import { run } from "../effects.ts";
 import { Corrections } from "../../src/workflow/corrections.ts";
 import { CodingChecks } from "../../src/workflow/checks.ts";
+import { captureConfiguration } from "../../src/config/snapshot.ts";
+import { fixtureConfig } from "../fixtures.ts";
 import { reportDelivery } from "../../src/sandbox/report-receipts.ts";
 import { Agent } from "@opencode/schema/agent";
 import { CodingWorkspace } from "../../src/sandbox/coding-workspace.ts";
@@ -214,6 +216,71 @@ async function fixture(root: string) {
     project: { id: e.repository_id, delivery: "github-pr" } as Project,
   };
 }
+
+test("ordinary verification waits for campaign command custody and resumes without failing the issue", async () => {
+  await temporaryGit(async (root) => {
+    const f = await fixture(root);
+    const config = await run(fixtureConfig(Id.AbsolutePath.make(root)));
+    const {
+      verification_receipt: _verification,
+      review_receipt: _review,
+      sandbox_checks: _checks,
+      ...prior
+    } = f.e;
+    const e: Execution = {
+      ...prior,
+      current_phase: "verifying",
+      configuration_snapshot: {
+        ...captureConfiguration(config),
+        sandbox: axFixtureEnvironment,
+        sandbox_checks: [[Id.Executable.make("node"), "--check", "source.js"]],
+      },
+    };
+    await run(f.records.store.set(Id.StorageKey.make(`execution/${e.issue_id}`), e));
+    const marker = {
+      kind: "campaign-check" as const,
+      operation_id: Id.OperationId.make("independent-command"),
+      campaign_id: Id.CampaignId.make("mission-fixture"),
+      input_hash: Id.ContentHash.make("a".repeat(64)),
+      name: "abra-independent",
+      repositories: [e.repository_id, Id.RepositoryId.make("sdk")],
+    };
+    await run(f.records.reserveCampaignCommand(marker));
+    let commands = 0,
+      reviews = 0;
+    const checks = new CodingChecks(
+      f.records,
+      f.nativeGit,
+      {} as never,
+      {
+        launch: (current: Execution) => {
+          reviews++;
+          return Effect.succeed(current);
+        },
+      } as never,
+      f.records.coordination,
+      {} as never,
+      { assertPlan: (current: Execution) => Effect.succeed(current) } as never,
+      {
+        verify: (current: Execution) => {
+          commands++;
+          return Effect.succeed({ ...current, sandbox_checks: f.e.sandbox_checks });
+        },
+      } as never,
+    );
+    const waiting = await run(checks.verify(e, f.project));
+    assert.equal(waiting.current_phase, "verifying");
+    assert.match(waiting.capacity_wait!.reasons[0]!, /Independent command capacity/);
+    assert.equal(waiting.verification_receipt, undefined);
+    assert.equal(commands, 0);
+    assert.equal(reviews, 0);
+    await run(f.records.releaseCampaignCommand(marker));
+    const verified = await run(checks.verify(waiting, f.project));
+    assert.ok(verified.verification_receipt);
+    assert.equal(commands, 1);
+    assert.equal(reviews, 1);
+  });
+});
 
 const mismatches: [string, (e: Execution) => Execution][] = [
   [
@@ -700,5 +767,45 @@ test("candidate evidence decodes commit and tree output before comparison", asyn
     failure = new CrewError("GIT_COMMAND", "lookup failed");
     assert.equal(await run(Effect.flip(read())), failure);
     assert.ok(calls.every((args) => args.includes("--end-of-options")));
+  });
+});
+
+test("dependent merge rechecks campaign preservation, source and oracle clearance before invoking the forge", async () => {
+  await temporaryGit(async (root) => {
+    const f = await fixture(root);
+    for (const reason of [
+      "Predecessor preservation changed",
+      "Exact source vector changed",
+      "Oracle digest changed",
+    ]) {
+      let observed = 0;
+      const finalization = new Finalization({
+        ...f.c,
+        campaigns: {
+          beforePublication: () => {
+            observed++;
+            return Effect.fail(new CrewError("CAMPAIGN_STALE", reason));
+          },
+        },
+        feedback: { clearance: (e: Execution) => Effect.succeed({ execution: e, assessment: {} }) },
+      } as never);
+      await assert.rejects(
+        run(
+          finalization.finish(
+            {
+              ...f.e,
+              current_phase: "awaiting_merge",
+              delivered_commit: f.head,
+              merge_approval_required: false,
+            },
+            f.project,
+          ),
+        ),
+        { code: "CAMPAIGN_STALE" },
+      );
+      assert.equal(observed, 1);
+      assert.ok(!f.effects.includes("merge") && !f.effects.includes("publish"));
+      assert.ok(f.e.review_receipt?.passed);
+    }
   });
 });

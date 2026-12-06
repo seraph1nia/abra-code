@@ -1944,3 +1944,181 @@ body:has(.team-account) :is(.workspace-host > .workspace, .workspace-shell > .se
     top: calc(var(--phone-top, 0px) + var(--team-account-height));
   }
 }
+
+/* The mission rail expresses ordered compatibility checkpoints in the existing workspace. */
+.mission-canvas {
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.mission-heading h1 {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  line-height: 1.22;
+  font-weight: 650;
+  max-width: 34ch;
+  margin-block: 1rem 0.75rem;
+}
+.mission-heading p,
+.mission-next p,
+.mission-stage > p {
+  max-width: 72ch;
+}
+.mission-next {
+  margin-block: 1.5rem;
+  padding: 1rem 1.25rem;
+  border-inline-start: 0.25rem solid var(--primary);
+  background: var(--muted);
+}
+.mission-next h2,
+.mission-stage h2,
+.mission-evidence h2 {
+  font-size: 1.15rem;
+  font-weight: 650;
+  margin-bottom: 0.6rem;
+}
+.mission-stages ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin-block: 1.5rem;
+}
+.mission-stages a {
+  display: grid;
+  grid-template-columns: 1.75rem 1fr;
+  gap: 0.25rem 0.4rem;
+  height: 100%;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  text-decoration: none;
+}
+.mission-stages a[aria-current] {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+.mission-stages a small {
+  grid-column: 2;
+  color: var(--muted-foreground);
+}
+.mission-stages a span {
+  grid-row: span 2;
+  font-weight: 650;
+}
+.mission-canvas a:focus-visible,
+.mission-canvas button:focus-visible,
+.mission-canvas summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.mission-members {
+  list-style: none;
+  padding: 0;
+}
+.mission-members > li {
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.mission-member-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.mission-member-heading button {
+  padding: 0;
+  font-size: 1.05rem;
+  white-space: normal;
+  text-align: start;
+}
+.mission-member-heading span {
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+}
+.mission-outcomes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+.mission-outcomes dt {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+.mission-outcomes dd {
+  margin: 0.2rem 0 0;
+}
+.mission-text-link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.mission-evidence {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.mission-evidence ul {
+  padding-inline-start: 1.25rem;
+}
+.mission-evidence a[aria-current] {
+  font-weight: 650;
+}
+.mission-canvas code {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.mission-canvas details {
+  margin-block: 0.8rem;
+}
+.mission-canvas summary {
+  cursor: pointer;
+}
+.mission-canvas pre {
+  white-space: pre-wrap;
+  max-height: 20rem;
+  overflow: auto;
+  background: var(--muted);
+  padding: 1rem;
+  border-radius: 0.3rem;
+}
+.mission-warning {
+  color: var(--destructive);
+}
+.mission-table-wrap {
+  overflow-x: auto;
+  margin-block: 1rem;
+}
+.mission-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+.mission-table-wrap caption {
+  text-align: start;
+  margin-bottom: 0.6rem;
+  font-weight: 600;
+}
+.mission-table-wrap th,
+.mission-table-wrap td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+@media (max-width: 600px) {
+  .mission-canvas {
+    padding: 1rem 0.65rem;
+  }
+  .mission-stages ol {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+  }
+  .mission-member-heading {
+    align-items: flex-start;
+  }
+  .mission-outcomes {
+    grid-template-columns: 1fr;
+  }
+}

@@ -200,6 +200,7 @@ test("monitor scope interruption exits cleanly without logging event errors or h
     },
     execution: { reconcile: () => Effect.void },
     reports: { reconcile: Effect.void },
+    reconcileCampaigns: () => Effect.void,
     supervise: () => Effect.void,
   } as unknown as Controller;
   const scheduler = {

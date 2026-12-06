@@ -151,7 +151,16 @@ export const verifyRemote = Effect.fn("Sandbox.verifyRemote")(function* (
   const body = Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       const provisioning: Custody = { ...custody, state: "provisioning" };
-      e = yield* records.commitOwned(e, { verifier_custody: provisioning });
+      e = yield* records.withActiveIndex(() =>
+        Effect.gen(function* () {
+          if (yield* records.campaignCommandReservation)
+            return yield* new CrewError(
+              "VERIFIER_CAPACITY",
+              "An independent campaign command check retains the command reservation; observe its result or cleanup before retrying",
+            );
+          return yield* records.commitOwned(e, { verifier_custody: provisioning });
+        }),
+      );
       custody = provisioning;
       // Acquire and retain the native receipt before honoring cancellation. If
       // acquisition fails after external creation, the durable intent stays uncertain.

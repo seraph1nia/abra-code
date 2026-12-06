@@ -29,6 +29,8 @@ import {
 import { type Issue, type NewIssue, type ReadyExplanation } from "./model.ts";
 import { openWorkDatabase } from "./sqlite.ts";
 import { ThoughtReceipts } from "./thought-receipts.ts";
+import { CampaignRepository } from "./campaign-repository.ts";
+import { CampaignCheckRepository } from "./campaign-check-repository.ts";
 
 export type { NewIssue, ReadyExplanation } from "./model.ts";
 export {
@@ -46,6 +48,8 @@ export function openWorkGraph(config: Pick<Config, "work_database">) {
 
 /** All ownership checks and writes are atomic, including across independent processes. */
 export interface WorkGraph {
+  readonly campaigns: CampaignRepository;
+  readonly campaignChecks: CampaignCheckRepository;
   readonly inbox: InboxIndex;
   hasRequest(id: RequestId): Effect.Effect<boolean, CrewError>;
   thoughtWork(
@@ -90,6 +94,8 @@ export interface WorkGraph {
 
 /** A scoped connection. Transactions contain only synchronous SQL and domain checks. */
 export class SqliteWorkGraph implements WorkGraph {
+  readonly campaigns: CampaignRepository;
+  readonly campaignChecks: CampaignCheckRepository;
   readonly inbox: InboxIndex;
   private readonly db: DatabaseSync;
   private readonly issuesRepo: IssueRepository;
@@ -120,6 +126,8 @@ export class SqliteWorkGraph implements WorkGraph {
       validatedVersion,
     );
     this.thoughtsRepo = new ThoughtReceipts(db);
+    this.campaigns = new CampaignRepository(db, this.batchesRepo);
+    this.campaignChecks = new CampaignCheckRepository(db);
 
     this.list = this.queries.list();
     this.revision = this.queries.revision();

@@ -6,6 +6,16 @@
       "type": "number",
       "enum": [1]
     },
+    "mission_pilot": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "models": {
       "type": "object",
       "properties": {

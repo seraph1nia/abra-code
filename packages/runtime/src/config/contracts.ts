@@ -166,6 +166,7 @@ const memosSettings = Schema.Union([
 ]);
 export const ConfigInputSchema = Schema.Struct({
   version: Schema.Literal(1),
+  mission_pilot: Schema.optional(Schema.Boolean),
   models: ModelsSchema,
   memos: Schema.optional(memosSettings),
   memory: Schema.optional(

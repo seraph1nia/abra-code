@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./web/missions": "./src/web/missions.ts",
     "./web/preview": "./src/web/preview.ts",
     "./canonical-json": "./src/canonical-json.ts",
     "./web/worker-inventory": "./src/web/worker-inventory.ts",
@@ -54,6 +55,7 @@
     "./web/workspace-wire": "./src/web/workspace-wire.ts",
     "./work/batch-dependency": "./src/work/batch-dependency.ts",
     "./workflow/worker-channel": "./src/workflow/worker-channel.ts",
+    "./workflow/campaign-check": "./src/workflow/campaign-check.ts",
     "./workflow/worker-report": "./src/workflow/worker-report.ts",
     "./workflow/action-contracts": "./src/workflow/action-contracts.ts",
     "./workflow/attention-contracts": "./src/workflow/attention-contracts.ts",

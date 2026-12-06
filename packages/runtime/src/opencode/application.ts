@@ -1,5 +1,8 @@
 import { sandboxRuntime } from "../sandbox/runtime.ts";
 import { SandboxAccess } from "../sandbox/access.ts";
+import { CampaignChecks } from "../workflow/campaign-checks.ts";
+import { CampaignGuards } from "../workflow/campaign-guards.ts";
+import { canonicalJSON } from "../presentation/identity.ts";
 import { sandboxServices, type SandboxServices } from "../sandbox/services.ts";
 import { type InboxDetailCache } from "../work/inbox-cache.ts";
 import { answerSelection } from "../workflow/messaging/selected-requests.ts";
@@ -78,6 +81,7 @@ import { TeamSessions } from "../web/team-sessions.ts";
 import { realpath } from "../filesystem.ts";
 
 interface WorkflowResources {
+  readonly sandboxAccess?: SandboxAccess;
   readonly details?: InboxDetailCache;
   readonly operations?: Operations;
   readonly thoughts?: PersonalThoughts;
@@ -143,6 +147,7 @@ function createInfrastructure(
     inspection,
     thoughts,
     memory,
+    sandboxAccess: resources.sandboxAccess!,
   };
 }
 
@@ -210,6 +215,7 @@ function createWorkflowCore(
       issue_ids: selection.ids.map((id) => IssueId.make(id)),
       include_population: selection.unfiltered,
     });
+  const campaignGuards = new CampaignGuards(records, work, queries.campaigns);
   const sessions = new WorkerSessions(
     config,
     records,
@@ -223,6 +229,7 @@ function createWorkflowCore(
     infra.inspection,
     planning,
     assets,
+    campaignGuards,
   );
   const messages = sessions.messages;
   const checks = new CodingChecks(
@@ -258,6 +265,7 @@ function createWorkflowCore(
   });
   const finishing = new Finishing({ git, sessions, obligations: infra.obligations });
   const finalization = new Finalization({
+    campaigns: campaignGuards,
     operations: infra.operations,
     finishing,
     feedback: prFeedback,
@@ -274,6 +282,7 @@ function createWorkflowCore(
   });
   return {
     planning,
+    campaignGuards,
     authorizations,
     queries,
     readBinding,
@@ -304,7 +313,18 @@ function createWorkflowControl(
   attention: AttentionService,
   messages: WorkflowCore["messages"],
 ) {
+  const campaigns = new CampaignChecks({
+    config,
+    records,
+    work,
+    git,
+    operations: infra.operations,
+    observations: core.queries.campaigns,
+    access: infra.sandboxAccess,
+  });
   const admission = new WorkAdmission({
+    campaignGuards: core.campaignGuards,
+    campaignChecks: campaigns,
     catalog: infra.catalog,
     config,
     records,
@@ -400,6 +420,7 @@ function createWorkflowControl(
     queries: core.queries,
     admission,
     execution: advancement,
+    campaigns,
     publication: advancement,
     verification: core.prFeedback,
     reviews: core.checks,
@@ -487,6 +508,12 @@ export function createWorkflow(
   resources?: WorkflowResources,
 ) {
   return Effect.gen(function* () {
+    const sandboxAccess =
+      resources?.sandboxAccess ??
+      (yield* Effect.acquireRelease(
+        Effect.sync(() => new SandboxAccess()),
+        (access) => Effect.sync(() => access.close()),
+      ));
     const operations =
       resources?.operations ??
       (yield* Effect.acquireRelease(
@@ -505,6 +532,7 @@ export function createWorkflow(
       operations,
       thoughts,
       memory,
+      sandboxAccess,
     });
     const reports = createReporting(config, records, git, locks, work, runtime);
     const core = createWorkflowCore(
@@ -607,7 +635,8 @@ export const applicationLayer = (
             (s) => Effect.sync(() => s.close()),
           )
         : undefined;
-      const sandbox = sandboxServices(records, new SandboxAccess(clock), viewers);
+      const sandboxAccess = new SandboxAccess(clock);
+      const sandbox = sandboxServices(records, sandboxAccess, viewers);
       yield* Effect.addFinalizer(() => sandbox.close);
       const routedRuntime = sandboxRuntime(nativeRuntime, sandbox, config);
       const thoughts = new PersonalThoughts(config, work);
@@ -632,6 +661,7 @@ export const applicationLayer = (
         bundledAssets,
         {
           operations,
+          sandboxAccess,
           thoughts,
           memory,
           team: !!team,
@@ -665,6 +695,19 @@ export const applicationLayer = (
                 yield* records.projects,
                 git,
               );
+              const installations = yield* Effect.forEach(
+                (yield* records.projects).flatMap((p) =>
+                  p.coding_execution ? [p.coding_execution] : [],
+                ),
+                (environment) =>
+                  Effect.gen(function* () {
+                    return {
+                      installation_uid: environment.installation_uid,
+                      atespace: environment.atespace,
+                      state_directory: yield* realpath(environment.state_directory),
+                    };
+                  }),
+              );
               return {
                 home: AbsolutePath.make(config.home),
                 session_id,
@@ -672,6 +715,13 @@ export const applicationLayer = (
                 work_database: config.work_database,
                 repository_root: config.repository_root,
                 memory_reservation: yield* teamMemoryReservation(config),
+                coding_installations: [
+                  ...new Map(installations.map((i) => [canonicalJSON(i), i])).values(),
+                ].sort(
+                  (a, b) =>
+                    a.installation_uid.localeCompare(b.installation_uid) ||
+                    a.atespace.localeCompare(b.atespace),
+                ),
                 ...(config.memos && { notebook_origin: new URL(config.memos.instance).origin }),
               };
             })

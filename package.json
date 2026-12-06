@@ -13,6 +13,7 @@
     "test": "vp test run --project fast --project unit --project integration",
     "test:e2e": "pnpm web:build && vp test run --project e2e",
     "test:soak": "tsx packages/runtime/tests/operational/soak.ts",
+    "evaluate:missions": "tsx packages/runtime/tests/evaluation/cli.ts",
     "doctor": "tsx scripts/cli.ts doctor",
     "browser:install": "agent-browser install",
     "serve": "tsx scripts/cli.ts serve",
@@ -67,7 +68,9 @@
     "ax:qualify": "tsx scripts/sandbox/ax-qualify.ts",
     "ax:enroll": "tsx scripts/sandbox/ax-enroll.ts",
     "ax:gateway": "tsx scripts/sandbox/ax-gateway.ts",
-    "ax:worker": "tsx scripts/sandbox/ax-worker.ts"
+    "ax:worker": "tsx scripts/sandbox/ax-worker.ts",
+    "sandbox:mission-pilot": "tsx scripts/sandbox/mission-pilot.ts",
+    "evaluate:missions:native": "tsx scripts/sandbox/mission-corpus.ts"
   },
   "dependencies": {
     "@abracode/runtime": "workspace:*"

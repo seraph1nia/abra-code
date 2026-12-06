@@ -17,6 +17,11 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { mkdir, writeFile, readFile, access } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { Effect } from "effect";
+import { NodeFileSystem } from "@effect/platform-node";
+import { Service } from "@opencode/client/effect/service";
+import { runtimePaths } from "../../src/config/identity.ts";
+import { OPENCODE_VERSION } from "../../src/opencode/client.ts";
 import { OpenCode } from "@opencode/client";
 import { Rpc } from "@opencode/plugin";
 import { ProcessRunner } from "../../src/process.ts";
@@ -66,7 +71,9 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
   let cleanup = async () => {
     await removeFixture(root);
   };
-  t.onTestFinished(() => cleanup());
+  let closing: Promise<void> | undefined;
+  const close = () => (closing ??= cleanup());
+  t.onTestFinished(close);
   const resources = {
     schema_version: 1,
     fixture_root: root,
@@ -95,8 +102,10 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
   const controllerCalls: Record<string, { count: number; total_ms: number; max_ms: number }> = {};
   let retainedState: Awaited<ReturnType<typeof retainedBytes>> | undefined;
   const home = await run(repo(root, "central"));
+  const missionCells = journey === "sandbox-missions" && process.env.ABRACODE_MISSION_CELLS === "1";
+  if (missionCells) await mkdir(join(home, ".abracode/team-web"), { recursive: true, mode: 0o700 });
   const projects = await Promise.all(
-    ["frontend", "api", "worker"].map((id) => run(repo(root, id))),
+    ["frontend", "api", "worker"].map((id) => run(repo(missionCells ? home : root, id))),
   );
   const mock = await startMockProvider(journey, git, projects[0]!, engineeringEvidence);
   const {
@@ -122,6 +131,20 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
       );
       await mkdir(evidenceDir, { recursive: true });
       const path = join(evidenceDir, "native-engineering.json");
+      await writeFile(
+        join(evidenceDir, "controller-diagnostics.txt"),
+        logs
+          .split("\n")
+          .filter((line) => /error|warn|failed|Sandbox report pending/i.test(line))
+          .slice(-200)
+          .map((line) =>
+            /password|authorization|access_token|api_key/i.test(line)
+              ? "[sensitive diagnostic omitted]"
+              : line.slice(0, 2048),
+          )
+          .join("\n") + "\n",
+        { mode: 0o600 },
+      );
       await writeFile(
         path,
         JSON.stringify(
@@ -206,8 +229,11 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
         join(root, "state"),
         join(root, "central/.abracode"),
       ]);
-      if (journey?.startsWith("sandbox") && t.task.result?.state === "fail")
-        await retireFixtureActors(root);
+      if (
+        journey?.startsWith("sandbox") &&
+        (t.task.result?.state === "fail" || journey === "sandbox-missions")
+      )
+        engineeringEvidence.push({ fixture_actor_cleanup: await retireFixtureActors(root) });
       await removeFixture(root);
       resources.cleanup = "removed";
       recordResources();
@@ -254,7 +280,8 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
       journey === "memos-thoughts" ||
       inboxFixture ||
       journey === "workspace" ||
-      journey === "cockpit",
+      journey === "cockpit" ||
+      journey === "sandbox-missions",
   });
   if (
     journey === "workspace" ||
@@ -348,7 +375,16 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
     join(home, "abracode.yaml"),
     `version: 1\nmodels: { default: { providerID: fixture, id: gpt-fixture${journey === "research" ? ", variant: default" : ""} } ${inboxFixture ? ", overrides: { review: { providerID: fixture, id: gpt-specialist } }" : ""} }\nprofiles:\n  native-investigator: { role: research, model: { providerID: fixture, id: gpt-specialist } }\nserver_url: http://127.0.0.1:${port}\nreconcile_interval_ms: 1000\n${journey === "finishing" ? "progress_timeout_ms: { explore: 500, apply: 1800000, review: 900000, research: 900000, operation: 300000 }\n" : ""}${journey === "simplify-loop" ? "supervision_mode: attended-automatic\n" : ""}max_executions: 8\ncommands:\n  forge: ${fakeForge}\n`,
   );
+  if (missionCells) {
+    const path = join(home, "abracode.yaml");
+    await writeFile(path, (await readFile(path, "utf8")).replace(/^server_url:.*\n/m, ""));
+  }
   if (memory) await memory.configure(root, home);
+  if (journey === "sandbox-missions")
+    await writeFile(
+      join(home, "abracode.yaml"),
+      (await readFile(join(home, "abracode.yaml"), "utf8")) + "mission_pilot: true\n",
+    );
   if (journey === "memos-thoughts" || journey === "agent-memory") {
     await configureMemosFixture(home);
   }
@@ -358,15 +394,20 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
       (await readFile(join(home, "abracode.yaml"), "utf8")) +
         "workers:\n  explore: {definition: engineering-specialist}\n  apply: {agent: external-apply}\n",
     );
-  const password = "abracode-disposable-test-password";
+  let password = "abracode-disposable-test-password";
   const globalPlugins = join(root, "config/opencode/plugins");
   await mkdir(globalPlugins, { recursive: true });
   await writeFile(
     join(globalPlugins, "legacy-ambient.js"),
     "export const LegacyPlugin = async () => ({});\n",
   );
+  await mkdir(join(root, "account-home"), { recursive: true, mode: 0o700 });
   const env = {
     ...process.env,
+    HOME: join(root, "account-home"),
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    ABRACODE_CONFIG: join(home, "abracode.yaml"),
     ...(inboxFixture
       ? {
           ABRACODE_INBOX_FIXTURE_REMOTE: projects[1] + ".git",
@@ -376,7 +417,7 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
     PATH: `${join(home, "node_modules/.bin")}:${process.env.PATH}`,
     XDG_CONFIG_HOME: join(root, "config"),
     XDG_DATA_HOME: join(root, "data"),
-    XDG_STATE_HOME: join(root, "state"),
+    XDG_STATE_HOME: missionCells ? join(home, ".abracode/state") : join(root, "state"),
     XDG_CACHE_HOME: join(root, "cache"),
     REPORT_CHROMIUM_PATH: reportBrowserExecutable(),
     OPENCODE_CONFIG_DIR: join(home, ".abracode/config/opencode"),
@@ -394,6 +435,7 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
       join(home, "node_modules/.bin/opencode"),
       [
         "serve",
+        ...(missionCells ? ["--service"] : []),
         "--print-logs",
         "--log-level",
         "debug",
@@ -412,11 +454,30 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
   start();
   // Native administrative fixtures use their own authenticated service. Browser
   // operations are covered by the bounded workspace journey, never a raw proxy.
-  const client = OpenCode.make({
+  let client = OpenCode.make({
     baseUrl: `http://127.0.0.1:${port}`,
     headers: { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` },
   });
+  let api = client.rpc(probe);
+  let observer = client.rpc(portableRpc(visibility));
   const ready = async () => {
+    if (missionCells) {
+      const endpoint = await eventually(() =>
+        Effect.runPromise(
+          Service.discover({ file: runtimePaths(home).service, version: OPENCODE_VERSION }).pipe(
+            Effect.provide(NodeFileSystem.layer),
+          ),
+        ),
+      );
+      assert.equal(endpoint.url, `http://127.0.0.1:${port}`);
+      assert.equal(endpoint.auth?.type, "basic");
+      if (endpoint.auth?.type !== "basic")
+        throw Error("Owned native service requires its issued authentication");
+      password = endpoint.auth.password;
+      client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) });
+      api = client.rpc(probe);
+      observer = client.rpc(portableRpc(visibility));
+    }
     await eventually(() => client.server.info());
     await client.location.get({ location: { directory: home } });
     await eventually(async () => {
@@ -432,9 +493,7 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
   };
   await ready();
 
-  const api = client.rpc(probe);
   const loc = { location: { directory: home } };
-  const observer = client.rpc(portableRpc(visibility));
   // Poll retained state without rerunning OpenSpec/Git diagnostics on every
   // tick. Assertions still obtain the complete native work_status response.
   const observeWork = async (id: string) => {
@@ -573,11 +632,19 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
     projects,
     forgeState,
     port,
-    password,
-    client,
-    api,
+    get password() {
+      return password;
+    },
+    get client() {
+      return client;
+    },
+    get api() {
+      return api;
+    },
     loc,
-    observer,
+    get observer() {
+      return observer;
+    },
     observeWork,
     atPhase,
     tools,
@@ -585,6 +652,7 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
     progressUpdates,
     invoke,
     restart,
+    close,
     mock,
     nativePid: () => {
       assert.ok(child?.pid);

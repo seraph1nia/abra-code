@@ -217,6 +217,7 @@ export class WorkspaceFixture implements WebBackend {
     evidence: this.unavailableRead,
     verification: this.unavailableRead,
     overview: this.unavailableRead,
+    mission: this.unavailableRead,
     detail: this.unavailableRead,
     document: this.unavailableRead,
     diff: this.unavailableRead,

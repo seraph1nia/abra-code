@@ -35,6 +35,7 @@ export class Controller {
   get admission() {
     return this.services.admission;
   }
+  reconcileCampaigns = () => this.services.campaigns?.reconcile() ?? Effect.void;
   get execution() {
     return this.services.execution;
   }

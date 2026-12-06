@@ -4,6 +4,11 @@ import { Ax } from "../../src/sandbox/ax.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import type { Execution, SetupExecution } from "../../src/domain.ts";
 import type { ActorIdentity } from "../../src/sandbox/task.ts";
+import { existsSync } from "node:fs";
+import { Effect } from "effect";
+import { OperationId } from "@abracode/contracts/identities";
+import { CampaignCheckRepository } from "../../src/work/campaign-check-repository.ts";
+import { campaignTaskIdentity } from "../../src/work/campaign-check.ts";
 
 /** Called after the disposable controller exits, including after a failed browser assertion. */
 export async function retireFixtureActors(root: string) {
@@ -47,6 +52,43 @@ export async function retireFixtureActors(root: string) {
         environment = e.configuration_snapshot?.sandbox;
       if (actor && environment) owned.set(actor.uid, { actor, environment });
     }
+    const graphPath = join(root, "central/.abracode/work.sqlite");
+    if (existsSync(graphPath)) {
+      const graph = new DatabaseSync(graphPath, { readOnly: true });
+      try {
+        if (Number(graph.prepare("PRAGMA user_version").get()?.user_version) === 2) {
+          const checks = new CampaignCheckRepository(graph);
+          for (const row of graph.prepare("SELECT operation_id FROM campaign_checks").all()) {
+            const check = await Effect.runPromise(
+              checks.get(OperationId.make(String(row.operation_id))),
+            );
+            if (check.custody.state === "retired" || check.custody.state === "prepared") continue;
+            let actor = check.custody.actor;
+            if (!actor) {
+              const tasks = new Ax(check.custody.environment);
+              try {
+                actor = await tasks.observeProvision(campaignTaskIdentity(check), {}, "commands");
+              } catch (error) {
+                if (
+                  !(
+                    error &&
+                    typeof error === "object" &&
+                    "code" in error &&
+                    error.code === "AX_NOT_FOUND"
+                  )
+                )
+                  throw error;
+              } finally {
+                tasks.close();
+              }
+            }
+            if (actor) owned.set(actor.uid, { actor, environment: check.custody.environment });
+          }
+        }
+      } finally {
+        graph.close();
+      }
+    }
     for (const { environment, actor } of owned.values()) {
       const tasks = new Ax(environment);
       try {
@@ -55,6 +97,7 @@ export async function retireFixtureActors(root: string) {
         tasks.close();
       }
     }
+    return { retired_actor_uids: [...owned.keys()], cleanup_complete: true };
   } finally {
     db.close();
   }

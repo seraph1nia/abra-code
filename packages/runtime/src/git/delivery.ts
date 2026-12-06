@@ -31,6 +31,7 @@ export interface Delivery {
   provisional?(
     p: Project,
     e: ManagedExecution,
+    beforeSubmit?: () => Effect.Effect<void, CrewError>,
   ): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl }, CrewError>;
   readonly actions?: PRActionAdapter;
   reviewers?(
@@ -130,8 +131,11 @@ export class GitHubDelivery implements Delivery {
   deliver = (p: Project, e: ManagedExecution, publication: Publication, draft = false) =>
     deliverPublication(this.git, this.client, this.inspect, p, e, publication, draft);
 
-  provisional = (p: Project, e: ManagedExecution) =>
-    provisionalPublication(this.git, this.client, this.inspect, p, e);
+  provisional = (
+    p: Project,
+    e: ManagedExecution,
+    beforeSubmit?: () => Effect.Effect<void, CrewError>,
+  ) => provisionalPublication(this.git, this.client, this.inspect, p, e, beforeSubmit);
 
   assessment = (p: Project, e: ManagedExecution) =>
     assessPR(this.inspect, this.readinessAdapter, this.feedbackAdapter, p, e);

@@ -34,6 +34,7 @@ export function monitor(ctx: Context, c: Controller, scheduler: Scheduler) {
       Effect.forkScoped,
     );
     const tick = c.execution.reconcile().pipe(
+      Effect.andThen(c.reconcileCampaigns()),
       Effect.andThen(scheduler.tick()),
       Effect.andThen(Queue.offer(reports, undefined)),
       Effect.catch((error) =>

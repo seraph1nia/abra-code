@@ -52,6 +52,11 @@ export class IssueRepository {
           "REQUEST_REBIND",
           "Request identity belongs to batch intake",
         );
+        ensure(
+          !this.sql.get`SELECT request_id FROM campaigns WHERE request_id = ${request.request_id}`,
+          "REQUEST_REBIND",
+          "Request identity belongs to campaign intake",
+        );
         const saved = this.sql
           .get`SELECT id, request_input FROM issues WHERE request_id = ${request.request_id}`;
         if (saved) {

@@ -1,6 +1,7 @@
 import type { ChangeScope } from "@abracode/contracts/web/changes";
 import { EvidenceDataSchema } from "@abracode/contracts/web/worker-evidence";
 import { VerificationViewSchema } from "@abracode/contracts/web/verification";
+import { MissionView } from "@abracode/contracts/web/missions";
 import { selectBindingRows } from "@abracode/contracts/web/bindings";
 
 import { Effect, Exit, PubSub, Scope, Stream, Schema } from "effect";
@@ -44,6 +45,7 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
   let observationOffline = false;
   const failedReads = new Set<WorkReadName>();
   const detailOverrides = new Map<string, Record<string, unknown>>();
+  const missions = new Map<string, unknown>();
   const workerStates = new Map<string, Record<string, unknown>>();
   const workerPages = new Map<string, unknown>();
   const feedbackPages = new Map<number, Record<string, unknown>>();
@@ -63,6 +65,12 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
       )!;
       calls.push({ name, input, title: work?.title });
       switch (name) {
+        case "mission": {
+          const value = missions.get(input.controller_id + ":" + input.campaign_id);
+          if (!value)
+            throw new CrewError("CAMPAIGN_MISSING", "Mission is unavailable in this controller");
+          return value;
+        }
         case "find": {
           const offset = Number(input.offset ?? 0),
             limit = Number(input.limit ?? 50);
@@ -297,6 +305,7 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
       Effect.sync(() => saves.push(input)).pipe(Effect.andThen(() => source.saveSurface(input))),
     changes: Stream.fromPubSub(signals),
     work: {
+      mission: operation("mission", MissionView),
       binding: (input) =>
         Effect.gen(function* () {
           calls.push({
@@ -403,6 +412,7 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
     saves,
     failedReads,
     detailOverrides,
+    missions,
     workerStates,
     workerPages,
     feedbackPages,

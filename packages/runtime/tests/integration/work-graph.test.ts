@@ -220,13 +220,13 @@ test("invalid creation, missing dependencies and normalized retries do not chang
   assert.deepEqual(first.dependencies, [a.id, b.id].sort());
 });
 
-test("fresh work databases have the complete version-one schema and reject other formats intact", async (t) => {
+test("fresh work databases have the complete version-two schema and reject other formats intact", async (t) => {
   const { graph, path, scope } = await database(t);
   const issue = await run(graph.create(goal("preserved")));
   await run(Scope.close(scope, Exit.void));
   const db = new DatabaseSync(path);
   t.onTestFinished(() => db.close());
-  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 1);
+  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 2);
   for (const table of [
     "issues",
     "work_events",
@@ -238,6 +238,11 @@ test("fresh work databases have the complete version-one schema and reject other
     "github_links",
     "github_cooldowns",
     "thought_saves",
+    "campaigns",
+    "campaign_stages",
+    "campaign_members",
+    "campaign_checks",
+    "campaign_events",
   ])
     assert.ok(
       db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(table),
@@ -255,6 +260,54 @@ test("fresh work databases have the complete version-one schema and reject other
       db.prepare("SELECT title FROM issues WHERE id=?").get(issue.id)?.title,
       issue.title,
     );
+  }
+});
+
+test("version-one campaign upgrade preserves every ordinary receipt and rolls back a failed migration", async (t) => {
+  const { graph, path, scope } = await database(t);
+  const standalone = await run(graph.create(goal("before-campaigns")));
+  const batch = await run(graph.createBatch(batchGoal()));
+  await run(graph.claim(standalone.id, Id.ExecutionId.make("completed-owner")));
+  await run(graph.close(standalone.id, Id.ExecutionId.make("completed-owner")));
+  await run(Scope.close(scope, Exit.void));
+  const db = new DatabaseSync(path);
+  const snapshot = () =>
+    ["issues", "dependencies", "work_events", "work_batches", "batch_items"].map((table) => [
+      table,
+      db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all(),
+    ]);
+  try {
+    const before = snapshot();
+    const application = db.prepare("PRAGMA application_id").get()!.application_id;
+    // Reconstruct the exact preceding schema; this is a private test database.
+    db.exec(
+      "DROP TABLE campaign_events; DROP TABLE campaign_members; DROP TABLE campaign_checks; DROP TABLE campaign_stages; DROP TABLE campaigns; PRAGMA user_version=1",
+    );
+    db.exec("CREATE TABLE campaign_checks (unrelated TEXT)");
+    await assert.rejects(run(SqliteWorkGraph.open(path)));
+    assert.equal(db.prepare("PRAGMA user_version").get()!.user_version, 1);
+    assert.equal(db.prepare("PRAGMA application_id").get()!.application_id, application);
+    assert.deepEqual(snapshot(), before);
+    for (const table of ["campaigns", "campaign_stages", "campaign_members"])
+      assert.equal(db.prepare("SELECT name FROM sqlite_schema WHERE name=?").get(table), undefined);
+    db.exec("DROP TABLE campaign_checks");
+    await run(
+      Effect.gen(function* () {
+        const current = yield* SqliteWorkGraph.open(path);
+        assert.equal((yield* current.show(standalone.id)).status, "closed");
+        assert.deepEqual(
+          JSON.parse(JSON.stringify((yield* current.createBatch(batchGoal())).tasks)),
+          JSON.parse(JSON.stringify(batch.tasks)),
+        );
+        assert.equal((yield* current.create(goal("before-campaigns"))).id, standalone.id);
+      }),
+    );
+    assert.equal(db.prepare("PRAGMA user_version").get()!.user_version, 2);
+    assert.equal(db.prepare("PRAGMA application_id").get()!.application_id, application);
+    assert.deepEqual(snapshot(), before);
+    assert.equal(db.prepare("SELECT count(*) AS count FROM campaign_members").get()!.count, 0);
+  } finally {
+    db.close();
   }
 });
 
@@ -464,7 +517,7 @@ test("batch receipts keep original mapping while new task dispatch is durable an
   );
   const verify = new DatabaseSync(path);
   try {
-    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 1);
+    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 2);
     assert.equal(
       verify.prepare("SELECT request_input FROM work_batches").get()!.request_input,
       receipt,
@@ -554,7 +607,7 @@ test("saved request bytes remain stable while new schema/approval choices surviv
   );
   const verify = new DatabaseSync(path);
   try {
-    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 1);
+    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 2);
     assert.equal(
       verify.prepare("SELECT request_input FROM issues WHERE id = ?").get(old.id)!.request_input,
       original,

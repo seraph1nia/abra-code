@@ -73,6 +73,32 @@ export class AssignmentConnections {
     }).pipe(Effect.ignore, Effect.repeat(Schedule.spaced("2 seconds")));
     yield* listen.pipe(Effect.forkIn(connection.scope));
   });
+  /** Observation/stop of an exact retained actor; never fresh prompt or output authority. */
+  withOwnedClient<A>(r: Route, use: (client: OpenCodeClient) => Effect.Effect<A, CrewError>) {
+    return Effect.gen({ self: this }, function* () {
+      yield* this.resolver.assertOwned(r);
+      const connection = yield* tryDomainValue(() => this.connection(r));
+      if (
+        canonicalJSON(sandboxIdentity(connection.route)) !== canonicalJSON(sandboxIdentity(r)) ||
+        canonicalJSON(connection.route.assignment) !== canonicalJSON(r.assignment)
+      )
+        return yield* new CrewError(
+          "SANDBOX_IDENTITY",
+          "The cached connection belongs to a different assignment",
+        );
+      return yield* connection.requests.withPermits(1)(
+        Effect.gen({ self: this }, function* () {
+          yield* this.resolver.assertOwned(r);
+          const client = yield* connection.open;
+          const value = yield* use(client);
+          yield* this.resolver.assertOwned(r);
+          if (connection.stopping)
+            return yield* new CrewError("SANDBOX_STOPPED", "The actor is stopping");
+          return value;
+        }),
+      );
+    });
+  }
   withClient<A>(r: Route, use: (client: OpenCodeClient) => Effect.Effect<A, CrewError>) {
     return Effect.gen({ self: this }, function* () {
       const assertCurrent = () => this.resolver.assertActive(r);

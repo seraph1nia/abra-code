@@ -6,10 +6,11 @@ import { Effect } from "effect";
 import { CrewError, ensure } from "../domain.ts";
 import { mkdir } from "../filesystem.ts";
 import { inboxTables } from "./inbox-index.ts";
+import { migrateCampaignSchema } from "./campaign-schema.ts";
 
 export type Row = Record<string, SQLOutputValue>;
 
-const workSchemaVersion = 1;
+const workSchemaVersion = 2;
 // Distinguishes the fresh schema from the historical database also numbered 1.
 const workApplicationId = 0x41425241;
 
@@ -98,6 +99,7 @@ function initialize(db: DatabaseSync): void {
       PRIMARY KEY(batch_request_id, client_key)
     );
   `);
+  migrateCampaignSchema(db);
   db.exec(
     `PRAGMA application_id = ${workApplicationId}; PRAGMA user_version = ${workSchemaVersion}`,
   );
@@ -107,6 +109,7 @@ function isCurrentDatabase(db: DatabaseSync): boolean {
   const version = readUserVersion(db);
   const application = db.prepare("PRAGMA application_id").get()?.application_id;
   if (version === workSchemaVersion && application === workApplicationId) return true;
+  if (version === 1 && application === workApplicationId) return false;
   ensure(
     version === 0 && application === 0 && !db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get(),
     "WORK_DATABASE_VERSION",
@@ -130,7 +133,12 @@ export const openWorkDatabase = Effect.fn("WorkDatabase.open")(function* (
         db.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
         if (!runTransaction(db, () => isCurrentDatabase(db), false)) {
           runTransaction(db, () => {
-            if (!isCurrentDatabase(db)) initialize(db);
+            if (!isCurrentDatabase(db)) {
+              if (readUserVersion(db) === 1) {
+                migrateCampaignSchema(db);
+                db.exec(`PRAGMA user_version = ${workSchemaVersion}`);
+              } else initialize(db);
+            }
           });
         }
         db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;");

@@ -74,6 +74,7 @@ export class WorkerSessions {
     private inspection: SessionInspection,
     private planning: Pick<PlanningBaselines, "beforeAdmission" | "preparedAdmission">,
     assets?: string,
+    private campaigns?: import("./campaign-guards.ts").CampaignGuards,
   ) {
     this.contexts = new WorkerContexts(records, config, assets);
     this.messages = new Messages(records, runtime, capacity, queries, attention);
@@ -356,6 +357,12 @@ export class WorkerSessions {
         );
       e = yield* this.runtime.coding.reconcileVerification(e);
       yield* this.idle(e);
+      if (this.campaigns) yield* this.campaigns.beforeAdmission(e);
+      else if (e.campaign_source)
+        return yield* new CrewError(
+          "CAMPAIGN_UNAVAILABLE",
+          "Campaign admission guard is unavailable",
+        );
       yield* this.planning.beforeAdmission(e, role);
       if (
         e.workflow_policy === "full-openspec" &&

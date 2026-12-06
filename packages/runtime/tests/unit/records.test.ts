@@ -17,6 +17,40 @@ const originalOperation = {
   expected: "advance execution",
   started_at: 0,
 };
+test("command reservations release through a native-compatible record and cannot clear a successor", async () => {
+  const store = new MemoryStore();
+  const write = store.set.bind(store);
+  store.set = (key, value) => {
+    assert.notEqual(value, null, "Native KV values are NOT NULL");
+    return write(key, value);
+  };
+  const records = new Records(store, new Coordination(new TestLocks()));
+  const reservation = {
+    kind: "campaign-check" as const,
+    operation_id: Id.OperationId.make("check-one"),
+    campaign_id: Id.CampaignId.make("mission-one"),
+    input_hash: Id.ContentHash.make("a".repeat(64)),
+    name: "abra-check-one",
+    repositories: [Id.RepositoryId.make("api"), Id.RepositoryId.make("sdk")],
+  };
+  await run(records.reserveCampaignCommand(reservation));
+  assert.deepEqual(await run(records.campaignCommandReservation), reservation);
+  await assert.rejects(
+    run(
+      records.releaseCampaignCommand({
+        ...reservation,
+        input_hash: Id.ContentHash.make("b".repeat(64)),
+      }),
+    ),
+    { code: "CAMPAIGN_CHECK_IDENTITY" },
+  );
+  await run(records.releaseCampaignCommand(reservation));
+  assert.equal(await run(records.campaignCommandReservation), undefined);
+  const successor = { ...reservation, operation_id: Id.OperationId.make("check-two") };
+  await run(records.reserveCampaignCommand(successor));
+  await run(records.releaseCampaignCommand(reservation));
+  assert.deepEqual(await run(records.campaignCommandReservation), successor);
+});
 
 test("setup owned commits preserve newer capacity and independent evidence without replacing identity", async () => {
   const f = await retainedExecution();

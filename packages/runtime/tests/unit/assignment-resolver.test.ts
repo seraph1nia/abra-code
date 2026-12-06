@@ -354,3 +354,51 @@ test("warm assignment lookup refuses a peer's unreadable conflicting claim", asy
     /unreadable retained record/,
   );
 });
+
+test("an explicitly revoked current generation remains owned for stop without active worker authority", async () => {
+  const { records, execution, route } = await assigned();
+  const saved = await Effect.runPromise(
+    records.commitOwned(execution, { sandbox_actor: { current: route, earlier: [] } }),
+  );
+  const stopped = await Effect.runPromise(
+    records.commitControl({
+      ...saved,
+      current_phase: "interrupted",
+      stop_status: "requested",
+      resume_phase: "exploring",
+    }),
+  );
+  const resolver = new AssignmentResolver(records);
+  const selected = await Effect.runPromise(resolver.select(route.assignment.session_id));
+  assert.equal(selected.kind === "worker" && selected.disposition, "historical");
+  await Effect.runPromise(resolver.assertOwned(route));
+  await assert.rejects(Effect.runPromise(resolver.assertActive(route)), {
+    code: "SANDBOX_IDENTITY",
+  });
+  for (const patch of [
+    { stop_status: undefined },
+    { current_phase: "queued" as const },
+    { control_generation: stopped.control_generation + 1 },
+  ])
+    assert.equal(
+      selectAssignment({ ...stopped, ...patch }, route.assignment.session_id).kind,
+      "unavailable",
+    );
+  await Effect.runPromise(resolver.replace(route, { ...route, stopped: "interrupted" }));
+  assert.equal(
+    (await Effect.runPromise(resolver.route(route.assignment.session_id)))?.stopped,
+    "interrupted",
+  );
+  await assert.rejects(Effect.runPromise(resolver.assertActive(route)), {
+    code: "SANDBOX_IDENTITY",
+  });
+  await assert.rejects(
+    Effect.runPromise(
+      resolver.assertOwned({
+        ...route,
+        assignment: { ...route.assignment, actor_uid: Id.ActorUid.make(randomUUID()) },
+      }),
+    ),
+    { code: "SANDBOX_IDENTITY" },
+  );
+});

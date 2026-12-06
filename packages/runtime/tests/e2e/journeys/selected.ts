@@ -1,4 +1,5 @@
 import { sandboxResearchJourney } from "./sandbox-research.ts";
+import { missionJourney } from "./missions.ts";
 import { sandboxJourney, sandboxSetupJourney } from "./sandbox.ts";
 import { thoughtsJourney } from "../memos-thoughts.ts";
 import { inboxJourney } from "../github-inbox.ts";
@@ -24,6 +25,10 @@ export async function runSelectedJourney(h: NativeHarness, companions: Companion
   } = h;
   const { memory, controls } = h.mock;
   const { runLeads } = companions;
+  if (journey === "sandbox-missions") {
+    await missionJourney(h);
+    return true;
+  }
   if (journey === "sandbox")
     throw Error(
       "The legacy sandbox journey is retired; use sandbox-gateway, sandbox-issue or sandbox-repair with AX.",

@@ -64,7 +64,7 @@ export class Workspaces {
         "fetch",
         "--no-tags",
         "--no-write-fetch-head",
-        p.path,
+        e.campaign_source ? p.remote : p.path,
         e.base_commit! + ":refs/abra/base",
       ]);
       return yield* save({ ...e, object_directory: directory }, ["object_directory"]);

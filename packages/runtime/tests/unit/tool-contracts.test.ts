@@ -14,6 +14,26 @@ import { toolOutputs } from "../../src/opencode/tool-contracts.ts";
 import { deliveryAction } from "../../src/visibility/delivery-outcome.ts";
 import { ExecutionBusy } from "../../src/workflow/operations.ts";
 import { IssueId } from "@abracode/contracts/identities";
+import { CampaignCheckRequest } from "../../src/work/campaign-check.ts";
+
+test("campaign management cannot accept forged result or actor fields", () => {
+  const input = strictInput(CampaignCheckRequest);
+  const request = {
+    action: "start",
+    campaign_id: "mission-fixture",
+    stage: "expand",
+    request_id: "check-fixture",
+  };
+  for (const forged of [
+    { passed: true },
+    { accepted: true },
+    { results: [{ exit: 0 }] },
+    { actor_uid: "foreign" },
+    { input_hash: "a".repeat(64) },
+  ])
+    assert.ok("issues" in input["~standard"].validate({ ...request, ...forged }));
+  assert.ok("value" in input["~standard"].validate(request));
+});
 
 test("native finish output preserves unexecuted busy observations and genuine failed actions", async () => {
   const registered: Tool.Info[] = [];

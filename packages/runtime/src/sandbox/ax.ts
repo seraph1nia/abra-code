@@ -219,12 +219,31 @@ export class Ax {
         : null,
     }));
   }
-  async provision(
+  provision(
     identity: ProvisionIdentity,
     config: WorkerConfiguration,
     workload: AxWorkload = "writer",
     retained?: RetainedActor,
     options?: AxOperationOptions,
+  ) {
+    return this.acquire("create-or-observe", identity, config, workload, retained, options);
+  }
+  observeProvision(
+    identity: ProvisionIdentity,
+    config: WorkerConfiguration,
+    workload: AxWorkload = "writer",
+    retained?: RetainedActor,
+    options?: AxOperationOptions,
+  ) {
+    return this.acquire("observe-only", identity, config, workload, retained, options);
+  }
+  private acquire(
+    mode: "create-or-observe" | "observe-only",
+    identity: ProvisionIdentity,
+    config: WorkerConfiguration,
+    workload: AxWorkload,
+    retained: RetainedActor | undefined,
+    options: AxOperationOptions | undefined,
   ) {
     return this.operations.within(async (budget) => {
       const e = this.environment,
@@ -241,6 +260,8 @@ export class Ax {
         budget.remaining();
         if (await this.access.actorExists(e, name))
           throw identityError("An actor exists without its original AX Task receipt");
+        if (mode === "observe-only")
+          throw new CrewError("AX_NOT_FOUND", "No original AX Task was observed");
         const workspace = await this.resource("Workspace", e.workspace, budget);
         const q = await this.qualify(budget, workload, workspace);
         const gatewayName = workload === "commands" ? e.verification_gateway : e.gateway;

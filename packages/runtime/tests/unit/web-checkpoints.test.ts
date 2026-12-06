@@ -82,6 +82,46 @@ test("merge checkpoint does not authorize another delivered-content identity", a
     undefined,
   );
 });
+test("the exact checkpoint response survives a routine operation change during evidence observation", async (t) => {
+  const f = await checkpointFixture(t, "/fixture");
+  const evidence = new CheckpointEvidence(f.git);
+  const observe = evidence.observe.bind(evidence);
+  evidence.observe = (...args) =>
+    observe(...args).pipe(
+      Effect.tap(() =>
+        f.records
+          .beginOperation(f.execution, {
+            id: Id.OperationId.make("reconcile-current"),
+            generation: f.execution.control_generation,
+            fingerprint: Id.Fingerprint.make("same-checkpoint"),
+            action: Id.OperationAction.make("reconcile"),
+            status: "prepared",
+            expected: "observe retained checkpoint",
+            started_at: 0,
+          })
+          .pipe(Effect.orDie),
+      ),
+    );
+  const authorization = new Authorizations(
+    f.records,
+    new FakeRuntime(f.git),
+    evidence,
+    () => Effect.void,
+  );
+  await run(
+    authorization.reserveResponse(
+      checkpointOwner(f.execution),
+      supervisor,
+      f.approval.form_id,
+      f.approval.fingerprint,
+      { authorize: true },
+      false,
+    ),
+  );
+  const current = (await run(f.records.execution(f.execution.issue_id)))!;
+  assert.equal(current.operation?.id, "reconcile-current");
+  assert.deepEqual(current.approval_receipts[0]!.response_intent, { authorize: true });
+});
 
 for (const authorize of [true, false])
   test(`setup ${authorize ? "approval" : "rejection"} retains exact owners and durable native collection across interrupted acknowledgement`, async (t) => {

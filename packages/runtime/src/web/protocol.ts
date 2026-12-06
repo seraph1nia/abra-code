@@ -75,6 +75,13 @@ const TeamControllerIdentitySchema = Schema.Struct({
   repository_root: AbsolutePath,
   memory_reservation: AbsolutePath,
   notebook_origin: Schema.optionalKey(Schema.String),
+  coding_installations: Schema.Array(
+    Schema.Struct({
+      installation_uid: Schema.NonEmptyString,
+      atespace: Schema.NonEmptyString,
+      state_directory: AbsolutePath,
+    }),
+  ).check(Schema.isMaxLength(32)),
 });
 export type TeamControllerIdentity = typeof TeamControllerIdentitySchema.Type;
 
