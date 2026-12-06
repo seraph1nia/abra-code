@@ -79,6 +79,7 @@ export const collectWorkerReport = Effect.fn("Sandbox.collectWorkerReport")(func
             a.spec_verification,
             a.patch_assessments,
             delivery,
+            a.pr_screenshot,
           );
           return { accepted: true, fingerprint: reviewed.review_receipt!.fingerprint };
         }

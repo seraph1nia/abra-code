@@ -32,6 +32,10 @@ export class WorkspaceFixture implements WebBackend {
     Effect.fail(new CrewError("MEMORY_DISABLED", "Memory disabled."));
   memoryPublish: WebBackend["memoryPublish"] = () =>
     Effect.fail(new CrewError("MEMORY_DISABLED", "Memory disabled."));
+  changePresence: NonNullable<WebBackend["changePresence"]> = () =>
+    Effect.fail(new CrewError("PRESENCE_UNSUPPORTED", "Presence unavailable."));
+  repositoryReadiness: WebBackend["repositoryReadiness"] = (query) =>
+    Effect.succeed({ ...query, facts: [] });
   repositories: WebBackend["repositories"] = Effect.sync(() => this.value.projects);
   workerInventory: WebBackend["workerInventory"] = Effect.succeed({
     observed_at: "2026-01-01T12:00:00Z",

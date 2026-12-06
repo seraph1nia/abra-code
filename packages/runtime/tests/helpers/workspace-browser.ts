@@ -276,6 +276,8 @@ export async function workspaceBrowserFixture(sharedBrowser?: Browser) {
     memorySearch: (input) => source.memorySearch(input),
     memoryRead: (input) => source.memoryRead(input),
     memoryPublish: (input) => source.memoryPublish(input),
+    changePresence: (input) => source.changePresence(input),
+    repositoryReadiness: (query) => source.repositoryReadiness(query),
     repositories: Effect.suspend(() => source.repositories),
     workerInventory: Effect.suspend(() => source.workerInventory),
     agents: Effect.suspend(() => source.agents),

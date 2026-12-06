@@ -272,9 +272,22 @@ export function registerWebGateway(
     }
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- Native registration declares unknown; handler failures are mapped at the boundary.
     return yield* ctx.rpc.register(webGateway, {
+      changePresence: sessionHandler(
+        (input) =>
+          controller.presence?.change(input) ??
+          Effect.fail(
+            new CrewError(
+              "PRESENCE_UNSUPPORTED",
+              "Away is available only in the single-operator workspace.",
+            ),
+          ),
+      ),
       observeSections: sessionHandler((input) =>
         Effect.gen(function* () {
           return {
+            ...(input.presence && controller.presence
+              ? { presence: yield* controller.presence.current }
+              : {}),
             ...(input.receipts ? { receipts: yield* receipts(input.session_id) } : {}),
             ...(input.surfaces ? { surfaces: yield* surfaces(input.session_id) } : {}),
             ...(input.message_ids
@@ -325,6 +338,9 @@ export function registerWebGateway(
           }
           return stripUndefined(page);
         }),
+      ),
+      repositoryReadiness: sessionHandler(({ repository_id, workflow }) =>
+        controller.queries.repositoryReadiness({ repository_id, workflow }),
       ),
       workerInventory: sessionHandler(() => controller.queries.workerInventory()),
       preview: sessionHandler(

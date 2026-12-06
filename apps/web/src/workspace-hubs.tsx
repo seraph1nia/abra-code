@@ -88,12 +88,6 @@ export function WorkspaceHubs({
         )}
       </section>
       <div className="collection-page" hidden={!attentionOpen}>
-        {!(attention + workAttention.length + (workspace.work.management?.entries.length ?? 0)) && (
-          <div className="empty-attention">
-            <h2>Attention</h2>
-            <p className="muted">No pending attention in the observed workspace.</p>
-          </div>
-        )}
         {(attentionOpen || workspace.forms.length > 0 || workspace.permissions.length > 0) && (
           <AttentionPanel
             workspace={workspace}

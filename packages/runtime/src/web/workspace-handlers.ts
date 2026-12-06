@@ -91,6 +91,12 @@ export function workspaceHandlers(backend: WebBackend, feed: WorkspaceFeed) {
   ) as { [K in WorkReadName]: ReturnType<typeof workRead<K>> };
   const operations = HttpApiBuilder.group(workspaceApi, "workspace", (handlers) =>
     handlers
+      .handle("changePresence", ({ payload }) =>
+        handle(
+          backend.changePresence?.(payload) ??
+            Effect.fail(new CrewError("PRESENCE_UNSUPPORTED", "Away is unavailable here.")),
+        ).pipe(Effect.tap(() => feed.notify({ attention: true }))),
+      )
       .handle("preview", ({ query }) =>
         handle(
           backend.preview?.(query.issue_id) ??
@@ -104,6 +110,7 @@ export function workspaceHandlers(backend: WebBackend, feed: WorkspaceFeed) {
       .handle("memoryRead", ({ payload }) => handle(backend.memoryRead(payload)))
       .handle("memoryEnabled", () => handle(backend.memoryEnabled))
       .handle("memoryPublish", ({ payload }) => handle(backend.memoryPublish(payload)))
+      .handle("repositoryReadiness", ({ query }) => handle(backend.repositoryReadiness(query)))
       .handle("workerInventory", () => handle(backend.workerInventory))
       .handle("agents", () => handle(backend.agents))
       .handle("repositories", () => handle(backend.repositories))

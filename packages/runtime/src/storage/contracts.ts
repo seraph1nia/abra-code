@@ -1,3 +1,4 @@
+import { PRScreenshot } from "@abracode/contracts/workflow/review-contracts";
 import { ActorSpec } from "../openspec/contracts.ts";
 import { CampaignBase } from "@abracode/contracts/workflow/campaign-check";
 import {
@@ -281,6 +282,7 @@ const fields = {
   delivery_block: Schema.optional(Schema.Literals(["CI_FAILED", "CI_CANCELLED", "REVIEW_FAILED"])),
   feedback: Schema.optional(FeedbackSchema),
   provisional: Schema.optional(ProvisionalSchema),
+  pr_screenshot_warning: Schema.optional(Schema.String),
   quality_profile: Schema.optional(QualityProfile),
   openspec_schema: Schema.optional(SpecSchemaName),
   openspec_schema_binding: Schema.optional(SchemaBinding),
@@ -427,6 +429,7 @@ const fields = {
       scope_status: Schema.optional(ScopeDispositionSchema),
       spec_verification: Schema.optional(SpecVerificationSchema),
       patch_assessments: Schema.optional(PatchAssessment),
+      pr_screenshot: Schema.optionalKey(PRScreenshot),
       session_id: SessionId,
     }),
   ),

@@ -1,3 +1,4 @@
+import { coverageDescription } from "@abracode/contracts/visibility/document-contracts";
 import { useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
@@ -316,7 +317,9 @@ function InspectorContent({
         item.form.id === route.decision?.id &&
         item.binding === route.decision.binding,
     );
-    const next = !selected && forms.find(usableForm);
+    const next =
+      !selected &&
+      forms.find((item) => usableForm(item) && item.checkpoint?.issue_id === work.issue_id);
     return (
       <aside className="inspector" aria-label="Focused decision">
         <header className="inspector-header">
@@ -329,23 +332,106 @@ function InspectorContent({
           {selected && refresh ? (
             <>
               {selected.checkpoint?.kind === "plan" && (
+                <p>
+                  {selected.checkpoint.replaces_conflict && work.phase !== "awaiting_plan_approval"
+                    ? "This answer resolves conflicting plan decisions at the next gate. Work already started is preserved."
+                    : "Approval lets Abra begin work on this plan. Request changes to return it for revision."}
+                </p>
+              )}
+              {selected.checkpoint?.kind === "merge" && (
+                <p>Approval permits merging the reviewed revision when its delivery checks pass.</p>
+              )}
+              {selected.checkpoint?.kind === "plan" && (
                 <RequestState query={queries.decisionPlan(work.issue_id, selected.binding)}>
-                  {(detail) =>
-                    detail.plan_brief?.fingerprint === selected.checkpoint?.fingerprint &&
-                    detail.plan_brief ? (
-                      <PlanBriefView brief={detail.plan_brief} />
-                    ) : (
-                      <p>
-                        {work.policy === "lightweight-fix" || work.policy === "research-only"
-                          ? detail.proposal
-                          : "A brief for this exact plan is unavailable."}
-                      </p>
-                    )
-                  }
+                  {(detail) => {
+                    const target = selected.checkpoint?.fingerprint;
+                    const reviews =
+                      detail.proposal_reviews?.filter((r) => r.fingerprint === target) ?? [];
+                    return (
+                      <>
+                        {detail.plan_brief && detail.plan_brief.fingerprint === target ? (
+                          <PlanBriefView brief={detail.plan_brief} />
+                        ) : (
+                          <>
+                            <p>
+                              Plan under decision · <code>{target}</code>
+                            </p>
+                            <p>
+                              {target &&
+                              detail.intent?.scope_fingerprint === target &&
+                              work.policy !== "full-openspec"
+                                ? detail.proposal
+                                : "A brief for this exact plan is unavailable."}
+                            </p>
+                          </>
+                        )}
+                        {reviews.length ? (
+                          reviews.map((r) => (
+                            <p key={r.fingerprint}>
+                              Proposal review for <code>{r.fingerprint}</code> · {r.status}
+                              {r.report && " · " + r.report.reading}
+                            </p>
+                          ))
+                        ) : (
+                          <p>No independent proposal review is recorded for this revision.</p>
+                        )}
+                      </>
+                    );
+                  }}
                 </RequestState>
               )}
               {selected.checkpoint?.kind === "merge" && (
-                <OutcomeReport work={work} inspect={inspect} focusForm={focusForm} />
+                <RequestState query={queries.decisionPlan(work.issue_id, selected.binding)}>
+                  {(detail) => {
+                    const target = selected.checkpoint?.fingerprint;
+                    const evidence = detail.intent?.revision_evidence;
+                    return (
+                      <section aria-label="Merge evidence">
+                        <p>
+                          Merge target <code>{target}</code>
+                        </p>
+                        {evidence && evidence.target === target ? (
+                          <>
+                            <p>
+                              {evidence.previous ? (
+                                <>
+                                  Predecessor <code>{evidence.previous}</code>
+                                </>
+                              ) : evidence.initial ? (
+                                "First recorded delivery."
+                              ) : (
+                                "Predecessor unavailable."
+                              )}
+                            </p>
+                            {evidence.comparison_url ? (
+                              <a
+                                href={evidence.comparison_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                Compare these revisions
+                              </a>
+                            ) : (
+                              evidence.previous && (
+                                <p>Change details for this pair are unavailable.</p>
+                              )
+                            )}
+                            <p>Controller checks · {coverageDescription(evidence.verification)}</p>
+                            <p>Independent Review · {coverageDescription(evidence.review)}</p>
+                            {evidence.review?.finding && (
+                              <details>
+                                <summary>Review finding</summary>
+                                {evidence.review.finding}
+                              </details>
+                            )}
+                          </>
+                        ) : (
+                          <p>Comparison and receipt coverage for this target are unavailable.</p>
+                        )}
+                      </section>
+                    );
+                  }}
+                </RequestState>
               )}
               <NativeForm focus item={selected} refresh={refresh} />
             </>

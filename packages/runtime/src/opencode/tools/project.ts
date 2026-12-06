@@ -1,3 +1,4 @@
+import { RepositoryReadinessQuery } from "@abracode/contracts/web/repository-readiness";
 import { Effect, Schema } from "effect";
 import { RepositoryId } from "@abracode/contracts/identities";
 import { Count } from "@abracode/contracts/primitives";
@@ -70,17 +71,21 @@ export function projectTools(
       diagnostic: true,
       output: toolOutputs.project_list,
       recoveryHint: PROJECT_RECOVERY_HINT,
-      description: "List explicitly registered repositories.",
-      input: Schema.Struct({}),
-      run: () =>
+      description:
+        "List registered repositories. Supply readiness with one repository_id and workflow to inspect its current prerequisites and next actions.",
+      input: Schema.Struct({ readiness: Schema.optional(RepositoryReadinessQuery) }),
+      run: ({ readiness }) =>
         Effect.gen(function* () {
+          const observation = readiness && (yield* c.queries.repositoryReadiness(readiness));
+          const projects = yield* c.queries.projects();
           return yield* Effect.forEach(
-            yield* c.queries.projects(),
+            readiness ? projects.filter((p) => p.id === readiness.repository_id) : projects,
             (p) =>
               Effect.gen(function* () {
                 const currentSetup = yield* c.queries.setup(p.id);
                 return {
                   ...p,
+                  readiness: observation,
                   effective_capacity: {
                     active_workers: p.max_workers,
                     retained_executions: p.max_executions,

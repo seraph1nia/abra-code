@@ -1,3 +1,5 @@
+import { formLocation } from "../navigation.ts";
+import { usableForm } from "@abracode/contracts/visibility/attention";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { WorkspaceSnapshot } from "@abracode/contracts/web/contracts";
@@ -75,6 +77,12 @@ export function AttentionPanel({
       observer.disconnect();
     };
   }, [hash, attentionOpen, bound]);
+  const linkedTaskForm = workspace.forms.find(
+    (item) =>
+      usableForm(item) &&
+      item.checkpoint?.issue_id &&
+      hash === "form-" + item.form.id + "-" + item.binding,
+  );
   const nextForm = workspace.forms.find((item) => item.active && item.checkpoint?.active);
   const owners = [...new Set(workAttention.map((entry) => entry.owner))];
   const totalCount = attention;
@@ -88,9 +96,15 @@ export function AttentionPanel({
     >
       <div className="section-heading">
         <AlertTriangle aria-hidden="true" className="attention-icon" />
-        <h2>Needs your attention</h2>
+        <h2>Inbox</h2>
         <StatusBadge tone={totalCount > 0 ? "attention" : "success"}>{totalCount}</StatusBadge>
       </div>
+      {linkedTaskForm && (
+        <Link {...formLocation(linkedTaskForm)}>Review decision and evidence</Link>
+      )}
+      {!totalCount && !workspace.work_unavailable && (
+        <p className="muted">No pending human actions in the observed workspace.</p>
+      )}
       {hash && !bound && /^(form|permission)-/.test(hash) && (
         <output className="error-banner">
           <span>
@@ -113,11 +127,10 @@ export function AttentionPanel({
           {workspace.forms
             .filter((item) => attentionOpen || !item.checkpoint?.issue_id)
             .map((item) =>
-              item.active &&
-              item.checkpoint?.issue_id &&
-              hash !== "form-" + item.form.id + "-" + item.binding ? (
+              item.active && item.checkpoint?.issue_id ? (
                 <Button
                   key={item.form.id}
+                  id={"form-" + item.form.id + "-" + item.binding}
                   variant="outline"
                   onClick={() => focusForm(item.form.id, item.binding)}
                 >

@@ -84,6 +84,23 @@ export function ReportEvidence({
           <h2>{snapshot.title}</h2>
           <p>{snapshot.summary}</p>
           <Badge variant="secondary">{snapshot.status}</Badge>
+          {snapshot.handoff && (
+            <div>
+              <p>
+                Captured revision <code>{snapshot.handoff.revision ?? "unavailable"}</code>
+              </p>
+              {snapshot.handoff.previous && (
+                <p>
+                  Predecessor <code>{snapshot.handoff.previous}</code>
+                </p>
+              )}
+              <p>Verification · {snapshot.handoff.verification}</p>
+              <p>Independent Review · {snapshot.handoff.review}</p>
+              {snapshot.handoff.limitations.map((gap, index) => (
+                <p key={index}>{gap}</p>
+              ))}
+            </div>
+          )}
           <details>
             <summary>Evidence & provenance</summary>
             <p>{snapshot.provenance}</p>

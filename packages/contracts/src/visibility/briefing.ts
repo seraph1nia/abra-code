@@ -1,3 +1,4 @@
+import { Absence } from "../web/operator-presence.ts";
 import { Schema } from "effect";
 import {
   IssueId,
@@ -8,11 +9,12 @@ import {
   ReportId,
   ContentHash,
 } from "../identities.ts";
-import { Count, Priority } from "../primitives.ts";
+import { Count, Priority, Positive } from "../primitives.ts";
 import { ResourceSelectionSchema } from "../web/resources.ts";
 import { InboxPage, InboxTarget } from "./github-inbox.ts";
 
 export const BriefingQuery = Schema.Struct({
+  absence_id: Schema.optionalKey(Positive),
   repository_id: Schema.optional(RepositoryId),
   include_open_github: Schema.optional(Schema.Boolean),
 });
@@ -38,6 +40,7 @@ const section = Schema.Struct({
 });
 export const WorkBriefing = Schema.Struct({
   scope: BriefingQuery,
+  absence: Schema.optionalKey(Absence),
   observed_at: Timestamp,
   work_revision: Schema.optional(Schema.String),
   decisions: section,

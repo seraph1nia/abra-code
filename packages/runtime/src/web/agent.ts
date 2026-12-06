@@ -79,6 +79,7 @@ function diffWorkspace(
   ]);
   const attention = !allSame([
     [previous.forms, next.forms],
+    [previous.presence, next.presence],
     [previous.permissions, next.permissions],
   ]);
   const admissions = !same(previous.receipts, next.receipts);

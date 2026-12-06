@@ -1,3 +1,4 @@
+import { verifyReturnAtMerge } from "./operator-return.ts";
 import { answerCheckpoint } from "./approval-browser.ts";
 import { browserProtocol, retainBrowserProof } from "./browser-proof.ts";
 import { IssueId } from "@abracode/contracts/identities";
@@ -91,6 +92,29 @@ export async function sandboxJourney(h: NativeHarness) {
   const shared = h.journey === "sandbox-issue";
   const repair = h.journey === "sandbox-repair";
   const browserProof = h.journey === "sandbox-gateway";
+  if (browserProof) {
+    assert.equal((await h.invoke("abra_project_list", {})).length, 0);
+    await h.client.session.prompt({
+      sessionID: h.supervisor.id,
+      text: "Can I discuss a design before connecting a repository?",
+    });
+    await h.client.session.wait({ sessionID: h.supervisor.id });
+    const answer = (await h.client.session.context({ sessionID: h.supervisor.id })).findLast(
+      (m) => m.type === "assistant",
+    );
+    assert.ok(
+      answer?.type === "assistant" &&
+        answer.content.some(
+          (part) => part.type === "text" && part.text.includes("before connecting a repository"),
+        ),
+    );
+    assert.equal((await h.invoke("abra_project_list", {})).length, 0);
+    h.engineeringEvidence.push({
+      general_question_answered: true,
+      registered_projects: 0,
+      model: "fixture/gpt-fixture",
+    });
+  }
   const path = await run(repo(h.root, "sandbox-parser"));
   const fixtureGit = (...args: string[]) => promisify(execFile)("git", args, { cwd: path });
   const baseline = "export const parse = value => Number.parseInt(value, 10);\n";
@@ -143,6 +167,24 @@ export async function sandboxJourney(h: NativeHarness) {
       },
     );
   }
+  if (browserProof) {
+    await h.invoke("abra_project_onboard", {
+      id: "sandbox-parser",
+      action: "register",
+      path,
+      coding_execution: mode,
+      verification: [],
+    });
+    const [project] = await h.invoke("abra_project_list", {
+      readiness: { repository_id: "sandbox-parser", workflow: "lightweight-fix" },
+    });
+    assert.ok(
+      project.readiness.facts.some(
+        (fact: { prerequisite: string }) => fact.prerequisite === "Verification commands",
+      ),
+    );
+    h.engineeringEvidence.push({ first_fix_guidance: project.readiness.facts });
+  }
   await h.invoke("abra_project_onboard", {
     id: "sandbox-parser",
     action: "register",
@@ -168,6 +210,16 @@ export async function sandboxJourney(h: NativeHarness) {
           ],
     ],
   });
+  if (browserProof) {
+    const [project] = await h.invoke("abra_project_list", {
+      readiness: { repository_id: "sandbox-parser", workflow: "lightweight-fix" },
+    });
+    assert.ok(
+      !project.readiness.facts.some(
+        (fact: { prerequisite: string }) => fact.prerequisite === "Verification commands",
+      ),
+    );
+  }
   const { issue } = await h.invoke("abra_work_create", {
     repository_id: "sandbox-parser",
     title: "Sandbox parser journey",
@@ -203,11 +255,24 @@ export async function sandboxJourney(h: NativeHarness) {
     request_id: "sandbox-parser",
   });
   await h.invoke("abra_work_start", { issue_id: issue.id });
-  if (browserProof) await observeLiveWorkspace(h, issue.id, path);
+  if (browserProof) {
+    const state = await h.client.rpc(portableRpc(webGateway)).changePresence(
+      {
+        session_id: h.supervisor.id,
+        action: "away",
+        expected_revision: 0,
+        request_id: "away-before-apply",
+      },
+      h.loc,
+    );
+    assert.equal(state.result, "applied");
+    await observeLiveWorkspace(h, issue.id, path);
+  }
   const roleSessions = new Map<string, { actor_uid: string; session_id: string }>();
   const exploreSessions = new Set<string>();
   let observedAt = 0;
   let candidateObserved = false;
+  let mergeAnswered = false;
   let priorSessionObserved = false;
   let observedPhase: string | undefined;
   let planningProof: "initial" | "rejected" | "offered" | "recovered" | "revised" | "approved" =
@@ -361,7 +426,7 @@ export async function sandboxJourney(h: NativeHarness) {
           candidateObserved = true;
         }
       }
-      if (browserProof && work.phase === "awaiting_merge") {
+      if (browserProof && !mergeAnswered && work.phase === "awaiting_merge") {
         const current = (await h.invoke("abra_work_status", { issue_id: issue.id })).execution;
         const receipt = current.approval_receipts.find(
           (r: { kind: string; delivered_at?: number; authorized_at?: number }) =>
@@ -377,11 +442,10 @@ export async function sandboxJourney(h: NativeHarness) {
             (await fixtureGit("show", "FETCH_HEAD:parser-result.txt")).stdout,
             /parser acceptance/i,
           );
-          await h.client.session.form.reply({
-            sessionID: h.supervisor.id,
-            formID: receipt.form_id,
-            answer: { authorize: true },
+          await verifyReturnAtMerge(h, issue.id, receipt.form_id).catch((error) => {
+            throw Object.assign(error, { terminal: true });
           });
+          mergeAnswered = true;
         }
       }
       if (work.phase === "completed")

@@ -206,7 +206,7 @@ test("lead proposal attention is lazy and accessible without creating a task", a
   });
   const page = await f.browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.goto(f.origin);
-  await page.getByRole("link", { name: "Attention", exact: true }).click();
+  await page.getByRole("link", { name: "Inbox", exact: true }).click();
   await page.locator("[data-management-attention]").waitFor();
   assert.equal(f.calls.filter((call) => call.name === "leads").length, 0);
   await page.locator("[data-management-attention] > summary").click();
@@ -487,7 +487,7 @@ test("fleet and project totals distinguish native queue, capacity and dependency
   ]);
   const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(f.origin);
-  await page.getByRole("link", { name: "Attention", exact: true }).click();
+  await page.getByRole("link", { name: "Inbox", exact: true }).click();
   await page
     .getByRole("button", { name: /Build a single workspace.*Plan approval required/ })
     .waitFor();

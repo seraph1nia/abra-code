@@ -1,3 +1,4 @@
+import { targetReceipts } from "./approval-receipts.ts";
 import { resolveTree } from "../git/object-resolution.ts";
 import { sha256 } from "../digest.ts";
 import { WorkflowError } from "../errors.ts";
@@ -284,7 +285,7 @@ export class PlanningBaselines {
                 r.fingerprint === context.scope_fingerprint &&
                 !!r.authorized_at &&
                 !r.rejected_at &&
-                e.approval_receipts.some((old) => isDeepStrictEqual(old, r)),
+                targetReceipts(e, "plan").current.some((old) => isDeepStrictEqual(old, r)),
             ))
         )
           return yield* new WorkflowError(

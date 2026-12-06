@@ -271,8 +271,8 @@ test("custom native choices retain raw lines across refresh and normalize only o
   const raw = await text.inputValue();
   assert.equal(raw, "alpha\n\nbeta\nmiddle alpha");
   await f.changed();
-  await page.getByRole("link", { name: "Attention", exact: true }).click();
-  await page.getByRole("link", { name: "Attention", exact: true }).click();
+  await page.getByRole("link", { name: "Inbox", exact: true }).click();
+  await page.getByRole("link", { name: "Inbox", exact: true }).click();
   assert.equal(await text.inputValue(), raw);
   await text.fill("alpha\n\nbeta\nalpha\npreset");
   await page.getByRole("button", { name: "Submit answer", exact: true }).click();

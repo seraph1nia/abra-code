@@ -284,6 +284,8 @@ export const workspaceServer = (options: WorkspaceServerOptions) =>
       if (!teams) return yield* routes.get(options.backend!)!;
       const result = yield* teams.route(request, new URL(request.originalUrl));
       if (HttpServerResponse.isHttpServerResponse(result)) return result;
+      if (new URL(request.originalUrl).pathname === "/api/presence")
+        return json({ error: "Presence is local to the single-operator workspace." }, 403);
       teams.observe(result, request);
       return yield* routes
         .get(result.team.backend)!

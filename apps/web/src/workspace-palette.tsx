@@ -1,3 +1,4 @@
+import { operatorInbox } from "@abracode/contracts/visibility/attention";
 import { useInspectResource } from "./use-inspect-resource.ts";
 import { useDebouncedValue } from "./use-debounced-value.ts";
 import { memo, useContext, useState } from "react";
@@ -147,6 +148,7 @@ function WorkspacePalette({
       "Workspace",
       "Open",
       () => void navigate({ to: destinationFor(path) ?? "/", search: {} }),
+      path === "/attention" ? ["attention"] : [],
     );
   add(
     "page",
@@ -229,8 +231,7 @@ function WorkspacePalette({
         }),
       ["download report"],
     );
-  if (review)
-    add("command", "review", "Review pending decisions", "Attention", "Open form", review);
+  if (review) add("command", "review", "Review pending decisions", "Inbox", "Open form", review);
   const attachment = draft?.attachment;
   if (prepare && attachment && attachment.selection.kind !== "region") {
     const source = attachment.selection.issue_id + " · " + selectionLabel(attachment.selection);
@@ -266,17 +267,26 @@ function WorkspacePalette({
         );
     }
   }
-  for (const form of current?.forms ?? [])
-    if (form.active)
-      add(
-        "attention",
-        form.form.id,
-        form.form.title,
-        "Native form",
-        "Open form",
-        () => void navigate(formLocation(form)),
-      );
-  for (const p of current?.permissions ?? [])
+  const inbox = current && operatorInbox(current);
+  for (const form of inbox?.forms ?? [])
+    add(
+      "attention",
+      form.form.id,
+      form.form.title,
+      "Native form",
+      "Open form",
+      () => void navigate(formLocation(form)),
+    );
+  for (const row of inbox?.human ?? [])
+    add(
+      "attention",
+      row.issue_id + "/" + row.key,
+      row.reason,
+      row.title,
+      "Open",
+      () => void navigate({ to: "/work", search: { issue: row.issue_id, tab: "Overview" } }),
+    );
+  for (const p of inbox?.permissions ?? [])
     add(
       "attention",
       p.request.id,

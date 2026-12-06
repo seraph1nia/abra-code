@@ -1,3 +1,4 @@
+import type { PRScreenshot } from "@abracode/contracts/workflow/review-contracts";
 import type { Effect } from "effect";
 import type { RelativePath, SessionId } from "@abracode/contracts/identities";
 import type { ScopeDispositionSchema } from "@abracode/contracts/workflow/correction-contracts";
@@ -23,5 +24,6 @@ export interface ReviewCommands {
     verification?: SpecVerification,
     assessments?: typeof PatchAssessment.Type,
     delivery?: Delivery,
+    screenshot?: PRScreenshot,
   ): Effect.Effect<Execution, CrewError>;
 }

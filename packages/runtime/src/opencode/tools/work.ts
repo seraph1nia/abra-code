@@ -49,7 +49,7 @@ export function workTools(c: Controller): DefinedTool[] {
       name: "work_briefing",
       diagnostic: true,
       description:
-        "Read a bounded current snapshot for focus or catch-up. Includes human decisions, outcomes, ongoing work, queue and linked GitHub evidence. Set include_open_github only for an explicitly wider inbox.",
+        "Read a bounded current snapshot for focus or catch-up. For a return briefing, supply the completed absence_id. Includes current human decisions, outcomes, ongoing work, queue and linked GitHub evidence. Set include_open_github only for an explicitly wider inbox.",
       input: BriefingQuery,
       output: WorkBriefing,
       run: (query) => workBriefing(c, query),

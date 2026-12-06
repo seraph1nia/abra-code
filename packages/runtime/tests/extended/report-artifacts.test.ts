@@ -4,6 +4,8 @@ import { readdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { Effect } from "effect";
+import { candidateFingerprint } from "../../src/sandbox/objects.ts";
+import { retainedExecution } from "../helpers/retained-execution.ts";
 import { fixture } from "../fixtures.ts";
 import { run } from "../effects.ts";
 import { ProcessRunner, type Runner } from "../../src/process.ts";
@@ -28,7 +30,44 @@ test(
       '</ScRiPt><script>globalThis.reportExecuted=true</script><img src="https://example.invalid/asset">';
     f.seed.db.prepare("UPDATE issues SET title = ? WHERE id = ?").run(hostile, issue);
     await run(f.controller.execution.recordSupervisor(parent));
-    await run(f.controller.execution.start(issue, parent));
+    const previous = Id.Commit.make("a".repeat(40)),
+      target = Id.Commit.make("b".repeat(40));
+    const reviewSession = Id.SessionId.make("ses_independent_review");
+    const { execution } = await retainedExecution({
+      delivered_commit: target,
+      finishing: {
+        schema_version: 1,
+        publication: {
+          schema_version: 1,
+          generation: 0,
+          commit: target,
+          at: Id.timestampAt(0),
+          archived_tree: Id.GitTree.make("d".repeat(40)),
+          operation_id: Id.OperationId.make("publish-replacement"),
+          verification: candidateFingerprint(target),
+          review: candidateFingerprint(target),
+          review_session: reviewSession,
+          destination: { kind: "correction", predecessor: previous },
+        },
+      },
+      verification_receipt: {
+        at: Id.timestampAt(0),
+        commands: [["pnpm", "check"]],
+        fingerprint: candidateFingerprint(previous),
+      },
+      review_receipt: {
+        head: previous,
+        session_id: reviewSession,
+        passed: true,
+        findings: "Passed on the original candidate.",
+        fingerprint: candidateFingerprint(previous),
+      },
+
+      issue_id: issue,
+      supervisor_session_id: parent,
+      current_phase: "provisioning",
+    });
+    await run(f.records.create(execution));
     const reports = new Reports(f.config.home, f.records, f.git, f.locks, f.work, (...args) =>
       f.runtime.notify(...args),
     );
@@ -41,6 +80,22 @@ test(
           }),
         ),
       ),
+    );
+    // Advance the live receipts before export. The downloaded revision keeps its original evidence.
+    const live = (await run(f.records.execution(issue)))!;
+    await run(
+      f.records.commitOwned(live, {
+        verification_receipt: {
+          ...live.verification_receipt!,
+          fingerprint: candidateFingerprint(target),
+        },
+        review_receipt: {
+          ...live.review_receipt!,
+          head: target,
+          fingerprint: candidateFingerprint(target),
+          findings: "Replacement reviewed.",
+        },
+      }),
     );
     let active = 0,
       peak = 0;
@@ -100,6 +155,10 @@ test(
     await page.goto(pathToFileURL(outer).href);
     const report = page.frameLocator("iframe");
     await report.getByRole("heading", { name: hostile, exact: true }).first().waitFor();
+    await report.getByText(/Implementation is provisioning/).waitFor();
+    await report.getByText(/Verification · Passed on the predecessor/).waitFor();
+    await report.getByText(/Independent Review · Passed on the predecessor/).waitFor();
+    assert.equal(await report.getByText("Replacement reviewed.", { exact: false }).count(), 0);
     assert.equal(await report.locator("img").count(), 0);
     assert.equal(
       await report.locator('[data-diagram-state="ready"] .diagram-scroll svg').count(),

@@ -1,3 +1,4 @@
+import { Presence } from "./operator-presence.ts";
 import { WorkSelectionSchema } from "./resources.ts";
 import { ProposalReviewSource } from "../visibility/proposal-review.ts";
 import { ThoughtReference } from "../visibility/thoughts.ts";
@@ -19,7 +20,7 @@ import {
   RepositoryId,
   ExecutionId,
 } from "../identities.ts";
-import { exactParseOptions } from "../primitives.ts";
+import { CheckpointResponseSchema, exactParseOptions } from "../primitives.ts";
 import { WorkSnapshotSchema, DecisionSchema, DeclaredWaitSchema, ArtifactsSchema } from "./wire.ts";
 import { SurfaceSchema } from "./surfaces.ts";
 import { TranscriptPartSchema, TranscriptToolSchema } from "./presentation-contracts.ts";
@@ -83,6 +84,8 @@ export const CheckpointOwnerSchema = Schema.Union([
 ]);
 export type CheckpointOwner = typeof CheckpointOwnerSchema.Type;
 export const CheckpointSchema = Schema.Struct({
+  response_intent: Schema.optionalKey(CheckpointResponseSchema),
+  replaces_conflict: Schema.optionalKey(Schema.Boolean),
   owner: Schema.optionalKey(CheckpointOwnerSchema),
   active: Schema.Boolean,
   issue_id: Schema.optional(Schema.String),
@@ -140,6 +143,7 @@ export const SubmissionOptionsSchema = Schema.Struct({
   delivery: Schema.optionalKey(SubmissionSchema.fields.delivery),
 }).annotate(exactParseOptions);
 export const WorkspaceSnapshotSchema = Schema.Struct({
+  presence: Schema.optional(Presence),
   observation: Schema.optional(ObservationSchema),
   session_id: SessionId,
   agent_id: Schema.Literal("abra"),

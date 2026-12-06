@@ -198,6 +198,10 @@ export class NativeWebBackend implements WebBackend {
     this.gatewayCall("read", (rpc) => rpc.memoryRead, input);
   memoryPublish = (input: MemoryPublication) =>
     this.gatewayCall("write", (rpc) => rpc.memoryPublish, input);
+  repositoryReadiness: WebBackend["repositoryReadiness"] = (query) =>
+    this.gatewayCall("read", (rpc) => rpc.repositoryReadiness, query);
+  changePresence: NonNullable<WebBackend["changePresence"]> = (input) =>
+    this.gatewayCall("write", (rpc) => rpc.changePresence, input);
   readonly workerInventory = Effect.suspend(() =>
     this.gatewayCall("read", (rpc) => rpc.workerInventory, {}),
   );
@@ -277,6 +281,7 @@ export class NativeWebBackend implements WebBackend {
               const rpc = this.gateway(client),
                 opts = this.location();
               const selection = {
+                ...(!this.admitTeam && attention && { presence: true }),
                 receipts: !!(all || scope.admissions),
                 surfaces: !!(all || scope.presentations),
                 projects: !!(all || scope.projects),
@@ -317,6 +322,7 @@ export class NativeWebBackend implements WebBackend {
                         )
                     : Effect.undefined,
                   sections:
+                    selection.presence ||
                     selection.receipts ||
                     selection.surfaces ||
                     selection.projects ||
@@ -342,6 +348,7 @@ export class NativeWebBackend implements WebBackend {
                   outcome: session.outcome,
                   model: native.model,
                   older: page ? page.cursor.next : prior?.older,
+                  presence: selection.presence ? sections?.presence : prior?.presence,
                   forms: forms ?? prior!.forms,
                   permissions: permissions
                     ? permissions.map((request) => ({ request, binding: fingerprint(request) }))

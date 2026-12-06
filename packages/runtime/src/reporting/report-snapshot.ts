@@ -1,3 +1,5 @@
+import { revisionEvidence } from "../visibility/revision-evidence.ts";
+import { coverageDescription } from "@abracode/contracts/visibility/document-contracts";
 import { Effect, Schema } from "effect";
 import { CrewError, type Execution } from "../domain.ts";
 import { type WorkGraph } from "../work/graph.ts";
@@ -112,24 +114,46 @@ export const captureReportSnapshot = (
     if (e.review_receipt)
       checks.push({
         name: "Retained independent Review",
-        status:
-          e.review_receipt.fingerprint === e.verification_receipt?.fingerprint
-            ? e.review_receipt.passed
-              ? "passed"
-              : "failed"
-            : "unavailable",
+        status: e.review_receipt.passed ? "passed" : "failed",
         evidence: bounded(
           `Review by ${e.review_receipt.session_id} for fingerprint ${e.review_receipt.fingerprint}: ${e.review_receipt.findings}`,
         ),
       });
     else checks.push({ name: "Independent Review", status: "unavailable" });
-    const dependencies = [];
-    for (const id of issue.dependencies.slice(0, 32)) dependencies.push(yield* work.show(id));
-    // IDs use generated node names, while labels encode every Mermaid control
-    // character. User text cannot add directives, HTML, links or executable source.
-    const label = (s: string) =>
-      s.slice(0, 160).replace(/[^a-zA-Z0-9 ._-]/gu, (c) => `#${c.codePointAt(0)};`);
-    const relationships = `flowchart LR\n  task["${label(issue.title)}"]\n${dependencies.map((d, i) => `  dependency${i}["${label(d.title)}"] --> task`).join("\n")}\n  task --> worker["OpenCode session"]\n  worker --> evidence["Retained evidence snapshot"]`;
+    const research = e.workflow_policy === "research-only";
+    const target = e.sandbox_actor?.candidate?.head ?? e.delivered_commit;
+    const revisions = target && revisionEvidence(e, target);
+    const capturedResearch = research && !!(markdown && e.report_receipt && evidence);
+    const accepted = capturedResearch && e.report_acceptance_met === true;
+    const delivery = e.delivery_receipt;
+    const summary = research
+      ? capturedResearch
+        ? "Research conclusion · " + evidence!.conclusions
+        : "Research is " + e.current_phase + "."
+      : delivery && (delivery.source_commit ?? delivery.commit) === target
+        ? "Verified delivery of " + delivery.commit + "."
+        : "Implementation is " + e.current_phase + ".";
+    const handoff = {
+      revision: research ? e.report_receipt?.base_commit : target,
+      verification: research
+        ? accepted
+          ? "Accepted research report."
+          : "Research acceptance is unconfirmed."
+        : coverageDescription(revisions?.verification),
+      review: research
+        ? "Code Review does not apply to this research report."
+        : [
+            coverageDescription(revisions?.review),
+            revisions?.review?.finding &&
+              (revisions.review.finding.length > 420
+                ? revisions.review.finding.slice(0, 420) + "… (see retained Review)"
+                : revisions.review.finding),
+          ]
+            .filter(Boolean)
+            .join(" "),
+      ...(revisions?.previous && { previous: revisions.previous }),
+      limitations: capturedResearch ? evidence!.limitations.map(bounded) : [],
+    };
     return yield* decode(
       ReportSnapshotSchema,
       {
@@ -137,21 +161,14 @@ export const captureReportSnapshot = (
         issue_id: e.issue_id,
         execution_id: e.execution_id,
         title: bounded(title ?? issue.title),
-        summary: bounded(evidence?.conclusions ?? issue.description),
+        summary: bounded(summary),
+        handoff,
         observed_at: observed,
         status: `${e.current_phase} · generation ${e.control_generation}`,
         provenance: `Controller-owned retained evidence for ${e.execution_id}. Worker findings/report text are attributed claims; check receipts are labelled separately. No checks were rerun for this static presentation.`,
         findings: findings.slice(-64),
         checks,
-        diagrams: diagrams ??
-          evidence?.diagrams ?? [
-            { title: "Observed work relationships", source: relationships },
-            {
-              title: "Authority and evidence ownership",
-              source:
-                "flowchart TD\n  Abra[Abra supervisor] --> Controller[Deterministic controller]\n  Controller --> Graph[SQLite work graph]\n  Controller --> Native[OpenCode sessions and native queues]\n  Native --> Workers[Explore Apply Review Research]\n  Workers --> Evidence[Retained findings and check receipts]\n  Evidence --> Report[Read only report snapshot]\n  Controller --> Git[Git and OpenSpec artifacts]",
-            },
-          ],
+        diagrams: diagrams ?? evidence?.diagrams ?? [],
         events: history.slice(-32).map((h) => ({
           label: h.kind,
           status: h.kind,
@@ -173,7 +190,7 @@ export const captureReportSnapshot = (
           : [],
         limitations: [
           ...(evidence?.limitations ?? []).map(bounded),
-          ...(diagrams
+          ...(diagrams?.length
             ? [
                 "Diagram annotations were explicitly supplied for this visual revision. They are explanatory context, not check or approval evidence.",
               ]
@@ -182,9 +199,6 @@ export const captureReportSnapshot = (
           "Findings are retained worker evidence and do not authorize scope, approval or delivery changes.",
           "Long labels, history and reference text may be truncated for presentation. At most eight independent message findings and 32 lifecycle events are shown; full history remains in the controller. Invalid links remain inert evidence text.",
           ...(e.report_intent ? [] : ["No retained research report was available."]),
-          ...(issue.dependencies.length > 32
-            ? ["Dependency diagram limited to the first 32 direct dependencies."]
-            : []),
         ],
       },
       "Controller report snapshot",

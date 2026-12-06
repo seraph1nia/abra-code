@@ -1,3 +1,4 @@
+import { OperatorPresence } from "../workflow/operator-presence.ts";
 import { sandboxRuntime } from "../sandbox/runtime.ts";
 import { SandboxAccess } from "../sandbox/access.ts";
 import { CampaignChecks } from "../workflow/campaign-checks.ts";
@@ -131,6 +132,7 @@ function createInfrastructure(
   const inspection = new SessionInspection(runtime);
   const { thoughts, memory } = resources;
   return {
+    presence: resources.team ? undefined : new OperatorPresence(records),
     details: resources?.details,
     catalog,
     sources,
@@ -412,6 +414,7 @@ function createWorkflowControl(
     infra.details,
   );
   return new Controller({
+    presence: infra.presence,
     answerSelection: (session, request, issue, answer) =>
       answerSelection(records.store, locks, session, request, issue, answer),
     thoughts: infra.thoughts,
@@ -656,7 +659,7 @@ export const applicationLayer = (
         new OpenSpec(runner, config.commands.openspec),
         git,
         routedRuntime,
-        new GitHubDelivery(git, runner, config.commands.forge),
+        new GitHubDelivery(git, runner, config.commands.forge, records.store),
         locks,
         bundledAssets,
         {

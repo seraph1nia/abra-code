@@ -204,17 +204,3 @@ export function unattachedSurfaces(
       ),
   );
 }
-
-export function unmatchedWorkAttention(workspace: WorkspaceSnapshot) {
-  return (workspace.work.fleet?.attention ?? []).filter(
-    (entry) =>
-      !workspace.forms.some(
-        (item) =>
-          item.active &&
-          (entry.form_id === item.form.id ||
-            (item.checkpoint?.issue_id === entry.issue_id &&
-              ((entry.key === "plan-approval" && item.checkpoint.kind === "plan") ||
-                (entry.key === "merge-approval" && item.checkpoint.kind === "merge")))),
-      ),
-  );
-}

@@ -1,3 +1,4 @@
+import { targetReceipts } from "../workflow/approval-receipts.ts";
 import { resolveTree } from "../git/object-resolution.ts";
 import { Context } from "effect";
 import { Agents } from "@abracode/agents";
@@ -368,7 +369,7 @@ export class ProjectSetup {
         ) {
           if (
             e.merge_approval_required !== false &&
-            !e.approval_receipts.some(
+            !targetReceipts(e, "merge").current.some(
               (a) => a.fingerprint === e.delivered_commit && a.authorized_at,
             )
           ) {

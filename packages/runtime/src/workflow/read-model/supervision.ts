@@ -1,3 +1,4 @@
+import { planConflictOnStartedWork, targetReceipts } from "../approval-receipts.ts";
 import { type Execution, type ReadinessBlocker } from "../../domain.ts";
 import { activeWaits } from "@abracode/contracts/workflow/obligation-summary";
 import type { SessionState } from "../../opencode/runtime.ts";
@@ -41,12 +42,17 @@ export function supervisionSummary(options: {
   else if (e?.current_phase === "recovery_required" || e?.stop_status === "requested")
     primary = "recovery_required";
   else if (e?.current_phase === "interrupted" || e?.stop_status === "confirmed") primary = "paused";
-  else if (e?.current_phase === "awaiting_plan_approval" && e.plan_approval_required !== false)
-    primary = e.approval_receipts.some(
+  else if (
+    e &&
+    ((e.current_phase === "awaiting_plan_approval" && e.plan_approval_required !== false) ||
+      planConflictOnStartedWork(e))
+  )
+    primary = targetReceipts(e, "plan").current.some(
       (r) =>
         r.kind === "plan" &&
         r.fingerprint === e.plan_fingerprint &&
         r.delivered_at &&
+        !r.conflicting_native_answer &&
         !r.rejected_at &&
         !r.authorized_at,
     )
@@ -56,7 +62,7 @@ export function supervisionSummary(options: {
     (e?.current_phase === "awaiting_merge" &&
       !e.delivery_wait &&
       e.merge_approval_required &&
-      !e.approval_receipts.some(
+      !targetReceipts(e, "merge").current.some(
         (a) =>
           a.kind === "merge" &&
           a.fingerprint === e.delivered_commit &&

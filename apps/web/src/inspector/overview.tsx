@@ -101,6 +101,7 @@ export function Overview({
         <SectionCard title="Outcomes" aria-label="Independent work outcomes">
           <OutcomeSummary outcome={work.outcome} />
           <p>{work.outcome.next_action}</p>
+          {work.outcome.pr_screenshot_warning && <p>{work.outcome.pr_screenshot_warning}</p>}
           <Evidence>
             {work.outcome.delivered_commit && (
               <p>

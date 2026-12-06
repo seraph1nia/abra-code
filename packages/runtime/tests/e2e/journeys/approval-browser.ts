@@ -17,6 +17,10 @@ export async function answerCheckpoint(
   form: string,
   answer: "approve" | "reject" | "adopt",
   label: string,
+  openDecision?: (
+    origin: string,
+    browser: (...args: string[]) => Promise<{ stdout: string }>,
+  ) => Promise<void>,
 ) {
   const scope = await Effect.runPromise(Scope.make());
   const backend = new NativeWebBackend(
@@ -42,7 +46,15 @@ export async function answerCheckpoint(
     const web = await Effect.runPromise(
       workspaceServer({ port: 0, backend }).pipe(Effect.provideService(Scope.Scope, scope)),
     );
-    await browser("open", web.origin + "/attention#form-" + form + "-" + item.binding);
+    if (openDecision) {
+      await openDecision(web.origin, browser);
+    } else {
+      await browser("open", web.origin + "/attention#form-" + form + "-" + item.binding);
+      if (item.checkpoint.issue_id) {
+        await browser("wait", "--text", "Review decision and evidence");
+        await browser("find", "role", "link", "click", "--name", "Review decision and evidence");
+      }
+    }
     const selector = `[data-native-form-id="${form}"]`;
     await browser("wait", selector);
     const snapshot = (await browser("snapshot", "-i", "-s", selector)).stdout;

@@ -1,3 +1,4 @@
+import { ChatDiagnostics } from "./chat-diagnostics.tsx";
 import { deferred } from "@abracode/presentation/deferred";
 import { OpenSearch } from "./search-trigger.tsx";
 import { AsyncResult } from "effect/reactivity";
@@ -173,6 +174,10 @@ export function Composer({
           </Button>
         </div>
       )}
+      {(!workspace.projects.length ||
+        workspace.outcome === "failed" ||
+        error ||
+        connectionError) && <ChatDiagnostics />}
       {pending && (
         <div className="submission-status">
           <span>

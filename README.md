@@ -152,8 +152,11 @@ per-task models before admission. Active workers retain their captured selection
 changing defaults does not silently change running work. See
 [model configuration](docs/configuration.md#model-selection-and-authentication).
 
-For first use, register one project and ask Abra to check readiness, configure a
-posture if automatic operation is wanted, then give it a small multi-task goal. Open Work home to inspect progress,
+For first use, open Chat and ask a question. A general question needs only the
+running service and a working supervisor model. If Chat is unavailable, run
+`pnpm doctor` in the AbraCode installation. Start an offline service with
+`pnpm service:start` and use `pnpm auth` if the provider needs sign-in.
+When you want managed work, register one project and ask Abra to check readiness. Open Work home to inspect progress,
 answer retained questions through Abra's forms, read reports and authorize delivery
 when requested. Browser use, project leads and visual reporting are optional.
 

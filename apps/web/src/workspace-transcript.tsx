@@ -76,8 +76,9 @@ export function WorkspaceTranscript({
             </span>
             <h2>Abra</h2>
             <p className="muted">
-              Your persistent supervisor. Coordinate tasks, review plans and diffs, or open any hub
-              in the Canvas beside this thread.
+              {workspace.projects.length
+                ? "Ask a question, coordinate tasks, or inspect a plan or diff."
+                : "Ask Abra a question below. Add a project when you want Abra to work on its code."}
             </p>
             {!workspace.projects.length && (
               <div className="welcome-actions">

@@ -37,6 +37,7 @@ export const CheckpointResponseSchema = Schema.Union([
   }),
 ]);
 const approvalFields = {
+  conflicting_native_answer: Schema.optional(Schema.Literals(["approved", "rejected"])),
   response_intent: Schema.optional(CheckpointResponseSchema),
   form_id: FormId,
   session_id: SessionId,

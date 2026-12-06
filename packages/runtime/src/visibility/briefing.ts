@@ -1,3 +1,5 @@
+import { CrewError } from "../domain.ts";
+import type { Absence } from "@abracode/contracts/web/operator-presence";
 import { Effect } from "effect";
 import {
   briefingLimit,
@@ -16,7 +18,12 @@ import type { InboxPage } from "@abracode/contracts/visibility/github-inbox";
 
 type Query = typeof BriefingQuery.Type;
 
-function workSections(snapshot: WorkSnapshot, bundle: ReadBundle, scope: Query) {
+function workSections(
+  snapshot: WorkSnapshot,
+  bundle: ReadBundle,
+  scope: Query,
+  absence?: typeof Absence.Type,
+) {
   const decisions: BriefingItem[] = [],
     ongoing: BriefingItem[] = [],
     queue: BriefingItem[] = [];
@@ -61,7 +68,9 @@ function workSections(snapshot: WorkSnapshot, bundle: ReadBundle, scope: Query) 
       waits: e?.waits,
       attention: e?.attention,
     });
-    const actionable = attention.filter((item) => humanDecision(item.owner, Boolean(item.form_id)));
+    const actionable = attention.filter((item) =>
+      absence ? item.owner === "user" : humanDecision(item.owner, Boolean(item.form_id)),
+    );
     for (const item of actionable) {
       const decision = e?.decisions?.find((d) => item.key === `decision:${d.key}:${d.generation}`);
       const kind =
@@ -71,6 +80,7 @@ function workSections(snapshot: WorkSnapshot, bundle: ReadBundle, scope: Query) 
         e?.approval_receipts.findLast(
           (r) =>
             r.kind === kind &&
+            !r.conflicting_native_answer &&
             !r.authorized_at &&
             !r.rejected_at &&
             r.fingerprint === (kind === "merge" ? e.delivered_commit : e.plan_fingerprint),
@@ -125,24 +135,48 @@ function workSections(snapshot: WorkSnapshot, bundle: ReadBundle, scope: Query) 
   }
   const outcomes: BriefingItem[] = [];
   for (const issue of bundle.issues) {
-    if (issue.status !== "closed" || !inScope(issue)) continue;
+    if (!inScope(issue)) continue;
     const e = executions.get(issue.id);
-    if (e && e.current_phase !== "completed") continue;
+    const closed = issue.status === "closed" && (!e || e.current_phase === "completed");
     const report = e?.report_receipt;
     const delivery = e?.delivery_receipt;
-    const at = bundle.closures[issue.id] ?? e?.updated_at;
+    let at = bundle.closures[issue.id];
+    let deliveredDuring = false;
+    if (absence?.ended_at) {
+      const start = Date.parse(absence.started_at),
+        end = Date.parse(absence.ended_at);
+      const during = (value: string | undefined) =>
+        value !== undefined && Date.parse(value) >= start && Date.parse(value) <= end;
+      if (closed && !at)
+        limitations.add(
+          "Some closed tasks lack an evidenced closure time and cannot be dated to this absence.",
+        );
+      if (!closed || !during(at)) {
+        if (!delivery || !during(delivery.at)) {
+          if ((at && Date.parse(at) > end) || (delivery && Date.parse(delivery.at) > end))
+            limitations.add("Later outcomes fall outside this absence.");
+          continue;
+        }
+        at = delivery.at;
+        deliveredDuring = true;
+      }
+    } else if (!closed) continue;
     outcomes.push({
       issue_id: issue.id,
       repository_id: issue.repository_id,
       pull_request: e?.pull_request_reference,
       title: issue.title.slice(0, 200),
       priority: issue.priority,
-      observed_at: at ?? snapshot.at,
+      observed_at: at ?? e?.updated_at ?? snapshot.at,
       source: [issue.id, report?.report_id ?? delivery?.commit ?? "closed"].join("/"),
       fact: report
         ? "Completed investigation · retained Markdown report"
         : delivery
-          ? "Completed delivery · " + delivery.commit
+          ? (deliveredDuring
+              ? "Delivery verified during absence · "
+              : absence
+                ? "Work closed during absence · delivered "
+                : "Completed delivery · ") + delivery.commit
           : "Closed in the work graph",
       report: report && { id: report.report_id, hash: report.hash },
       target: { action: "open_task", issue_id: issue.id, section: report ? "reports" : "summary" },
@@ -154,8 +188,23 @@ function workSections(snapshot: WorkSnapshot, bundle: ReadBundle, scope: Query) 
   return { decisions, outcomes, ongoing, queue, limitations: [...limitations] };
 }
 
-export function workBriefing(controller: Pick<Controller, "queries" | "inbox">, scope: Query = {}) {
+export function workBriefing(
+  controller: Pick<Controller, "queries" | "inbox" | "presence">,
+  scope: Query = {},
+) {
   return Effect.gen(function* () {
+    const absence =
+      scope.absence_id === undefined
+        ? undefined
+        : yield* (
+            controller.presence?.interval(scope.absence_id) ??
+              Effect.fail(
+                new CrewError(
+                  "PRESENCE_UNSUPPORTED",
+                  "Return briefings require a single-operator workspace.",
+                ),
+              )
+          );
     const [local, remote] = yield* Effect.all(
       [
         controller.queries.observe().pipe(
@@ -177,7 +226,7 @@ export function workBriefing(controller: Pick<Controller, "queries" | "inbox">, 
     );
     const sections =
       local._tag === "Success"
-        ? workSections(local.success.snapshot, local.success.bundle, scope)
+        ? workSections(local.success.snapshot, local.success.bundle, scope, absence)
         : {
             decisions: [],
             outcomes: [],
@@ -215,6 +264,7 @@ export function workBriefing(controller: Pick<Controller, "queries" | "inbox">, 
     return {
       scope,
       observed_at: yield* timestamp,
+      ...(absence && { absence }),
       work_revision: local._tag === "Success" ? local.success.snapshot.work_revision : undefined,
       decisions: section("Human decisions", sections.decisions),
       outcomes: section("Recent outcomes", sections.outcomes),

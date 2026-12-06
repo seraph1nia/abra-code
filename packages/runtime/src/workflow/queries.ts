@@ -1,3 +1,5 @@
+import type { RepositoryReadinessQuery } from "@abracode/contracts/web/repository-readiness";
+import { repositoryReadiness } from "./repository-readiness.ts";
 import { readWorkerInventory } from "../sandbox/inventory.ts";
 import { WorkflowError } from "../errors.ts";
 import { feedbackPage } from "./read-model/feedback-page.ts";
@@ -122,6 +124,21 @@ export class Queries {
             ),
       ),
     );
+  repositoryReadiness = Effect.fn("Queries.observeRepositoryReadiness")(
+    { self: this },
+    function* (query: typeof RepositoryReadinessQuery.Type) {
+      const project = yield* this.project(query.repository_id);
+      if (!project)
+        return yield* new WorkflowError("PROJECT_MISSING", "Choose a registered repository.");
+      return yield* repositoryReadiness(
+        this.config,
+        this.records,
+        project,
+        query,
+        yield* this.snapshots.readinessContext(),
+      );
+    },
+  );
   projects = () => this.records.projects;
   project = (id: RepositoryId) => this.records.project(id);
   executions = () => this.records.executions;

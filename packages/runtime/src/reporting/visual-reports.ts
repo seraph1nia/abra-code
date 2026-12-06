@@ -303,7 +303,7 @@ export class VisualReports {
                 "events",
                 "excerpts",
                 "limitations",
-                "diagrams",
+                ...(snapshot.diagrams?.length ? ["diagrams"] : []),
               ];
               const surface = validateSurface({
                 version: "1.0",
@@ -312,11 +312,19 @@ export class VisualReports {
                   catalogId,
                   components: [
                     { id: "root", component: "Column", children: sections },
-                    ...sections.map((section) => ({
-                      id: section,
-                      component: "ReportEvidence",
-                      section,
-                    })),
+                    ...sections.flatMap((section) =>
+                      ["events", "excerpts"].includes(section)
+                        ? [
+                            {
+                              id: section,
+                              component: "Disclosure",
+                              label: section === "events" ? "Lifecycle history" : "Source excerpts",
+                              child: section + "_body",
+                            },
+                            { id: section + "_body", component: "ReportEvidence", section },
+                          ]
+                        : [{ id: section, component: "ReportEvidence", section }],
+                    ),
                   ],
                 },
               });

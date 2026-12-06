@@ -9,7 +9,38 @@ import {
 } from "../identities.ts";
 import { FilePatchId } from "../web/resources.ts";
 import { Count } from "../primitives.ts";
+const receiptCoverage = Schema.Struct({
+  fingerprint: Fingerprint,
+  match: Schema.Literals(["target", "previous", "other", "unknown"]),
+  passed: Schema.Boolean,
+  finding: Schema.optional(Schema.String),
+});
+export const RevisionEvidenceSchema = Schema.Struct({
+  target: Commit,
+  previous: Schema.optional(Commit),
+  initial: Schema.Boolean,
+  comparison_url: Schema.optional(Schema.String),
+  verification: Schema.optional(receiptCoverage),
+  review: Schema.optional(receiptCoverage),
+});
+export type RevisionEvidence = typeof RevisionEvidenceSchema.Type;
+export function coverageDescription(receipt: typeof receiptCoverage.Type | undefined) {
+  if (!receipt) return "No receipt. Target coverage is unconfirmed.";
+  const result = receipt.passed ? "Passed" : "Failed";
+  switch (receipt.match) {
+    case "target":
+      return result + " on the target.";
+    case "previous":
+      return result + " on the predecessor. Target coverage is unconfirmed.";
+    case "other":
+      return result + " on another revision. Target coverage is unconfirmed.";
+    case "unknown":
+      return "Receipt retained. Its revision could not be matched to the target.";
+  }
+}
 export const TaskIntentSchema = Schema.Struct({
+  scope_fingerprint: Schema.optionalKey(Fingerprint),
+  revision_evidence: Schema.optional(RevisionEvidenceSchema),
   goal: Schema.String,
   criteria: Schema.Array(Schema.String),
   results: Schema.optionalKey(

@@ -1,4 +1,6 @@
-import { usableForm } from "@abracode/contracts/visibility/attention";
+import { PresenceControl } from "./presence-control.tsx";
+import { ChatDiagnostics } from "./chat-diagnostics.tsx";
+import { operatorInbox } from "@abracode/contracts/visibility/attention";
 import { WorkspaceActions } from "./workspace-actions.ts";
 import { LiveActivities } from "./presentation/activity-reference.tsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,7 +31,6 @@ import { Composer } from "./composer.tsx";
 import { workspaceDraft, type DraftAttachment } from "./workspace-state/draft.ts";
 import { useWorkspaceNavigation } from "./workspace-state/navigation.ts";
 import {
-  unmatchedWorkAttention,
   useInspectionMemory,
   usePhoneEscape,
   useTranscriptScroll,
@@ -81,6 +82,7 @@ export function Application(props: LayoutProps) {
         <output>
           {AsyncResult.isFailure(initial) ? requestError(initial.cause) : "Connecting to Abra…"}
         </output>
+        {AsyncResult.isFailure(initial) && <ChatDiagnostics />}
       </main>
     );
   return (
@@ -166,15 +168,37 @@ function Workspace({
 
   const setDraft = useAtomSet(workspaceDraft(initial.session_id));
 
-  const nextDecision = workspace.forms.find(
-    (item) => item.checkpoint?.issue_id && usableForm(item),
-  );
-  const nextForm = nextDecision ?? workspace.forms.find(usableForm);
+  const inbox = operatorInbox(workspace);
+  const presence = document.querySelector('meta[name="abra-session"]')
+    ? undefined
+    : workspace.presence;
+  const away = Boolean(presence?.interval && !presence.interval.ended_at);
+  const [quietForms, setQuietForms] = useState<{ revision: number; keys: Set<string> }>({
+    revision: 0,
+    keys: new Set(),
+  });
+  const revision = presence?.revision ?? 0;
+  const rowKey = (row: (typeof inbox.human)[number]) => row.issue_id + "/" + row.key;
+  if (revision !== quietForms.revision) {
+    setQuietForms({
+      revision,
+      keys: new Set([
+        ...inbox.forms.map((item) => item.binding),
+        ...inbox.permissions.map((item) => item.binding),
+        ...inbox.human.map(rowKey),
+      ]),
+    });
+  }
+  const eligibleForms = inbox.forms.filter((item) => !quietForms.keys.has(item.binding));
+  const nextDecision = eligibleForms.find((item) => item.checkpoint?.issue_id);
+  const nextForm = nextDecision ?? eligibleForms[0];
+  const nextPermission = inbox.permissions.find((item) => !quietForms.keys.has(item.binding));
+  const nextHuman = inbox.human.find((item) => !quietForms.keys.has(rowKey(item)));
   const focusDecision = navigation.focusDecision;
   const observedDecision = useRef(new Set<string>());
   useEffect(() => {
     const issue = nextDecision?.checkpoint?.issue_id;
-    if (!issue || !nextDecision || !active || !isReady) return;
+    if (!issue || !nextDecision || !active || !isReady || away) return;
     const { form, binding } = nextDecision;
     const key = "abra-opened-decision/" + form.sessionID + "/" + form.id + "/" + binding;
     if (observedDecision.current.has(key)) return;
@@ -208,13 +232,13 @@ function Workspace({
     palette,
     selectedMessage,
     nextDecision,
+    away,
     focusDecision,
     composerRef,
     viewport.scroller,
   ]);
 
-  const attention = workspace.forms.filter(usableForm).length + workspace.permissions.length;
-  const workAttention = unmatchedWorkAttention(workspace);
+  const { count: attention, rows: workAttention } = inbox;
 
   const activeWorkCount = workspace.work.work.filter(
     (item) => item.issue_status !== "closed",
@@ -404,8 +428,10 @@ function Workspace({
                 </output>
               )}
 
+              {presence && <PresenceControl state={presence} ask={ask} refresh={refresh} />}
               <WorkspaceTranscript view={view} viewport={viewport} inspect={inspect} />
-              {attention > 0 &&
+              {!away &&
+                (nextForm || nextPermission || nextHuman) &&
                 (!nextDecision ||
                   route.decision?.id !== nextDecision.form.id ||
                   route.decision.binding !== nextDecision.binding) && (
@@ -425,14 +451,15 @@ function Workspace({
                         size="sm"
                         onClick={() => {
                           if (nextForm) focusForm(nextForm.form.id);
+                          else if (!nextPermission && nextHuman) open(nextHuman.issue_id);
                           else
                             void navigate({
                               to: "/attention",
                               hash:
                                 "permission-" +
-                                workspace.permissions[0]?.request.id +
+                                nextPermission?.request.id +
                                 "-" +
-                                workspace.permissions[0]?.binding,
+                                nextPermission?.binding,
                             });
                         }}
                       >

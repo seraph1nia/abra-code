@@ -36,6 +36,7 @@ export const DeliveryOutcomeSchema = Schema.Struct({
   execution_id: ExecutionId,
   generation: Count,
   delivered_commit: Schema.optional(Commit),
+  pr_screenshot_warning: Schema.optional(Schema.String),
   observed_at: Count,
   finishing: Schema.optional(FinishingOutcomeSchema),
   approval: Schema.Struct({

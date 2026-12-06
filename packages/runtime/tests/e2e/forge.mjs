@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Disposable forge protocol fixture. Every Git write is confined to the explicitly recorded local bare remote.
 import { readFileSync, writeFileSync, renameSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -120,8 +121,25 @@ else if (state.inboxFixture && args[0] === "api" && args[1] === "--hostname") {
     save();
     output(state.pr.url);
   } else if (args[1] === "edit") {
-    state.pr.body = readFileSync(arg("--body-file"), "utf8");
+    let body = readFileSync(arg("--body-file"), "utf8");
+    if (args.includes("--attach")) {
+      const file = arg("--attach");
+      if (dirname(file) !== dirname(arg("--body-file")))
+        throw Error("Attachment must accompany its body");
+      const bytes = readFileSync(file);
+      if (bytes.toString("hex", 0, 8) !== "89504e470d0a1a0a") throw Error("PNG required");
+      const hash = createHash("sha256").update(bytes).digest("hex");
+      const hosted = "https://github.com/user-attachments/assets/" + hash;
+      body = body.replaceAll("](./" + basename(file) + ")", "](" + hosted + ")");
+      state.uploads = [...(state.uploads ?? []), { hash, filename: basename(file) }];
+    }
+    state.pr.body = body;
     count("edit");
+    if (args.includes("--attach") && state.fail_after_attachment) {
+      state.fail_after_attachment = false;
+      save();
+      throw Error("Fixture lost the reply after publishing");
+    }
     save();
     output("");
   } else if (args[1] === "ready") {

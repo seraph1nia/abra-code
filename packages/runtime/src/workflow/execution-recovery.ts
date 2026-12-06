@@ -1,3 +1,4 @@
+import { planConflictOnStartedWork } from "./approval-receipts.ts";
 import { contentFingerprint } from "../sandbox/objects.ts";
 import { reviewSatisfied } from "./proposal-review-contracts.ts";
 import { type ProposalReviews } from "./proposal-reviews.ts";
@@ -156,6 +157,10 @@ export class ExecutionRecovery {
         : e;
     e = yield* this.c.obligations.collectPending(e);
     if (e.stop_status === "requested") return yield* this.c.transitions.confirmStop(e);
+    if (planConflictOnStartedWork(e)) {
+      // Preserve the current worker and retained effects. Only the replacement receipt can release the gate.
+      return yield* this.c.authorizations.reconcilePlan(e);
+    }
     if (e.current_phase === "recovery_required" && !e.stop_status) {
       const recovered = yield* this.recoverPublicationOrCleanup(e);
       if (recovered) return recovered;

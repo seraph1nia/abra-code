@@ -1,3 +1,5 @@
+import { PresenceChange, PresenceResult } from "./operator-presence.ts";
+import { RepositoryReadiness, RepositoryReadinessQuery } from "./repository-readiness.ts";
 import { WorkerInventorySchema } from "./worker-inventory.ts";
 import { MissionQuery, MissionView } from "./missions.ts";
 import { PreviewStatus, PreviewQuery } from "./preview.ts";
@@ -201,9 +203,17 @@ export const reviewGroup = HttpApiGroup.make("reviews").add(
 export const workspaceApi = HttpApi.make("abra-workspace")
   .add(
     HttpApiGroup.make("workspace").add(
+      apiPost("changePresence", "/api/presence", {
+        payload: PresenceChange,
+        success: PresenceResult,
+      }),
       apiGet("preview", "/api/preview", { query: PreviewQuery, success: PreviewStatus }),
       apiGet("agents", "/api/settings/agents", {
         success: AgentCatalogSchema,
+      }),
+      apiGet("repositoryReadiness", "/api/readiness", {
+        query: RepositoryReadinessQuery,
+        success: RepositoryReadiness,
       }),
       apiGet("workerInventory", "/api/settings/workers", { success: WorkerInventorySchema }),
       apiGet("repositories", "/api/settings/repositories", {

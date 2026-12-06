@@ -1,4 +1,13 @@
 import {
+  Presence,
+  PresenceChange,
+  PresenceResult,
+} from "@abracode/contracts/web/operator-presence";
+import {
+  RepositoryReadiness,
+  RepositoryReadinessQuery,
+} from "@abracode/contracts/web/repository-readiness";
+import {
   WorkerHistoryQuery,
   WorkerHistoryPageSchema,
 } from "@abracode/contracts/web/worker-history";
@@ -95,15 +104,21 @@ export const webGateway = Rpc.define({
       Schema.Struct({ session_id: SessionId, ...PreviewQuery.fields }),
       PreviewStatus,
     ),
+    changePresence: method(
+      Schema.Struct({ session_id: SessionId, ...PresenceChange.fields }),
+      PresenceResult,
+    ),
     observeSections: method(
       Schema.Struct({
         session_id: SessionId,
+        presence: Schema.optionalKey(Schema.Boolean),
         receipts: Schema.Boolean,
         surfaces: Schema.Boolean,
         projects: Schema.Boolean,
         message_ids: Schema.optionalKey(Schema.Array(MessageId).check(Schema.isMaxLength(100))),
       }),
       Schema.Struct({
+        presence: Schema.optionalKey(Presence),
         receipts: Schema.optionalKey(Schema.Array(ReceiptSchema).check(Schema.isMaxLength(100))),
         surfaces: Schema.optionalKey(Schema.Array(SurfaceIndexEntrySchema)),
         presentations: Schema.optionalKey(PresentationPageSchema),
@@ -126,6 +141,10 @@ export const webGateway = Rpc.define({
     workerHistory: method(
       Schema.Struct({ session_id: SessionId, query: WorkerHistoryQuery }),
       WorkerHistoryPageSchema,
+    ),
+    repositoryReadiness: method(
+      Schema.Struct({ session_id: SessionId, ...RepositoryReadinessQuery.fields }),
+      RepositoryReadiness,
     ),
     workerInventory: method(Schema.Struct({ session_id: SessionId }), WorkerInventorySchema),
     agents: method(Schema.Struct({ session_id: SessionId }), AgentCatalogSchema),

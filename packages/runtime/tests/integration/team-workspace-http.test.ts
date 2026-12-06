@@ -168,7 +168,12 @@ test("global guard admits only the callback navigation, selects one team's route
     finish: async (browser) => {
       calls++;
       assert.equal(browser, "bound");
-      return { issuer: "https://issuer.test", subject: "user", name: "User", groups };
+      return {
+        issuer: "https://issuer.test",
+        subject: "user-" + calls,
+        name: "User " + calls,
+        groups,
+      };
     },
   });
   const { origin } = await Effect.runPromise(
@@ -268,6 +273,14 @@ test("global guard admits only the callback navigation, selects one team's route
       },
       { method: "POST", body: JSON.stringify(body) },
     );
+  for (const member of [alice, bob]) {
+    const response = await post("/api/presence", member, {
+      action: "away",
+      expected_revision: 0,
+      request_id: "away",
+    });
+    assert.equal(response.status, 403);
+  }
   teams[0]!.backend.work.report = () => Effect.succeed({ content: "Payments approval evidence" });
   teams[1]!.backend.work.report = () =>
     Effect.fail(new CrewError("ISSUE_MISSING", "Unknown issue"));

@@ -216,7 +216,7 @@ export function WorkspaceShell() {
                   <SearchTrigger compact />
                   <Link to="/attention" className="phone-attention-link">
                     <Bell aria-hidden="true" />
-                    <span>Attention</span>
+                    <span>Inbox</span>
                   </Link>
                   <ThemeToggle />
                 </header>

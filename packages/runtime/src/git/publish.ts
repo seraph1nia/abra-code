@@ -1,3 +1,5 @@
+import type { Store } from "../storage/store.ts";
+import { attachScreenshot, preserveHostedImage, selectedScreenshot } from "./pr-screenshot.ts";
 import { submittedContent } from "../sandbox/objects.ts";
 import { tryDomainValue } from "../effect.ts";
 import { GitError } from "../errors.ts";
@@ -84,7 +86,8 @@ export function deliverPublication(
   e: ManagedExecution,
   { commit, destination, beforeSubmit }: Publication,
   draft = false,
-): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl }, CrewError> {
+  store?: Store,
+): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl; screenshot_warning?: string }, CrewError> {
   return completedProgress("deliver")(
     Effect.gen(function* () {
       yield* progress({ stage: "deliver", status: "started" });
@@ -158,7 +161,32 @@ export function deliverPublication(
 
       if (p.delivery === "branch") return { commit };
 
-      const content = yield* tryDomainValue(prContent, p, e, commit);
+      const content = yield* tryDomainValue(prContent, p, e, commit, draft);
+      const image = selectedScreenshot(p, e, commit);
+      const result = (pr: PR) =>
+        Effect.gen(function* () {
+          if (!image || pr.state !== "OPEN") return { commit, pr: pr.url };
+          const observe = () =>
+            inspect(p, e).pipe(
+              Effect.flatMap((observed) =>
+                assertOwnedPR(observed, p, e, "PR changed before screenshot publication", {
+                  states: ["OPEN", "MERGED"],
+                  url: pr.url,
+                  head: commit,
+                }),
+              ),
+            );
+          const warning = yield* attachScreenshot(
+            store,
+            client,
+            p,
+            e,
+            commit,
+            content.body,
+            observe,
+          );
+          return { commit, pr: pr.url, ...(warning && { screenshot_warning: warning }) };
+        });
       const existing = yield* inspect(p, e);
       if (existing) {
         if (existing.state === "CLOSED") {
@@ -178,7 +206,11 @@ export function deliverPublication(
             "PR body unavailable; do not replace unknown user content",
           );
         }
-        const updated = yield* tryDomainValue(updateSummary, existing.body, content.body);
+        const updated = yield* tryDomainValue(
+          updateSummary,
+          existing.body,
+          preserveHostedImage(content.body, existing.body, image),
+        );
         if (existing.state === "OPEN" && updated !== existing.body) {
           yield* withBody(updated, (body) =>
             client.run(p, ["pr", "edit", existing.url, "--body-file", body]),
@@ -191,7 +223,7 @@ export function deliverPublication(
             { states: ["OPEN", "MERGED"], url: existing.url, head: commit },
           );
         }
-        return { commit, pr: existing.url };
+        return yield* result(existing);
       }
 
       if (destination.pr) return yield* new GitError("PR_IDENTITY", "Owned PR is missing");
@@ -224,7 +256,7 @@ export function deliverPublication(
         "Created PR identity, target or head differs from the intended publication",
         { states: ["OPEN"], url: createdUrl.trim(), head: commit },
       );
-      return { commit, pr: created.url };
+      return yield* result(created);
     }),
   );
 }
@@ -236,7 +268,8 @@ export function provisionalPublication(
   p: Project,
   e: ManagedExecution,
   beforeSubmit?: () => Effect.Effect<void, CrewError>,
-): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl }, CrewError> {
+  store?: Store,
+): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl; screenshot_warning?: string }, CrewError> {
   return Effect.gen(function* () {
     if (e.setup)
       return yield* new GitError(
@@ -261,6 +294,7 @@ export function provisionalPublication(
       e,
       { commit, destination: publicationDestination(e), beforeSubmit },
       true,
+      store,
     );
   });
 }

@@ -1,3 +1,8 @@
+import type { PresenceChange, PresenceResult } from "@abracode/contracts/web/operator-presence";
+import type {
+  RepositoryReadiness,
+  RepositoryReadinessQuery,
+} from "@abracode/contracts/web/repository-readiness";
 import type { WorkerInventory } from "@abracode/contracts/web/worker-inventory";
 import {
   ScopedMemorySearch,
@@ -86,6 +91,12 @@ export interface WebBackend {
   ): Effect.Effect<typeof MemoryPage.Type, CrewError>;
   memoryRead(input: typeof ScopedMemoryRead.Type): Effect.Effect<typeof MemoryBody.Type, CrewError>;
   memoryPublish(input: MemoryPublication): Effect.Effect<MemoryReference, CrewError>;
+  repositoryReadiness(
+    query: typeof RepositoryReadinessQuery.Type,
+  ): Effect.Effect<typeof RepositoryReadiness.Type, CrewError>;
+  changePresence?(
+    input: typeof PresenceChange.Type,
+  ): Effect.Effect<typeof PresenceResult.Type, CrewError>;
   readonly repositories: Effect.Effect<WorkspaceSnapshot["projects"], CrewError>;
   readonly workerInventory: Effect.Effect<WorkerInventory, CrewError>;
   readonly agents: Effect.Effect<AgentCatalog, CrewError>;

@@ -9,7 +9,7 @@ import { CrewError } from "../errors.ts";
 
 import { observeLocal } from "./ax-local.ts";
 
-export type AxDiagnostic = { check: string; ready: boolean; message: string };
+export type AxDiagnostic = { check: string; ready: boolean; code?: string; message: string };
 /** Each result is bounded and independent. These checks never allocate or resume Tasks. */
 export async function diagnoseAx(
   environment: typeof CodingEnvironment.Type,
@@ -20,8 +20,11 @@ export async function diagnoseAx(
     resources: () => Promise<unknown>;
     qualification: (commands: boolean) => Promise<unknown>;
   },
+  workflow?: "full-openspec" | "lightweight-fix" | "research-only",
 ) {
-  const access = supplied ? undefined : new SandboxAccess();
+  const access = supplied
+    ? undefined
+    : new SandboxAccess(undefined, workflow ? "observe" : "maintain");
   const tasks = access && new Ax(environment, access);
   const checks = supplied ?? {
     setup: async () => {
@@ -103,6 +106,7 @@ export async function diagnoseAx(
       ["command qualification", () => checks.qualification(true)],
       ...nativeChecks,
     ] as const) {
+      if (workflow === "research-only" && name === "command qualification") continue;
       try {
         await run();
         results.push({
@@ -114,6 +118,7 @@ export async function diagnoseAx(
         results.push({
           check: name,
           ready: false,
+          code: error instanceof CrewError ? error.code : undefined,
           message:
             error instanceof CrewError
               ? error.code + ": " + error.message

@@ -220,6 +220,32 @@ test.skipIf(process.env.ABRACODE_TEST_DEX !== "1")(
     await alice.getByText("Alice · Payments").waitFor();
     await signIn(bob, origin, "bob");
     await bob.getByText("Bob · Payments").waitFor();
+    for (const member of [alice, bob]) {
+      await member.getByLabel("Message Abra").waitFor();
+      assert.equal(await member.getByRole("button", { name: "Mark away" }).count(), 0);
+      assert.equal(
+        await member.evaluate(
+          async () =>
+            (
+              await fetch("/api/presence", {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  "x-abra-document": document.querySelector<HTMLMetaElement>(
+                    'meta[name="abra-session"]',
+                  )!.content,
+                },
+                body: JSON.stringify({
+                  action: "away",
+                  expected_revision: 0,
+                  request_id: "team-away",
+                }),
+              })
+            ).status,
+        ),
+        403,
+      );
+    }
     const issueURL = origin + "/work?issue=abra-web&tab=Diff#changes";
     const expectIssue = async (page: Page) => {
       await page

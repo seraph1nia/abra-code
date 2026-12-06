@@ -1,3 +1,4 @@
+import { targetReceipts } from "./approval-receipts.ts";
 import { sandboxRole } from "./worker-assignment.ts";
 import { tryDomainValue } from "../effect.ts";
 import { canonicalJson } from "@abracode/agents/contracts";
@@ -589,9 +590,7 @@ export function workerPrompt(
     e.workflow_policy === "full-openspec"
       ? `OpenSpec change: ${e.openspec_change}. Retained schema: ${e.openspec_schema_binding?.state === "bound" ? e.openspec_schema_binding.name : "original metadata"}. Load abra-openspec-execution.`
       : `Short contract revision: ${e.scope?.revision ?? "unavailable"}.`;
-  const planReceipt = e.approval_receipts.findLast(
-    (receipt) => receipt.kind === "plan" && receipt.fingerprint === e.plan_fingerprint,
-  );
+  const planReceipt = targetReceipts(e, "plan").current.at(-1);
   const authorization =
     planReceipt?.authorized_at && !planReceipt.rejected_at
       ? "Recorded native plan approval: " +

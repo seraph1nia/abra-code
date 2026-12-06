@@ -1,3 +1,4 @@
+import type { Store } from "../storage/store.ts";
 import { GitError } from "../errors.ts";
 import {
   type BranchName,
@@ -32,7 +33,7 @@ export interface Delivery {
     p: Project,
     e: ManagedExecution,
     beforeSubmit?: () => Effect.Effect<void, CrewError>,
-  ): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl }, CrewError>;
+  ): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl; screenshot_warning?: string }, CrewError>;
   readonly actions?: PRActionAdapter;
   reviewers?(
     p: Project,
@@ -51,6 +52,7 @@ export interface Delivery {
     {
       commit: Commit;
       pr?: PullRequestUrl;
+      screenshot_warning?: string;
     },
     CrewError
   >;
@@ -87,6 +89,7 @@ export class GitHubDelivery implements Delivery {
     private readonly git: Git,
     runner: Runner,
     forge: Executable,
+    private readonly evidenceStore?: Store,
   ) {
     this.client = new Forge(runner, forge);
     this.reviewerAdapter = new GitHubReviewers(this.git, this.client);
@@ -129,13 +132,31 @@ export class GitHubDelivery implements Delivery {
   );
 
   deliver = (p: Project, e: ManagedExecution, publication: Publication, draft = false) =>
-    deliverPublication(this.git, this.client, this.inspect, p, e, publication, draft);
+    deliverPublication(
+      this.git,
+      this.client,
+      this.inspect,
+      p,
+      e,
+      publication,
+      draft,
+      this.evidenceStore,
+    );
 
   provisional = (
     p: Project,
     e: ManagedExecution,
     beforeSubmit?: () => Effect.Effect<void, CrewError>,
-  ) => provisionalPublication(this.git, this.client, this.inspect, p, e, beforeSubmit);
+  ) =>
+    provisionalPublication(
+      this.git,
+      this.client,
+      this.inspect,
+      p,
+      e,
+      beforeSubmit,
+      this.evidenceStore,
+    );
 
   assessment = (p: Project, e: ManagedExecution) =>
     assessPR(this.inspect, this.readinessAdapter, this.feedbackAdapter, p, e);

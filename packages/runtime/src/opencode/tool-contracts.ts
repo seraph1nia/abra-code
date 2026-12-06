@@ -1,3 +1,4 @@
+import { RepositoryReadiness } from "@abracode/contracts/web/repository-readiness";
 import { ReviewRevision } from "../workflow/proposal-review-contracts.ts";
 import { MemoryBody, MemoryPage } from "@abracode/contracts/visibility/memory";
 import { ReviewChangesPage } from "../git/review-changes.ts";
@@ -204,6 +205,7 @@ export const toolOutputs = {
   project_list: Schema.Array(
     Schema.Struct({
       ...ProjectRecordSchema.fields,
+      readiness: Schema.optional(RepositoryReadiness),
       effective_capacity: Schema.Struct({ active_workers: Count, retained_executions: Count }),
       setup_blockers: Schema.Array(Schema.String),
       setup: Schema.optional(setupExecution),

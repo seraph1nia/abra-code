@@ -1,3 +1,4 @@
+import type { WorkspaceSnapshot } from "../web/contracts.ts";
 import { Schema } from "effect";
 import { activeWaits } from "../workflow/obligation-summary.ts";
 import { IssueId, FormId } from "../identities.ts";
@@ -47,7 +48,8 @@ export function taskAttention(work: WorkSummary): TaskAttention[] {
   const current = (generation: number | undefined) =>
     work.generation === undefined || generation === undefined || generation === work.generation;
   if (
-    work.phase === "awaiting_plan_approval" &&
+    (work.phase === "awaiting_plan_approval" ||
+      (work.outcome?.approval.kind === "plan" && work.outcome.approval.state === "pending")) &&
     !["not_required", "recorded", "rejected"].includes(work.outcome?.approval.state ?? "")
   ) {
     const available = work.outcome?.approval.state === "pending";
@@ -148,4 +150,28 @@ export function taskAttention(work: WorkSummary): TaskAttention[] {
     );
   }
   return entries;
+}
+
+/** Each bound editor replaces its retained task row. Other owners remain visible as context. */
+export function operatorInbox(workspace: WorkspaceSnapshot) {
+  const forms = workspace.forms.filter(usableForm);
+  const permissions = workspace.permissions;
+  const rows = (workspace.work.fleet?.attention ?? []).filter(
+    (entry) =>
+      !forms.some(({ form, checkpoint }) =>
+        entry.form_id
+          ? entry.form_id === form.id
+          : checkpoint?.issue_id === entry.issue_id &&
+            ((entry.key === "plan-approval" && checkpoint.kind === "plan") ||
+              (entry.key === "merge-approval" && checkpoint.kind === "merge")),
+      ),
+  );
+  const human = rows.filter((entry) => entry.owner === "user");
+  return {
+    forms,
+    permissions,
+    rows,
+    human,
+    count: forms.length + permissions.length + human.length,
+  };
 }

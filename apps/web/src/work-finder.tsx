@@ -1,3 +1,4 @@
+import { RepositoryReadiness } from "./repository-readiness.tsx";
 import { PaginationBar } from "./pagination-bar.tsx";
 import { useDebouncedValue } from "./use-debounced-value.ts";
 import { WorkCapacity } from "./work-capacity.tsx";
@@ -135,6 +136,7 @@ export function WorkFinder({
           )}
         </div>
       )}
+      {section === "tasks" && repository && <RepositoryReadiness repository={repository} />}
       {section === "capacity" && (
         <RequestState query={queries.find({ ...query, limit: 1 })}>
           {(page) => <WorkCapacity page={page} workspace={workspace} repository={repository} />}

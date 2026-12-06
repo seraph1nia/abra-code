@@ -36,7 +36,7 @@ export const destinations = {
   "/work": "Work",
   "/github": "GitHub",
   "/thoughts": "Thoughts",
-  "/attention": "Attention",
+  "/attention": "Inbox",
   "/more": "More",
 } as const;
 export type Destination = keyof typeof destinations;

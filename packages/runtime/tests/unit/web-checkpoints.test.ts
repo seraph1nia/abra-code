@@ -454,3 +454,94 @@ test("native form metadata cannot bind stale plan/merge, decision or finishing t
     false,
   );
 });
+
+for (const authorize of [true, false])
+  test(
+    "a conflicting retained " +
+      (authorize ? "approval" : "change request") +
+      " requires a new bound decision",
+    async (t) => {
+      const f = await checkpointFixture(t, "/fixture");
+      const runtime = new FakeRuntime(f.git);
+      const auth = new Authorizations(
+        f.records,
+        runtime,
+        new CheckpointEvidence(f.git),
+        () => Effect.void,
+      );
+      const response = authorize
+        ? { authorize: true as const }
+        : { authorize: false as const, feedback: "Add the missing check." };
+      await run(
+        auth.reserveResponse(
+          checkpointOwner(f.execution),
+          supervisor,
+          f.approval.form_id,
+          f.approval.fingerprint,
+          response,
+          false,
+        ),
+      );
+      const pending = await run(f.queries.checkpoint(supervisor, f.approval.form_id));
+      assert.deepEqual("response_intent" in pending && pending.response_intent, response);
+      const opposite = authorize ? "rejected" : "approved";
+      runtime.requestApproval = (_session, id) => Effect.succeed(id);
+      runtime.approval = (_session, id) =>
+        Effect.succeed(id === f.approval.form_id ? opposite : "pending");
+      const collect = async () => {
+        const current = (await run(f.records.execution(f.execution.issue_id)))!;
+        return run(
+          collectForm(current, f.records, runtime, f.approval, "Approve the current revision"),
+        );
+      };
+      await assert.rejects(collect(), /fresh approval/);
+      const fresh = await collect();
+      assert.equal(fresh.decision, "pending");
+      const old = fresh.execution.approval_receipts[0]!;
+      assert.equal(old.conflicting_native_answer, opposite);
+      assert.deepEqual(old.response_intent, response);
+      assert.equal(old.authorized_at, undefined);
+      assert.equal(old.rejected_at, undefined);
+      assert.notEqual(fresh.receipt.form_id, old.form_id);
+      assert.equal(fresh.receipt.fingerprint, old.fingerprint);
+      assert.equal((await run(f.queries.checkpoint(supervisor, old.form_id))).active, false);
+      assert.equal((await collect()).receipt.form_id, fresh.receipt.form_id);
+    },
+  );
+
+test("pre-upgrade plan contradiction holds the next gate and preserves the Apply assignment", async (t) => {
+  const f = await checkpointFixture(t, "/fixture");
+  const kind = "plan" as const;
+  const fingerprint = f.execution.plan_fingerprint!;
+  const old = {
+    ...f.approval,
+    kind,
+    fingerprint,
+    authorized_at: Id.timestampAt(10),
+    response_intent: { authorize: false as const, feedback: "Check the scope." },
+  };
+  const session = Id.SessionId.make("ses_running");
+  const e = await run(
+    f.records.commitOwned(f.execution, {
+      current_phase: "applying",
+      apply_session_id: session,
+      approval_receipts: [old],
+    }),
+  );
+  const evidence = new CheckpointEvidence(f.git);
+  const runtime = new FakeRuntime(f.git);
+  runtime.requestApproval = (_session, id) => Effect.succeed(id);
+  assert.equal(evidence.status(e, kind), "missing");
+  const fresh = await run(collectForm(e, f.records, runtime, old, "Confirm the current plan"));
+  assert.equal(fresh.decision, "pending");
+  assert.notEqual(fresh.receipt.form_id, old.form_id);
+  assert.deepEqual(fresh.execution.approval_receipts[0], old);
+  assert.equal(fresh.execution.apply_session_id, session);
+  runtime.forms.set(fresh.receipt.form_id, "approved");
+  const settled = await run(
+    collectForm(fresh.execution, f.records, runtime, old, "Confirm the current plan"),
+  );
+  assert.equal(evidence.status(settled.execution, kind), "approved");
+  assert.equal(settled.execution.apply_session_id, session);
+  assert.equal(settled.execution.current_phase, "applying");
+});

@@ -11,6 +11,9 @@ export class Controller {
     this.answerSelection = services.answerSelection;
   }
 
+  get presence() {
+    return this.services.presence;
+  }
   get reports() {
     return this.services.reports;
   }

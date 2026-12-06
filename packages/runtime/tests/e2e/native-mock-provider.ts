@@ -64,22 +64,34 @@ export async function startMockProvider(
       messages.some((m: any) => m.role === "user" && JSON.stringify(m.content).includes(marker));
     if (hasUserMarker("controller-steering-native-marker")) controls.steeringProviderCalls++;
     if (hasUserMarker("controller-cancel-native-marker")) controls.cancelledSteeringProviderCalls++;
-    const user =
-      messages.findLast(
-        (m: any) =>
-          m.role === "user" &&
-          typeof m.content === "string" &&
-          /You are the AbraCode (explore|apply|review|research) for issue/.test(m.content),
-      )?.content ??
-      messages.findLast(
-        (m: any) =>
-          m.role === "user" &&
-          typeof m.content === "string" &&
-          (m.content.includes("AbraCode") ||
-            m.content.startsWith("Controller project-lead request")),
-      )?.content ??
-      messages.findLast((m: any) => m.role === "user")?.content ??
-      "";
+    const latestUserIndex = messages.findLastIndex((m: any) => m.role === "user");
+    const latestUser = messages[latestUserIndex]?.content;
+    const latestText = Array.isArray(latestUser)
+      ? latestUser
+          .filter((part: any) => part.type === "text")
+          .map((part: any) => part.text)
+          .join("\n")
+      : latestUser;
+    const returnInterval =
+      typeof latestText === "string" &&
+      /Give me my return briefing for absence (\d+)\./.exec(latestText);
+    const user = returnInterval
+      ? latestText
+      : (messages.findLast(
+          (m: any) =>
+            m.role === "user" &&
+            typeof m.content === "string" &&
+            /You are the AbraCode (explore|apply|review|research) for issue/.test(m.content),
+        )?.content ??
+        messages.findLast(
+          (m: any) =>
+            m.role === "user" &&
+            typeof m.content === "string" &&
+            (m.content.includes("AbraCode") ||
+              m.content.startsWith("Controller project-lead request")),
+        )?.content ??
+        messages.findLast((m: any) => m.role === "user")?.content ??
+        "");
     const independent =
       (journey === "proposal-review" || journey === "sandbox-issue") &&
       typeof user === "string" &&
@@ -239,11 +251,14 @@ export async function startMockProvider(
     const scopedMessages =
       role === "review" ||
       briefingQuestion(user) ||
+      returnInterval ||
       user.startsWith("AbraCode workspace operation ") ||
       user.includes("simplify-loop:") ||
       user.includes("planning-recovery:")
         ? messages.slice(
-            messages.findLastIndex((m: any) => m.role === "user" && m.content === user),
+            returnInterval
+              ? latestUserIndex
+              : messages.findLastIndex((m: any) => m.role === "user" && m.content === user),
           )
         : messages;
     const used = new Set(
@@ -265,6 +280,8 @@ export async function startMockProvider(
         ),
       );
     const briefing = journey === "work-briefing" && role === "supervisor" && briefingQuestion(user);
+    if (returnInterval && role === "supervisor")
+      calls.push({ name: "abra_work_briefing", args: { absence_id: Number(returnInterval[1]) } });
     if (briefing) calls.push({ name: "abra_work_briefing", args: {} });
     const roadDiscussion = journey === "memos-thoughts" && user.startsWith(roadQuestion);
     if (roadDiscussion)
@@ -751,17 +768,19 @@ export async function startMockProvider(
                             },
                           ],
                   })
-                : briefing
-                  ? briefingFixtureAnswer(user, scopedMessages)
-                  : roadDiscussion &&
-                      messages.some(
-                        (m: any) =>
-                          m.role === "tool" && JSON.stringify(m.content).includes(roadExcerpt),
-                      )
-                    ? "I found the weekly planning thought."
-                    : user.includes("browser-acceptance")
-                      ? "Observed the browser counter change from 0 to 1, captured and read scratch screenshot evidence, and closed the assigned browser. Completed assigned role."
-                      : "Completed assigned role.",
+                : user.includes("Can I discuss a design before connecting a repository?")
+                  ? "Yes. You can discuss the design here before connecting a repository."
+                  : briefing || returnInterval
+                    ? briefingFixtureAnswer(user, scopedMessages)
+                    : roadDiscussion &&
+                        messages.some(
+                          (m: any) =>
+                            m.role === "tool" && JSON.stringify(m.content).includes(roadExcerpt),
+                        )
+                      ? "I found the weekly planning thought."
+                      : user.includes("browser-acceptance")
+                        ? "Observed the browser counter change from 0 to 1, captured and read scratch screenshot evidence, and closed the assigned browser. Completed assigned role."
+                        : "Completed assigned role.",
             },
             finish_reason: "stop",
           },

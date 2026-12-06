@@ -126,7 +126,15 @@ export class Ax {
           await readFile(join(e.state_directory, "ax/native", workspaceUid + ".json"), "utf8"),
         ),
       );
-    } catch {
+    } catch (error) {
+      if (
+        (error as NodeJS.ErrnoException).code &&
+        (error as NodeJS.ErrnoException).code !== "ENOENT"
+      )
+        throw new CrewError(
+          "AX_QUALIFICATION_UNAVAILABLE",
+          "Cannot read the qualification record. Check access and retry.",
+        );
       throw new CrewError(
         "AX_PROFILE_UNQUALIFIED",
         "Run fresh AX qualification v4 for this installation and versioned Workspace before admitting work. Preserve historical qualification v3 bytes; they cannot authorize execution.",

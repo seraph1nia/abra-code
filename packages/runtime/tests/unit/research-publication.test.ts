@@ -199,3 +199,54 @@ test("research owner refuses foreign retained paths, oversized content, scope an
     /digest/,
   );
 });
+
+test("frozen research leads with its conclusion and limitations, retaining or replacing diagrams exactly", async (t) => {
+  const f = await fixture(t);
+  const { workGraphAt } = await import("../helpers/work-database.ts");
+  const { graph } = await workGraphAt(t);
+  const issue = await run(
+    graph.create({
+      title: "Investigate",
+      description: "Read the fixture",
+      repository_id: f.execution.repository_id,
+      request_id: Id.RequestId.make("capture"),
+      priority: 1,
+      dependencies: [],
+    }),
+  );
+  const diagrams = Array.from({ length: 32 }, (_, i) => ({
+    title: "View " + i,
+    source: "flowchart LR\n A --> B",
+  }));
+  const evidence = { ...f.input, diagrams, limitations: ["Only the fixture was inspected."] };
+  const e = {
+    ...f.execution,
+    issue_id: issue.id,
+    report_receipt: { ...f.receipt, issue_id: issue.id },
+    report_acceptance_met: true,
+  };
+  const markdown = researchMarkdown(e, f.input.report_id, evidence);
+  const receipt = {
+    ...e.report_receipt,
+    hash: reportHash(markdown),
+    bytes: Buffer.byteLength(markdown),
+  };
+  const saved = {
+    ...e,
+    report_receipt: receipt,
+    report_intent: { receipt, content: markdown, evidence },
+  };
+  const { captureReportSnapshot } = await import("../../src/reporting/report-snapshot.ts");
+  const capture = (override?: typeof diagrams) =>
+    run(captureReportSnapshot(graph, saved, markdown, undefined, override));
+  const retained = await capture();
+  assert.match(retained.summary, /Research conclusion · Original findings/);
+  assert.deepEqual(retained.handoff?.limitations, evidence.limitations);
+  assert.deepEqual(retained.diagrams, diagrams);
+  assert.deepEqual((await capture([])).diagrams, []);
+  assert.deepEqual(
+    (await capture(diagrams.slice().reverse())).diagrams,
+    diagrams.slice().reverse(),
+  );
+  await assert.rejects(capture([...diagrams, diagrams[0]!]));
+});

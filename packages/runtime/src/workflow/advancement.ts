@@ -1,3 +1,4 @@
+import { planConflictOnStartedWork } from "./approval-receipts.ts";
 import { verifiedEvidence } from "./evidence.ts";
 import { contentFingerprint } from "../sandbox/objects.ts";
 import { reviewSatisfied } from "./proposal-review-contracts.ts";
@@ -229,7 +230,11 @@ export class Advancement {
               return yield* error;
             const corrected = yield* this.correctFailure(e, error);
             if (corrected) return corrected;
-            if (!["APPROVAL_REQUIRED", "MERGE_APPROVAL", "WRITER_BUSY"].includes(error.code))
+            if (
+              !["APPROVAL_REQUIRED", "MERGE_APPROVAL", "FORM_CONFLICT", "WRITER_BUSY"].includes(
+                error.code,
+              )
+            )
               yield* this.c.transitions.fail(e, error);
             return yield* error;
           }),
@@ -329,8 +334,16 @@ export class Advancement {
             at: yield* Clock.currentTimeMillis,
           },
         };
-        e = { ...e, pull_request_reference: draft.pr };
-        e = yield* this.c.records.saveOwned(e, ["provisional", "pull_request_reference"]);
+        e = {
+          ...e,
+          pull_request_reference: draft.pr,
+          pr_screenshot_warning: draft.screenshot_warning,
+        };
+        e = yield* this.c.records.saveOwned(e, [
+          "provisional",
+          "pull_request_reference",
+          "pr_screenshot_warning",
+        ]);
         e = yield* this.c.finalization.publicationObservation(e);
       }
       if (completedRole === "review" && !e.review_receipt)
@@ -385,6 +398,11 @@ export class Advancement {
     // A delayed explicit advance may arrive after scheduler-owned retirement.
     // Completed evidence is authoritative; its former worktree need not exist.
     if (terminal(e)) return e;
+    if (planConflictOnStartedWork(e))
+      return yield* new WorkflowError(
+        "APPROVAL_REQUIRED",
+        "Request a fresh plan approval before advancing this task.",
+      );
     const p = yield* this.project(e);
     yield* this.c.git.validate(p, e);
     const obligations = yield* this.c.obligations.recheck(e);
@@ -481,8 +499,12 @@ export class Advancement {
             // The receipt is already committed; do not touch a retired worktree or create a form.
             return e;
           }
-          yield* this.idle(e);
-          if (e.current_phase !== (kind === "plan" ? "awaiting_plan_approval" : "awaiting_merge"))
+          const recoveringPlan = kind === "plan" && planConflictOnStartedWork(e);
+          if (!recoveringPlan) yield* this.idle(e);
+          if (
+            !recoveringPlan &&
+            e.current_phase !== (kind === "plan" ? "awaiting_plan_approval" : "awaiting_merge")
+          )
             return yield* new WorkflowError(
               "APPROVAL_PHASE",
               "Approval does not match current phase",
@@ -499,27 +521,36 @@ export class Advancement {
           if (decision === "pending")
             return { execution: e, approval_required: true, form_id: receipt.form_id };
           if (decision === "rejected") {
-            yield* this.c.transitions.rejectCheckpoint(e, kind);
+            if (!recoveringPlan) yield* this.c.transitions.rejectCheckpoint(e, kind);
             return yield* new WorkflowError("APPROVAL_REJECTED", "Human rejected this checkpoint");
           }
-          return yield* kind === "plan" ? this.beginApply(e, p) : Effect.succeed(e);
+          return yield* kind === "plan" && !recoveringPlan
+            ? this.beginApply(e, p)
+            : Effect.succeed(e);
         }),
       );
     },
   );
   finish = Effect.fn("Advancement.finish")({ self: this }, function* (id: IssueId) {
     return yield* this.withOwnedExecution(id, "finish", (e, p) =>
-      (e.workflow_policy === "research-only" && e.current_phase === "researching"
-        ? this.checkpointExecution(e)
-        : this.c.finalization.finish(e, p)
-      ).pipe(
-        Effect.tapError((error) =>
-          Effect.gen({ self: this }, function* () {
-            e = { ...e, error_or_recovery_reason: error.message };
-            yield* this.c.records.saveOwned(e, ["error_or_recovery_reason"]);
-          }),
-        ),
-      ),
+      planConflictOnStartedWork(e)
+        ? Effect.fail(
+            new WorkflowError(
+              "APPROVAL_REQUIRED",
+              "Request a fresh plan approval before finishing this task.",
+            ),
+          )
+        : (e.workflow_policy === "research-only" && e.current_phase === "researching"
+            ? this.checkpointExecution(e)
+            : this.c.finalization.finish(e, p)
+          ).pipe(
+            Effect.tapError((error) =>
+              Effect.gen({ self: this }, function* () {
+                e = { ...e, error_or_recovery_reason: error.message };
+                yield* this.c.records.saveOwned(e, ["error_or_recovery_reason"]);
+              }),
+            ),
+          ),
     );
   });
   workMessage = Effect.fn("Advancement.workMessage")(
@@ -742,6 +773,7 @@ export class Advancement {
             this.reconcileExecution(e).pipe(
               Effect.catch((error) =>
                 Effect.gen({ self: this }, function* () {
+                  if (error.code === "FORM_CONFLICT") return yield* this.get(e.issue_id);
                   if (["STOP_REQUESTED", "STALE_OPERATION"].includes(error.code))
                     return yield* error;
                   if (e.stop_status === "requested")

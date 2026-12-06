@@ -1,3 +1,4 @@
+import { planConflictOnStartedWork, targetReceipts } from "../workflow/approval-receipts.ts";
 import { Clock, Effect, Schema } from "effect";
 import { Count, NonEmpty } from "@abracode/contracts/primitives";
 import { IssueId, timestampAt } from "@abracode/contracts/identities";
@@ -21,9 +22,12 @@ export function deliveryOutcome(
   status: Issue["status"] | undefined,
   at: number,
 ): DeliveryOutcome {
-  const kind = e.workflow_policy === "research-only" || !e.delivered_commit ? "plan" : "merge";
-  const target = kind === "plan" ? e.plan_fingerprint : e.delivered_commit;
-  const approval = e.approval_receipts.findLast((a) => a.kind === kind && a.fingerprint === target);
+  const kind =
+    planConflictOnStartedWork(e) || e.workflow_policy === "research-only" || !e.delivered_commit
+      ? "plan"
+      : "merge";
+  const receipts = targetReceipts(e, kind);
+  const approval = receipts.current.at(-1);
   const required = kind === "plan" ? e.plan_approval_required : e.merge_approval_required;
   const report = e.workflow_policy === "research-only";
   const verified = report
@@ -80,7 +84,10 @@ export function deliveryOutcome(
     approval: {
       kind,
       form_id:
-        approval?.delivered_at && !approval.authorized_at && !approval.rejected_at
+        approval?.delivered_at &&
+        !approval.authorized_at &&
+        !approval.rejected_at &&
+        !approval.conflicting_native_answer
           ? approval.form_id
           : undefined,
       state: approval?.authorized_at
@@ -89,7 +96,7 @@ export function deliveryOutcome(
           ? "rejected"
           : required === false
             ? "not_required"
-            : approval?.delivered_at
+            : approval?.delivered_at && !approval.conflicting_native_answer
               ? "pending"
               : "unavailable",
       evidence_at: approval?.authorized_at ?? approval?.rejected_at,
@@ -111,23 +118,27 @@ export function deliveryOutcome(
               : "not_started",
     },
     closure: status === undefined ? "unavailable" : status === "closed" ? "closed" : "open",
-    next_action: unsafe
-      ? "Inspect abra_work_status and the recovery runbook; preserve resources."
-      : e.stop_status || e.current_phase === "interrupted"
-        ? "Work is paused or stopping. Observe status; resume only through an explicitly authorized controller action."
-        : questions.length
-          ? questions.some((q) => q.routing === "undelivered")
-            ? "A required finishing form is undelivered. Restore the retained Abra session and collect its exact-action decision; files remain preserved."
-            : questions.some((q) => q.routing === "pending")
-              ? "Answer the current finishing form in Abra. Matching dispositions resume eligible work automatically; preservation still requires fresh absence inspection."
-              : questions.some((q) => q.routing === "deferred")
-                ? "Finishing is deferred. Reconsider the current decision in Abra when ready; retained files remain preserved."
-                : "The finishing answer is recorded. Preserve selected items outside the worktree when requested; automatic inspection resumes eligible work. Follow-on work requires separate authorization."
-          : blocked
-            ? "Restore the authenticated AX connection and retry Task retirement."
-            : retired && status === "closed"
-              ? "No action required."
-              : "Observe abra_work_status again; automatic reconciliation continues eligible authorized work. Pending human forms must still be answered.",
+    pr_screenshot_warning: e.pr_screenshot_warning,
+    next_action:
+      receipts.conflict && !approval
+        ? "The saved response and native answer disagree. Ask Abra to request a fresh approval for this revision."
+        : unsafe
+          ? "Inspect abra_work_status and the recovery runbook; preserve resources."
+          : e.stop_status || e.current_phase === "interrupted"
+            ? "Work is paused or stopping. Observe status; resume only through an explicitly authorized controller action."
+            : questions.length
+              ? questions.some((q) => q.routing === "undelivered")
+                ? "A required finishing form is undelivered. Restore the retained Abra session and collect its exact-action decision; files remain preserved."
+                : questions.some((q) => q.routing === "pending")
+                  ? "Answer the current finishing form in Abra. Matching dispositions resume eligible work automatically; preservation still requires fresh absence inspection."
+                  : questions.some((q) => q.routing === "deferred")
+                    ? "Finishing is deferred. Reconsider the current decision in Abra when ready; retained files remain preserved."
+                    : "The finishing answer is recorded. Preserve selected items outside the worktree when requested; automatic inspection resumes eligible work. Follow-on work requires separate authorization."
+              : blocked
+                ? "Restore the authenticated AX connection and retry Task retirement."
+                : retired && status === "closed"
+                  ? "No action required."
+                  : "Observe abra_work_status again; automatic reconciliation continues eligible authorized work. Pending human forms must still be answered.",
   };
 }
 

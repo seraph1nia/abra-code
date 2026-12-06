@@ -72,6 +72,15 @@ export const ReportSnapshotSchema = Schema.Struct({
   execution_id: boundedText(256).check(Schema.isNonEmpty()),
   title: required,
   summary: text,
+  handoff: Schema.optionalKey(
+    Schema.Struct({
+      revision: Schema.optional(required),
+      previous: Schema.optional(required),
+      verification: required,
+      review: required,
+      limitations: Schema.Array(required).check(Schema.isMaxLength(64)),
+    }),
+  ),
   observed_at: time,
   provenance: required,
   status: required,

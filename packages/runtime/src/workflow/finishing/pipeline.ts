@@ -1,3 +1,4 @@
+import { targetReceipts } from "../approval-receipts.ts";
 import { verifiedEvidence, type VerifiedExecution } from "../evidence.ts";
 import { submittedContent } from "../../sandbox/objects.ts";
 import { WorkflowError } from "../../errors.ts";
@@ -351,6 +352,7 @@ export class Finalization {
         }),
       },
       delivered_commit: result.commit,
+      pr_screenshot_warning: result.screenshot_warning ?? removeOwnedField,
       pull_request_reference: result.pr ?? removeOwnedField,
     }));
     if (this.c.campaigns) e = yield* this.c.campaigns.afterPublication(e);
@@ -443,7 +445,7 @@ export class Finalization {
           if (pr?.state !== "MERGED") {
             if (e.merge_approval_required !== false) {
               if (
-                !e.approval_receipts.some(
+                !targetReceipts(e, "merge").current.some(
                   (a) =>
                     a.kind === "merge" && a.fingerprint === e.delivered_commit && a.authorized_at,
                 )

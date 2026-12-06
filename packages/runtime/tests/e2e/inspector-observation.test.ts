@@ -450,7 +450,7 @@ test("disabled local history leaves the main conversation and attention availabl
   );
   await page.getByText("Local reading history is unavailable.").waitFor();
   await page.getByRole("link", { name: "Chat", exact: true }).click();
-  assert.ok(await page.getByRole("link", { name: "Attention", exact: true }).isVisible());
+  assert.ok(await page.getByRole("link", { name: "Inbox", exact: true }).isVisible());
   assert.ok(await page.getByLabel("Message Abra").isEditable());
 });
 

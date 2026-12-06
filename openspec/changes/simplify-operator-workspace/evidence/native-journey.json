@@ -1,0 +1,72 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "recorded_at": "2026-12-06T14:11:49.938Z",
+  "result": "pass",
+  "first_question": {
+    "general_question_answered": true,
+    "registered_projects": 0,
+    "model": "fixture/gpt-fixture"
+  },
+  "readiness": [
+    {
+      "status": "blocked",
+      "prerequisite": "Verification commands",
+      "consequence": "The fix needs independent checks before Review.",
+      "owner": "Repository maintainer",
+      "next_action": "Choose the repository's check commands and ask Abra to register them."
+    }
+  ],
+  "observed_phases": [
+    "applying",
+    "verifying",
+    "delivering",
+    "awaiting_merge",
+    "cleaning",
+    "completed"
+  ],
+  "absence": {
+    "id": 1,
+    "started_at": "2026-12-06T14:07:53.516Z",
+    "ended_at": "2026-12-06T14:11:39.618Z"
+  },
+  "research": {
+    "title": "Describe the fixture",
+    "report": {
+      "id": "abra-90bde763-65c8-4d47-b7cd-50f4e6afd44a-research",
+      "hash": "0ba99be64213e978121740d91a0587b957a496ed74d236d2abb6937c0d656180"
+    },
+    "target": {
+      "action": "open_task",
+      "issue_id": "abra-90bde763-65c8-4d47-b7cd-50f4e6afd44a",
+      "section": "reports"
+    }
+  },
+  "decision": {
+    "pending_form": "frm_24bb171a4001lZFYfwtQeS4Jkm",
+    "answered_form": "frm_24bb171a4001lZFYfwtQeS4Jkm",
+    "status": "answered",
+    "checkpoint": "merge",
+    "target": "09af435304d46bf17ec2b0660d3d6682577d06a1"
+  },
+  "parser": {
+    "baseline_exit": 1,
+    "candidate": "09af435304d46bf17ec2b0660d3d6682577d06a1",
+    "check_head": "09af435304d46bf17ec2b0660d3d6682577d06a1",
+    "check_exit": 0,
+    "review_head": "09af435304d46bf17ec2b0660d3d6682577d06a1",
+    "review_passed": true,
+    "delivered_commit": "09af435304d46bf17ec2b0660d3d6682577d06a1",
+    "actors_retired": true
+  },
+  "maintenance": {
+    "acceptance_passed": true,
+    "cleanup": {
+      "cluster_absent": true,
+      "owned_children_not_live": true,
+      "private_state_removed": true,
+      "gateway_current_state_preserved": true,
+      "errors": []
+    },
+    "postflight_passed": true
+  }
+}

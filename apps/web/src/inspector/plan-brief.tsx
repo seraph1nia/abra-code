@@ -14,6 +14,15 @@ export function PlanBriefView({ brief }: { brief: PlanBrief }) {
   );
   return (
     <article className="inspector-stack" aria-label="Plan brief">
+      <p>
+        Plan fingerprint <code>{brief.fingerprint}</code>
+      </p>
+      {brief.previous && (
+        <p>
+          Preceding fingerprint <code>{brief.previous}</code>
+        </p>
+      )}
+      {!brief.revised && !brief.previous && <p>First recorded plan.</p>}
       {brief.previous ? (
         <>
           <section>

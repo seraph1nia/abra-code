@@ -62,6 +62,7 @@ function FormContent({
     designChoices && form.fields.every((f) => f.type === "string" && values[f.key] === f.default);
   const checkpoint = item.checkpoint?.kind === "plan" || item.checkpoint?.kind === "merge";
   const draftKey = form.sessionID + "/" + form.id + "/" + item.binding;
+  const reserved = item.checkpoint?.response_intent;
   const [feedback, setFeedback] = useState(() => revisionDrafts.get(draftKey) ?? "");
   const [editing, setEditing] = useState(() => revisionDrafts.has(draftKey));
   const submitting = useRef(false);
@@ -83,11 +84,16 @@ function FormContent({
     if (checkpoint && authorize === undefined) return;
     const prepared = checkpoint
       ? {
-          answer: authorize ? { authorize: true } : { authorize: false, feedback: feedback.trim() },
+          answer: authorize
+            ? { authorize: true }
+            : {
+                authorize: false,
+                feedback: (!reserved?.authorize && reserved?.feedback) || feedback.trim(),
+              },
           errors: {} as Record<string, string>,
         }
       : prepareAnswer(form.fields, values, customText);
-    if (checkpoint && !authorize && !feedback.trim())
+    if (checkpoint && !authorize && !prepared.answer.feedback)
       prepared.errors.feedback = "Describe the change you want.";
 
     if (
@@ -147,6 +153,11 @@ function FormContent({
         )}
       </CardHeader>
       <CardContent>
+        {item.checkpoint?.replaces_conflict && (
+          <p>
+            Two answers disagreed on an earlier form. Review the revision and give a fresh decision.
+          </p>
+        )}
         {!item.active && (
           <Alert>
             <AlertDescription>
@@ -162,7 +173,19 @@ function FormContent({
           noValidate
         >
           <fieldset disabled={result.waiting || !item.active} className="space-y-5">
-            {checkpoint ? (
+            {checkpoint && reserved ? (
+              <>
+                <p>
+                  {reserved.authorize
+                    ? "Approval was saved for this revision."
+                    : "Your request for changes was saved for this revision."}
+                </p>
+                {!reserved.authorize && <blockquote>{reserved.feedback}</blockquote>}
+                <Button type="button" onClick={() => void submit(reserved.authorize)}>
+                  Resume saved response
+                </Button>
+              </>
+            ) : checkpoint ? (
               <>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" onClick={() => void submit(true)}>

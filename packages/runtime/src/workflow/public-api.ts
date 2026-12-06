@@ -1,3 +1,4 @@
+import type { OperatorPresence } from "./operator-presence.ts";
 import type { WorkerReplyCommands } from "./worker-report-ports.ts";
 import type { ReviewCommands } from "./review-commands.ts";
 import type { ObligationCommands } from "./obligation-commands.ts";
@@ -101,6 +102,7 @@ export interface LeadCommands extends Pick<
   "principal" | "control" | "action" | "scan" | "prompt"
 > {}
 export interface ControllerServices {
+  readonly presence?: OperatorPresence;
   readonly campaigns?: import("./campaign-checks.ts").CampaignChecks;
   readonly answerSelection: (
     session: import("@abracode/contracts/identities").SessionId,

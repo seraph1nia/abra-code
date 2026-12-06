@@ -89,7 +89,7 @@ test("phone retains the current form and reading position when a reply arrives i
   const anchor = page.locator('[data-native-message-id="reading-12"]');
   await anchor.evaluate((element) => element.scrollIntoView({ block: "start" }));
   const offset = await anchor.evaluate((element) => element.getBoundingClientRect().top);
-  await page.getByRole("link", { name: "Attention", exact: true }).click();
+  await page.getByRole("link", { name: "Inbox", exact: true }).click();
   await page.getByLabel("Storage choice").fill("SQLite");
   await page.getByRole("link", { name: "More", exact: true }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();

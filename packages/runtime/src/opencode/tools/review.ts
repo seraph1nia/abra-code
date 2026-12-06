@@ -87,7 +87,7 @@ function workerReviewTools(review: ReviewCommands): DefinedTool[] {
       name: "review_report",
       output: toolOutputs.review_report,
       description:
-        "Record independent Review for current verified content. Full OpenSpec requires spec_verification with completeness/correctness/coherence evidence and unresolved conflicts. Conflicts require a scope decision, never automatic plan edits.",
+        "Record independent Review for current verified content. An optional pr_screenshot designates one retained PNG for publication to its named repository. Full OpenSpec requires spec_verification with completeness/correctness/coherence evidence and unresolved conflicts. Conflicts require a scope decision, never automatic plan edits.",
       input: ReviewReportSchema,
       access: "worker",
       run: (a, s) =>
@@ -98,6 +98,8 @@ function workerReviewTools(review: ReviewCommands): DefinedTool[] {
           a.scope_status,
           a.spec_verification,
           a.patch_assessments,
+          undefined,
+          a.pr_screenshot,
         ),
     }),
   ];

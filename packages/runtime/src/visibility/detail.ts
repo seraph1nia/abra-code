@@ -1,3 +1,4 @@
+import { revisionEvidence } from "./revision-evidence.ts";
 import { proposalReviewView } from "./proposal-review.ts";
 import { planSteps } from "../openspec/plan-steps.ts";
 import { tryDomainValue } from "../effect.ts";
@@ -51,17 +52,7 @@ export function observeOverview(queries: Queries, issueID: IssueId) {
         ? e.report_intent.evidence
         : undefined;
     const current = e?.delivered_commit;
-    const publication = e?.finishing?.publication;
-    const destination = publication?.commit === current ? publication?.destination : undefined;
-    const previous =
-      destination && destination.kind !== "initial"
-        ? destination.predecessor
-        : e?.rounds?.findLast(
-            (round) => round.prior_delivered_commit && round.prior_delivered_commit !== current,
-          )?.prior_delivered_commit;
-    const repository = e?.pull_request_reference?.match(
-      /^(https:\/\/github\.com\/[\w.-]+\/[\w.-]+)\/pull\/\d+\/?$/i,
-    )?.[1];
+    const revisions = e && current && revisionEvidence(e, current);
     return {
       execution: e,
       overview: {
@@ -69,16 +60,18 @@ export function observeOverview(queries: Queries, issueID: IssueId) {
         work,
         description: issue.description ?? "",
         intent: {
+          ...(e?.scope && { scope_fingerprint: e.scope.fingerprint }),
           goal:
             e?.scope?.contract.goal || e?.intent?.description || issue.description || issue.title,
           criteria: e?.scope?.contract.acceptance ?? [],
           ...(research && { results: research.acceptance, limitations: research.limitations }),
+          revision_evidence: revisions,
           comparison:
-            previous && current && previous !== current
+            revisions?.previous && revisions.previous !== current
               ? {
-                  previous,
-                  current,
-                  url: repository && repository + "/compare/" + previous + "..." + current,
+                  previous: revisions.previous,
+                  current: revisions.target,
+                  url: revisions.comparison_url,
                 }
               : undefined,
         },

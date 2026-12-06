@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { RelativePath } from "../identities.ts";
+import { RelativePath, RequestId, ContentHash, RepositoryId } from "../identities.ts";
 import { NonEmpty } from "../primitives.ts";
 import { ScopeDispositionSchema } from "./correction-contracts.ts";
 
@@ -29,8 +29,16 @@ export const PatchAssessment = Schema.Array(
     evidence: text,
   }),
 ).check(Schema.isMaxLength(500));
+export const PRScreenshot = Schema.Struct({
+  repository_id: RepositoryId,
+  request_id: RequestId,
+  hash: ContentHash,
+  caption: NonEmpty.check(Schema.isPattern(/\S/), Schema.isMaxLength(512)),
+});
+export type PRScreenshot = typeof PRScreenshot.Type;
 export const ReviewReportSchema = Schema.Struct({
   passed: Schema.Boolean,
+  pr_screenshot: Schema.optionalKey(PRScreenshot),
   findings: NonEmpty,
   patch_assessments: Schema.optional(PatchAssessment),
   scope_status: Schema.optional(ScopeDispositionSchema),

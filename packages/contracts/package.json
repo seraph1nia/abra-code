@@ -6,6 +6,8 @@
   "type": "module",
   "exports": {
     "./web/missions": "./src/web/missions.ts",
+    "./web/repository-readiness": "./src/web/repository-readiness.ts",
+    "./web/operator-presence": "./src/web/operator-presence.ts",
     "./web/preview": "./src/web/preview.ts",
     "./canonical-json": "./src/canonical-json.ts",
     "./web/worker-inventory": "./src/web/worker-inventory.ts",

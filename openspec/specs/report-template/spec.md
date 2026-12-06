@@ -209,3 +209,28 @@ Renderer reuse SHALL preserve the exact canonical document, supported version ch
 
 - **WHEN** a document exceeds 1 MiB or an HTML export exceeds 8 MiB
 - **THEN** the affected operation fails with a bounded diagnostic while earlier valid documents and artifacts remain usable
+
+### Requirement: Capture requested diagram collections without clipping
+
+New report revisions SHALL preserve every selected diagram within the supported collection and enclosing bounds. An explicit list SHALL replace automatic fallback diagrams, including when empty. Omitted input SHALL select retained research diagrams when present and otherwise the documented defaults. Unsupported collections MUST fail explicitly rather than truncate or displace diagrams.
+
+#### Scenario: User supplies a full collection
+
+- **WHEN** an authorized report request supplies 32 valid diagrams within all supported bounds
+- **THEN** the captured report contains those exact 32 sources and titles in their supplied order
+- **AND** automatic work/authority diagrams are not appended in their place
+
+#### Scenario: User explicitly supplies no diagrams
+
+- **WHEN** a valid report request includes an empty diagram list
+- **THEN** the resulting report has no captured fallback diagrams
+
+#### Scenario: Research supplied a larger collection
+
+- **WHEN** report generation omits an override and retained research evidence contains a supported collection larger than eight
+- **THEN** the complete retained collection is captured without truncation or default insertion
+
+#### Scenario: No explicit or retained collection is available
+
+- **WHEN** report generation omits diagrams and no research diagram collection is present
+- **THEN** the documented default explanatory diagrams remain available and are labeled as presentation context

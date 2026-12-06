@@ -19,7 +19,10 @@ const run = promisify(execFile);
 type Environment = Pick<typeof AxEnvironment.Type, "state_directory" | "endpoints">;
 /** Application-scoped local transport ownership; no actor lifecycle authority. */
 export class SandboxAccess {
-  constructor(readonly clock?: Clock.Clock) {}
+  constructor(
+    readonly clock?: Clock.Clock,
+    private readonly credentialUse: "maintain" | "observe" = "maintain",
+  ) {}
   readonly metrics = { acquired: 0, reused: 0, joined: 0, active: 0 };
   private readonly materials = new Map<string, SandboxCredentials>();
   private readonly routes = new Map<string, NativeEndpointProbe>();
@@ -70,9 +73,10 @@ export class SandboxAccess {
       const elapsedSeconds = this.clock
         ? () => Number(this.clock!.monotonicTimeNanosUnsafe()) / 1_000_000_000
         : () => performance.now() / 1000;
+      const manager = new CredentialManager(state, undefined, nowSeconds);
       material = new SandboxCredentials(
         state,
-        new CredentialManager(state, undefined, nowSeconds),
+        this.credentialUse === "observe" ? { ensure: () => manager.status() } : manager,
         nowSeconds,
         elapsedSeconds,
       );

@@ -44,7 +44,14 @@ export function capturePlanBrief(
     return text ? [{ title, text }] : [];
   });
   if (!previous?.sections.length || !sections.length)
-    return { fingerprint, sections, revised: Boolean(previous) || revised };
+    return {
+      fingerprint,
+      sections,
+      revised: Boolean(previous) || revised,
+      ...(previous && { previous: previous.fingerprint }),
+      ...(section("What changed") && { changes: section("What changed")! }),
+      ...(section("Why it matters") && { significance: section("Why it matters")! }),
+    };
   const changed = sections.filter(
     (s) => previous.sections.find((p) => p.title === s.title)?.text !== s.text,
   );
@@ -60,7 +67,8 @@ export function capturePlanBrief(
     previous: previous.fingerprint,
     changes:
       section("What changed") ??
-      (derived || "The plan revision changed. Its brief records no material difference."),
+      (derived ||
+        "The plan fingerprint changed. The captured excerpts identify no specific difference."),
     significance: section("Why it matters"),
   };
 }

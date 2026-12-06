@@ -595,7 +595,28 @@ test("independent Review commits its delivery receipt once and rejects a stale a
   await temporaryGit(async (root) => {
     const f = await fixture(root);
     const assignment = f.e.sandbox_actor!.current.assignment;
+    const screenshot = {
+      kind: "screenshot" as const,
+      request_id: Id.RequestId.make("current-screen"),
+      session_id: assignment.session_id,
+      issue_id: f.e.issue_id,
+      generation: f.e.control_generation,
+      description: "Reviewed result",
+      at: Id.timestampAt(0),
+      path: Id.RelativePath.make("current.png"),
+      hash: Id.ContentHash.make("a".repeat(64)),
+      bytes: 64,
+      width: 1,
+      height: 1,
+    };
+    const selection = {
+      repository_id: f.e.repository_id,
+      request_id: screenshot.request_id,
+      hash: screenshot.hash,
+      caption: "Result after the change",
+    };
     const e = {
+      worker_evidence: [screenshot],
       ...f.e,
       current_phase: "verifying" as const,
       active_role: "review" as const,
@@ -650,7 +671,7 @@ test("independent Review commits its delivery receipt once and rejects a stale a
       call_id: "review-one",
       agent: Agent.ID.make("abra-review"),
       tool: "review_report",
-      input: { passed: true, findings: "Pass", scope_status: "in_scope" },
+      input: { passed: true, findings: "Pass", scope_status: "in_scope", pr_screenshot: selection },
     });
     await writeFile(join(root, "source.txt"), "Changed\n");
     await assert.rejects(
@@ -665,6 +686,26 @@ test("independent Review commits its delivery receipt once and rejects a stale a
     );
     assert.equal((await run(f.records.execution(e.issue_id)))!.revision, e.revision);
     await git(root, "reset", "--", "source.txt");
+    for (const invalid of [
+      { ...selection, repository_id: Id.RepositoryId.make("foreign") },
+      { ...selection, hash: Id.ContentHash.make("b".repeat(64)) },
+    ]) {
+      await assert.rejects(
+        run(
+          checks.reviewReport(
+            assignment.session_id,
+            true,
+            "Pass",
+            "in_scope",
+            undefined,
+            undefined,
+            undefined,
+            invalid,
+          ),
+        ),
+        /retained PNG/,
+      );
+    }
     inspections = 0;
     const first = await run(
       checks.reviewReport(
@@ -675,6 +716,7 @@ test("independent Review commits its delivery receipt once and rejects a stale a
         undefined,
         undefined,
         delivery,
+        selection,
       ),
     );
     unavailable = true;
@@ -687,8 +729,10 @@ test("independent Review commits its delivery receipt once and rejects a stale a
         undefined,
         undefined,
         delivery,
+        selection,
       ),
     );
+    assert.deepEqual(first.review_receipt?.pr_screenshot, selection);
     assert.equal(replay.revision, first.revision);
     assert.equal(inspections, 1);
     assert.equal(replay.sandbox_actor!.receipts!.length, 1);

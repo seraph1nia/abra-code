@@ -1,65 +1,95 @@
+import { coverageDescription } from "@abracode/contracts/visibility/document-contracts";
+import { revisionEvidence } from "../visibility/revision-evidence.ts";
 import { type Commit } from "@abracode/contracts/identities";
 import { ensure, type ManagedExecution, type Project } from "../domain.ts";
 import { verificationCommand } from "../config/contracts.ts";
 
 const start = "<!-- abracode:summary:start -->",
   end = "<!-- abracode:summary:end -->";
-export function prContent(p: Project, e: ManagedExecution, commit: Commit) {
+// Keep each raw HTML block on one physical line so supplied lines cannot start Markdown blocks.
+export const literal = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replace(/\r\n?|\n/g, "<br>");
+export function prContent(p: Project, e: ManagedExecution, commit: Commit, draft = false) {
   const title = (
-    e.setup ? `Initialize OpenSpec for ${p.id}` : (e.intent?.title ?? `Work ${e.issue_id}`)
+    e.setup ? "Initialize OpenSpec for " + p.id : (e.intent?.title ?? "Work " + e.issue_id)
   )
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 200);
-  const checks = e.verification_receipt?.commands
-    .map((c) => JSON.stringify(verificationCommand(c).argv))
-    .join("\n");
+  const revisions = !e.setup && revisionEvidence(e, commit);
+  const checks = e.verification_receipt?.commands ?? [];
+  const check = coverageDescription(revisions ? revisions.verification : undefined);
+  const review = coverageDescription(revisions ? revisions.review : undefined);
+  const outcome = e.setup
+    ? "Initialize repository-local OpenSpec configuration."
+    : (e.scope?.contract.goal ?? e.intent?.description ?? title);
   const lines = [
     start,
-    "## Requested change",
-    title,
+    "## Requested outcome",
     "",
-    e.setup
-      ? "Initialize repository-local OpenSpec configuration while preserving existing agent instructions and skills."
-      : (e.intent?.description ??
-        "Request context is unavailable; inspect the retained planning artifacts."),
+    "<p>" + literal(outcome) + "</p>",
     "",
-    `Issue: ${e.issue_id}`,
-    `Workflow: ${e.workflow_policy}`,
-    `Source commit: ${commit}`,
-    `Delivery gates: ${e.verification_receipt && e.review_receipt?.passed && (e.workflow_policy !== "full-openspec" || e.archive_path) ? "verification, independent Review and required archival complete" : "pending; provisional publication is not final delivery"}`,
+    "<p><strong>Controller checks</strong> · " + check + "</p>",
+    "<p><strong>Independent Review</strong> · " +
+      review +
+      (e.review_receipt
+        ? " " +
+          literal(
+            e.review_receipt.findings.length > 420
+              ? e.review_receipt.findings.slice(0, 420) + "…"
+              : e.review_receipt.findings,
+          )
+        : "") +
+      "</p>",
+    ...(draft
+      ? ["<p>Draft publication. Final delivery and applicable merge gates remain pending.</p>"]
+      : []),
+    "",
+    "<details><summary>Check details</summary>",
+    "",
+    "<p>Issue " +
+      literal(e.issue_id) +
+      " · " +
+      literal(title) +
+      " · " +
+      literal(e.workflow_policy) +
+      "</p>",
+    "<p>Source commit <code>" + literal(commit) + "</code></p>",
+    ...(e.intent?.description && e.intent.description !== outcome
+      ? ["<p>" + literal(e.intent.description) + "</p>"]
+      : []),
+    ...(e.archive_path
+      ? ["<p>OpenSpec archive <code>" + literal(e.archive_path) + "</code></p>"]
+      : []),
     ...(e.scope
+      ? e.scope.contract.acceptance
+          .map((c) => "<p>Acceptance · " + literal(c) + "</p>")
+          .concat(e.scope.contract.constraints.map((c) => "<p>Constraint · " + literal(c) + "</p>"))
+      : []),
+    ...(e.review_receipt && e.review_receipt.findings.length > 420
+      ? ["<p>Review findings · " + literal(e.review_receipt.findings.slice(0, 8192)) + "</p>"]
+      : []),
+    ...checks.map(
+      (c) => "<pre><code>" + literal(JSON.stringify(verificationCommand(c).argv)) + "</code></pre>",
+    ),
+    ...(e.verification_receipt
       ? [
-          `Scope revision ${e.scope.revision}: ${e.scope.contract.goal}`,
-          ...e.scope.contract.acceptance.map((criterion) => `- ${criterion}`),
-          ...e.scope.contract.constraints.map((constraint) => `Constraint: ${constraint}`),
+          "<p>Check receipt " +
+            literal(e.verification_receipt.fingerprint) +
+            " · " +
+            literal(e.verification_receipt.at) +
+            "</p>",
         ]
       : []),
-    ...(e.archive_path ? [`OpenSpec archive: ${e.archive_path}`] : []),
     "",
-    "## Recorded evidence",
-    ...(e.verification_receipt
-      ? [`Verification passed at ${e.verification_receipt.at}.`, "```json", checks ?? "", "```"]
-      : ["No repository check receipt recorded."]),
-    ...(e.review_receipt
-      ? [
-          `Independent Review: ${e.review_receipt.passed ? "passed" : "failed"}.`,
-          e.review_receipt.findings.slice(0, 8192),
-        ]
-      : ["No independent worker Review receipt recorded."]),
+    "</details>",
     end,
   ];
-  const body = [
-    start,
-    ...lines
-      .slice(1, -1)
-      .map((line) =>
-        line
-          .replaceAll(start, "[AbraCode summary start marker]")
-          .replaceAll(end, "[AbraCode summary end marker]"),
-      ),
-    end,
-  ].join("\n");
+  const body = lines.join("\n");
   ensure(
     Buffer.byteLength(body) <= 64 * 1024,
     "PR_CONTENT_LIMIT",

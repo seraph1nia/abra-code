@@ -1,3 +1,4 @@
+import type { PRScreenshot } from "@abracode/contracts/workflow/review-contracts";
 import { WorkerReportRefusal } from "../errors.ts";
 import type { CodingExecution } from "./coding-execution.ts";
 import { contentFingerprint, submittedContent } from "../sandbox/objects.ts";
@@ -247,6 +248,7 @@ export class CodingChecks {
       spec_verification?: SpecVerification,
       patch_assessments?: typeof PatchAssessment.Type,
       delivery?: Delivery,
+      screenshot?: PRScreenshot,
     ) {
       const assigned = yield* this.records.workerAssignment(session);
       if (
@@ -287,9 +289,34 @@ export class CodingChecks {
             );
           const report = yield* decode(
             ReviewReportSchema,
-            { passed, findings, scope_status, spec_verification, patch_assessments },
+            {
+              passed,
+              findings,
+              scope_status,
+              spec_verification,
+              patch_assessments,
+              ...(screenshot && { pr_screenshot: screenshot }),
+            },
             "Review report",
           );
+          if (
+            screenshot &&
+            (!passed ||
+              e.delivery_policy !== "github-pr" ||
+              screenshot.repository_id !== e.repository_id ||
+              !e.worker_evidence?.some(
+                (item) =>
+                  item.kind === "screenshot" &&
+                  item.issue_id === e.issue_id &&
+                  item.request_id === screenshot.request_id &&
+                  item.hash === screenshot.hash &&
+                  item.generation === e.control_generation,
+              ))
+          )
+            return yield* new WorkerReportRefusal(
+              "REVIEW_SCREENSHOT",
+              "Select a retained PNG for this generation and target repository in a passing Review.",
+            );
           if (e.workflow_policy === "full-openspec" && !report.spec_verification)
             return yield* new WorkerReportRefusal(
               "SPEC_VERIFICATION_REQUIRED",

@@ -1,3 +1,8 @@
+import {
+  conflictingAnswer,
+  targetReceipts,
+  planConflictOnStartedWork,
+} from "./approval-receipts.ts";
 import type { CheckpointOwner } from "@abracode/contracts/web/workspace-wire";
 import { checkpointClaim, assertCheckpointClaim } from "./checkpoint-owner.ts";
 import { reviewSatisfied } from "./proposal-review-contracts.ts";
@@ -36,10 +41,8 @@ type ApprovalTarget =
 type ApprovalCheckpoint = ApprovalTarget & { session_id: SessionId };
 const retainedIdentity = (e: ManagedExecution, kind: Kind) =>
   kind === "plan" ? e.plan_fingerprint : e.delivered_commit;
-const currentReceipts = (e: Execution, kind: Kind) =>
-  e.approval_receipts.filter(
-    (a) => a.kind === kind && a.fingerprint === retainedIdentity(e, kind) && !a.rejected_at,
-  );
+const currentReceipts = (e: ManagedExecution, kind: Kind) =>
+  targetReceipts(e, kind).current.filter((r) => !r.rejected_at);
 
 /** Read-only content and receipt evidence. Observers receive no form or write adapter. */
 export class CheckpointEvidence {
@@ -97,8 +100,10 @@ export class CheckpointEvidence {
       let active =
         !receipt.rejected_at &&
         !receipt.authorized_at &&
-        e.current_phase ===
-          (receipt.kind === "plan" ? "awaiting_plan_approval" : "awaiting_merge") &&
+        currentReceipts(e, receipt.kind).includes(receipt) &&
+        (e.current_phase ===
+          (receipt.kind === "plan" ? "awaiting_plan_approval" : "awaiting_merge") ||
+          (receipt.kind === "plan" && planConflictOnStartedWork(e))) &&
         receipt.fingerprint === retainedIdentity(e, receipt.kind);
       if (active && !e.setup && receipt.kind === "plan" && e.workflow_policy === "full-openspec") {
         const observed = yield* this.plan(e).pipe(Effect.result);
@@ -106,6 +111,13 @@ export class CheckpointEvidence {
       }
       return {
         active,
+        ...(receipt.response_intent && { response_intent: receipt.response_intent }),
+        ...(e.approval_receipts.some(
+          (prior) =>
+            prior.kind === receipt.kind &&
+            prior.fingerprint === receipt.fingerprint &&
+            conflictingAnswer(prior),
+        ) && { replaces_conflict: true }),
         ...(!e.setup && { issue_id: e.issue_id }),
         kind: receipt.kind,
         fingerprint: receipt.fingerprint,
@@ -245,10 +257,15 @@ export class Authorizations {
       const rejected = e.approval_receipts.findLast(
         (r) => r.kind === kind && r.fingerprint === retainedIdentity(e, kind),
       );
-      if (rejected?.rejected_at && rejected.response_intent?.authorize === false)
+      if (
+        rejected?.rejected_at &&
+        !conflictingAnswer(rejected) &&
+        rejected.response_intent?.authorize === false
+      )
         return { execution: e, decision: "rejected" as const, receipt: rejected };
       if (kind === "plan") {
-        if (e.workflow_policy === "full-openspec") yield* this.validatePlanning?.(e) ?? Effect.void;
+        if (e.workflow_policy === "full-openspec" && !planConflictOnStartedWork(e))
+          yield* this.validatePlanning?.(e) ?? Effect.void;
         const fingerprint = yield* this.evidence.plan(e);
         if (
           e.workflow_policy !== "full-openspec" &&
@@ -281,8 +298,7 @@ export class Authorizations {
         e.plan_approval_required === false ||
         !fingerprint ||
         !session ||
-        receipt?.authorized_at ||
-        receipt?.rejected_at
+        (receipt && !conflictingAnswer(receipt) && (receipt.authorized_at || receipt.rejected_at))
       )
         return e;
       const actor = yield* this.assertActor(session).pipe(Effect.result);
@@ -301,17 +317,11 @@ export class Authorizations {
     function* (e: Execution) {
       if (e.current_phase === "awaiting_plan_approval") {
         e = yield* this.reconcilePlan(e);
-        const rejected = e.approval_receipts.findLast(
-          (r) => r.kind === "plan" && r.fingerprint === e.plan_fingerprint,
-        )?.rejected_at;
+        const rejected = targetReceipts(e, "plan").current.at(-1)?.rejected_at;
         return { execution: e, rejected: rejected ? ("plan" as const) : undefined };
       }
       if (e.current_phase !== "awaiting_merge") return { execution: e };
-      if (
-        e.approval_receipts.findLast(
-          (r) => r.kind === "merge" && r.fingerprint === e.delivered_commit,
-        )?.rejected_at
-      )
+      if (targetReceipts(e, "merge").current.at(-1)?.rejected_at)
         return { execution: e, rejected: "merge" as const };
       for (const receipt of currentReceipts(e, "merge")) {
         if (receipt.kind !== "merge" || receipt.authorized_at) continue;
@@ -343,7 +353,7 @@ export class Authorizations {
               Effect.gen({ self: this }, function* () {
                 if ((yield* this.evidence.plan(e)) !== target.fingerprint)
                   return yield* new WorkflowError("STALE_CHECKPOINT", "Checkpoint changed");
-                if (e.workflow_policy === "full-openspec")
+                if (e.workflow_policy === "full-openspec" && !planConflictOnStartedWork(e))
                   yield* this.validatePlanning?.(e) ?? Effect.void;
               })
           : undefined,
@@ -379,8 +389,6 @@ export const collectForm = Effect.fn("Authorizations.collectForm")(function* <
   automatic = false,
 ) {
   const { kind, fingerprint } = checkpoint;
-  const active = (receipt: Approval) =>
-    receipt.kind === kind && receipt.fingerprint === fingerprint && !receipt.rejected_at;
   const assertCurrent = (current: ManagedExecution) =>
     ensure(
       retainedIdentity(current, kind) === fingerprint,
@@ -389,7 +397,7 @@ export const collectForm = Effect.fn("Authorizations.collectForm")(function* <
     );
   const reserved = yield* records.commitOwned(e, (current) => {
     assertCurrent(current);
-    if (current.approval_receipts.some(active)) return;
+    if (currentReceipts(current, kind).length) return;
     const entry: Approval =
       checkpoint.kind === "plan"
         ? {
@@ -408,7 +416,7 @@ export const collectForm = Effect.fn("Authorizations.collectForm")(function* <
       approval_receipts: [...current.approval_receipts, entry],
     };
   });
-  const receipt = reserved.approval_receipts.find(active)!;
+  const receipt = currentReceipts(reserved, kind)[0]!;
   const { session_id, form_id } = receipt;
   yield* assertCheckpointClaim(records, reserved, session_id, form_id);
   if (receipt.authorized_at) return { execution: reserved, decision: "approved" as const, receipt };
@@ -454,7 +462,13 @@ export const collectForm = Effect.fn("Authorizations.collectForm")(function* <
           "STALE_CHECKPOINT",
           "Saved approval decision changed",
         );
-        const answer = decision === "approved" ? { authorized_at: at } : { rejected_at: at };
+        const disagrees =
+          bound.response_intent && bound.response_intent.authorize !== (decision === "approved");
+        const answer = disagrees
+          ? { conflicting_native_answer: decision }
+          : decision === "approved"
+            ? { authorized_at: at }
+            : { rejected_at: at };
         return {
           approval_receipts: current.approval_receipts.map((r) =>
             r === bound ? { ...r, ...answer } : r,
@@ -463,5 +477,11 @@ export const collectForm = Effect.fn("Authorizations.collectForm")(function* <
       });
     }),
   );
-  return { execution: saved, decision, receipt: saved.approval_receipts.find(matches)! };
+  const settled = saved.approval_receipts.find(matches)!;
+  if (settled.conflicting_native_answer)
+    return yield* new WorkflowError(
+      "FORM_CONFLICT",
+      "The saved response and the native answer disagree. Request a fresh approval for this revision and answer the new form.",
+    );
+  return { execution: saved, decision, receipt: settled };
 });
