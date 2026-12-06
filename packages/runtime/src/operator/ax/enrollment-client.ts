@@ -174,7 +174,7 @@ export async function publishEnrollmentClient(
     workspace: plan.workspace.metadata!.name,
     gateway: plan.gateway.metadata!.name,
     access_boundary: "isolated-installation",
-    ...(plan.ports.preview_port ? { preview_port: plan.ports.preview_port } : {}),
+    ...(plan.preview_port ? { preview_port: plan.preview_port } : {}),
     ...(plan.verification_gateway && {
       verification_gateway: plan.verification_gateway.metadata!.name,
     }),

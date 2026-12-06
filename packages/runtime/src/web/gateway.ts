@@ -200,7 +200,7 @@ export function registerWebGateway(
     runtime,
     locks,
     (selection) => captureSelection(controller.queries, selection),
-    (ref) => controller.thoughts.get(ref, "http").pipe(Effect.asVoid),
+    (ref) => controller.ideas.get(ref).pipe(Effect.asVoid),
   );
   const receipts = (id: SessionId) =>
     store.entries(StoragePrefix.make(`web/receipt/${id}/`)).pipe(

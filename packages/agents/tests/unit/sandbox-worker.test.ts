@@ -49,7 +49,6 @@ type EditEvent = {
 
 async function actorFixture(
   directory = "/workspace",
-  external = true,
   role: NonNullable<WorkerAssignment["role"]> = "research",
 ) {
   const values = new Map<string, Schema.Json>();
@@ -128,7 +127,7 @@ async function actorFixture(
     ...(role === "explore" && { change: Id.ChangeName.make("assigned") }),
     session_id: Id.SessionId.make("ses_research"),
     prompt_id: Id.MessageId.make("msg_prompt"),
-    ...(external && { browser_layout: "external-v1" as const }),
+    browser_layout: "external-v1",
   };
   await rpc.bind(assignment);
   return { storage, tools, notification, assignment, rpc, permission, before };
@@ -216,7 +215,7 @@ test("report workspace checks include staged-only changes, preserve conflicts an
     await git(root, "commit", "-qm", "Base");
     const base = await git(root, "rev-parse", "HEAD");
     for (const role of ["review", "research"] as const) {
-      const f = await actorFixture(root, true, role);
+      const f = await actorFixture(root, role);
       const inspect = () => f.rpc.workspace({ assignment: f.assignment, base, check_index: true });
       await mkdir(join(root, "node_modules"), { recursive: true });
       await writeFile(join(root, "node_modules/cache"), "ignored");
@@ -245,7 +244,7 @@ test("report workspace checks include staged-only changes, preserve conflicts an
         /Stale assignment/,
       );
     }
-    const explore = await actorFixture(root, true, "explore");
+    const explore = await actorFixture(root, "explore");
     await git(root, "commit", "--allow-empty", "-qm", "Explore changed HEAD");
     await assert.rejects(
       explore.rpc.plan({
@@ -274,7 +273,7 @@ test("native editing follows contained links and rejects every escaping patch or
     await symlink(".opencode", join(root, "config"));
     await symlink("loop-b", join(root, "loop-a"));
     await symlink("loop-a", join(root, "loop-b"));
-    const f = await actorFixture(root, true, "apply");
+    const f = await actorFixture(root, "apply");
     const edit = async (path: string) => {
       const event: EditEvent = {
         sessionID: f.assignment.session_id,
@@ -339,7 +338,7 @@ test("native editing follows contained links and rejects every escaping patch or
       (e) => e instanceof Tool.Error && e.metadata?.code === "ROLE_TOOL",
     );
     assert.equal(await readFile(join(root, "files/source"), "utf8"), "original");
-    const explore = await actorFixture(root, true, "explore");
+    const explore = await actorFixture(root, "explore");
     const plan = join(root, "openspec/changes/assigned");
     await mkdir(join(plan, "notes"), { recursive: true });
     await symlink("notes", join(plan, "inside"));
@@ -360,9 +359,9 @@ test("native editing follows contained links and rejects every escaping patch or
   });
 });
 
-test("actor capture selects the retained layout and legacy checkout conflicts preserve their source", async (t) => {
+test("actor capture reads screenshots from the assigned external directory", async (t) => {
   const { temporaryGit, git } = await import("../../src/sandbox-git.ts");
-  const { mkdir, writeFile, readFile, rm } = await import("node:fs/promises");
+  const { mkdir, writeFile, rm } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const { workerBrowserDirectory } = await import("@abracode/contracts/workflow/worker-report");
   await temporaryGit(async (root) => {
@@ -379,48 +378,37 @@ test("actor capture selects the retained layout and legacy checkout conflicts pr
       "-qm",
       "Base",
     );
-    const base = await git(root, "rev-parse", "HEAD");
-    for (const external of [false, true]) {
-      const f = await actorFixture(root, external);
-      const directory = workerBrowserDirectory(f.assignment, root);
-      t.onTestFinished(() => rm(directory, { recursive: true, force: true }));
-      await mkdir(directory, { recursive: true });
-      await writeFile(join(directory, "screen.png"), "Retained screenshot");
-      const report = {
-        assignment: f.assignment,
-        tool: "worker_progress",
-        input: {
-          generation: 0,
-          summary: "Captured",
-          capture: {
-            kind: "screenshot",
-            request_id: "capture-one",
-            path: "screen.png",
-            description: "Observed",
-          },
+    const f = await actorFixture(root);
+    const directory = workerBrowserDirectory(f.assignment);
+    t.onTestFinished(() => rm(directory, { recursive: true, force: true }));
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, "screen.png"), "Retained screenshot");
+    const report = {
+      assignment: f.assignment,
+      tool: "worker_progress",
+      input: {
+        generation: 0,
+        summary: "Captured",
+        capture: {
+          kind: "screenshot",
+          request_id: "capture-one",
+          path: "screen.png",
+          description: "Observed",
         },
-      };
-      assert.deepEqual(await f.rpc.capture(report), {
-        data: Buffer.from("Retained screenshot").toString("base64"),
-      });
-      await assert.rejects(
-        f.rpc.capture({
-          ...report,
-          input: {
-            ...report.input,
-            capture: { ...report.input.capture, path: "../other/screen.png" },
-          },
-        }),
-      );
-      if (!external) {
-        await assert.rejects(
-          f.rpc.candidate({ assignment: f.assignment, base }),
-          /Legacy browser evidence dirties/,
-        );
-        assert.equal(await readFile(join(directory, "screen.png"), "utf8"), "Retained screenshot");
-        await rm(directory, { recursive: true });
-      }
-    }
+      },
+    };
+    assert.deepEqual(await f.rpc.capture(report), {
+      data: Buffer.from("Retained screenshot").toString("base64"),
+    });
+    await assert.rejects(
+      f.rpc.capture({
+        ...report,
+        input: {
+          ...report.input,
+          capture: { ...report.input.capture, path: "../other/screen.png" },
+        },
+      }),
+    );
     assert.equal(await git(root, "status", "--porcelain"), "");
   });
 });

@@ -22,8 +22,12 @@ import {
   surfaceResources,
   referencedWorkIds,
 } from "@abracode/contracts/web/surfaces";
-import { loadSurfaceRecord, compactSurface } from "../../src/web/surface-records.ts";
-import { WorkspaceStateJson, WorkspaceStateSchema } from "@abracode/contracts/web/workspace-wire";
+import { compactSurface } from "../../src/web/surface-records.ts";
+import {
+  SurfaceRecordSchema,
+  WorkspaceStateJson,
+  WorkspaceStateSchema,
+} from "@abracode/contracts/web/workspace-wire";
 import { webGateway } from "../../src/web/protocol.ts";
 import { WorkspaceFixture } from "../helpers/web.ts";
 
@@ -210,24 +214,16 @@ test("compiled dashboard component IDs have actionable validation and matching J
   assert.match(json, /\^\[a-zA-Z\]\[a-zA-Z0-9_\]/);
 });
 
-test("saved surfaces retain their revision and isolate retired catalog records", () => {
+test("surface index carries the exact revision without embedding the saved layout", () => {
   const fixture = new WorkspaceFixture();
-  const legacy = surface();
-  const raw = {
+  const loaded = Schema.decodeUnknownSync(SurfaceRecordSchema)({
     session_id: fixture.sessionID,
     tool_call_id: "native-tool",
     revision: 7,
     at: fixture.value.at,
     snapshot: fixture.value.work.work,
-    surface: { ...legacy, createSurface: { ...legacy.createSurface, catalogId } },
-  };
-  const before = structuredClone(raw);
-  const loaded = loadSurfaceRecord(raw, "web/surface/session/board");
-  assert.ok("surface" in loaded);
-  assert.equal(loaded.surface.createSurface.catalogId, catalogId);
-  assert.equal(loaded.revision, 7);
-  assert.deepEqual(loaded.snapshot, raw.snapshot);
-  assert.deepEqual(raw, before);
+    surface: surface(),
+  });
   const reference = compactSurface(loaded);
   assert.equal("surface" in reference, false);
   assert.equal("snapshot" in reference, false);
@@ -235,39 +231,14 @@ test("saved surfaces retain their revision and isolate retired catalog records",
     workspace: { ...fixture.value, surfaces: [reference] },
   });
   assert.deepEqual(state.workspace.surfaces, [reference]);
-  assert.ok(
-    "unavailable" in
-      loadSurfaceRecord(
-        {
-          ...raw,
-          surface: {
-            ...legacy,
-            createSurface: { ...legacy.createSurface, catalogId: retiredCatalogIds[0] },
-          },
-        },
-        "retired",
-      ),
-  );
-  const broken = loadSurfaceRecord({ ...raw, surface: {} }, "web/surface/session/broken");
-  assert.ok("unavailable" in broken);
-  assert.equal(broken.surface_id, "broken");
 });
 
-test("workspace state validates nested surfaces across AG-UI JSON serialization", () => {
+test("workspace state carries exact surface references through AG-UI serialization", () => {
   const fixture = new WorkspaceFixture();
   const state = {
     workspace: {
       ...fixture.value,
-      surfaces: [
-        {
-          session_id: fixture.sessionID,
-          tool_call_id: "native-tool",
-          revision: 1,
-          at: fixture.value.at,
-          surface: validateSurface(surface()),
-          snapshot: fixture.value.work.work,
-        },
-      ],
+      surfaces: [{ surface_id: "view", revision: 1, at: fixture.value.at }],
     },
   };
   const encoded = Schema.encodeSync(WorkspaceStateJson)(state);
@@ -280,7 +251,10 @@ test("workspace state validates nested surfaces across AG-UI JSON serialization"
   );
   assert.equal(
     Schema.decodeUnknownResult(WorkspaceStateJson)({
-      workspace: { ...fixture.value, surfaces: [{ ...state.workspace.surfaces[0], surface: {} }] },
+      workspace: {
+        ...fixture.value,
+        surfaces: [{ revision: 1, at: fixture.value.at, surface: {} }],
+      },
     })._tag,
     "Failure",
   );

@@ -10,7 +10,7 @@ import {
   privateJson,
   readPrivateJson,
 } from "../../sandbox/credential-material.ts";
-import { GatewayPrivate, modelNamespace } from "./gateway-definition.ts";
+import { modelNamespace } from "./gateway-definition.ts";
 import { publishGatewayTrust } from "./gateway-trust.ts";
 import type { ModelGateway } from "./model-gateway.ts";
 
@@ -222,107 +222,4 @@ export async function restoreGateway(gateway: ModelGateway, requested: string, r
   await gateway.start();
   await gateway.key();
   return { restored: true, qualification: "required for the new installation" };
-}
-
-export async function importComposeGateway(
-  gateway: ModelGateway,
-  project: string,
-  directory: string,
-  providerProfile: string,
-) {
-  if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(project))
-    throw Error("Select a valid Compose project name");
-  if (await exists(join(gateway.state, "private.json")))
-    throw Error("Compose import requires fresh private target state");
-  const inspect = async (service: string) =>
-    JSON.parse(
-      (await privateCommand(["docker", "inspect", project + "-" + service + "-1"])).toString(),
-    )[0];
-  const proxy = await inspect("litellm"),
-    database = await inspect("litellm-db");
-  for (const [resource, service] of [
-    [proxy, "litellm"],
-    [database, "litellm-db"],
-  ])
-    if (
-      resource.Config.Labels["com.docker.compose.project"] !== project ||
-      resource.Config.Labels["com.docker.compose.service"] !== service
-    )
-      throw Error("Selected Compose resources do not match recorded ownership");
-  if (proxy.Config.Image !== axRelease.litellm_image)
-    throw Error("Compose proxy image differs from the qualified image");
-  const env = async (name: string) =>
-    Object.fromEntries(
-      (await readFile(join(directory, name), "utf8"))
-        .split("\n")
-        .filter((line) => line && !line.startsWith("#"))
-        .map((line) => {
-          const at = line.indexOf("=");
-          return [line.slice(0, at), line.slice(at + 1)];
-        }),
-    );
-  const privateValue = await env("proxy.env"),
-    db = await env("db.env");
-  const configuration = Schema.decodeSync(GatewayPrivate)({
-    model: privateValue.ABRA_CHATGPT_MODEL,
-    master_key: privateValue.LITELLM_MASTER_KEY,
-    db_password: db.POSTGRES_PASSWORD,
-    database_url: privateValue.DATABASE_URL,
-  });
-  const providers = Schema.decodeUnknownSync(
-    Schema.Struct({
-      providers: Schema.Struct({
-        "abra-gateway": Schema.Struct({ settings: Schema.Struct({ apiKey: Schema.String }) }),
-      }),
-    }),
-  )(await readPrivateJson(providerProfile));
-  await privateJson(join(gateway.state, "private.json"), configuration);
-  await gateway.preflight(); // Refuse existing target conflicts before stopping the selected source writer.
-  await privateCommand(["docker", "stop", proxy.Id], undefined, 90000);
-  await atomicPrivate(
-    join(gateway.state, "login.tar"),
-    await privateCommand(
-      ["docker", "cp", proxy.Id + ":/var/lib/litellm-login/.", "-"],
-      undefined,
-      60000,
-      Infinity,
-    ),
-  );
-  await atomicPrivate(
-    join(gateway.state, "database.dump"),
-    await privateCommand(
-      [
-        "docker",
-        "exec",
-        database.Id,
-        "pg_dump",
-        "-U",
-        "litellm",
-        "-d",
-        "litellm",
-        "-Fc",
-        "--no-owner",
-      ],
-      undefined,
-      120000,
-      Infinity,
-    ),
-  );
-  await atomicPrivate(
-    join(gateway.state, "scoped.key"),
-    providers.providers["abra-gateway"].settings.apiKey,
-  );
-  await privateJson(join(gateway.state, "cutover.json"), {
-    project,
-    proxy_id: proxy.Id,
-    proxy_stopped_before_copy: true,
-    database_id: database.Id,
-    source_profile: providerProfile,
-  });
-  await gateway.prepare();
-  await restoreGatewayFiles(gateway);
-  await publishGatewayTrust(gateway);
-  await gateway.start();
-  await gateway.key();
-  return { compose_writer: "stopped", native_gateway: "ready", source_volumes: "preserved" };
 }

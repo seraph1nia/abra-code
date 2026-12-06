@@ -44,7 +44,7 @@ test("historical waits never strand a new generation and remain inspectable afte
       );
       assert.equal(observed.blocked, false, status);
       assert.deepEqual(observed.execution.waits, [wait]);
-      const view = supervision(undefined, observed.execution);
+      const view = supervision("manual", observed.execution);
       assert.deepEqual(view.waits, []);
       assert.deepEqual(
         taskAttention({

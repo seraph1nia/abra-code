@@ -73,10 +73,9 @@ export class WorkerSessions {
     attention: AttentionService,
     private inspection: SessionInspection,
     private planning: Pick<PlanningBaselines, "beforeAdmission" | "preparedAdmission">,
-    assets?: string,
     private campaigns?: import("./campaign-guards.ts").CampaignGuards,
   ) {
-    this.contexts = new WorkerContexts(records, config, assets);
+    this.contexts = new WorkerContexts(records, config);
     this.messages = new Messages(records, runtime, capacity, queries, attention);
   }
   recordFailure = Effect.fn("WorkerSessions.recordFailure")(
@@ -310,8 +309,8 @@ export class WorkerSessions {
       if (!selection) return { execution: e, kind: "waiting" };
       if (!e.worker_context_id)
         return yield* new WorkflowError(
-          "LEGACY_CONTEXT",
-          "Unadmitted legacy prompt has no captured payload; inspect native evidence and explicitly retry a new turn",
+          "CONTEXT_MISSING",
+          "Unadmitted prompt has no captured payload; inspect native evidence and explicitly retry a new turn",
         );
       const context = yield* readWorkerContext(this.records.store, e.worker_context_id);
       if (sandboxRole(e, e.active_role)) {
@@ -385,24 +384,22 @@ export class WorkerSessions {
               ),
             );
       const remoteSession = sandboxRole(e, role);
-      if (e.configuration_snapshot?.agent_selection_version === 1) {
-        const intent = e.session_intent ?? {
-          role,
-          id: Session.ID.create(),
-          prompt: SessionMessage.ID.create(),
-        };
-        if (intent.role !== role || !intent.prompt)
-          return yield* new WorkflowError(
-            "PREPARATION_INTENT",
-            "Retained preparation identity conflicts with the assigned role",
-          );
-        e = yield* this.records.commitOwned(e, { session_intent: intent });
-        const prepared = yield* this.contexts
-          .prepareAgent(e, role, yield* loadIssue(), intent.prompt)
-          .pipe(Effect.tapError((error) => this.contexts.failure(e, role, error)));
-        if (remoteSession && prepared && this.runtime.coding)
-          e = yield* this.runtime.coding.prepare(e, prepared);
-      }
+      const intent = e.session_intent ?? {
+        role,
+        id: Session.ID.create(),
+        prompt: SessionMessage.ID.create(),
+      };
+      if (intent.role !== role)
+        return yield* new WorkflowError(
+          "PREPARATION_INTENT",
+          "Retained preparation identity conflicts with the assigned role",
+        );
+      e = yield* this.records.commitOwned(e, { session_intent: intent });
+      const prepared = yield* this.contexts
+        .prepareAgent(e, role, yield* loadIssue(), intent.prompt)
+        .pipe(Effect.tapError((error) => this.contexts.failure(e, role, error)));
+      if (remoteSession && this.runtime.coding) e = yield* this.runtime.coding.prepare(e, prepared);
+
       const environment = yield* this.runtime
         .preflight(e, role)
         .pipe(Effect.tapError((error) => this.contexts.failure(e, role, error)));
@@ -411,27 +408,18 @@ export class WorkerSessions {
           "CONTEXT_SELECTION",
           "New worker admission requires resolved environment",
         );
-      if (e.session_intent?.prompt) {
-        e = yield* this.records.commitOwned(e, {
-          session_intent: { ...e.session_intent, native_started: true },
-        });
-      }
+      e = yield* this.records.commitOwned(e, {
+        session_intent: { ...intent, native_started: true },
+      });
       let id = remoteSession ? undefined : this.sessionID(e, role);
       if (!id) {
-        const intent = e.session_intent ?? { role, id: Session.ID.create() };
-        if (intent.role !== role)
-          return yield* new WorkflowError(
-            "SESSION_INTENT",
-            "A different role has an unresolved session intent",
-          );
-        e = yield* this.records.commitOwned(e, { session_intent: intent });
         // Native create accepts a client-generated ID. A missing-response retry cannot create a second session.
         id = yield* this.runtime.createSession(e, role, intent.id);
       } else yield* this.runtime.refreshPermissions(e, role, id);
       yield* this.runtime.switchAgent(id, environment.agent);
       const model = environment.model;
       if (model) yield* this.runtime.switchModel(id, model);
-      const prompt = e.session_intent?.prompt ?? SessionMessage.ID.create();
+      const prompt = intent.prompt;
       const artifacts =
         e.workflow_policy === "full-openspec"
           ? (yield* this.queries.specStatus(e)).artifacts.map((artifact) =>

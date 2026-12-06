@@ -50,6 +50,7 @@ test.skipIf(!state || !template)(
       profile_uid: actor.profile_uid,
       ...(actor.ax && { ax: actor.ax }),
       assignment: {
+        browser_layout: "external-v1" as const,
         issue_id: fixture.execution.issue_id,
         execution_id: fixture.execution.execution_id,
         generation: 0,

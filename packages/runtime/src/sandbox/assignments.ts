@@ -1,4 +1,3 @@
-import { workerAssignmentRole as assignmentRole } from "@abracode/contracts/workflow/worker-report";
 import { Effect } from "effect";
 import type { SessionId } from "@abracode/contracts/identities";
 import type { ActorRoute } from "../storage/contracts.ts";
@@ -29,8 +28,6 @@ export type SessionSelection =
       disposition: AssignmentDisposition;
     };
 
-/** The sole compatibility default for a retained worker assignment. */
-export { workerAssignmentRole as assignmentRole } from "@abracode/contracts/workflow/worker-report";
 export const sandboxIdentity = (route: Route): SandboxIdentity => ({
   environment: route.environment,
   name: route.name,
@@ -100,7 +97,7 @@ export function selectAssignment(e: Execution | undefined, session: SessionId): 
     !revokedForStop
   )
     return unavailable("Current worker generation differs from its execution");
-  const role = assignmentRole(a);
+  const role = a.role;
   if (roles.some((r) => r !== role))
     return unavailable("Worker session has conflicting role assignments");
   return {

@@ -33,6 +33,7 @@ test("verifier custody identifies an actor even when no check receipt was commit
   const actor = axFixtureTask("verifier-pending");
   const { execution } = await retainedExecution({
     configuration_snapshot: {
+      definitions: {},
       digest: "fixture",
       workers: {},
       supervisor: { providerID: Provider.ID.make("fixture"), id: Model.ID.make("fixture") },
@@ -69,6 +70,7 @@ test("configured projects and captured execution installations keep independent 
   const { execution } = await retainedExecution({
     active_role: "apply",
     configuration_snapshot: {
+      definitions: {},
       digest: "captured-ax",
       supervisor: { providerID: Provider.ID.make("fixture"), id: Model.ID.make("fixture") },
       workers: {},

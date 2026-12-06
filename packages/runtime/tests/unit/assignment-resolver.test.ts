@@ -4,12 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
 import { test } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
-import {
-  AssignmentResolver,
-  selectAssignment,
-  assignmentRole,
-  type Route,
-} from "../../src/sandbox/assignments.ts";
+import { AssignmentResolver, selectAssignment, type Route } from "../../src/sandbox/assignments.ts";
 import { Records } from "../../src/storage/store.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 
@@ -21,6 +16,7 @@ async function assigned() {
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
+      browser_layout: "external-v1" as const,
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
       generation: f.execution.control_generation,
@@ -80,7 +76,6 @@ test("selection separates central, missing worker, shared writer history and ind
     ).kind,
     "worker",
   );
-  assert.equal(assignmentRole({ ...apply.assignment, role: undefined }), "apply");
 });
 
 test("AX retained routes preserve captured custody across restart and refuse installation mismatch", async () => {
@@ -141,10 +136,9 @@ test("ambiguous sessions, UID conflicts and generation mismatch cannot select a 
     "unavailable",
   );
 });
-test("route reads preserve legacy representation and cached lookups revalidate owned records", async () => {
+test("route reads preserve the captured representation and cached lookups revalidate owned records", async () => {
   const { records, execution, route } = await assigned();
-  const { role: _role, ...legacy } = route.assignment;
-  const r = { ...route, assignment: legacy };
+  const r = route;
   let e = await Effect.runPromise(
     records.commitOwned(execution, { sandbox_actor: { current: r, earlier: [] } }),
   );
@@ -157,14 +151,18 @@ test("route reads preserve legacy representation and cached lookups revalidate o
       sandbox_actor: {
         ...e.sandbox_actor,
         future_capture: { immutable: true },
-        current: { ...r, future_route: null, assignment: { ...legacy, future_binding: "keep" } },
+        current: {
+          ...r,
+          future_route: null,
+          assignment: { ...r.assignment, future_binding: "keep" },
+        },
       },
     }),
   );
   const before = JSON.stringify(await Effect.runPromise(records.export));
   assert.equal(
-    (await Effect.runPromise(resolver.route(legacy.session_id)))?.assignment.role,
-    undefined,
+    (await Effect.runPromise(resolver.route(r.assignment.session_id)))?.assignment.role,
+    r.assignment.role,
   );
   assert.equal(JSON.stringify(await Effect.runPromise(records.export)), before);
   e = (await Effect.runPromise(records.execution(execution.issue_id)))!;
@@ -187,7 +185,10 @@ test("route reads preserve legacy representation and cached lookups revalidate o
     }),
   );
   await assert.rejects(Effect.runPromise(resolver.assertActive(r)), /assignment changed/);
-  assert.equal((await Effect.runPromise(resolver.route(legacy.session_id)))?.stopped, "paused");
+  assert.equal(
+    (await Effect.runPromise(resolver.route(r.assignment.session_id)))?.stopped,
+    "paused",
+  );
 });
 test("a session retained by two issues remains ambiguous after warm lookup", async () => {
   const { records, execution, route } = await assigned();
@@ -243,7 +244,7 @@ test("native dispatch never falls back for a managed session with a missing rout
   t.onTestFinished(async () => prompt.mockRestore());
   const services = sandboxServices(f.records);
   t.onTestFinished(() => Effect.runPromise(services.close));
-  const runtime = sandboxRuntime(native, services, f.config);
+  const runtime = sandboxRuntime(native, services);
   await assert.rejects(
     Effect.runPromise(
       runtime.prompt(

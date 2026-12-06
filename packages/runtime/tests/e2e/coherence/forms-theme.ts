@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../../helpers/inspector-url.ts";
 import { chooseAppearance } from "../../helpers/workspace-browser.ts";
 import { reviewDefinition } from "../../helpers/interactive-reviews.ts";
 import { feedbackFixture } from "../../helpers/review-evidence.ts";
@@ -37,7 +38,7 @@ test("reopening a review reconciles the exact draft edited while all local views
     p.getByText("Give feedback: Choose the first release", { exact: true });
   const comments = (p: typeof page) => p.getByRole("textbox", { name: "Comments", exact: true });
   for (const p of [page, peer]) {
-    await p.goto(f.origin + "/?issue=abra-web&tab=Plan&file=proposal.md");
+    await p.goto(inspectorUrl(f.origin + "/", "abra-web", "Plan", { file: "proposal.md" }));
     await summary(p).click();
     await comments(p).waitFor();
   }
@@ -129,7 +130,7 @@ test("mounted review age changes at its deadline without another resource poll",
     observation: { ...evidence.observation!, next_check_at: now + 60_000 },
   });
   await page.clock.install({ time: now });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Activity&activity=checks`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Activity", { activity: "checks" }));
   await page
     .getByText(/Recheck due/)
     .first()
@@ -260,8 +261,10 @@ test("custom native choices retain raw lines across refresh and normalize only o
     ],
   };
   const page = await f.browser.newPage();
-  await page.goto(f.origin);
-  await page.getByRole("button", { name: "Review next" }).click();
+  await page.goto(f.origin + "/attention#form-frm_custom-obsolete");
+  const next = page.getByRole("link", { name: "Open next decision" });
+  await next.click();
+  await page.waitForURL("**/attention#form-frm_custom-custom-lines");
   const text = page.getByRole("textbox", { name: "Additional choices, one per line" });
   await text.pressSequentially("alpha\nbeta");
   assert.equal(await text.inputValue(), "alpha\nbeta");
@@ -543,7 +546,10 @@ test("a restored tab clears an exact admission beyond recent history without los
   await context.addInitScript(
     ({ pending, key }) => {
       localStorage.setItem(key, JSON.stringify(pending));
-      localStorage.setItem("abra-draft-ses_webfixture", "Keep the unsent draft");
+      localStorage.setItem(
+        "abra-draft-v2-ses_webfixture",
+        JSON.stringify({ text: "Keep the unsent draft" }),
+      );
     },
     { pending, key: "abra-pending-ses_webfixture" },
   );

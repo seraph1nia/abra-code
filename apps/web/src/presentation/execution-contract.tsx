@@ -11,9 +11,7 @@ export function ExecutionContractSummary({ contract }: { contract: ExecutionCont
           ? `Schema ${schema.name} · ${schema.source} · ${schema.selection_source === "task" ? "selected for this task" : "captured repository default"}`
           : schema.state === "pending"
             ? "Schema selection is pending provisioning."
-            : schema.state === "unavailable"
-              ? "Original schema provenance is unavailable for this legacy execution."
-              : "This workflow does not use OpenSpec planning."}
+            : "This workflow does not use OpenSpec planning."}
       </p>
       <p>
         Human plan approval {contract.plan_approval.required ? "required" : "not required"}

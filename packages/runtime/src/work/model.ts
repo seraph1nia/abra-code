@@ -61,7 +61,6 @@ export const NewIssueSchema = Schema.Struct({
 export type NewIssue = {
   -readonly [K in keyof typeof NewIssueSchema.Type]: (typeof NewIssueSchema.Type)[K];
 };
-export const SavedRequestSchema = Schema.fromJsonString(NewIssueSchema);
 export interface ReadyExplanation {
   ready: Issue[];
   blocked: Array<Issue & { blocked_by: Array<Pick<Issue, "id" | "title" | "status">> }>;

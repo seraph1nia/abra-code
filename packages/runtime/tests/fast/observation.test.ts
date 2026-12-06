@@ -14,7 +14,6 @@ import {
   Invalidations,
   invalidationsLayer,
   publishInvalidations,
-  committed,
   committedScope,
 } from "../../src/invalidations.ts";
 import { WorkspaceFixture } from "../helpers/web.ts";
@@ -112,15 +111,13 @@ test("native event scopes respect controller home and session ownership across n
     { issues: [issue], finder: true },
   );
   assert.equal(read("rpc.abracode-visibility.changed", { home: "/foreign" }), undefined);
-  assert.deepEqual(read("rpc.abracode-visibility.changed", { home: "/home/central" }), {
-    all: true,
-  });
+  assert.equal(read("rpc.abracode-visibility.changed", { home: "/home/central" }), undefined);
   assert.deepEqual(
     read("rpc.abracode-visibility.changed", {
       home: "/home/central",
       scope: { issues: "malformed" },
     }),
-    { all: true },
+    undefined,
   );
   assert.equal(read("session.text.delta", { sessionID: "ses_abra" }), undefined);
   assert.deepEqual(read("session.execution.started", { sessionID: "ses_abra" }), {
@@ -140,7 +137,7 @@ test("native event scopes respect controller home and session ownership across n
   assert.equal(read("session.text.delta", { sessionID: "ses_foreign" }), undefined);
   assert.equal(read("session.text.delta", { sessionID: "ses_abra" }, "/foreign"), undefined);
 });
-test("committed scope bursts merge without losing affected IDs and broad legacy remains supported", async () => {
+test("committed scope bursts merge without losing affected IDs and explicit full refreshes", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const queue = yield* Invalidations;
@@ -158,7 +155,7 @@ test("committed scope bursts merge without losing affected IDs and broad legacy 
         all: true,
         work_all: true,
       });
-      yield* committed;
+      yield* committedScope({ all: true });
       assert.deepEqual(yield* queue.take, { all: true });
       const many = Array.from({ length: 257 }, (_, i) => IssueId.make(`abra-${i}`));
       const bounded = mergeChanges({ issues: many.slice(0, 200) }, { issues: many.slice(200) });

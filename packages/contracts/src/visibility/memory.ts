@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { RepositoryId, RequestId } from "../identities.ts";
-import { ThoughtReference } from "./thoughts.ts";
+import { IdeaReference } from "./thoughts.ts";
 
 const bounded = (n: number) => Schema.NonEmptyString.check(Schema.isMaxLength(n));
 const checksum = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
@@ -48,7 +48,7 @@ export const MemoryPublication = Schema.Struct({
   destination: MemoryScope,
   content: bounded(8192),
   source: Schema.Union([
-    Schema.Struct({ kind: Schema.Literal("thought"), reference: ThoughtReference }),
+    Schema.Struct({ kind: Schema.Literal("thought"), reference: IdeaReference }),
     Schema.Struct({ kind: Schema.Literals(["observation", "verified-procedure"]) }),
   ]),
   corrects: Schema.optional(MemoryReference),

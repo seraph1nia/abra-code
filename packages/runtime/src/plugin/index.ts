@@ -133,18 +133,18 @@ export const createPlugin = (
           ),
           thoughtWork: read((q) =>
             central
-              ? c.thoughts.get(q, "http").pipe(Effect.andThen(() => c.queries.thoughtWork(q)))
+              ? c.ideas.usedInWork(q)
               : Effect.fail(new CrewError("ABRA_REQUIRED", "Use the central workspace")),
           ),
           thoughtList: read((q) =>
             central
-              ? c.thoughts.list(q, "http")
-              : Effect.fail(new CrewError("ABRA_REQUIRED", "Use the central Thoughts view")),
+              ? c.ideas.list(q)
+              : Effect.fail(new CrewError("ABRA_REQUIRED", "Use the central Ideas view")),
           ),
           thoughtDetail: read((q) =>
             central
-              ? c.thoughts.get(q, "http")
-              : Effect.fail(new CrewError("ABRA_REQUIRED", "Use the central Thoughts view")),
+              ? c.ideas.get(q)
+              : Effect.fail(new CrewError("ABRA_REQUIRED", "Use the central Ideas view")),
           ),
           githubInbox: read(
             (query) =>

@@ -32,6 +32,7 @@ test("old actor inventories cannot admit broader shell access or validate a new 
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
+      browser_layout: "external-v1" as const,
       actor_uid: Id.ActorUid.make(randomUUID()),
       role: "research" as const,
       session_id: f.execution.research_session_id!,

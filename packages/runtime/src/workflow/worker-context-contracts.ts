@@ -37,35 +37,6 @@ const reference = Schema.Struct({
   path: Schema.String,
   status: Schema.Literals(["discovered", "declared", "unavailable"]),
 });
-const WorkerContextV1 = Schema.Struct({
-  schema_version: Schema.Literal(1),
-  issue_id: IssueId,
-  execution_id: ExecutionId,
-  repository_id: RepositoryId,
-  generation: Count,
-  role: RoleSchema,
-  session_id: SessionId,
-  prompt_id: MessageId,
-  workflow: PolicySchema,
-  directory: AbsolutePath,
-  base: Commit,
-  policy: Schema.String,
-  environment: WorkerEnvironmentSchema,
-  guidance: Schema.Struct({ path: AbsolutePath, digest: Schema.String, content: Schema.String }),
-  prompt: Schema.String,
-  scope_reference: Schema.optional(Schema.String),
-  scope_fingerprint: Schema.optional(Fingerprint),
-  approvals: Schema.Array(ApprovalSchema),
-  references: Schema.Array(reference),
-  decisions: Schema.Array(decisionReference),
-  at: Timestamp,
-}).check(
-  Schema.makeFilter(
-    (context) =>
-      context.guidance.digest === digestText(context.guidance.content) ||
-      "Captured role guidance digest does not match its content",
-  ),
-);
 export type WorkerContext = typeof WorkerContextSchema.Type;
 export const ContextStatusSchema = Schema.Struct({
   schema_version: Schema.Literal(1),
@@ -81,8 +52,26 @@ export const ContextStatusSchema = Schema.Struct({
   observation: Schema.optional(ToolObservationSchema),
   at: Timestamp,
 });
-const WorkerContextV2 = Schema.Struct({
-  ...WorkerContextV1.fields,
+export const WorkerContextSchema = Schema.Struct({
+  issue_id: IssueId,
+  execution_id: ExecutionId,
+  repository_id: RepositoryId,
+  generation: Count,
+  role: RoleSchema,
+  session_id: SessionId,
+  prompt_id: MessageId,
+  workflow: PolicySchema,
+  directory: AbsolutePath,
+  base: Commit,
+  policy: Schema.String,
+  environment: WorkerEnvironmentSchema,
+  prompt: Schema.String,
+  scope_reference: Schema.optional(Schema.String),
+  scope_fingerprint: Schema.optional(Fingerprint),
+  approvals: Schema.Array(ApprovalSchema),
+  references: Schema.Array(reference),
+  decisions: Schema.Array(decisionReference),
+  at: Timestamp,
   schema_version: Schema.Literal(2),
   guidance: Schema.Struct({ digest: Schema.String, content: Schema.String }),
   prepared: PreparedAgent,
@@ -99,10 +88,9 @@ const WorkerContextV2 = Schema.Struct({
       "Prepared context identity or guidance does not match captured assignment",
   ),
 );
-export const WorkerContextSchema = Schema.Union([WorkerContextV1, WorkerContextV2]);
 export const WorkerContextSummarySchema = Schema.Struct({
   role: RoleSchema,
-  provenance: Schema.Literals(["captured", "legacy_unavailable", "invalid"]),
+  provenance: Schema.Literals(["captured", "unavailable", "invalid"]),
   context_id: Schema.optional(MessageId),
   captured_at: Schema.optional(Timestamp),
   generation: Schema.optional(Count),

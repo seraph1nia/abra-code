@@ -10,10 +10,6 @@ import {
   type Timestamp,
 } from "@abracode/contracts/identities";
 import { type WorkDiscovery } from "@abracode/contracts/visibility/discovery-contracts";
-import {
-  type ThoughtWorkPage,
-  type ThoughtWorkQuery,
-} from "@abracode/contracts/visibility/thoughts";
 import { Effect } from "effect";
 import { type Config, type CrewError } from "../domain.ts";
 import { type BatchInput, type BatchResultSchema } from "./batch.ts";
@@ -28,7 +24,7 @@ import {
 } from "./issue-queries.ts";
 import { type Issue, type NewIssue, type ReadyExplanation } from "./model.ts";
 import { openWorkDatabase } from "./sqlite.ts";
-import { ThoughtReceipts } from "./thought-receipts.ts";
+import { Ideas } from "./ideas.ts";
 import { CampaignRepository } from "./campaign-repository.ts";
 import { CampaignCheckRepository } from "./campaign-check-repository.ts";
 
@@ -51,15 +47,7 @@ export interface WorkGraph {
   readonly campaigns: CampaignRepository;
   readonly campaignChecks: CampaignCheckRepository;
   readonly inbox: InboxIndex;
-  hasRequest(id: RequestId): Effect.Effect<boolean, CrewError>;
-  thoughtWork(
-    query: typeof ThoughtWorkQuery.Type,
-  ): Effect.Effect<typeof ThoughtWorkPage.Type, CrewError>;
-  setThoughtSubmission(key: string, submitted: boolean): Effect.Effect<boolean, CrewError>;
-  reserveThought(
-    key: string,
-    digest: string,
-  ): Effect.Effect<{ id: string; fresh: boolean }, CrewError>;
+  readonly ideas: Ideas;
   create(input: NewIssue, source?: SourceLink): Effect.Effect<Issue, CrewError>;
   createBatch(input: BatchInput): Effect.Effect<typeof BatchResultSchema.Type, CrewError>;
   show(id: IssueId): Effect.Effect<Issue, CrewError>;
@@ -101,7 +89,7 @@ export class SqliteWorkGraph implements WorkGraph {
   private readonly issuesRepo: IssueRepository;
   private readonly queries: IssueQueries;
   private readonly batchesRepo: BatchRepository;
-  private readonly thoughtsRepo: ThoughtReceipts;
+  readonly ideas: Ideas;
 
   readonly list: Effect.Effect<Issue[], CrewError>;
   readonly revision: Effect.Effect<string, CrewError>;
@@ -125,7 +113,7 @@ export class SqliteWorkGraph implements WorkGraph {
       nextId,
       validatedVersion,
     );
-    this.thoughtsRepo = new ThoughtReceipts(db);
+    this.ideas = new Ideas(db);
     this.campaigns = new CampaignRepository(db, this.batchesRepo);
     this.campaignChecks = new CampaignCheckRepository(db);
 
@@ -143,22 +131,6 @@ export class SqliteWorkGraph implements WorkGraph {
     return openWorkDatabase(path).pipe(
       Effect.map(({ db, validatedVersion }) => new SqliteWorkGraph(db, nextId, validatedVersion)),
     );
-  }
-
-  hasRequest(id: RequestId) {
-    return this.queries.hasRequest(id);
-  }
-
-  thoughtWork(query: typeof ThoughtWorkQuery.Type) {
-    return this.thoughtsRepo.thoughtWork(query);
-  }
-
-  setThoughtSubmission(key: string, submitted: boolean) {
-    return this.thoughtsRepo.setThoughtSubmission(key, submitted);
-  }
-
-  reserveThought(key: string, digest: string) {
-    return this.thoughtsRepo.reserveThought(key, digest);
   }
 
   create(input: NewIssue, source?: SourceLink) {

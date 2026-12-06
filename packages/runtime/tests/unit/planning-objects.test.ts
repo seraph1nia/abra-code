@@ -8,6 +8,7 @@ import { ProcessRunner } from "../../src/process.ts";
 import { run } from "../effects.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 import { CheckpointEvidence } from "../../src/workflow/authorization.ts";
+import { approvedPlanAvailable } from "../../src/workflow/read-model/archived-plans.ts";
 import * as Id from "@abracode/contracts/identities";
 
 test("retained planning deltas validate Git objects in a bare repository and fence both endpoints", async () => {
@@ -56,6 +57,26 @@ test("retained planning deltas validate Git objects in a bare repository and fen
       ],
     };
     await run(evidence.assertPlan(approved));
+    const available = (execution: typeof f.execution) =>
+      run(approvedPlanAvailable(adapter, evidence, execution));
+    assert.equal(await available(approved), true);
+    assert.equal(await available({ ...approved, approval_receipts: [] }), false);
+    assert.equal(await available({ ...approved, workflow_policy: "lightweight-fix" }), false);
+    assert.equal(await available({ ...approved, approved_plan_tree: empty }), false);
+    assert.equal(
+      await available({
+        ...approved,
+        approved_plan_tree: await tree("openspec/changes/sample/tasks.md"),
+      }),
+      false,
+    );
+    assert.equal(
+      await available({
+        ...approved,
+        archive_path: Id.RelativePath.make("openspec/changes/archive/2026-12-06-sample"),
+      }),
+      false,
+    );
     await assert.rejects(
       run(
         evidence.assertPlan({

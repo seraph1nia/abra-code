@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { WebSubmissionId } from "../identities.ts";
-import { ThoughtReference } from "../visibility/thoughts.ts";
+import { IdeaReference } from "../visibility/thoughts.ts";
 import { WorkSelectionSchema } from "./resources.ts";
 
 export const CapturedSelectionSchema = Schema.Struct({
@@ -45,7 +45,7 @@ export function capturedMessageText(
   text: string,
   request: WebSubmissionId,
   capture?: typeof CapturedSelectionSchema.Type,
-  thought?: ThoughtReference,
+  thought?: IdeaReference,
 ) {
   const selected = capture
     ? text + selectionMarker + JSON.stringify({ request_id: request, ...capture })

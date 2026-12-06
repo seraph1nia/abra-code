@@ -1,3 +1,4 @@
+import { nativeEnvironment } from "../helpers/native-environment.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -56,7 +57,8 @@ export async function runBriefingBrowser(input: {
     plan_approval: false,
     merge_approval: true,
     delivery: "github-pr",
-    verification: [[process.execPath, "--version"]],
+    coding_execution: nativeEnvironment(),
+    verification: [["node", "--version"]],
   });
   const { issue } = await invoke("abra_work_create", {
     repository_id: "release",

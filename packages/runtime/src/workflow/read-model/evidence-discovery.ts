@@ -103,7 +103,7 @@ function retained(e: Execution, add: Collect) {
     add(
       "communication",
       m.request_id + "/" + m.generation,
-      m.body ?? (m.type === "finding" ? m.request_id : m.prompt),
+      m.body,
       [m.role, m.sender_session_id, reply].filter(Boolean).join(" · "),
     );
   }
@@ -190,7 +190,7 @@ export function discoverEvidence(
               add(
                 "lead",
                 lead.id + "/" + m.request.request_id + "/" + m.request.generation,
-                m.request.body ?? m.request.prompt,
+                m.request.body,
                 [lead.id, m.request.status, m.request.reply?.body].filter(Boolean).join(" · "),
               );
         } else {

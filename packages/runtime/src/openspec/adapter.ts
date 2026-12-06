@@ -1,7 +1,4 @@
 import { tryDomainValue } from "../effect.ts";
-import { parse as parseYaml } from "yaml";
-import { SchemaName } from "@abracode/contracts/openspec/schema-contracts";
-import { decode } from "../decode.ts";
 import { planningPrerequisites, trackedImplementation } from "./prerequisites.ts";
 import {
   SchemaResolution,
@@ -104,8 +101,7 @@ export class OpenSpec {
       const binding = e.openspec_schema_binding;
       if (e.actor_spec && binding?.state === "bound" && binding.hash === e.actor_spec.binding.hash)
         return;
-      if (!binding) return;
-      if (binding.state !== "bound")
+      if (binding?.state !== "bound")
         return yield* new CrewError(
           "SCHEMA_UNBOUND",
           "Resolve the retained schema in the owned worktree before admitting dependent work",
@@ -138,90 +134,39 @@ export class OpenSpec {
           );
     },
   );
-  private legacyRevisionSchema = Effect.fn("OpenSpec.legacyRevisionSchema")(
-    { self: this },
-    function* (e: SpecWorkspace) {
-      const correction = e.rounds?.find(
-        (round) =>
-          e.openspec_change ===
-          `${e.openspec_base_change ?? round.openspec_change}-r${round.ordinal}`,
-      );
-      const synchronization = e.finishing?.synchronization?.find(
-        (attempt) =>
-          e.openspec_change ===
-          `${e.openspec_base_change ?? attempt.prior_change}-sync${attempt.ordinal}`,
-      );
-      const archive = correction?.archive_path ?? synchronization?.prior_archive;
-      const commit = correction?.starting_head ?? synchronization?.head;
-      if (
-        !archive ||
-        !commit ||
-        !archive.startsWith("openspec/changes/archive/") ||
-        archive.split("/").includes("..")
-      )
-        return yield* new CrewError(
-          "SCHEMA_LEGACY",
-          "Original legacy schema metadata is unavailable; restore the original change/archive evidence before creating a revision. Do not substitute today's default.",
-        );
-      const path = `${archive}/.openspec.yaml`,
-        cwd = yield* this.cwd(e);
-      const entry = yield* this.runner.run(
-        Executable.make("git"),
-        ["--literal-pathspecs", "ls-tree", "-z", commit, "--", path],
-        cwd,
-        undefined,
-        { deadline_ms: 5000, max_output_bytes: 65536 },
-      );
-      const match = /^100(?:644|755) blob ([0-9a-f]{40,64})\t([^\0]+)\0$/.exec(entry);
-      if (!match || match[2] !== path)
-        return yield* new CrewError(
-          "SCHEMA_LEGACY",
-          "Original archive schema metadata must be a verified regular Git blob",
-        );
-      const text = yield* this.runner.run(
-        Executable.make("git"),
-        ["cat-file", "blob", match[1]!],
-        cwd,
-        undefined,
-        { deadline_ms: 5000, max_output_bytes: 65536 },
-      );
-      const data = yield* Effect.try({ try: () => parseYaml(text), catch: CrewError.from });
-      return (yield* decode(
-        Schema.Struct({ schema: SchemaName }),
-        data,
-        "Original archive schema metadata",
-      )).schema;
-    },
-  );
   create = Effect.fn("OpenSpec.create")(
     { self: this },
     function* (e: SpecWorkspace): Effect.fn.Return<void, CrewError> {
       yield* this.assertSchema(e);
       const binding = e.openspec_schema_binding;
-      let name = binding?.state === "bound" ? binding.name : e.openspec_schema;
+      if (binding?.state !== "bound")
+        return yield* new CrewError(
+          "SCHEMA_UNBOUND",
+          "Creating a change requires its captured schema",
+        );
+      const name = binding.name;
       const dir = join(yield* this.cwd(e), "openspec/changes", e.openspec_change);
       if (yield* retainedEntry(dir, "directory")) {
         const status = yield* this.status(e);
-        if (status.changeName !== e.openspec_change || (name && status.schemaName !== name))
+        if (status.changeName !== e.openspec_change || status.schemaName !== name)
           return yield* new CrewError(
             "SCHEMA_IDENTITY",
             "Existing change metadata names another schema; preserve it and inspect the original execution",
           );
         return;
       }
-      name ??= yield* this.legacyRevisionSchema(e);
       const created = yield* this.call(e, CreatedSchema, [
         "new",
         "change",
         e.openspec_change,
-        ...(name ? ["--schema", name] : []),
+        "--schema",
+        name,
       ]);
-      if (name)
-        if (created.change.schema !== name)
-          return yield* new CrewError(
-            "SCHEMA_IDENTITY",
-            "Created change does not match the retained schema",
-          );
+      if (created.change.schema !== name)
+        return yield* new CrewError(
+          "SCHEMA_IDENTITY",
+          "Created change does not match the retained schema",
+        );
     },
   );
   status(e: SpecWorkspace) {

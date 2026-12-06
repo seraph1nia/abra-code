@@ -454,6 +454,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
           yield* nativeDomain(c.rpc(workerChannel))
             .bind(
               {
+                browser_layout: "external-v1" as const,
                 role: "apply",
                 actor_uid: tasks[index].actor_uid,
                 issue_id: Id.IssueId.make(namespace),

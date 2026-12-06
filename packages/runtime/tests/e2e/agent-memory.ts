@@ -168,13 +168,13 @@ export class MemoryFixture {
           Effect.provideService(Scope.Scope, scope),
         ),
       );
-      await ab("open", web.origin + "/thoughts");
+      await ab("open", web.origin + "/ideas");
       await ab("set", "viewport", "390", "844");
-      await ab("find", "label", "Thought text", "fill", marker);
-      await ab("find", "role", "button", "click", "--name", "Search thoughts");
+      await ab("find", "label", "Idea text", "fill", marker);
+      await ab("find", "role", "button", "click", "--name", "Search ideas");
       await ab("wait", "--text", recallSentence);
       await ab("find", "text", recallSentence, "click");
-      await ab("wait", "--text", "Open in Memos");
+      await ab("wait", "--text", "Ask Abra about this");
       await ab("wait", "--text", "Remember for…");
       await ab("find", "role", "button", "click", "--name", "Remember for…");
       await ab("find", "label", "Exact wording", "fill", recallSentence);

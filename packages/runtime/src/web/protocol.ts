@@ -83,7 +83,6 @@ const TeamControllerIdentitySchema = Schema.Struct({
   work_database: AbsolutePath,
   repository_root: AbsolutePath,
   memory_reservation: AbsolutePath,
-  notebook_origin: Schema.optionalKey(Schema.String),
   coding_installations: Schema.Array(
     Schema.Struct({
       installation_uid: Schema.NonEmptyString,

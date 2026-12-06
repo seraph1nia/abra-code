@@ -1,9 +1,5 @@
 import { Schema } from "effect";
-import {
-  WorkerAssignment,
-  workerAssignmentRole,
-  type WorkerReport,
-} from "@abracode/contracts/workflow/worker-report";
+import { WorkerAssignment, type WorkerReport } from "@abracode/contracts/workflow/worker-report";
 import { ContentHash } from "@abracode/contracts/identities";
 import { ensure, type Execution } from "../domain.ts";
 import { isActiveWorker } from "../workflow/worker-assignment.ts";
@@ -29,7 +25,7 @@ export function assertAssignment(e: Execution, a: WorkerAssignment) {
       e.execution_id === a.execution_id &&
       e.issue_id === a.issue_id &&
       e.prompt_id === a.prompt_id &&
-      isActiveWorker(e, a.session_id, { role: workerAssignmentRole(a), generation: a.generation }),
+      isActiveWorker(e, a.session_id, { role: a.role, generation: a.generation }),
     "WORKER_ASSIGNMENT",
     "Sandbox report belongs to an inactive assignment",
   );

@@ -66,7 +66,7 @@ Inspection fetches the remote target and reads its committed instructions, skill
 
 The example verification command is a placeholder: choose commands from this repository's inspection. Omit `target_branch` to follow the current remote default branch. An explicit target selects `branch_policy: fixed`; `branch_policy: default` restores discovery from remote HEAD. Each new execution fetches that target and pins its SHA in both the execution record and `refs/abracode/bases/<execution-id>` before provisioning the actor checkout. Saved base refs remain for recovery/history. Failed discovery/fetch blocks execution instead of using stale refs. Resume retains its original SHA and delivery target even if the remote or registry changes.
 
-Existing checkouts remain supported: supply `path` instead of `remote`. Their existing local target selection remains fixed unless changed explicitly. Legacy records without `branch_policy` remain fixed, and active legacy delivery targets are saved before updating a registration. No existing checkout is moved or reset.
+Existing checkouts remain supported: supply `path` instead of `remote`. Their existing local target selection remains fixed unless changed explicitly. No existing checkout is moved or reset.
 
 Update policies or refresh inspection with an ID-only registration; omitted settings retain registered values:
 
@@ -128,14 +128,13 @@ to select each option.
 | -------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Worker model         | Task model/profile, project model/profile, role override, then `models.default`                   | Captured at new execution admission; no silent fallback                                      |
 | Dispatch profile     | Named role/model catalog entry; selected explicitly by task/project `dispatch`                    | Model selection only; no tool or approval authority                                          |
-| Supervision posture  | Omitted preserves legacy settings; explicit `manual`, `attended-automatic` or `unattended`        | Process setting after restart                                                                |
+| Supervision posture  | Defaults to `manual`; accepts `manual`, `attended-automatic` or `unattended`                      | Process setting after restart                                                                |
 | Automatic scheduling | False without a posture; explicit automatic postures enable it and manual disables it             | Central scheduler readiness and capacity rules                                               |
 | Diagnostics / repair | Project `diagnostic_turns: 1`, `repair_rounds: 0`, captured by executions                         | Shared finite management/response-recovery budgets; manual suppresses new optional reasoning |
 | Project leads        | No registrations by default; register through `abra_lead_control`, not invented YAML              | Scoped context, proposals and eligible routine answers                                       |
 | Human gates          | Plan and merge required by default; explicit project/profile policy determines standing authority | Native exact-input forms remain authoritative                                                |
 
-`legacy` is a status label, not an accepted `supervision_mode` value. A posture
-conflicting with explicit `auto_schedule` is rejected. Repository declaration
+Repository declaration
 changes use `pnpm config:apply`; process/model/posture changes require service
 restart. Existing executions retain captured models and effective policies.
 See [task dispatch examples](operations.md#task-model-selections-and-profiles)
@@ -199,7 +198,7 @@ Supervision defaults to one diagnostic turn and zero automatic repair rounds per
 
 Project registration and work creation accept `quality_profile: strict | standard | quick`. Strict requires full-openspec and defaults to all-reported CI with plan approval. Standard accepts either coding workflow and defaults to required-only CI with plan approval. Quick requires explicitly selected lightweight-fix with a complete scope and defaults to required-only CI with standing plan authority. Every coding workflow retains verification and independent Review. A profile never selects a workflow or changes merge authority.
 
-Task profile selection takes precedence over a project profile. Explicit project `ci_policy` and `plan_approval` overrides are retained and shown as custom. An explicit profile registration applies that preset before overrides in the same request; omitting the profile preserves existing policy. Legacy projects remain unprofiled. Research ignores project coding profiles and rejects an explicit task coding profile. Active executions retain effective values and profile provenance through restart and registry edits.
+Task profile selection takes precedence over a project profile. Explicit project `ci_policy` and `plan_approval` overrides are retained and shown as custom. An explicit profile registration applies that preset before overrides in the same request; omitting the profile preserves existing policy. A project can run without a quality profile. Research ignores project coding profiles and rejects an explicit task coding profile. Active executions retain effective values and profile provenance through restart and registry edits.
 
 For full-openspec work, `require_plan_approval: true` strengthens the resolved result **after** task/project profile selection and repository overrides. A repository override disabling routine plan approval cannot defeat that task requirement. It does not alter merge authority or enable automation. The captured `effective_policy.plan_approval_source` distinguishes `task_requirement`, `repository_policy`, `repository_override`, `task_quality_profile` and `repository_quality_profile`. Existing execution records without that field retain unavailable historical provenance; configuration edits and replanning do not recalculate their authority. Schema size alone grants no approval. See [work intake choices](work-graph.md#openspec-planning-choices).
 
@@ -326,28 +325,8 @@ Coding Review runs one OpenCode pass after verification. Configure its model and
 
 Ask Abra to “review PR #42 in this repository” for a private report on the captured GitHub patches. That assignment captures the repository's resolved Review model for its Research worker. The report identifies the observed PR revision and patch coverage.
 
-## Personal Memos notebook
+## Workspace Ideas
 
-The root `compose.yaml` runs Memos 26.11.1 on `http://127.0.0.1:5230` by default. `pnpm dev` starts or recreates the container and waits for it to be healthy. Its named volume preserves accounts, tokens and memos. Set `ABRACODE_MEMOS_PORT` to change the host port. To run just the notebook from the project root, use the following command.
+Ideas lives in the workspace’s SQLite work database and works before you register a repository. On a phone, open the reachable AbraCode workspace and choose **Ideas**. Ask Abra to save the exact wording. Include a hashtag such as `#planning` to find related ideas later.
 
-```sh
-docker compose up -d --wait
-```
-
-When two checkouts run side by side, give each notebook its own loopback port. For example, add `ABRACODE_MEMOS_PORT=5231` to the second checkout’s root `.env` file. Compose reads it on each launch, and AbraCode discovers the published port automatically.
-
-On a fresh local notebook `pnpm dev` creates the account **abra** with password **abra-local-dev**, obtains a Memos-issued API token, and saves the connection in the installation’s ignored `.abracode/` directory with owner-only permissions. Later launches reuse the token. Personal YAML settings take precedence. An existing notebook with different credentials requires an explicit connection.
-
-For phone access on your trusted network, expose that loopback port through your private network gateway or authenticated HTTPS reverse proxy. Anyone who can reach this development notebook can use the documented login. Open the resulting URL on your phone, sign in, choose your personal notebook, set visibility to Private and save your thought. Tags are optional. Phone capture requires connectivity to Memos.
-
-To connect an independently managed notebook, create a personal access token in its Memos account settings. Put its value in your private `abracode.yaml` and restart AbraCode. The instance is the origin you use on your phone. The default personal YAML is ignored by Git.
-
-```yaml
-memos:
-  instance: https://notes.example.net
-  token: "YOUR_MEMOS_PERSONAL_ACCESS_TOKEN"
-```
-
-You can leave `repositories: []`. To rotate an inline token, update `memos.token` and restart AbraCode. If you already mount a secret file, you can use `token_file: /run/secrets/abracode-memos` instead of `token`. The service reads that file on each notebook operation, so file-backed tokens can be rotated while it runs. Removing an explicit connection and restarting restores the local development connection if one has been provisioned.
-
-In chat, “Save this thought: try a smaller weekly planning session” captures the wording. “Find my thoughts about weekly planning” searches the notebook. “Discuss the second idea” reads that selection. To accept coding work, specify the goal, repository and wording, for example “In project planner, add a weekly planning view. Use the sentence I selected as the requirement.” The issue retains the accepted excerpt and its source even if you edit the memo later.
+Ideas use the current work database. Remove the retired `memos` key from the configuration before startup. You can discuss an idea in Chat, accept it for a specific repository through ordinary intake, or publish a selected excerpt to agent memory.

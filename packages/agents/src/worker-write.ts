@@ -2,10 +2,7 @@ import { lstat, readlink, realpath } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { Patch } from "@opencode/util/patch";
 import { Result } from "effect";
-import {
-  workerAssignmentRole,
-  type WorkerAssignment,
-} from "@abracode/contracts/workflow/worker-report";
+import { type WorkerAssignment } from "@abracode/contracts/workflow/worker-report";
 import { protectedControlPath } from "./policy.ts";
 import { toToolError } from "./tool-boundary.ts";
 
@@ -22,7 +19,7 @@ export async function assertWorkerWrite(
   assignment: WorkerAssignment,
   resource: string,
 ) {
-  const role = workerAssignmentRole(assignment);
+  const role = assignment.role;
   if (role !== "apply" && role !== "explore")
     throw toToolError(
       "ROLE_TOOL",

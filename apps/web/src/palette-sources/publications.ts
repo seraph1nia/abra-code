@@ -46,7 +46,7 @@ export function usePublicationSource(
     );
   for (const row of current?.surfaces ?? [])
     if (!("unavailable" in row) && current) {
-      const id = "surface" in row ? row.surface.createSurface.surfaceId : row.surface_id;
+      const id = row.surface_id;
       add(
         "surface",
         id + "/" + row.revision,

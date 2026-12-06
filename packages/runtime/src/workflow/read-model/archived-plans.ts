@@ -5,6 +5,7 @@ import { RelativePath } from "@abracode/contracts/identities";
 import { resolveCommit } from "../../git/object-resolution.ts";
 import type { Git } from "../../git/repository.ts";
 import { documentLimit } from "./documents.ts";
+import type { CheckpointEvidence } from "../authorization.ts";
 
 /** Read retained blobs, never a replacement working-tree file or a symbolic-link target. */
 export const archivedPlans = Effect.fn("Visibility.archivedPlans")(function* (
@@ -99,3 +100,20 @@ export const archivedPlans = Effect.fn("Visibility.archivedPlans")(function* (
       }),
   };
 });
+
+/** The outcome links to the same retained documents that the Plan tab can open. */
+export const approvedPlanAvailable = Effect.fn("Visibility.approvedPlanAvailable")(
+  function* (git: Git, checkpoints: CheckpointEvidence, e: Execution) {
+    if (
+      e.workflow_policy !== "full-openspec" ||
+      e.scope?.contract.acceptance.length ||
+      !e.plan_fingerprint ||
+      checkpoints.status(e, "plan") !== "approved"
+    )
+      return false;
+    const fingerprint = yield* checkpoints.plan(e);
+    if (fingerprint !== e.plan_fingerprint) return false;
+    return yield* Effect.isSuccess(archivedPlans(git, e));
+  },
+  Effect.orElseSucceed(() => false),
+);

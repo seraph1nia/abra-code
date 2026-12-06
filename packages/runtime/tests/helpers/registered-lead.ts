@@ -18,6 +18,8 @@ export const declaration = {
 };
 export async function prepare() {
   const f = await run(fixture);
+  f.config.supervision_mode = "attended-automatic";
+  f.config.auto_schedule = true;
   f.runtime.sessions.set(parent, {
     id: parent,
     directory: f.config.home,

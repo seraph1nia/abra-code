@@ -55,6 +55,7 @@ async function mailbox(role: "review" | "research" = "review") {
     plan_fingerprint: Id.Fingerprint.make("a".repeat(64)),
   });
   const assignment = {
+    browser_layout: "external-v1" as const,
     issue_id: f.execution.issue_id,
     execution_id: f.execution.execution_id,
     generation: 0,

@@ -50,8 +50,6 @@ export function controllerResourcesConflict(
   return (
     url === otherURL ||
     identity.session_id === other.session_id ||
-    (identity.notebook_origin !== undefined &&
-      identity.notebook_origin === other.notebook_origin) ||
     paths.some((a) => peers.some((b) => overlap(a, b))) ||
     identity.coding_installations.some((a) =>
       other.coding_installations.some((b) => a.installation_uid === b.installation_uid),

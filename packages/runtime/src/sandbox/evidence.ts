@@ -1,14 +1,11 @@
 import { tryDomainValue } from "../effect.ts";
-import {
-  WorkerHistoryPageSchema,
-  type WorkerHistoryQuery,
-} from "@abracode/contracts/web/worker-history";
+import { type WorkerHistoryQuery } from "@abracode/contracts/web/worker-history";
 import { timestamp } from "@abracode/contracts/identities";
 
 import { observeDiff, ObservedDiff, projectDiff } from "./diff.ts";
 import type { DiffScope } from "@abracode/contracts/visibility/document-contracts";
 import type { RelativePath } from "@abracode/contracts/identities";
-import { transcriptKey, workerHistoryPage } from "../opencode/worker-history.ts";
+import { workerHistoryPage } from "../opencode/worker-history.ts";
 
 import { Effect } from "effect";
 
@@ -18,13 +15,7 @@ import { CrewError, type Execution } from "../domain.ts";
 import type { Records } from "../storage/store.ts";
 import { decode } from "../decode.ts";
 
-import {
-  sandboxIdentity,
-  assignmentRoutes,
-  assignmentRole,
-  selectAssignment,
-  type Route,
-} from "./assignments.ts";
+import { sandboxIdentity, assignmentRoutes, selectAssignment, type Route } from "./assignments.ts";
 
 import { SandboxHistory } from "./history.ts";
 
@@ -65,15 +56,12 @@ export class SandboxEvidence {
       if (route.stopped || route.retired) {
         const archived = yield* this.archive.read(route, query);
         if (archived) return archived;
-        const retained = yield* this.records.store.get(transcriptKey(query.session_id));
-        return retained
-          ? yield* decode(WorkerHistoryPageSchema, retained, "Retained worker transcript")
-          : {
-              session_id: query.session_id,
-              observed_at: yield* timestamp,
-              messages: [],
-              source: "unavailable" as const,
-            };
+        return {
+          session_id: query.session_id,
+          observed_at: yield* timestamp,
+          messages: [],
+          source: "unavailable" as const,
+        };
       }
       return yield* this.connections.withClient(route, (client) =>
         workerHistoryPage(client, query),
@@ -135,7 +123,7 @@ export class SandboxEvidence {
         selected: selected.assignment.session_id,
         options: writerRoutes.map((r) => ({
           id: r.assignment.session_id,
-          role: assignmentRole(r.assignment),
+          role: r.assignment.role,
         })),
       };
       const retainedKey = diffKey(selected.assignment, scope);

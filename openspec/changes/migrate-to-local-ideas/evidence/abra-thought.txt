@@ -1,0 +1,31 @@
+- generic
+  - banner
+    - button "Search" [ref=e4]
+      - StaticText "Search"
+    - link "Inbox" [ref=e5]
+      - StaticText "Inbox"
+    - button "Switch to dark theme" [ref=e6]
+  - navigation "Workspace" [ref=e3]
+    - link "Chat" [ref=e7]
+      - StaticText "Chat"
+    - link "Work" [ref=e8]
+      - StaticText "Work"
+    - link "Ideas" [ref=e9]
+      - StaticText "Ideas"
+    - link "More" [ref=e10]
+      - StaticText "More"
+  - region "Workspace ideas" [ref=e11]
+    - heading "Ideas" [level=2, ref=e12]
+    - button "Save an idea" [ref=e13]
+    - button "Back to results" [ref=e14]
+    - generic
+      - sectionheader
+        - heading "12/6/2026, 7:47:23 PM" [level=3, ref=e16]
+          - time
+            - StaticText "12/6/2026, 7:47:23 PM"
+      - paragraph
+        - StaticText "Road notebook: make time for weekly planning. Keep this second sentence personal."
+      - button "Ask Abra about this" [ref=e15]
+      - group
+        - DisclosureTriangle "Used in work" [expanded=false]
+          - StaticText "Used in work"

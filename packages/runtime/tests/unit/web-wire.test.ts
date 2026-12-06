@@ -20,6 +20,8 @@ test("browser communication codecs distinguish native admission from retained an
     sender_session_id: "ses_abra",
     recipient_session_id: "ses_worker",
     role: "apply",
+    type: "request",
+    kind: "question",
     prompt: "Please answer",
     body: "Which path?",
     response: "answer",

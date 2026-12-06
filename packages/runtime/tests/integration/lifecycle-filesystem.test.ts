@@ -1,3 +1,4 @@
+import { FakeSpec } from "../helpers/fixture-spec.ts";
 import assert from "node:assert/strict";
 import { mkdir, readlink, symlink, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -46,7 +47,6 @@ test("OpenSpec preserves unreadable preflight and post-archive evidence", async 
         f.config,
       ),
     )),
-    openspec_schema_binding: undefined,
     directory: project.path,
   };
   const commands: string[] = [];
@@ -67,6 +67,7 @@ test("OpenSpec preserves unreadable preflight and post-archive evidence", async 
     },
     Id.Executable.make("openspec"),
   );
+  vi.spyOn(spec, "assertSchema").mockReturnValue(Effect.void);
   const archive = join(project.path, "openspec/changes/archive");
   const active = join(project.path, "openspec/changes", e.openspec_change);
   let failBefore = true;
@@ -105,6 +106,9 @@ test("clone recovery and OpenSpec creation preserve failed probes and dangling e
   const clone = () => sources.clone(repository, project.remote).pipe(Effect.asVoid);
   const git = vi.spyOn(f.git, "run");
   const { execution } = await retainedExecution({
+    openspec_schema_binding: await run(
+      new FakeSpec().bind({ openspec_change: Id.ChangeName.make("test-change") }),
+    ),
     openspec_schema: Id.SpecSchemaName.make("spec-driven"),
   });
   const changeDir = join(project.path, "openspec/changes", execution.openspec_change);
@@ -128,6 +132,11 @@ test("clone recovery and OpenSpec creation preserve failed probes and dangling e
     },
     Id.Executable.make("openspec"),
   );
+  await assert.rejects(
+    run(spec.create({ ...execution, openspec_schema_binding: undefined, directory: project.path })),
+    /retained schema/,
+  );
+  vi.spyOn(spec, "assertSchema").mockReturnValue(Effect.void);
   for (const [path, action] of [
     [join(directory, "checkout"), clone],
     [join(directory, "clone.json"), clone],

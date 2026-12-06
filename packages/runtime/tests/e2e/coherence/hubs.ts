@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../../helpers/inspector-url.ts";
 import { FixtureViewSchema } from "../../helpers/web.ts";
 import { chooseAppearance } from "../../helpers/workspace-browser.ts";
 import assert from "node:assert/strict";
@@ -84,7 +85,7 @@ function leadFixtures() {
   return { base, page };
 }
 
-test("Activity consolidates legacy routes and preserves disabled lead request/proposal history and accepted-work links", async (t) => {
+test("Activity shows disabled lead request/proposal history and accepted-work links", async (t) => {
   const f = await fixture();
   t.onTestFinished(f.close);
   const { base, page: leadPage } = leadFixtures();
@@ -101,7 +102,7 @@ test("Activity consolidates legacy routes and preserves disabled lead request/pr
     },
   ]);
   const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Workers`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Activity", { activity: "sessions" }));
   await page.getByRole("tablist", { name: "Work details", exact: true }).waitFor();
   assert.deepEqual(
     await page
@@ -113,7 +114,7 @@ test("Activity consolidates legacy routes and preserves disabled lead request/pr
   const composer = page.locator('[aria-label="Message Abra"]');
   await page.getByRole("button", { name: "Close inspector", exact: true }).click();
   await composer.fill("Retain this draft while inspecting leads");
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Activity&activity=leads`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Activity", { activity: "leads" }));
   await page.locator('[data-lead-id="frontend-lead"]').waitFor();
   assert.equal(await composer.inputValue(), "Retain this draft while inspecting leads");
   await page.getByText("Disabled", { exact: true }).waitFor();
@@ -238,7 +239,7 @@ test("selected off-page tasks refresh without bootstrap membership or a second p
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/bootstrap") bootstrapReads++;
   });
-  await page.goto(`${f.origin}/?issue=abra-outside&tab=Overview`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-outside", "Overview"));
   await page.getByText("Details for Retained off-page task", { exact: true }).waitFor();
   f.setDiscovery([original, { ...outside, title: "Updated off-page task" }]);
   await f.changed();

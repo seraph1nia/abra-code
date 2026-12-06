@@ -36,14 +36,7 @@ const Plan = Schema.Struct({
   providers: Schema.Record(Schema.String, Schema.Json),
   trust_configmaps: Schema.optional(Schema.Array(Schema.String)),
   model_access: Schema.optional(Schema.Literals(["subscription", "direct"])),
-  ports: Schema.optional(
-    Schema.Struct({
-      ax_port: Schema.Int,
-      api_port: Schema.optional(Schema.Int),
-      router_port: Schema.optional(Schema.Int),
-      preview_port: Schema.optional(Schema.Int),
-    }),
-  ),
+  preview_port: Schema.optional(Schema.Int),
   declarations: Schema.optional(AxEnrollment.fields.declarations),
 });
 
@@ -68,7 +61,6 @@ function decodePlan(value: unknown) {
     throw Error("The approved memory profile requires an immutable worker image");
   if (workspace.spec?.profile?.ateTemplate?.name !== profile.metadata.name)
     throw Error("Workspace must inherit the declared memory profile");
-  const ports = plan.ports ?? { ax_port: 18446, api_port: 18443, router_port: 18444 };
   const environment = Schema.decodeUnknownSync(AxEnvironment)({
     mode: "ax",
     state_directory: "/private/validation-only",
@@ -78,8 +70,7 @@ function decodePlan(value: unknown) {
     gateway: gateway.metadata?.name,
     ...(verification_gateway && { verification_gateway: verification_gateway.metadata?.name }),
     access_boundary: "isolated-installation",
-    ...ports,
-    endpoints: undefined,
+    preview_port: plan.preview_port,
   });
   validateAxPublicInputs(environment, plan.providers);
   for (const resource of [workspace, gateway, verification_gateway].filter((r) => r !== undefined))
@@ -87,7 +78,7 @@ function decodePlan(value: unknown) {
       throw Error("Shared resources must use the enrolled atespace");
   const endpoint_ports = plan.endpoint_ports ?? { ax: 30446, api: 30443, router: 30444 };
   if (new Set(Object.values(endpoint_ports)).size !== 3) throw Error("Endpoint ports must differ");
-  return { ...plan, endpoint_ports, ports, profile, workspace, gateway, verification_gateway };
+  return { ...plan, endpoint_ports, profile, workspace, gateway, verification_gateway };
 }
 
 export type AxEnrollmentPlan = ReturnType<typeof decodePlan>;

@@ -54,12 +54,6 @@ export function RetainedSurfaces({
       {entries.map((entry) =>
         "unavailable" in entry ? (
           <output key={entry.surface_id}>{entry.unavailable}</output>
-        ) : "surface" in entry ? (
-          <BoundSurface
-            key={entry.surface.createSurface.surfaceId}
-            record={entry}
-            inspect={inspect}
-          />
         ) : (
           <SurfaceAttachment
             expanded

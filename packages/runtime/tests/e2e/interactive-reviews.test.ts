@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../helpers/inspector-url.ts";
 import { WebSubmissionId } from "@abracode/contracts/identities";
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
@@ -149,7 +150,7 @@ test("interactive A2UI review shares drafts, enlarges designs, restores feedback
       .scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(evidence, "interactive-review-desktop.png") });
   }
-  await page.goto(`${fixture.origin}/?issue=abra-web&tab=Plan&file=proposal.md`);
+  await page.goto(inspectorUrl(fixture.origin + "/", "abra-web", "Plan", { file: "proposal.md" }));
   await page
     .locator(".inspector")
     .getByText("Give feedback: Choose the first release", { exact: true })

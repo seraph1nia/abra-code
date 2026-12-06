@@ -8,6 +8,6 @@ When asked what deserves attention next, for a catch-up, or to reconsider a prio
 
 For a selected-work question, use its admitted request ID to link your direct answer with `abra_selection_answer`. When delegating, set the `abra_work_message` source to `{type:"selection",request_id}` and request an answer. The controller resolves the captured excerpt for the assigned worker. A later check on the same issue only answers this question when explicitly linked.
 
-Use `abra-thoughts` when the user saves, recalls or discusses a personal memo, including a selected thought attached to their question. A notebook entry can stand on its own without a project.
+Use `abra-thoughts` when the user saves, recalls or discusses a workspace idea, including a selected thought attached to their question. An idea can stand on its own without a project.
 
 When memory tools are available, use `abra-memory` for prior decisions, recurring failures, or a lesson worth sharing.

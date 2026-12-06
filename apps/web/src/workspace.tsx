@@ -18,8 +18,8 @@ import { type ComposerCommand } from "./workspace-commands.ts";
 import { ReaderSplit } from "./reader-split.tsx";
 import { useMediaQuery } from "./use-media-query.ts";
 import {
-  resourceFromSearch,
-  workspaceSearch,
+  taskSearch,
+  type InspectorTab,
   type Destination,
   type WorkspaceSearch,
 } from "./navigation.ts";
@@ -123,8 +123,8 @@ function Workspace({
   } = view;
   const wide = useMediaQuery("(min-width: 1251px)");
   const [thoughtToken, setThoughtToken] = useState<{ text: string; start: number; end: number }>();
-  const layoutKey = destination + "/" + (resourceFromSearch(route)?.issue_id ?? "");
-  const taskPage = destination === "/work" && Boolean(resourceFromSearch(route)?.issue_id);
+  const layoutKey = destination + "/" + (route.resource?.issue_id ?? "");
+  const taskPage = destination === "/work" && Boolean(route.resource?.issue_id);
   const [layout, setLayout] = useState<{ key: string; expanded: boolean }>();
   const expanded = layout?.key === layoutKey ? layout.expanded : taskPage;
   const setExpanded = useCallback(
@@ -133,14 +133,12 @@ function Workspace({
   );
 
   const navigate = useNavigate();
-  const inspecting = Boolean(
-    resourceFromSearch(route) || route.surface || route.retained || route.review,
-  );
+  const inspecting = Boolean(route.resource || route.surface || route.retained || route.review);
   const collectionVisible = !inspecting && destination !== "/";
   const attentionOpen = destination === "/attention" && !inspecting;
   const desktopCanvasOpen = wide && (inspecting || collectionVisible);
   const desktopExpanded = desktopCanvasOpen && expanded && !route.canvas;
-  const phoneCanvas = phone && (inspecting || Boolean(route.view));
+  const phoneCanvas = phone && inspecting;
   const chatVisible =
     active && !phoneCanvas && (wide ? !desktopExpanded : destination === "/" || inspecting);
   const focusMode = wide && !desktopCanvasOpen;
@@ -238,7 +236,7 @@ function Workspace({
     viewport.scroller,
   ]);
 
-  const { count: attention, rows: workAttention } = inbox;
+  const { count: attention } = inbox;
 
   const activeWorkCount = workspace.work.work.filter(
     (item) => item.issue_status !== "closed",
@@ -250,13 +248,12 @@ function Workspace({
     work?.title,
   );
 
-  function open(id: string, nextTab = "Overview") {
-    const target = resourceFromSearch(workspaceSearch({ issue: id, tab: nextTab }));
-    if (target) inspect(target);
+  function open(id: string, nextTab: InspectorTab = "Overview") {
+    inspect(taskSearch(id, nextTab).resource);
   }
   function focusForm(id: string, binding?: string) {
-    const form = workspace.forms.find(
-      (item) => item.active && item.form.id === id && (!binding || item.binding === binding),
+    const form = inbox.forms.find(
+      (item) => item.form.id === id && (!binding || item.binding === binding),
     );
     if (!form) {
       setError(
@@ -337,8 +334,7 @@ function Workspace({
       open={open}
       inspect={inspect}
       ask={ask}
-      attention={attention}
-      workAttention={workAttention}
+      inbox={inbox}
       refresh={refresh}
       discuss={(thought) => {
         if (!canPrepare()) return;
@@ -483,7 +479,7 @@ function Workspace({
                 updateDraftLock={updateDraftLock}
                 pickThought={(consume) => {
                   setThoughtToken(consume);
-                  void navigate({ to: "/thoughts", search: {} });
+                  void navigate({ to: "/ideas", search: {} });
                 }}
                 command={command}
                 consumed={consumed}

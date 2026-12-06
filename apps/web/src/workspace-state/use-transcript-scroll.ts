@@ -4,7 +4,6 @@ import type { TranscriptMessage, WorkspaceSnapshot } from "@abracode/contracts/w
 import type { PresentationAttachmentSchema } from "@abracode/contracts/presentation/contracts";
 import {
   destinationFor,
-  resourceFromSearch,
   workspaceSearch,
   type Destination,
   type WorkspaceSearch,
@@ -17,15 +16,13 @@ export function useInspectionMemory(
   active: boolean,
   inspecting: boolean,
 ) {
-  const navigate = useNavigate();
   const router = useRouter();
   const memoryKey = "abra-canvas-v1-" + sessionId;
   const [storedInspection, setStoredInspection] = useState<WorkspaceSearch | undefined>(() => {
     if (active && inspecting) return route;
     try {
       const saved = workspaceSearch(JSON.parse(sessionStorage.getItem(memoryKey) ?? "{}"));
-      if (saved.surface || saved.retained || saved.review || resourceFromSearch(saved))
-        return saved;
+      if (saved.surface || saved.retained || saved.review || saved.resource) return saved;
     } catch {
       /* Storage can be disabled in private browsing. */
     }
@@ -36,12 +33,7 @@ export function useInspectionMemory(
         for (const location of [toLocation, fromLocation]) {
           if (!location || !destinationFor(location.pathname)) continue;
           const candidate = workspaceSearch(location.search as Record<string, unknown>);
-          if (
-            candidate.surface ||
-            candidate.retained ||
-            candidate.review ||
-            resourceFromSearch(candidate)
-          ) {
+          if (candidate.surface || candidate.retained || candidate.review || candidate.resource) {
             setStoredInspection((previous) =>
               JSON.stringify(previous) === JSON.stringify(candidate) ? previous : candidate,
             );
@@ -53,18 +45,14 @@ export function useInspectionMemory(
   );
   const lastInspection = active && inspecting ? route : storedInspection;
   useEffect(() => {
-    if (!active) return;
-    if (route.view) {
-      const next = route.view === "canvas" ? lastInspection : undefined;
-      void navigate({ to: next ? "/" : "/work", search: next ?? {}, replace: true });
-    } else if (inspecting) {
+    if (active && inspecting) {
       try {
         sessionStorage.setItem(memoryKey, JSON.stringify(route));
       } catch {
         /* Direct links still work when storage is unavailable. */
       }
     }
-  }, [active, inspecting, memoryKey, navigate, lastInspection, route]);
+  }, [active, inspecting, memoryKey, route]);
   return lastInspection;
 }
 
@@ -101,7 +89,7 @@ export function useTranscriptScroll({
   const viewport = useTranscriptViewport(
     messages,
     loadingHistory,
-    `${resourceFromSearch(route)?.issue_id ?? ""}/${destination}/${chatVisible}`,
+    `${route.resource?.issue_id ?? ""}/${destination}/${chatVisible}`,
   );
   useEffect(
     () => router.subscribe("onBeforeNavigate", viewport.rememberPosition),
@@ -140,11 +128,11 @@ export function useTranscriptScroll({
   }, [chatVisible, phoneCanvas, inspecting, route.canvas, navigate]);
 
   useEffect(() => {
-    if (focusChat && chatVisible && !inspecting && !route.view && isReady) {
+    if (focusChat && chatVisible && !inspecting && isReady) {
       composerRef.current?.focus({ preventScroll: true });
       didFocus();
     }
-  }, [focusChat, chatVisible, inspecting, route.view, isReady, didFocus]);
+  }, [focusChat, chatVisible, inspecting, isReady, didFocus]);
 
   return {
     viewport,
@@ -198,9 +186,6 @@ export function unattachedSurfaces(
         attachedViews.add(`${tool.presentation.surface_id}/${tool.presentation.revision}`);
   return surfaces.filter(
     (record) =>
-      "unavailable" in record ||
-      !attachedViews.has(
-        `${"surface" in record ? record.surface.createSurface.surfaceId : record.surface_id}/${record.revision}`,
-      ),
+      "unavailable" in record || !attachedViews.has(`${record.surface_id}/${record.revision}`),
   );
 }

@@ -6,7 +6,7 @@ import { loadConfig } from "../../src/config/load.ts";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-test("legacy configuration retains its resource ceiling and validates explicit new limits", async (t) => {
+test("execution capacity inherits the worker limit unless explicitly configured", async (t) => {
   const f = await run(fixture);
   t.onTestFinished(() => run(f.close()));
   await writeFile(

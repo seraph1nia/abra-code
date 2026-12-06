@@ -178,7 +178,7 @@ function LeadHistory({
           <CardContent>
             <details>
               <summary>Request & reply</summary>
-              <Body text={request.body ?? "No separately captured request body is retained."} />
+              <Body text={request.body} />
               {request.reply && (
                 <>
                   <h5>Retained answer</h5>

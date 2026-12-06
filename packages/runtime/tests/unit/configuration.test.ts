@@ -58,7 +58,6 @@ test("AX declarations validate offline and identify their selected backend witho
     workspace: "abra-workspace-v1",
     gateway: "abra-model-v1",
     access_boundary: "isolated-installation",
-    ax_port: 18446,
     preview_port: 3000,
   };
   const load = (environment: object) =>
@@ -216,108 +215,18 @@ test("supervision postures compose scheduling without granting execution policy"
       presentConfig(config).supervision.budgets,
       "Existing per-execution diagnostic/repair budgets; mode grants none",
     );
-    await assert.rejects(
-      run(
-        resolveConfig(
-          "/installation",
-          "/installation/abracode.yaml",
-          base + `supervision_mode: ${mode}\nauto_schedule: ${!scheduling}\n`,
-        ),
-      ),
-      /conflicts/,
-    );
-    assert.equal(
-      (
-        await run(
-          resolveConfig(
-            "/installation",
-            "/installation/abracode.yaml",
-            base + `supervision_mode: ${mode}\nauto_schedule: ${scheduling}\n`,
-          ),
-        )
-      ).auto_schedule,
-      scheduling,
-    );
   }
   assert.equal(
     (await run(resolveConfig("/installation", "/installation/abracode.yaml", base)))
       .supervision_mode,
-    undefined,
+    "manual",
   );
-  assert.equal(
-    (
-      await run(
-        resolveConfig(
-          "/installation",
-          "/installation/abracode.yaml",
-          base + "auto_schedule: true\n",
-        ),
-      )
-    ).auto_schedule,
-    true,
+  await assert.rejects(
+    run(
+      resolveConfig("/installation", "/installation/abracode.yaml", base + "auto_schedule: true\n"),
+    ),
+    /auto_schedule/,
   );
-});
-
-test("Memos credentials stay out of offline settings and process environments with zero projects", async (t) => {
-  const { memosConnection } = await import("../../src/config/memos.ts");
-  const { Redacted } = await import("effect");
-  const { execFileSync } = await import("node:child_process");
-  const root = await mkdtemp(join(tmpdir(), "abra-memos-config-"));
-  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const path = join(root, "abracode.yaml");
-  const tokenFile = join(root, "credential");
-  const legacy = await run(resolveConfig(root, path, base));
-  await assert.rejects(run(memosConnection(legacy)), /Configure a Memos notebook/);
-  const settings =
-    base + `memos: {instance: https://notes.example.test/, token_file: ${tokenFile}}\n`;
-  const config = await run(resolveConfig(root, path, settings));
-  assert.deepEqual(config.repositories, []);
-  await assert.rejects(run(memosConnection(config)), /token file/);
-  const token = "pat-test-only-private-7a40";
-  await writeFile(tokenFile, token + "\n", { mode: 0o600 });
-  const yaml = (fields: string) =>
-    base + `memos: {instance: https://notes.example.test/, ${fields}}\n`;
-  const inline = await run(resolveConfig(root, path, yaml(`token: ${token}`)));
-  for (const configured of [config, inline]) {
-    const connection = await run(memosConnection(configured));
-    assert.equal(connection.instance, "https://notes.example.test");
-    assert.equal(Redacted.value(connection.token), token);
-    assert.equal(presentConfig(configured).memos.configured, true);
-    assert.ok(
-      !JSON.stringify([
-        configured,
-        connection,
-        presentConfig(configured),
-        hostConfiguration(configured),
-      ]).includes(token),
-    );
-  }
-  for (const invalid of [
-    "token: ''",
-    `token: '${token} invalid'`,
-    `token: ${token}, token_file: ${tokenFile}`,
-  ]) {
-    await assert.rejects(
-      run(resolveConfig(root, path, yaml(invalid))),
-      (error: Error) => error.message.includes("memos") && !error.message.includes(token),
-    );
-  }
-  assert.equal(
-    execFileSync(process.execPath, [
-      "-e",
-      "process.stdout.write(JSON.stringify(process.env))",
-    ]).includes(token),
-    false,
-  );
-  for (const origin of [
-    "https://u:p@notes.test",
-    "https://notes.test/?secret=abc",
-    "file:///tmp/token",
-  ]) {
-    await assert.rejects(
-      run(resolveConfig(root, path, settings.replace("https://notes.example.test/", origin))),
-    );
-  }
 });
 
 test("removed execution declarations are rejected by both authored and saved contracts", async () => {
@@ -340,7 +249,6 @@ test("removed execution declarations are rejected by both authored and saved con
       gateway: "gateway-v1",
       access_boundary: "isolated-installation",
       profile: "memory",
-      ax_port: 18446,
     },
   ]) {
     assert.throws(() =>

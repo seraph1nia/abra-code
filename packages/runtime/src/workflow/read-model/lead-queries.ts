@@ -87,7 +87,7 @@ export function observeLead(
           issue_id: r.issue_id,
           request_id: r.request.request_id,
           status: r.request.status,
-          question: diagnosticText(r.request.body ?? "Controller request", 1500),
+          question: diagnosticText(r.request.body, 1500),
           reply: r.request.reply ? diagnosticText(r.request.reply.body, 1500) : undefined,
         })),
       pending_proposals: lead.proposals.filter((p) => !p.accepted).map((p) => p.request_id),

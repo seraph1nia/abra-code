@@ -1,22 +1,23 @@
+import { PaginationBar } from "./pagination-bar.tsx";
 import { RememberThought } from "./remember-thought.tsx";
 import { RunCommand, composerCommands } from "./workspace-commands.ts";
 import { useContext, useState } from "react";
 
-import { ArrowLeft, ArrowUpRight, Plus } from "@abracode/presentation/icons";
+import { ArrowLeft, Plus } from "@abracode/presentation/icons";
 import { EvidenceDisclosure, SectionCard, StatusBadge } from "@abracode/presentation/cockpit";
 import { Button } from "@abracode/presentation/ui/button";
 import { Input } from "@abracode/presentation/ui/input";
-import type { CollectionState } from "./navigation.ts";
-import type { ThoughtQuery, ThoughtReference } from "@abracode/contracts/visibility/thoughts";
+import { taskSearch, type CollectionState } from "./navigation.ts";
+import type { ThoughtQuery, IdeaReference } from "@abracode/contracts/visibility/thoughts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { WorkspaceApi } from "./data.ts";
 import { RequestState } from "./request-state.tsx";
 
-export function Thoughts({ discuss }: { discuss: (ref: ThoughtReference) => void }) {
+export function Thoughts({ discuss }: { discuss: (ref: IdeaReference) => void }) {
   const { collection } = useSearch({ from: "__root__" });
   return (
     <ThoughtView
-      key={JSON.stringify([collection?.notebook, collection?.memo])}
+      key={JSON.stringify([collection?.ideaQuery, collection?.idea])}
       discuss={discuss}
       collection={collection}
     />
@@ -26,23 +27,23 @@ function ThoughtView({
   discuss,
   collection,
 }: {
-  discuss: (ref: ThoughtReference) => void;
+  discuss: (ref: IdeaReference) => void;
   collection?: CollectionState;
 }) {
   const runCommand = useContext(RunCommand);
   const navigate = useNavigate();
   const [used, setUsed] = useState(false);
   const [offset, setOffset] = useState(0);
-  const query = collection?.notebook ?? {};
-  const selected = collection?.memo;
+  const query = collection?.ideaQuery ?? {};
+  const selected = collection?.idea;
   const [filters, setFilters] = useState<ThoughtQuery>(query);
   const cursors = collection?.previousCursors ?? [];
-  const setQuery = (notebook: ThoughtQuery, previousCursors: readonly string[] = []) =>
-    void navigate({ to: "/thoughts", search: { collection: { notebook, previousCursors } } });
-  const setSelected = (memo?: ThoughtReference) =>
+  const setQuery = (ideaQuery: ThoughtQuery, previousCursors: readonly string[] = []) =>
+    void navigate({ to: "/ideas", search: { collection: { ideaQuery, previousCursors } } });
+  const setSelected = (idea?: IdeaReference) =>
     void navigate({
-      to: "/thoughts",
-      search: { collection: { ...collection, notebook: query, memo } },
+      to: "/ideas",
+      search: { collection: { ...collection, ideaQuery: query, idea } },
     });
   const list = WorkspaceApi.query("work", "thoughtList", {
     query,
@@ -50,12 +51,12 @@ function ThoughtView({
   });
 
   return (
-    <section aria-label="Personal thoughts" className="collection-work">
+    <section aria-label="Workspace ideas" className="collection-work">
       <div className="hub-header">
-        <h2>Thoughts</h2>
+        <h2>Ideas</h2>
         <Button variant="outline" size="sm" onClick={() => runCommand(composerCommands[1])}>
           <Plus aria-hidden="true" />
-          Save a thought
+          Save an idea
         </Button>
       </div>
       {selected ? (
@@ -78,16 +79,6 @@ function ThoughtView({
                   <time dateTime={item.created_at}>
                     {new Date(item.created_at).toLocaleString()}
                   </time>
-                }
-                actions={
-                  <a
-                    className="report-download-link"
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open in Memos <ArrowUpRight aria-hidden="true" />
-                  </a>
                 }
               >
                 <p className="prose whitespace-pre-wrap break-words">{item.content}</p>
@@ -123,8 +114,8 @@ function ThoughtView({
                                 size="sm"
                                 onClick={() =>
                                   void navigate({
-                                    to: "/thoughts",
-                                    search: { collection, issue: row.id },
+                                    to: "/ideas",
+                                    search: { collection, ...taskSearch(row.id) },
                                   })
                                 }
                               >
@@ -145,26 +136,19 @@ function ThoughtView({
                             </div>
                           ))}
                           {(offset > 0 || page.next_offset !== undefined) && (
-                            <div className="button-row">
-                              {offset > 0 && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => setOffset(Math.max(0, offset - 20))}
-                                >
-                                  Previous work
-                                </Button>
-                              )}
-                              {page.next_offset !== undefined && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => setOffset(page.next_offset!)}
-                                >
-                                  More work
-                                </Button>
-                              )}
-                            </div>
+                            <PaginationBar
+                              label="Linked work pages"
+                              previousLabel="Previous work"
+                              nextLabel="More work"
+                              previous={
+                                offset ? () => setOffset(Math.max(0, offset - 20)) : undefined
+                              }
+                              next={
+                                page.next_offset === undefined
+                                  ? undefined
+                                  : () => setOffset(page.next_offset!)
+                              }
+                            />
                           )}
                         </>
                       )}
@@ -186,14 +170,14 @@ function ThoughtView({
               }}
             >
               <Input
-                aria-label="Thought text"
-                placeholder="Search your thoughts…"
+                aria-label="Idea text"
+                placeholder="Search your ideas…"
                 maxLength={512}
                 value={filters.text ?? ""}
                 onChange={(e) => setFilters({ ...filters, text: e.target.value })}
               />
               <Input
-                aria-label="Thought tag"
+                aria-label="Idea tag"
                 placeholder="Tag"
                 maxLength={256}
                 value={filters.tag ?? ""}
@@ -219,7 +203,7 @@ function ThoughtView({
               </label>
               <div className="filter-submit">
                 <Button type="submit" variant="outline" size="sm">
-                  Search thoughts
+                  Search ideas
                 </Button>
               </div>
             </form>
@@ -227,7 +211,7 @@ function ThoughtView({
           <RequestState showRefresh={false} query={list}>
             {(page) => (
               <>
-                {page.entries.length === 0 && <p className="empty-note">No matching thoughts.</p>}
+                {page.entries.length === 0 && <p className="empty-note">No matching ideas.</p>}
                 {page.entries.length > 0 && (
                   <ul className="work-list list-group thought-list">
                     {page.entries.map((row) => (
@@ -251,35 +235,27 @@ function ThoughtView({
                   </ul>
                 )}
                 {(query.cursor || page.next_cursor) && (
-                  <nav aria-label="Thought pages" className="finder-pagination">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!query.cursor}
-                      onClick={() =>
-                        setQuery(
-                          { ...query, cursor: cursors.at(-1) || undefined },
-                          cursors.slice(0, -1),
-                        )
-                      }
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!page.next_cursor}
-                      onClick={() =>
-                        page.next_cursor &&
-                        setQuery(
-                          { ...query, cursor: page.next_cursor },
-                          [...cursors, query.cursor ?? ""].slice(-32),
-                        )
-                      }
-                    >
-                      Next
-                    </Button>
-                  </nav>
+                  <PaginationBar
+                    label="Idea pages"
+                    previous={
+                      query.cursor
+                        ? () =>
+                            setQuery(
+                              { ...query, cursor: cursors.at(-1) || undefined },
+                              cursors.slice(0, -1),
+                            )
+                        : undefined
+                    }
+                    next={
+                      page.next_cursor
+                        ? () =>
+                            setQuery(
+                              { ...query, cursor: page.next_cursor },
+                              [...cursors, query.cursor ?? ""].slice(-32),
+                            )
+                        : undefined
+                    }
+                  />
                 )}
               </>
             )}

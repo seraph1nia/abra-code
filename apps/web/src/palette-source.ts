@@ -5,7 +5,7 @@ const idle = Atom.make(AsyncResult.initial<never, never>());
 export const sources = [
   "work",
   "session",
-  "thought",
+  "idea",
   "memory",
   "github",
   "agent",
@@ -80,7 +80,7 @@ export function rankPaletteHits(
       if (confirmedPublications.has(h.id)) return true;
       if (!input) return h.source === "page" || h.source === "command";
       if (
-        ["work", "thought", "github", "evidence", "memory"].includes(h.source) ||
+        ["work", "idea", "github", "evidence", "memory"].includes(h.source) ||
         (h.source === "session" && h.identity !== session)
       )
         return true;

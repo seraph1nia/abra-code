@@ -5,27 +5,26 @@ export * from "@abracode/contracts/visibility/execution-contract";
 export function executionContract(
   e: Execution,
   mode: Config["supervision_mode"],
-): ExecutionContract {
+): ExecutionContract | undefined {
   const binding = e.openspec_schema_binding;
+  if (!binding && !e.setup && e.workflow_policy === "full-openspec") return;
   const configured = e.effective_policy.repair_rounds;
   const allowance = mode === "manual" ? 0 : configured;
   const consumed = e.rounds?.length ?? 0;
   return {
     schema:
-      e.workflow_policy !== "full-openspec"
+      e.workflow_policy !== "full-openspec" || !binding
         ? { state: "not_applicable" }
-        : !binding
-          ? { state: "unavailable", reason: "legacy_record" }
-          : binding.state === "pending"
-            ? { state: "pending", selection_source: binding.selection_source }
-            : {
-                state: "bound",
-                name: binding.name,
-                source: binding.source,
-                selection_source: binding.selection_source,
-                hash: binding.hash,
-                file_count: binding.files.length,
-              },
+        : binding.state === "pending"
+          ? { state: "pending", selection_source: binding.selection_source }
+          : {
+              state: "bound",
+              name: binding.name,
+              source: binding.source,
+              selection_source: binding.selection_source,
+              hash: binding.hash,
+              file_count: binding.files.length,
+            },
     plan_approval: {
       required: e.plan_approval_required,
       source: e.effective_policy.plan_approval_source ?? "unavailable",

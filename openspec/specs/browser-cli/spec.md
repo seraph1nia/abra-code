@@ -45,7 +45,7 @@ Explore, Apply, Review and Research SHALL have one portable OpenCrew browser ski
 
 ### Requirement: Workers use the CLI through native shell tooling
 
-All four worker roles SHALL be able to invoke agent-browser directly through an effective native shell tool. Explore, Review and Research SHALL receive the browser command exception through native command permissions while unrelated shell commands remain denied. Apply SHALL retain its existing development shell access. The browser skill SHALL NOT be treated as a permission grant, and browser capability MUST NOT grant lifecycle management or repository editing authority beyond the assigned role.
+All four worker roles SHALL be able to invoke agent-browser directly through an effective native shell tool. Fresh Explore, Review and Research admissions SHALL permit in-scope investigation and browser commands subject to authored denials. Apply SHALL retain its existing development shell access. The browser skill SHALL NOT be treated as a permission grant, and browser capability MUST NOT grant lifecycle management or repository editing authority beyond the assigned role.
 
 #### Scenario: Research invokes the installed CLI
 
@@ -54,7 +54,7 @@ All four worker roles SHALL be able to invoke agent-browser directly through an 
 
 #### Scenario: Browser-only role invokes an unrelated command
 
-- **WHEN** Explore, Review or Research invokes an unrelated shell command such as a repository mutation command
+- **WHEN** a worker with retained browser-only permissions invokes an unrelated shell command
 - **THEN** native command permissions reject it
 - **AND** direct native editing and controller management calls remain subject to the original role restrictions
 

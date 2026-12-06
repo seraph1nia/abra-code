@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../helpers/inspector-url.ts";
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 import { replaceNativeActor } from "../helpers/native-actor-replacement.ts";
 import { Ax } from "../../src/sandbox/ax.ts";
@@ -122,6 +123,7 @@ test.skipIf(!state || !template)(
           profile_uid: actor.profile_uid,
           ...(actor.ax && { ax: actor.ax }),
           assignment: {
+            browser_layout: "external-v1" as const,
             issue_id: issue,
             execution_id: execution,
             generation: 0,
@@ -139,6 +141,7 @@ test.skipIf(!state || !template)(
             execution_id: execution,
             prompt_id: prompt,
             configuration_snapshot: Schema.decodeSync(ConfigurationSnapshotSchema)({
+              definitions: {},
               digest: "preview",
               supervisor: { providerID: "unused", id: "unused" },
               workers: {},
@@ -181,7 +184,7 @@ test.skipIf(!state || !template)(
       const messages: string[] = [];
       page.on("console", (message) => messages.push(message.text()));
       page.on("requestfailed", (req) => messages.push(req.url() + ": " + req.failure()?.errorText));
-      await page.goto(web.origin + "/?issue=abra-web&tab=Preview");
+      await page.goto(inspectorUrl(web.origin + "/", "abra-web", "Preview"));
       const app = page
         .frameLocator('iframe[title="Application preview"]')
         .frameLocator('iframe[title="Sandbox app"]');

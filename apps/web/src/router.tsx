@@ -15,9 +15,9 @@ const workspaceRoute = createRoute({
   path: "/",
   component: () => null,
 });
-function collectionRoute<
-  const P extends "/work" | "/github" | "/thoughts" | "/attention" | "/more",
->(path: P) {
+function collectionRoute<const P extends "/work" | "/github" | "/ideas" | "/attention" | "/more">(
+  path: P,
+) {
   return createRoute({ getParentRoute: () => rootRoute, path, component: () => null });
 }
 const settingsRoute = createRoute({
@@ -55,7 +55,7 @@ export const router = createRouter({
     workspaceRoute,
     collectionRoute("/work"),
     collectionRoute("/github"),
-    collectionRoute("/thoughts"),
+    collectionRoute("/ideas"),
     collectionRoute("/attention"),
     collectionRoute("/more"),
 

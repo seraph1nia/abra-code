@@ -297,16 +297,14 @@ export class GithubInbox {
         return [undefined, map] as const;
       });
       if (failure) return yield* failure;
+      if (q.refresh)
+        yield* indexEffect(() => {
+          for (const job of jobs)
+            this.index.requestRefresh(job.stream, job.partition, job.credential, now);
+        });
       const states = yield* Effect.forEach(jobs, (job) =>
         this.state(job, now).pipe(Effect.map((prior) => ({ job, prior }))),
       );
-      if (q.refresh)
-        for (const entry of states) {
-          if (entry.prior.last && !entry.prior.cursor && entry.prior.retry <= now) {
-            entry.prior = { ...entry.prior, requested: true };
-            yield* indexEffect(() => this.index.save(entry.job.stream, entry.prior));
-          }
-        }
       const due = states.filter(
         ({ prior }) =>
           prior.retry <= now &&

@@ -30,7 +30,7 @@ import { resolveSkills, missingTools } from "../opencode/worker-environment.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import { WorkerReportRefusal } from "../errors.ts";
 
-import { assignmentRoutes, assignmentRole, type Route } from "./assignments.ts";
+import { assignmentRoutes, type Route } from "./assignments.ts";
 
 import { AssignmentConnections } from "./connections.ts";
 import { AssignmentLifecycle } from "./lifecycle.ts";
@@ -92,6 +92,11 @@ export class CodingWorkspace {
       if (canonicalJSON(owned.session_intent) !== canonicalJSON(intent))
         return yield* new CrewError("SANDBOX_IDENTITY", "Retained preparation intent changed");
       const role = intent.role;
+      if (e.workflow_policy === "full-openspec" && !e.openspec_schema_binding)
+        return yield* new CrewError(
+          "SCHEMA_UNBOUND",
+          "Worker admission requires the execution's schema selection",
+        );
       const root = e.object_directory;
       const config = yield* nativeWorkerConfig(e, role, prepared);
       const existing = yield* this.connections.route(intent.id);
@@ -99,8 +104,7 @@ export class CodingWorkspace {
         return yield* new CrewError("SANDBOX_STOPPED", "The retained session has already stopped");
       const current = e.sandbox_actor?.current.assignment;
       const workspace =
-        e.sandbox_actor &&
-        assignmentRoutes(e).findLast((r) => assignmentRole(r.assignment) !== "review");
+        e.sandbox_actor && assignmentRoutes(e).findLast((r) => r.assignment.role !== "review");
       const previous = existing
         ? existing.previous
         : role === "review"
@@ -144,15 +148,9 @@ export class CodingWorkspace {
         role === "apply" || (role === "explore" && !e.sandbox_actor?.candidate)
           ? e.approved_plan_tree
           : undefined;
-      // Reused actors keep their image/schema and retained layout across role handoffs.
-      const layout = existing?.assignment ?? workspace?.assignment;
       const assignment = {
         role,
-        ...(!layout
-          ? { browser_layout: "external-v1" as const }
-          : layout.browser_layout
-            ? { browser_layout: layout.browser_layout }
-            : {}),
+        browser_layout: "external-v1" as const,
         ...(e.workflow_policy === "full-openspec" && { change: e.openspec_change }),
         generation: e.control_generation,
         execution_id: e.execution_id,
@@ -458,7 +456,7 @@ export class CodingWorkspace {
           ],
           { concurrency: "unbounded" },
         );
-        const role = assignmentRole(route.assignment);
+        const role = route.assignment.role;
         if (tools.guard_version !== 2)
           return yield* new CrewError(
             "WORKSPACE_POLICY",

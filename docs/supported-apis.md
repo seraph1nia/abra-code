@@ -350,7 +350,7 @@ The installed `SessionApi` and plugin session domain also expose `switchAgent({s
 
 The central dependency pins **agent-browser 0.39.1**. Its reviewed package postinstall prepares the platform-specific native executable; Chrome provisioning is separate. The installed `skills get core` provides version-matched command guidance. The service's existing `<home>/node_modules/.bin` PATH supplies the executable to foreign worker locations, without global installation or managed-repository dependencies.
 
-The pinned [native shell executor](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/shell.ts) scans command resources and checks each through native permissions before spawning. Fresh sandbox worker admissions allow general shell command resources for Explore, Apply, Review and Research, subject to explicit authored denials. Retained browser-only admissions keep their captured permissions until explicit fresh-admission recovery. The [native skill tool](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/skill.ts) loads registered skills by ID. Skills do not grant authority. The [native read tool](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/read.ts) supports screenshot image content after external-directory authorization.
+The pinned [native shell executor](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/shell.ts) scans command resources and checks each through native permissions before spawning. Fresh sandbox worker admissions allow general shell command resources for Explore, Apply, Review and Research, subject to explicit authored denials. A browser-only profile from a prior baseline fails current profile validation. The [native skill tool](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/skill.ts) loads registered skills by ID. Skills do not grant authority. The [native read tool](https://github.com/anomalyco/opencode/blob/v2.0.28/packages/core/src/tool/plugin/read.ts) supports screenshot image content after external-directory authorization.
 
 Runtime acceptance on 2026-10-17 used OpenCode **2.0.28**, agent-browser **0.39.1** and Chrome for Testing **155.0.8059.84**. In the real native-server E2E, Explore, Apply, Review and Research each loaded `abra-browser`, fetched upstream core guidance, executed the pinned CLI against a loopback HTTP fixture, inspected a snapshot, clicked an element reference, observed the changed counter, captured and natively read a PNG, and closed their assigned browser. Explore/Review/Research were denied unrelated shell commands and an unrelated command chained after a browser invocation. Existing native edit, inactive-session and management guards remain independently covered.
 
@@ -518,18 +518,17 @@ The pinned 2.0.0 `schema which <name> --json` returns `{name,source,path,shadows
 
 Source evidence is installed `dist/commands/schema.js`, `commands/workflow/new-change.js`, `core/project-config.js`, and `core/artifact-graph/{resolver,instruction-loader}.js`. Native precedence is explicit name, target `openspec/config.yaml` (then `.yml`), then `spec-driven`. Resolution runs in the owned worktree after instruction refresh. No compact schema is installed into foreign repositories. Template paths resolve beneath the selected schema’s `templates/` directory.
 
-New full-spec executions retain a pending then content-bound schema record: selection source, actual name/source/root, bounded definition/template file digests and a combined identity. Inputs must be real contained regular files, at most 256 KiB each and 1 MiB together, with at most 128 artifact templates. A source switch, unavailable input, metadata mismatch or changed bytes blocks new role admission and dependent planning/check/archive gates. Existing captured native prompt identities reconcile independently; schema checks do not allocate replay prompts. Legacy records without this evidence are readable and are not backfilled from today’s files.
+New full-spec executions retain a pending then content-bound schema record: selection source, actual name/source/root, bounded definition/template file digests and a combined identity. Inputs must be real contained regular files, at most 256 KiB each and 1 MiB together, with at most 128 artifact templates. A source switch, unavailable input, metadata mismatch or changed bytes blocks new role admission and dependent planning/check/archive gates. Existing captured native prompt identities reconcile independently; schema checks do not allocate replay prompts. Missing schema evidence blocks dependent admissions.
 
-`openspec-schema.test.ts` uses the actual pinned CLI to prove a target-only schema, unavailable explicit selection, changed defaults, mismatched metadata, template drift, package-to-project shadow refusal, immutable retained bindings and unavailable legacy provenance. These are integration contracts, not a schema registry or a claim of arbitrary workflow-engine compatibility.
+Schema resolution checks the selected project or package origin, metadata and template digests against the execution’s retained binding.
 
 Native 2.0 status includes each artifact’s `requires` array even when it is already done or natively skipped (`core/artifact-graph/instruction-loader.js`). Planning traverses `applyRequires` transitively and requires only that closure to be done/skipped; missing IDs, missing dependency lists, duplicates and cycles are refused. Strict native validation and nonempty consistent task tracking still run afterward. Global `isPlanningComplete` is not an Apply gate. Real-CLI coverage leaves an unrelated artifact ready while valid `skip_specs` planning proceeds, rejects prematurely written tasks and conflicting skip/delta declarations, and preserves unfinished-task refusal. Custom schemas must keep tracking in `tasks.md` for the existing checkbox fingerprint normalization; arbitrary task filenames are not newly supported.
 
-Correction and finishing revisions explicitly reuse the bound name while retaining the original policy, rounds and approval ownership. Legacy revisions without a binding recover only the original name from the retained round/synchronization commit's archived `.openspec.yaml`: bounded read-only `git --literal-pathspecs ls-tree -z <commit> -- <path>` must identify exactly one regular blob, then `git cat-file blob <oid>` supplies the metadata. Current archive edits or a new project default cannot supply historical authority. Missing original metadata blocks creation rather than selecting a fallback; no historical content digest is invented. Real-CLI archive/revision tests preserve the original archive and prove both bound and legacy selection; controller correction/finishing restart and lost-response tests retain the stronger plan gate, binding and consumed budgets.
+Correction and finishing revisions explicitly reuse the bound name while retaining the original policy, rounds and approval ownership. Revisions require the schema identity captured by the execution. Missing provenance blocks creation.
 
-Committed controller notifications now include an optional typed resource scope.
+Committed controller notifications carry a typed resource scope.
 The native authenticated location envelope is preserved; a matching controller
-home accepts commits from managed worker locations. Missing/malformed legacy
-scope triggers broad work recovery. Transcript, attention, admissions, affected
+home accepts commits from managed worker locations. The gateway ignores commits with an invalid or missing scope. Transcript, attention, admissions, affected
 issue IDs, finder/fleet, projects and presentations have separate hints; bounded
 burst coalescing unions identities, promoting overflow to broad work recovery.
 Hidden reasoning and unrelated native sessions do not trigger web observations.
@@ -550,8 +549,7 @@ timestamps; retained receipt/native/evidence times remain significant. Scoped
 native reads reuse the last valid display observations of unaffected resources;
 these values never authorize mutations. Issue hints invalidate exact mounted
 queries, including selected off-page issues; transcript/attention/admission-only
-updates do not invalidate work documents. Unknown legacy scopes still invalidate
-all mounted work. Browser/native integration acceptance remains tracked with
+updates do not invalidate work documents. Browser/native integration acceptance remains tracked with
 the final disposable journeys.
 
 ### Headless workspace composition
@@ -734,9 +732,11 @@ The `abra_review_changes` worker tool binds paged patches to the assigned sessio
 
 ## Memos 26.11.1
 
+Historical integration evidence. Current Ideas reads and writes the local workspace database.
+
 On 2026-11-21 a disposable `neosmemo/memos:26.11.1` SQLite instance with a temporary account exercised both APIs. A personal access token authenticated via the Bearer header. `GET /api/auth/me` returned the account in `user.name`, such as `users/thought-probe`. The local Streamable HTTP endpoint `POST /mcp` accepted the JSON-RPC `initialize` handshake with protocol `2025-11-25`, JSON and event-stream Accept types, and returned server `memos` version `26.11.1` and the tools capability. [Pinned MCP adapter](https://github.com/usememos/memos/tree/26.11.1/server/mcp)
 
-The local development bootstrap checks `needsSetup` on `GET /api/instance/profile`, creates the first user with `POST /api/users`, then signs in via `POST /api/auth/signin` with `passwordCredentials`. The session bearer can issue a token with `POST /api/users/abra/personalAccessTokens`. The creation response supplies `token` and `personalAccessToken.name`. The disposable Compose restart test verifies that the cached token still authenticates on the recreated container and that the Abra workspace can read the notebook. [Pinned user API](https://github.com/usememos/memos/blob/26.11.1/proto/api/user_service.proto) · [Pinned sign-in API](https://github.com/usememos/memos/blob/26.11.1/proto/api/auth_service.proto)
+The former development bootstrap checked `needsSetup` on `GET /api/instance/profile`, created the first user with `POST /api/users`, then signed in via `POST /api/auth/signin` with `passwordCredentials`. The session bearer could issue a token with `POST /api/users/abra/personalAccessTokens`. The creation response supplied `token` and `personalAccessToken.name`. The disposable Compose restart test verified that the cached token still authenticated on the recreated container and that the Abra workspace could read the notebook. [Pinned user API](https://github.com/usememos/memos/blob/26.11.1/proto/api/user_service.proto) · [Pinned sign-in API](https://github.com/usememos/memos/blob/26.11.1/proto/api/auth_service.proto)
 
 | MCP tool           | Arguments exercised                                                   | Equivalent HTTP request                                |
 | ------------------ | --------------------------------------------------------------------- | ------------------------------------------------------ |

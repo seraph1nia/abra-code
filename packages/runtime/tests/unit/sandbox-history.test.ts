@@ -12,7 +12,6 @@ import * as Id from "@abracode/contracts/identities";
 import { CrewError } from "../../src/errors.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
 import { historyKey, historyPageKey } from "../../src/sandbox/history.ts";
-import { transcriptKey } from "../../src/opencode/worker-history.ts";
 import { Ax } from "../../src/sandbox/ax.ts";
 import type { Route } from "../../src/sandbox/assignments.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
@@ -52,6 +51,7 @@ async function fixture(
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
+      browser_layout: "external-v1" as const,
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
       generation: 0,
@@ -277,18 +277,10 @@ test("failed capture still suspends; shared-actor retirement recovers every sess
   );
 });
 
-test("legacy excerpts remain readable but missing archives and unavailable sessions are distinct", async (t) => {
+test("missing archives and unavailable sessions are distinct", async (t) => {
   const f = await fixture(t, 0);
   await run(f.services.resolver.replace(f.route, { ...f.route, stopped: "paused" }));
   const stopped = { ...f.route, stopped: "paused" as const };
-  await run(
-    f.records.store.set(transcriptKey(f.route.assignment.session_id), {
-      session_id: f.route.assignment.session_id,
-      observed_at: Id.timestampAt(0),
-      source: "retained",
-      messages: [],
-    }),
-  );
   assert.equal(
     (
       await run(
@@ -298,7 +290,7 @@ test("legacy excerpts remain readable but missing archives and unavailable sessi
         }),
       )
     )?.source,
-    "retained",
+    "unavailable",
   );
   await assert.rejects(
     run(f.services.evidence.archive.assertComplete(stopped)),
@@ -401,26 +393,10 @@ test("an unqualified cutover blocks managed resume before archive invalidation o
   await run(f.services.evidence.archive.assertComplete(paused));
 });
 
-test("a failed first archive page does not hide a legacy retained excerpt", async (t) => {
+test("a failed first archive page remains unavailable", async (t) => {
   const f = await fixture(t);
   const stopped = { ...f.route, stopped: "completed" as const };
   await run(f.services.resolver.replace(f.route, stopped));
-  await run(
-    f.records.store.set(transcriptKey(stopped.assignment.session_id), {
-      session_id: stopped.assignment.session_id,
-      observed_at: Id.timestampAt(0),
-      source: "retained",
-      messages: [
-        {
-          id: "msg_legacy",
-          role: "assistant",
-          text: "Existing retained excerpt",
-          at: Id.timestampAt(0),
-          limited: false,
-        },
-      ],
-    }),
-  );
   const set = f.records.store.set.bind(f.records.store);
   vi.spyOn(f.records.store, "set").mockImplementation((key, value) =>
     key.includes("/pages/")
@@ -437,7 +413,7 @@ test("a failed first archive page does not hide a legacy retained excerpt", asyn
       session_id: stopped.assignment.session_id,
     }),
   );
-  assert.equal(history?.messages[0].text, "Existing retained excerpt");
+  assert.equal(history?.source, "unavailable");
   await assert.rejects(
     run(f.services.evidence.archive.assertComplete(stopped)),
     /Complete worker history/,

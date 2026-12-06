@@ -321,10 +321,8 @@ test("legacy latest-only layouts and original request retries do not invent earl
       snapshot: f.workspace.value.work.work,
     }),
   );
-  assert.deepEqual(await run(f.owner.list(session)), [
-    { surface_id: "board", unavailable: "Missing committed surface head" },
-  ]);
-  await assert.rejects(run(f.owner.read(session, "board", 2)), /committed surface head/);
+  assert.deepEqual(await run(f.owner.list(session)), []);
+  await assert.rejects(run(f.owner.read(session, "board", 2)), /not retained/);
   await assert.rejects(run(f.owner.publish(old, f.observe)), /committed surface head/);
   assert.deepEqual((await run(f.owner.associations(session, [old.message_id]))).entries, []);
   assert.equal(f.reads(), 0);

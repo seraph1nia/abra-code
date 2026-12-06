@@ -41,7 +41,7 @@ A location reload can unload the plugin's monitor; it does not delete sessions o
 
 ## Local web UI
 
-Use `pnpm dev` for development at `http://127.0.0.1:5173`. Vite provides frontend HMR and `tsx watch` reloads the Effect HTTP backend. `pnpm dev --port 5174 --backend-port 4099` changes the local ports. Each launch recreates the services in the root `compose.yaml`, waits for Memos to be healthy, and runs `pnpm service:restart` before starting the development servers. Memos listens on loopback port 5230 by default. Ctrl+C leaves it running. Use `docker compose stop` to stop it while retaining its notebook. This starts a stopped native service or restarts the running one and reuses the retained Abra session. Launch when workers are idle because restarting interrupts active execution.
+Use `pnpm dev` for development at `http://127.0.0.1:5173`. Vite provides frontend HMR and `tsx watch` reloads the Effect HTTP backend. `pnpm dev --port 5174 --backend-port 4099` changes the local ports. Each launch runs `pnpm service:restart` before starting the development servers. This starts a stopped native service or restarts the running one and reuses the retained Abra session. Launch when workers are idle because restarting interrupts active execution.
 
 Relaunch `pnpm dev` to load native plugin or controller edits from TypeScript source. After dependency or workspace-layout changes, run `pnpm install --frozen-lockfile --prod=false` first. Source-file reloads and Ctrl+C leave the native service running.
 
@@ -115,7 +115,7 @@ Rejection, defer or changed content keeps recovery stopped. Adoption establishes
 a new baseline; fresh plan approval, checks and independent Review still follow.
 See [planning recovery](recovery.md#controlled-planning-baselines).
 
-`auto_schedule` remains `false` by default, including upgrades. When enabled,
+The default manual posture leaves automatic scheduling disabled. In either automatic posture,
 the existing scheduler requires a retained Abra session in the central checkout.
 It admits the highest-priority eligible issues first (lower number wins), rotating
 between repositories at equal priority. A small retained rotation cursor records
@@ -311,8 +311,7 @@ retirement and generation changes.
 Existing worker questions, progress, waits and decisions retain their tools and
 owners. A retained decision answer is delivered as a follow-up referencing that
 one decision; delivery does not create a second question or replace the captured
-assignment. Legacy records without a retained supervisor keep their prior
-assignment-based answer route rather than inventing a sender identity.
+assignment. Answer delivery requires the retained supervisor session.
 
 Bodies/replies are limited to 8 KiB, evidence to 16 references of at most 2 KiB
 each, rendered wrappers to 32 KiB, and retained communications to 256 per execution.
@@ -399,7 +398,7 @@ The independent attention monitor can observe an operation while reconciliation 
 
 `abra_work_create` accepts `workflow_policy` (`full-openspec`, `research-only`, `lightweight-fix`) and `scope: {goal, acceptance, constraints}`. Omission uses `default_workflow`, shipped as full OpenSpec. Scope and effective policy participate in request identity. A missing/incomplete research/lightweight scope creates a durable user clarification before worker launch. Use the goal, acceptance criteria and constraints fields on its native decision form, or explicitly supply the complete revised contract with `abra_work_scope`. The controller delivers a separate approval form when the captured policy requires it. Review the plan and choose **Approve plan** or **Request changes**. Closing the form keeps the decision pending. At merge review, Abra assesses private feedback against the accepted plan and the existing repair budget.
 
-Research needs neither OpenSpec nor coding checks. Its Research session has read tools and assigned reporting tools, with no repository edit/patch or management authority. Its native shell permits only agent-browser for in-scope browser investigation. `abra_research_report` publishes a bounded immutable report under `.abracode/reports/<issue>/<report-id>.md`; content, issue, base, scope and worker identities are checked before completion. `abra_work_report` and the observer report RPC verify its hash on every read. Successful native outcome without a valid report does not close the issue. No push or PR occurs. Preserve report storage in backups.
+Research needs neither OpenSpec nor coding checks. Its Research session has read tools and assigned reporting tools, with no repository edit/patch or management authority. Its sandbox shell supports in-scope investigations. For example, ask Research to instrument a scratch copy, measure the slowdown, discard the edits and report the measurements. The controller checks that the assigned checkout still matches the retained base. `abra_research_report` publishes a bounded immutable report under `.abracode/reports/<issue>/<report-id>.md`; content, issue, base, scope and worker identities are checked before completion. `abra_work_report` and the observer report RPC verify its hash on every read. Successful native outcome without a valid report does not close the issue. No push or PR occurs. Preserve report storage in backups.
 
 Lightweight work needs configured checks, uses Apply and independent Review, and retains exact-content merge authorization and preservation/retirement gates. It creates no OpenSpec package or archive. `abra_work_scope` explicitly revises a short contract before delivery, retaining scope history and invalidating matching evidence. A stale form cannot approve the new fingerprint.
 
@@ -439,7 +438,7 @@ Use `abra_work_diagnostics` with `issue_id` and an optional `role`. Its `context
 
 `captured` describes AbraCode-supplied context, not the complete native prompt or model memory. A skill's `loading: unobserved` means it was available; this does not prove it was consumed. References are historical discoveries or declarations. `current_inventory: not_observed` and observation timestamps prevent stale availability from looking current after a worktree retires. Large collections are limited with an omitted count; internal admission prompt bodies and role guidance are not returned.
 
-A diagnostic read does not resume work, answer a question or authorize a checkpoint. Repair the named requirement in the target native configuration, then use the existing explicit retry flow when needed. Old records without capture display `legacy_unavailable`; damaged evidence displays `invalid` without hiding other roles.
+A diagnostic read does not resume work, answer a question or authorize a checkpoint. Repair the named requirement in the target native configuration, then use the existing explicit retry flow when needed. Missing captures display `unavailable`. Damaged evidence displays `invalid` without hiding other roles.
 
 ## Browser CLI
 
@@ -489,7 +488,7 @@ human-owned questions as pending incidents for later attention instead of waking
 Abra to collect them. Native forms remain available. Both automatic modes use
 existing per-execution budgets; neither grants repair rounds or approval.
 
-An explicit contradictory `auto_schedule` is rejected. Operational settings take
+Operational settings take
 effect after service restart. `pnpm config:show` displays the resolved mode,
 scheduling and optional-reasoning behavior. Pauses, accepted scope, Review,
 verification and exact plan/merge authorizations retain their existing owners.
@@ -637,12 +636,12 @@ Set the three `memory` fields in `abracode.yaml` as in the example, using absolu
 
 Open a collection under `vault/` in Obsidian for human edits. Notes and private request receipts survive disabling memory or restarting AbraCode. For a consistent backup, stop AbraCode and other writers, then copy the entire memory directory including config, receipts and vault. For a same-location restore, restore the whole tree before restarting. For relocation, restore the vault and receipts into the new dedicated root and use fresh provider config and database. Re-register each restored collection using its existing directory name and exact new absolute path with `bm project add NAME PATH` in the isolated maintenance environment, then `bm reindex --search --project NAME`. Preserve the private receipts along with the vault. To disable, set `enabled: false` and restart. For upgrades, retain a stopped backup and verify a candidate pin on a disposable restore before changing the supported version.
 
-| Caller                           | Memory access                                                                                                                                                          |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Abra                             | Search one registered repository plus shared, or shared alone. Publish the operator's exact directive and return its revision.                                         |
-| Explore, Apply, Review, Research | Search and read from the live assignment when its enabled snapshot and captured agent definition permit the tool. Each reference is rechecked on read.                 |
-| Project lead                     | Use `memory_search` or `memory_read` in `abra_lead_action` at the current registration revision, naming one assigned repository.                                       |
-| Thoughts                         | **Remember for…** publishes a contiguous excerpt to a deliberately selected destination. Private save captures the whole memo in Memos. Work intake starts separately. |
+| Caller                           | Memory access                                                                                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Abra                             | Search one registered repository plus shared, or shared alone. Publish the operator's exact directive and return its revision.                                                 |
+| Explore, Apply, Review, Research | Search and read from the live assignment when its enabled snapshot and captured agent definition permit the tool. Each reference is rechecked on read.                         |
+| Project lead                     | Use `memory_search` or `memory_read` in `abra_lead_action` at the current registration revision, naming one assigned repository.                                               |
+| Ideas                            | **Remember for…** publishes a contiguous excerpt to a deliberately selected destination. Private save captures the whole idea in the workspace. Work intake starts separately. |
 
 Use `Remember for repository api: Restart the fixture after rotating its token.` in a new Abra message to publish an observation. Use `Remember for all projects: …` for shared wording. To correct an entry, send `Correct PATH@REVISION for repository api: …` using a citation from a search. A correction writes a new note and leaves the original under human control. Publication records live in `receipts/publications.sqlite`. Keep this private database out of Obsidian and shared backups of the vault alone. It binds each request to its destination, exact content, private source and reserved note path. If an acknowledgement is lost, retry the original operation with the same identity. A mismatch means a conflict. An absent reserved note means the outcome is unresolved. Inspect the vault and receipt before explicitly issuing a fresh request. An ordinary retry never recreates a deleted note.
 

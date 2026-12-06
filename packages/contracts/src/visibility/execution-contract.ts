@@ -5,7 +5,6 @@ import { BoundSchema } from "../openspec/schema-contracts.ts";
 
 const schema = Schema.Union([
   Schema.Struct({ state: Schema.Literal("not_applicable") }),
-  Schema.Struct({ state: Schema.Literal("unavailable"), reason: Schema.Literal("legacy_record") }),
   Schema.Struct({
     state: Schema.Literal("pending"),
     selection_source: BoundSchema.fields.selection_source,

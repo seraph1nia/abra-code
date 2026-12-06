@@ -141,8 +141,26 @@ test("custom multiselect answer preparation removes empty and repeated custom va
 });
 test("workspace URLs accept known tabs and scopes, ignoring malformed navigation input", () => {
   assert.deepEqual(
-    workspaceSearch({ issue: "abra-one", tab: "Diff", file: "a.ts", scope: "uncommitted" }),
-    { issue: "abra-one", tab: "Diff", file: "a.ts", scope: "uncommitted" },
+    workspaceSearch({
+      resource: {
+        action: "open_changes",
+        issue_id: "abra-one",
+        file: "a.ts",
+        scope: "uncommitted",
+      },
+    }),
+    {
+      issue: "abra-one",
+      tab: "Diff",
+      file: "a.ts",
+      scope: "uncommitted",
+      resource: {
+        action: "open_changes",
+        issue_id: "abra-one",
+        file: "a.ts",
+        scope: "uncommitted",
+      },
+    },
   );
   assert.deepEqual(workspaceSearch({ issue: {}, tab: "forged", file: [], scope: "forged" }), {});
 });

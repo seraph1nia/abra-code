@@ -101,10 +101,7 @@ export const visualBuildFields = {
   source_report: ReportDocumentReceiptSchema.fields.source_report,
   input_hash: ContentHash,
   template_hash: ContentHash,
-  status: Schema.Union([
-    Schema.Literals(["pending", "validated", "published", "failed"]),
-    Schema.Literal("building").transform("pending"),
-  ]),
+  status: Schema.Literals(["pending", "validated", "published", "failed"]),
   artifact: Schema.optional(ReportArtifactReceiptSchema),
   error: Schema.optional(text),
 };

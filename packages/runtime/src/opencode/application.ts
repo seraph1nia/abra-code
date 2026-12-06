@@ -8,7 +8,6 @@ import { sandboxServices, type SandboxServices } from "../sandbox/services.ts";
 import { type InboxDetailCache } from "../work/inbox-cache.ts";
 import { answerSelection } from "../workflow/messaging/selected-requests.ts";
 import { AgentMemory } from "../memory/service.ts";
-import { PersonalThoughts } from "../work/thoughts.ts";
 import { GithubInbox } from "../work/github-inbox.ts";
 import { Forge } from "../git/forge.ts";
 import { InboxForge } from "../git/inbox.ts";
@@ -74,7 +73,7 @@ import { PlanningBaselines } from "../workflow/planning.ts";
 import { CrewError, type Config } from "../domain.ts";
 import { platformLayer } from "../platform.ts";
 import { Agents } from "@abracode/agents";
-import { AgentsLive, sourcesLayer, bundledAssets, bundledSkills } from "@abracode/agents/bundled";
+import { AgentsLive, sourcesLayer, bundledSkills } from "@abracode/agents/bundled";
 import { OpenCodeAgentsLive } from "@abracode/agents/native";
 import { StaticProfile } from "@abracode/agents/contracts";
 import { contributionAuthorization } from "./agent-contributions.ts";
@@ -85,7 +84,6 @@ interface WorkflowResources {
   readonly sandboxAccess?: SandboxAccess;
   readonly details?: InboxDetailCache;
   readonly operations?: Operations;
-  readonly thoughts?: PersonalThoughts;
   readonly memory?: AgentMemory;
   readonly team?: boolean;
 }
@@ -100,7 +98,6 @@ function createInfrastructure(
   locks: Locks,
   resources: WorkflowResources & {
     operations: Operations;
-    thoughts: PersonalThoughts;
     memory: AgentMemory;
   },
 ) {
@@ -130,7 +127,7 @@ function createInfrastructure(
   const scopes = new Scopes(records);
   const corrections = new Corrections(records, git, config);
   const inspection = new SessionInspection(runtime);
-  const { thoughts, memory } = resources;
+  const { memory } = resources;
   return {
     presence: resources.team ? undefined : new OperatorPresence(records),
     details: resources?.details,
@@ -147,7 +144,6 @@ function createInfrastructure(
     corrections,
     checkpoints,
     inspection,
-    thoughts,
     memory,
     sandboxAccess: resources.sandboxAccess!,
   };
@@ -184,7 +180,6 @@ function createWorkflowCore(
   delivery: Delivery,
   infra: Infrastructure,
   reports: Reports,
-  assets: string,
 ) {
   const planning = new PlanningBaselines({
     assertActor: infra.assertActor,
@@ -230,7 +225,6 @@ function createWorkflowCore(
     infra.attention,
     infra.inspection,
     planning,
-    assets,
     campaignGuards,
   );
   const messages = sessions.messages;
@@ -417,7 +411,7 @@ function createWorkflowControl(
     presence: infra.presence,
     answerSelection: (session, request, issue, answer) =>
       answerSelection(records.store, locks, session, request, issue, answer),
-    thoughts: infra.thoughts,
+    ideas: work.ideas,
     memory: infra.memory,
     inbox,
     queries: core.queries,
@@ -507,7 +501,6 @@ export function createWorkflow(
   runtime: Runtime,
   delivery: Delivery,
   locks: Locks,
-  assets: string = bundledAssets,
   resources?: WorkflowResources,
 ) {
   return Effect.gen(function* () {
@@ -523,17 +516,15 @@ export function createWorkflow(
         Operations.make(records, locks, records.coordination, work),
         (operations) => operations.close,
       ));
-    const thoughts = resources?.thoughts ?? new PersonalThoughts(config, work);
     const memory =
       resources?.memory ??
       (yield* Effect.acquireRelease(
-        Effect.sync(() => new AgentMemory(config, records, thoughts, resources?.team)),
+        Effect.sync(() => new AgentMemory(config, records, work.ideas, resources?.team)),
         (memory) => memory.close,
       ));
     const infra = createInfrastructure(catalog, config, records, work, git, runtime, locks, {
       ...resources,
       operations,
-      thoughts,
       memory,
       sandboxAccess,
     });
@@ -548,7 +539,6 @@ export function createWorkflow(
       delivery,
       infra,
       reports,
-      assets,
     );
     const { attention } = infra;
     const { messages } = core;
@@ -641,14 +631,13 @@ export const applicationLayer = (
       const sandboxAccess = new SandboxAccess(clock);
       const sandbox = sandboxServices(records, sandboxAccess, viewers);
       yield* Effect.addFinalizer(() => sandbox.close);
-      const routedRuntime = sandboxRuntime(nativeRuntime, sandbox, config);
-      const thoughts = new PersonalThoughts(config, work);
+      const routedRuntime = sandboxRuntime(nativeRuntime, sandbox);
       const operations = yield* Effect.acquireRelease(
         Operations.make(records, locks, coordination, work),
         (ops) => ops.close,
       );
       const memory = yield* Effect.acquireRelease(
-        Effect.sync(() => new AgentMemory(config, records, thoughts, !!team)),
+        Effect.sync(() => new AgentMemory(config, records, work.ideas, !!team)),
         (service) => service.close,
       );
       const application = yield* createWorkflow(
@@ -661,11 +650,9 @@ export const applicationLayer = (
         routedRuntime,
         new GitHubDelivery(git, runner, config.commands.forge, records.store),
         locks,
-        bundledAssets,
         {
           operations,
           sandboxAccess,
-          thoughts,
           memory,
           team: !!team,
         },
@@ -725,7 +712,6 @@ export const applicationLayer = (
                     a.installation_uid.localeCompare(b.installation_uid) ||
                     a.atespace.localeCompare(b.atespace),
                 ),
-                ...(config.memos && { notebook_origin: new URL(config.memos.instance).origin }),
               };
             })
         : undefined;

@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../helpers/inspector-url.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -246,7 +247,7 @@ test.skipIf(process.env.ABRACODE_TEST_DEX !== "1")(
         403,
       );
     }
-    const issueURL = origin + "/work?issue=abra-web&tab=Diff#changes";
+    const issueURL = inspectorUrl(origin + "/work", "abra-web", "Diff") + "#changes";
     const expectIssue = async (page: Page) => {
       await page
         .getByRole("heading", { name: "Payments sample invoice" })

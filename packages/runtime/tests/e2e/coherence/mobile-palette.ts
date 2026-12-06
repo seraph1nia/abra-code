@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../../helpers/inspector-url.ts";
 import { expect } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Effect, Schema } from "effect";
@@ -50,8 +51,6 @@ test("phone destinations follow bookmarks and history at the 760px boundary", as
   }
   await nav.getByRole("link", { name: "Chat" }).click();
   assert.equal(await draft.inputValue(), "Keep this question");
-  await page.goto(f.origin + "/?view=finder");
-  await page.waitForURL("**/work");
   await page.goto(f.origin + "/?resource=invalid");
   await draft.waitFor();
   assert.equal(await reader.count(), 0);
@@ -383,7 +382,7 @@ test("palette and slash onboarding append the same draft and leave admission exp
   const f = await fixture();
   t.onTestFinished(f.close);
   const page = await f.browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.goto(f.origin + "/?issue=abra-web&tab=Diff");
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Diff"));
   const input = page.getByLabel("Message Abra");
   await input.fill("First question");
   await page.keyboard.press("Control+k");
@@ -419,18 +418,18 @@ test("slash selection edits the chosen token in place and leaves literal and dis
   await input.fill("Before  after");
   await input.evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(7, 7));
   await input.pressSequentially("/save");
-  await page.getByRole("option", { name: /save-thought/ }).waitFor();
+  await page.getByRole("option", { name: /save-idea/ }).waitFor();
   await input.press("Enter");
-  assert.match(await input.inputValue(), /^Before Save .*Memos: after$/);
+  assert.match(await input.inputValue(), /^Before Save .*idea: after$/);
   await input.fill("~~~ts\n");
   await input.press("Control+End");
   await input.pressSequentially("/onboard");
   assert.equal(await page.getByRole("option", { name: /onboard-repo/ }).count(), 0);
   await input.fill("");
   await input.pressSequentially("/attach");
-  await page.getByRole("option", { name: /attach-thought/ }).waitFor();
+  await page.getByRole("option", { name: /attach-idea/ }).waitFor();
   await input.press("Escape");
   assert.equal(await input.inputValue(), "/attach");
-  assert.equal(await page.getByRole("option", { name: /attach-thought/ }).count(), 0);
+  assert.equal(await page.getByRole("option", { name: /attach-idea/ }).count(), 0);
   assert.equal(f.source.submissions, 0);
 });

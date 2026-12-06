@@ -1,6 +1,6 @@
 import type { TeamSessions } from "../web/team-sessions.ts";
 import { tryDomainValue } from "../effect.ts";
-import { sandboxIdentity, selectAssignment, assignmentRole, type Route } from "./assignments.ts";
+import { sandboxIdentity, selectAssignment, type Route } from "./assignments.ts";
 import { Effect } from "effect";
 import type { IssueId, SessionId } from "@abracode/contracts/identities";
 import type { PreviewStatus } from "@abracode/contracts/web/preview";
@@ -52,7 +52,7 @@ export class SandboxPreviews {
           current.current_phase !== "completed" &&
           !writer.stopped &&
           !writer.retired &&
-          ["explore", "apply"].includes(assignmentRole(writer.assignment)) &&
+          ["explore", "apply"].includes(writer.assignment.role) &&
           current.control_generation === route.assignment.generation &&
           current.execution_id === route.assignment.execution_id &&
           canonicalJSON(writer.assignment) === canonicalJSON(route.assignment) &&

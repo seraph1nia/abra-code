@@ -62,6 +62,7 @@ test.skipIf(!state || !template)(
           substrate.withClient(actor, (c) =>
             Effect.gen(function* () {
               const assignment = {
+                browser_layout: "external-v1" as const,
                 actor_uid: actor.uid,
                 role: "apply" as const,
                 issue_id: IssueId.make("probe"),

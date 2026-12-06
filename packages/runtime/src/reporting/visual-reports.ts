@@ -111,7 +111,7 @@ export class VisualReports {
           const captured = selectBindingRows(
             bindingRequirements(source.surface, "snapshot"),
             source.snapshot,
-            source.coverage?.total,
+            source.coverage.total,
           );
           if (
             live.coverage.unavailable_ids.length ||
@@ -166,7 +166,7 @@ export class VisualReports {
               work: capturedWork,
               snapshot_work: source.snapshot,
               live_coverage: { ...live.coverage, status: current.coverage.status },
-              ...(source.coverage ? { snapshot_coverage: source.coverage } : {}),
+              snapshot_coverage: source.coverage,
             },
             limitations: [
               "Saved live and snapshot bindings are immutable; links inspect separately labeled current app resources.",
@@ -176,11 +176,7 @@ export class VisualReports {
                     `Live work capture is partial: ${live.rows.length} of ${live.coverage.total ?? "unknown"} retained tasks; ${current.coverage.status}.`,
                   ]
                 : []),
-              ...(!source.coverage
-                ? ["Historical snapshot coverage is unknown."]
-                : source.coverage.truncated
-                  ? ["Original snapshot coverage is partial."]
-                  : []),
+              ...(source.coverage.truncated ? ["Original snapshot coverage is partial."] : []),
             ],
           };
           return { document, snapshot };

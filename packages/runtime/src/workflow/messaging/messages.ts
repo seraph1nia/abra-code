@@ -122,10 +122,10 @@ export class Messages {
           prior.sender_session_id !== sender ||
           prior.role !== input.role ||
           (input.session_id && input.session_id !== prior.recipient_session_id) ||
-          (prior.body ?? prior.prompt) !== input.body ||
+          prior.body !== input.body ||
           prior.delivery !== delivery ||
-          (prior.kind ?? "instruction") !== kind ||
-          (prior.response ?? "none") !== response ||
+          prior.kind !== kind ||
+          prior.response !== response ||
           JSON.stringify(prior.source) !== JSON.stringify(input.source)
         )
           return yield* new CrewError(
@@ -189,7 +189,7 @@ export class Messages {
   /** Reuse the existing decision as authority; the message only owns answer delivery. */
   deliverAnswers = Effect.fn("Messages.deliverAnswers")({ self: this }, function* (e: Execution) {
     const supervisor = e.supervisor_session_id;
-    if (!supervisor || !e.resume_after_decision) return e;
+    if (!e.resume_after_decision) return e;
     const session = workerSessionID(e);
     const answers =
       e.decisions?.filter(
@@ -200,6 +200,11 @@ export class Messages {
           d.session_id === session,
       ) ?? [];
     if (!answers.length) return e;
+    if (!supervisor)
+      return yield* new CrewError(
+        "MESSAGE_SENDER",
+        "Delivering a decision answer requires its supervisor session",
+      );
     for (const d of answers) {
       const id = RequestId.make(sha256(JSON.stringify([e.execution_id, d.generation, d.key])));
       e = yield* this.request(e, supervisor, {

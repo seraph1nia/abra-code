@@ -39,17 +39,10 @@ test("enrollment and qualification share accepted/refused public input and decla
       },
     },
     {
-      name: "forwarding collision",
-      valid: false,
-      change: (v) => {
-        v.ports = { ax_port: 18446, api_port: 18446, router_port: 18444 };
-      },
-    },
-    {
       name: "reserved preview port",
       valid: false,
       change: (v) => {
-        v.ports = { ax_port: 18446, api_port: 18443, router_port: 18444, preview_port: 4096 };
+        v.preview_port = 4096;
       },
     },
     {
@@ -103,7 +96,7 @@ test("enrollment and qualification share accepted/refused public input and decla
     const enrollment = accepts(() => new Enrollment(value, native));
     const qualification = accepts(() => {
       validateAxPublicInputs(
-        { ...axFixtureEnvironment, endpoints: undefined, ...value.ports },
+        { ...axFixtureEnvironment, preview_port: value.preview_port },
         value.providers,
       );
       Schema.decodeSync(AxEnrollment)({

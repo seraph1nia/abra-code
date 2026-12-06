@@ -35,9 +35,8 @@ export function nativeChangeScope(
   if (event.type === "rpc.abracode-visibility.changed") {
     if (data.home !== home) return;
     // Authenticated home-scoped events may originate in any managed location.
-    if (data.scope === undefined) return { all: true };
     const parsed = Schema.decodeUnknownResult(ChangeScopeSchema)(data.scope);
-    return parsed._tag === "Success" ? parsed.success : { all: true };
+    return parsed._tag === "Success" ? parsed.success : undefined;
   }
   if (event.type === "server.connected") return { all: true };
   if (event.type === "location.shutdown" && event.location?.directory === home)

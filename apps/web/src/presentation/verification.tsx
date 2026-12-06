@@ -1,11 +1,13 @@
 import { ImageRegion } from "./image-region.tsx";
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import type { EvidenceReceipt } from "@abracode/contracts/web/worker-evidence";
 import type { WebWorkItem } from "@abracode/contracts/web/wire";
 import type { Inspect } from "@abracode/presentation/cards";
 import { EvidenceDisclosure, SectionCard, StatusBadge } from "@abracode/presentation/cockpit";
 import { CheckCircle2, ShieldCheck, ArrowUpRight } from "@abracode/presentation/icons";
 import { Button } from "@abracode/presentation/ui/button";
+import { taskSearch } from "../navigation.ts";
 import { queries } from "../work-data.ts";
 import { RequestState } from "../request-state.tsx";
 
@@ -253,6 +255,15 @@ export function VerificationPanel({
                 : "Independent review found issues.";
           return (
             <>
+              {result.approved_plan_available && (
+                <p>
+                  Acceptance criteria are in the{" "}
+                  <Link to="/work" search={taskSearch(work.issue_id, "Plan")}>
+                    approved plan
+                  </Link>
+                  .
+                </p>
+              )}
               <p>
                 {check} {review}
               </p>

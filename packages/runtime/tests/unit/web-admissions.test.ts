@@ -310,11 +310,9 @@ test("lost steer delivery remains on the original Abra session and identity", as
   assert.deepEqual(seen, [[session, input.text, first.message_id, true]]);
 });
 
-test("memo handoff checks selected wording before admission and retains only the scoped reference", async () => {
+test("idea handoff checks selected wording before admission and retains only the scoped reference", async () => {
   const ref = {
-    instance: "https://notes.test",
-    account: "users/me",
-    name: "memos/second",
+    name: "ideas/" + "b".repeat(36),
     wording_hash: "b".repeat(64),
   };
   const store = new MemoryStore();
@@ -335,7 +333,7 @@ test("memo handoff checks selected wording before admission and retains only the
       assert.deepEqual(selected, ref);
       return available
         ? Effect.void
-        : Effect.fail(new CrewError("MEMOS_CHANGED", "Reselect the changed memo."));
+        : Effect.fail(new CrewError("IDEA_CHANGED", "Reselect the changed idea."));
     },
   );
   const question = { ...input, thought: ref };
@@ -350,7 +348,10 @@ test("memo handoff checks selected wording before admission and retains only the
   assert.deepEqual(await Effect.runPromise(admissions.submit(session, question)), accepted);
   await assert.rejects(
     Effect.runPromise(
-      admissions.submit(session, { ...question, thought: { ...ref, name: "memos/first" } }),
+      admissions.submit(session, {
+        ...question,
+        thought: { ...ref, name: "ideas/" + "a".repeat(36) },
+      }),
     ),
     /different input/,
   );

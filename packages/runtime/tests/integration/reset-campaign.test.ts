@@ -60,11 +60,15 @@ test("work reset preserves uncertain campaign custody and clears only an explici
     );
     return { campaign, check };
   };
+  const idea = await run(
+    f.graph.ideas.save({ request_id: Id.RequestId.make("reset-idea"), content: "Keep this idea." }),
+  );
   await create();
   await command();
   assert.equal((await run(f.graph.list)).length, 2);
   await command("--apply");
   assert.equal((await run(f.graph.list)).length, 0);
+  assert.equal((await run(f.graph.ideas.get(idea))).content, "Keep this idea.");
   assert.equal(
     JSON.parse(
       String(db.prepare("SELECT value FROM kv WHERE key=?").get("unrelated-private-state")!.value),

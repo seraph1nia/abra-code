@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../../helpers/inspector-url.ts";
 import { nativeObservation } from "../../helpers/native-observation.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -86,7 +87,7 @@ export async function missionBrowserProof(
       ) + "\n",
       { mode: 0o600, flag: "wx" },
     );
-    await browser("open", web.origin + "/?issue=" + encodeURIComponent(issue) + "&tab=Overview");
+    await browser("open", inspectorUrl(web.origin + "/", issue, "Overview"));
     await browser("wait", "--text", "Open this mission");
     const retain = async (view: string) => {
       await writeFile(

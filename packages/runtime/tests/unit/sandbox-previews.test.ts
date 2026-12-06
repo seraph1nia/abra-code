@@ -42,6 +42,7 @@ test("preview observations require a current writer and never wake or retarget u
     environment,
     ...axFixtureTask("fixture"),
     assignment: {
+      browser_layout: "external-v1" as const,
       issue_id: Id.IssueId.make("configured"),
       execution_id: Id.ExecutionId.make("preview-execution"),
       generation: 0,
@@ -57,6 +58,7 @@ test("preview observations require a current writer and never wake or retarget u
       issue_id: route.assignment.issue_id,
       execution_id: route.assignment.execution_id,
       configuration_snapshot: Schema.decodeSync(ConfigurationSnapshotSchema)({
+        definitions: {},
         digest: "preview",
         supervisor: { providerID: "unused", id: "unused" },
         workers: {},

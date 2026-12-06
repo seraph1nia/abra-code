@@ -125,15 +125,15 @@ export class CampaignRepository {
   create(input: CampaignInput) {
     return sqlEffect((at) =>
       runTransaction(this.db, () => {
-        const definition = normalizeCampaign(input),
-          id = campaignId(definition.request_id);
+        const definition = normalizeCampaign(input);
+        const encoded = canonicalJSON(definition);
+        const id = campaignId(definition.request_id);
         const previous = this.db
           .prepare("SELECT id,request_input FROM campaigns WHERE request_id=?")
           .get(definition.request_id);
         if (previous) {
           ensure(
-            canonicalJSON(normalizeCampaign(JSON.parse(String(previous.request_input)))) ===
-              canonicalJSON(definition),
+            previous.request_input === encoded,
             "REQUEST_REBIND",
             "Campaign request belongs to different immutable input",
           );
@@ -158,7 +158,7 @@ export class CampaignRepository {
         );
         this.db
           .prepare("INSERT INTO campaigns(id,request_id,request_input) VALUES(?,?,?)")
-          .run(id, definition.request_id, canonicalJSON(definition));
+          .run(id, definition.request_id, encoded);
         for (const [ordinal, stage] of definition.stages.entries())
           this.db
             .prepare(

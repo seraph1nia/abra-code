@@ -52,4 +52,6 @@
 
 - [x] 4.3 The finished implementation passes `pnpm check` and `pnpm test:all`, and this change passes strict OpenSpec validation. Retain results and material limitations; rerun only checks invalidated by subsequent edits.
 
+- [x] 4.4 Align the main Research contract and intake guidance with the shipped scratch experiment workflow, including a performance investigation example.
+
 Before accepting a task, check whether a simpler implementation can meet every referenced scenario and still earn its checkbox. The required mechanisms are the existing authoritative policy, actor isolation and controller acceptance boundaries named in the proposal; helper structure and editing sequence remain implementation choices.

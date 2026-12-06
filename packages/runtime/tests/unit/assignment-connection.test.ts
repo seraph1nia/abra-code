@@ -18,6 +18,7 @@ test("active reads reuse their client, reject late results, and drain independen
   const f = await retainedExecution();
   const route: Route = {
     assignment: {
+      browser_layout: "external-v1" as const,
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
       generation: 0,
@@ -146,6 +147,7 @@ test("a quiet observer reconciles a missed event and reconnects without rebuildi
       ax: axFixtureTask().ax,
       environment: axFixtureEnvironment,
       assignment: {
+        browser_layout: "external-v1" as const,
         issue_id: execution.issue_id,
         execution_id: execution.execution_id,
         generation: execution.control_generation,
@@ -250,6 +252,7 @@ test("the issue retains its last workspace diff across a role change and disconn
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
+      browser_layout: "external-v1" as const,
       issue_id: execution.issue_id,
       execution_id: execution.execution_id,
       generation: 0,
@@ -332,6 +335,7 @@ test("a late observation cannot cross a role change even when the actor and gene
     ax: axFixtureTask().ax,
     environment: axFixtureEnvironment,
     assignment: {
+      browser_layout: "external-v1" as const,
       issue_id: f.execution.issue_id,
       execution_id: f.execution.execution_id,
       generation: 0,

@@ -56,7 +56,7 @@ export async function retireFixtureActors(root: string) {
     if (existsSync(graphPath)) {
       const graph = new DatabaseSync(graphPath, { readOnly: true });
       try {
-        if (Number(graph.prepare("PRAGMA user_version").get()?.user_version) === 2) {
+        if ([2, 3].includes(Number(graph.prepare("PRAGMA user_version").get()?.user_version))) {
           const checks = new CampaignCheckRepository(graph);
           for (const row of graph.prepare("SELECT operation_id FROM campaign_checks").all()) {
             const check = await Effect.runPromise(

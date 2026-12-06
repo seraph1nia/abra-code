@@ -73,6 +73,7 @@ async function fixture(root: string) {
     review_session_id: reviewer,
   });
   const assignment = {
+    browser_layout: "external-v1" as const,
     issue_id: f.execution.issue_id,
     execution_id: f.execution.execution_id,
     generation: 1,
@@ -231,6 +232,7 @@ test("ordinary verification waits for campaign command custody and resumes witho
       ...prior,
       current_phase: "verifying",
       configuration_snapshot: {
+        definitions: {},
         ...captureConfiguration(config),
         sandbox: axFixtureEnvironment,
         sandbox_checks: [[Id.Executable.make("node"), "--check", "source.js"]],

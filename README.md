@@ -42,7 +42,7 @@ pnpm start
 
 `pnpm start` starts/discovers the dedicated service and opens **Abra** in an interactive terminal. Repeated launches reuse that service and conversation. `pnpm service:start` starts only the background service and bootstraps Abra, which allows authentication before the first model request. Existing native provider credentials can make `pnpm auth` unnecessary. Model provider credentials belong in native auth storage or environment variables.
 
-For development, run `pnpm dev` when workers are idle and open `http://127.0.0.1:5173`. Each launch requires Docker Compose, starts or recreates the Memos container from the root `compose.yaml`, and restarts the native OpenCode service using the existing Abra session. The notebook runs at `http://127.0.0.1:5230` and keeps its data in a named volume. On a fresh notebook Abra connects automatically. The local login is **abra** with password **abra-local-dev**. See [personal notebook setup](docs/configuration.md#personal-memos-notebook) for an existing notebook. Vite provides React Fast Refresh and `tsx watch` reloads the Effect HTTP backend.
+For development, run `pnpm dev` when workers are idle and open `http://127.0.0.1:5173`. Each launch restarts the native OpenCode service and reuses the existing Abra session. [Workspace Ideas](docs/configuration.md#workspace-ideas) uses the local work database. Vite provides React Fast Refresh and `tsx watch` reloads the Effect HTTP backend.
 
 For browser access, run `pnpm web:build` and `pnpm web`. The CopilotKit v2 workspace opens at `http://127.0.0.1:4097` and shares the existing Abra session, work graph and native approvals. It includes work navigation, an inspector and bounded A2UI v1 work views. Use `pnpm web --port 4098 --no-open` to print another local URL. Closing the frontend leaves native work running. See [workspace operation and architecture](docs/web-workspace.md).
 
@@ -131,9 +131,7 @@ Set `supervision_mode` in the personal YAML to `manual`, `attended-automatic` or
 `unattended`, then restart the dedicated service while workers are idle. Abra can
 explain the resolved posture and its current blockers.
 Explicit automatic modes enable scheduling within the existing admission rules;
-manual mode disables new automatic dispatch. When no posture is selected, the
-legacy `auto_schedule` setting applies (default false). Contradictory settings are
-rejected. Unattended operation continues authorized work while
+manual mode disables new automatic dispatch. Omitting the setting selects manual supervision. Unattended operation continues authorized work while
 retaining human-owned questions and approvals. Project leads keep scoped native
 context across tasks; registration alone authorizes proposals and eligible routine
 answers. Work creation still requires Abra's acceptance. See

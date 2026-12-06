@@ -149,6 +149,7 @@ test("superseded cleanup cannot release a replacement or uncertain admission", a
 test("AX preparation retains capacity when its original Task receipt may have been lost", async (t) => {
   const { sandboxServices } = await import("../../src/sandbox/services.ts");
   const snapshot = Schema.decodeSync(ConfigurationSnapshotSchema)({
+    definitions: {},
     digest: "ax-intent",
     supervisor: { providerID: "fixture", id: "fixture" },
     workers: {},
@@ -160,7 +161,6 @@ test("AX preparation retains capacity when its original Task receipt may have be
       workspace: "workspace-v1",
       gateway: "gateway-v1",
       access_boundary: "isolated-installation",
-      ax_port: 18446,
     },
   });
   const { execution, records } = await retainedExecution({

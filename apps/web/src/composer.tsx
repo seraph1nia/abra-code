@@ -116,7 +116,7 @@ export function Composer({
         if (!memoryAvailable || !textarea.current) return;
         if (range) edit({ text: draft.slice(0, range.start) + draft.slice(range.end) });
         openSearch(textarea.current, "memory");
-      } else if (action.id === "attach-thought") {
+      } else if (action.id === "attach-idea") {
         pickThought(range ? { text: draft, ...range } : undefined);
       } else {
         if (!range) {
@@ -213,7 +213,7 @@ export function Composer({
               disabled={!isReady || admitting || Boolean(pending)}
               onClick={() => edit({ thought: undefined })}
             >
-              Remove thought
+              Remove idea
             </Button>
           </div>
         )}

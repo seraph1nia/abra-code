@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../helpers/inspector-url.ts";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
@@ -226,7 +227,7 @@ for (const width of [1440, 390]) {
         limitations: ["Small screens open on demand."],
       },
     });
-    await page.goto(f.origin + "/work?issue=" + work.issue_id);
+    await page.goto(inspectorUrl(f.origin + "/work", work.issue_id, "Overview"));
     await click(page.getByRole("tab", { name: "Reports" }));
     await page.getByText("Branch preserved. No action required.", { exact: true }).waitFor();
     await page.getByText("Independent review passed.", { exact: false }).waitFor();

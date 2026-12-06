@@ -241,7 +241,7 @@ export class NativeRuntime {
       this.ctx,
       e,
       revision,
-      workerProfile(e, "review", this.config)?.model ?? e.worker_model,
+      workerProfile(e, "review")?.model ?? e.worker_model,
     );
   readProposalReport = (revision: ReviewRevision) => readProposalReport(this.ctx, revision);
 

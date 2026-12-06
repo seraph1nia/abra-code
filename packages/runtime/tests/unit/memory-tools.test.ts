@@ -193,6 +193,7 @@ test("registered memory tools bind all worker roles, captured policy, actual use
       /MEMORY_SCOPE/,
     );
     await assert.rejects(call("memory_publish", publish), /WORKER_FORBIDDEN/);
+    await assert.rejects(call("thought_search", {}), /WORKER_FORBIDDEN/);
     capture = {
       ...captured,
       prepared: {

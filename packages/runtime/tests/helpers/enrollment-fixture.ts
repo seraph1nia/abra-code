@@ -139,7 +139,7 @@ export class EnrollmentFixture extends Enrollment {
       workspace: this.native.plan.workspace.metadata!.name,
       gateway: this.native.plan.gateway.metadata!.name,
       access_boundary: "isolated-installation",
-      ...this.native.plan.ports,
+      preview_port: this.native.plan.preview_port,
     };
   }
   enrollFixture(root: string) {

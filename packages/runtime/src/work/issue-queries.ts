@@ -1,11 +1,5 @@
 import { type DatabaseSync } from "node:sqlite";
-import {
-  ExecutionId,
-  IssueId,
-  Timestamp,
-  type RepositoryId,
-  type RequestId,
-} from "@abracode/contracts/identities";
+import { ExecutionId, IssueId, Timestamp, type RepositoryId } from "@abracode/contracts/identities";
 import {
   WorkDiscoveryQuery,
   type WorkDiscovery,
@@ -150,9 +144,6 @@ export class IssueQueries {
       this.sql
         .all`SELECT issue_id, dependency_id FROM dependencies ORDER BY issue_id, dependency_id`,
     );
-  }
-  hasRequest(id: RequestId) {
-    return sqlEffect(() => Boolean(this.sql.get`SELECT 1 FROM issues WHERE request_id = ${id}`));
   }
   searchOwners(after: string, repository?: RepositoryId, issue?: IssueId) {
     return sqlEffect(() =>

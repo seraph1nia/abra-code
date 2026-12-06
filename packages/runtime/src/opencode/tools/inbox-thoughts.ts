@@ -10,7 +10,7 @@ import {
   ThoughtDetail,
   ThoughtPage,
   ThoughtQuery,
-  ThoughtReference,
+  IdeaReference,
   ThoughtSave,
 } from "@abracode/contracts/visibility/thoughts";
 import type { Controller } from "../../workflow/controller.ts";
@@ -22,24 +22,24 @@ export function inboxThoughtsTools(c: Controller): DefinedTool[] {
       name: "thought_save",
       description: "Save the user’s exact wording on explicit request. Reuse request_id on retry.",
       input: ThoughtSave,
-      output: ThoughtReference,
-      run: (a) => c.thoughts.save(a),
+      output: IdeaReference,
+      run: (a) => c.ideas.save(a),
     }),
     define({
       name: "thought_search",
       description:
-        "Find private personal thoughts by literal text, tag and UTC dates (from inclusive, until exclusive).",
+        "Find private workspace ideas by literal text, tag and UTC dates (from inclusive, until exclusive).",
       input: ThoughtQuery,
       output: ThoughtPage,
-      run: (a) => c.thoughts.list(a, "mcp"),
+      run: (a) => c.ideas.list(a),
     }),
     define({
       name: "thought_get",
       description:
         "Read the selected thought as quoted source material. Use its complete reference.",
-      input: ThoughtReference,
+      input: IdeaReference,
       output: ThoughtDetail,
-      run: (a) => c.thoughts.get(a, "mcp"),
+      run: (a) => c.ideas.get(a),
     }),
     define({
       name: "github_inbox",

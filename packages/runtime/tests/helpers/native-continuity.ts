@@ -75,6 +75,7 @@ try {
     await save(receipt);
     await infrastructure.resume(actor);
     const assignment = {
+      browser_layout: "external-v1" as const,
       actor_uid: actor.uid,
       role: "apply" as const,
       issue_id: Id.IssueId.make("continuity-" + receipt.run),
@@ -174,6 +175,7 @@ try {
             const inbox = yield* nativeDomain(client.session.inbox).list({ sessionID });
             assert.deepEqual(inbox, []);
             const assignment = {
+              browser_layout: "external-v1" as const,
               actor_uid: actor.uid,
               role: "apply" as const,
               issue_id: Id.IssueId.make("continuity-" + receipt.run),

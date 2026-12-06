@@ -84,6 +84,7 @@ test.skipIf(!state || !template)(
           started_at: 0,
         },
         configuration_snapshot: {
+          definitions: {},
           digest: "native",
           workers: {},
           supervisor: { providerID: Provider.ID.make("fixture"), id: Model.ID.make("fixture") },

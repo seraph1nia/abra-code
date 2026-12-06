@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../../helpers/inspector-url.ts";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { connect, type Socket } from "node:net";
@@ -60,7 +61,7 @@ test("lazy sandbox previews isolate app origins and preserve drafts across both 
       };
     });
   const page = await f.browser.newPage({ viewport: { width: 1600, height: 1000 } });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Diff`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Diff"));
   await page.locator('[data-diff-renderer="pierre"]').waitFor();
   assert.equal(reads, 0, "opening another tab must not acquire a preview");
   const draft = page.getByRole("textbox", { name: "Message Abra" });
@@ -107,7 +108,7 @@ test("lazy sandbox previews isolate app origins and preserve drafts across both 
   await page.getByRole("tab", { name: "Diff", exact: true }).click();
   assert.equal(await page.locator('iframe[title="Application preview"]').count(), 0);
   assert.equal(await draft.inputValue(), "Keep this draft");
-  await page.goto(`${f.origin}/work?issue=abra-web&tab=Preview`);
+  await page.goto(inspectorUrl(f.origin + "/work", "abra-web", "Preview"));
   await inner.getByRole("heading", { name: "Live sandbox app" }).waitFor();
   await screenshot(page, "sandbox-preview-desktop.png");
   await page.setViewportSize({ width: 390, height: 844 });

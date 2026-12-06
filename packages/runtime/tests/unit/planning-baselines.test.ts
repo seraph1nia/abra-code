@@ -10,11 +10,7 @@ import { Effect, Schema } from "effect";
 import { test } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
 import { PlanningBaselines } from "../../src/workflow/planning.ts";
-import {
-  currentPlanning,
-  planningTrees,
-  PlanningSourceSchema,
-} from "../../src/workflow/planning-contracts.ts";
+import { currentPlanning, PlanningSourceSchema } from "../../src/workflow/planning-contracts.ts";
 import { Advancement } from "../../src/workflow/advancement.ts";
 import { ExecutionTransitions } from "../../src/workflow/transitions.ts";
 import { Records } from "../../src/storage/store.ts";
@@ -58,6 +54,7 @@ async function fixture() {
           ax: axFixtureTask().ax,
           environment: axFixtureEnvironment,
           assignment: {
+            browser_layout: "external-v1" as const,
             issue_id: f.execution.issue_id,
             execution_id: f.execution.execution_id,
             generation: 0,
@@ -153,7 +150,7 @@ test("new planning has one tree/pin and completed Explore atomically permits a s
   );
   let e = prepared.execution;
   assert.equal(prepared.ready, true);
-  assert.equal(planningTrees(currentPlanning(e)!.source!).length, 1);
+  assert.equal(currentPlanning(e)!.source!.tree, f.head);
   assert.equal(f.pins.size, 1);
   e = await run(
     f.records.commitOwned(e, {
@@ -200,52 +197,43 @@ test("new planning has one tree/pin and completed Explore atomically permits a s
   await assert.rejects(run(f.advancement.checkpointExecution(e)), /superseded/);
 });
 
-for (const unequal of [false, true])
-  test(`reopened historical ${unequal ? "unequal" : "equal"} planning trees retain identities and required pins`, async (t) => {
-    const f = await fixture();
-    const attempt = planningAttempt(f.e, {
-      source: {
-        head: f.head,
-        fingerprint: Id.Fingerprint.make("b".repeat(64)),
-        index: Id.GitTree.make(f.head),
-        candidate: Id.GitTree.make((unequal ? "d" : "a").repeat(40)),
-      },
-    });
-    assert.throws(
-      () =>
-        Schema.decodeUnknownSync(PlanningSourceSchema)({
-          ...attempt.source,
-          tree: Id.GitTree.make("e".repeat(40)),
-        }),
-      /Cannot mix/,
-    );
-    const e = await run(
-      f.records.commitOwned(f.e, { planning: { schema_version: 1, attempts: [attempt] } }),
-    );
-    for (const { ref, tree } of planningTrees(attempt.source!))
-      f.pins.set(`refs/abracode/planning/${e.execution_id}/${attempt.id}/${ref}`, tree);
-    const storeRoot = await mkdtemp(join(tmpdir(), "abra-planning-records-"));
-    t.onTestFinished(() => removeFixture(storeRoot));
-    const disk = new Records(new FileStore(storeRoot), f.records.coordination);
-    await run(disk.create(e));
-    const reopened = new Records(new FileStore(storeRoot), f.records.coordination);
-    const planning = f.makePlanning(reopened);
-    await run(planning.assertDelta((await run(reopened.execution(e.issue_id)))!));
-    assert.equal(f.deltas.length, unequal ? 2 : 1);
-    assert.deepEqual(currentPlanning((await run(reopened.execution(e.issue_id)))!), attempt);
-    f.pins.delete([...f.pins.keys()][1]!);
-    await assert.rejects(run(planning.assertDelta(e)), /pin missing/);
-    assert.equal(e.openspec_schema_binding?.state, "bound");
-    if (e.openspec_schema_binding?.state !== "bound") throw Error("Missing bound fixture schema");
-    const changed = {
-      ...e,
-      openspec_schema_binding: {
-        ...e.openspec_schema_binding,
-        hash: Id.ContentHash.make("f".repeat(64)),
-      },
-    };
-    await assert.rejects(run(planning.assertDelta(changed)), /binding changed/);
-  });
+test("reopened planning requires its captured tree, pin and schema binding", async (t) => {
+  const f = await fixture();
+  const attempt = planningAttempt(f.e);
+  const { tree, ...identity } = attempt.source!;
+  assert.throws(() =>
+    Schema.decodeUnknownSync(PlanningSourceSchema)({ ...identity, index: tree, candidate: tree }),
+  );
+  assert.throws(() =>
+    Schema.decodeUnknownSync(PlanningSourceSchema)({ ...attempt.source, candidate: tree }),
+  );
+  const e = await run(
+    f.records.commitOwned(f.e, { planning: { schema_version: 1, attempts: [attempt] } }),
+  );
+  const ref = `refs/abracode/planning/${e.execution_id}/${attempt.id}/content`;
+  f.pins.set(ref, tree);
+  const storeRoot = await mkdtemp(join(tmpdir(), "abra-planning-records-"));
+  t.onTestFinished(() => removeFixture(storeRoot));
+  const disk = new Records(new FileStore(storeRoot), f.records.coordination);
+  await run(disk.create(e));
+  const reopened = new Records(new FileStore(storeRoot), f.records.coordination);
+  const planning = f.makePlanning(reopened);
+  await run(planning.assertDelta((await run(reopened.execution(e.issue_id)))!));
+  assert.equal(f.deltas.length, 1);
+  assert.deepEqual(currentPlanning((await run(reopened.execution(e.issue_id)))!), attempt);
+  f.pins.delete(ref);
+  await assert.rejects(run(planning.assertDelta(e)), /pin missing/);
+  assert.equal(e.openspec_schema_binding?.state, "bound");
+  if (e.openspec_schema_binding?.state !== "bound") throw Error("Missing bound fixture schema");
+  const changed = {
+    ...e,
+    openspec_schema_binding: {
+      ...e.openspec_schema_binding,
+      hash: Id.ContentHash.make("f".repeat(64)),
+    },
+  };
+  await assert.rejects(run(planning.assertDelta(changed)), /binding changed/);
+});
 
 for (const stage of ["planning", "violated"] as const)
   test(`editorial replan and checkpoint refuse an unresolved ${stage} predecessor`, async () => {

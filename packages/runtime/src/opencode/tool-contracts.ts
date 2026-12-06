@@ -235,7 +235,7 @@ export const toolOutputs = {
   work_ready: Schema.Array(ready),
   work_start: execution,
   work_diagnostics: Schema.Struct({
-    execution_contract: ExecutionContractSchema,
+    execution_contract: Schema.optional(ExecutionContractSchema),
     contexts: Schema.Array(WorkerContextSummarySchema),
     issue_id: Id.IssueId,
     current_phase: PhaseSchema,
@@ -254,7 +254,7 @@ export const toolOutputs = {
   }),
   work_status: Schema.Struct({
     retained_source: Schema.optional(retainedSource),
-    execution_contract: ExecutionContractSchema,
+    execution_contract: Schema.optional(ExecutionContractSchema),
     supervision: SupervisionSummarySchema,
     execution,
     outcome: Schema.optional(DeliveryOutcomeSchema),

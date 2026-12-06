@@ -89,44 +89,6 @@
       "required": ["default"],
       "additionalProperties": false
     },
-    "memos": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "instance": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^https?:\\/\\/[^\\s/@?#\\\\]+\\/?$"
-            },
-            "token": {
-              "type": "string",
-              "pattern": "^[!-~]+$"
-            }
-          },
-          "required": ["instance", "token"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "instance": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^https?:\\/\\/[^\\s/@?#\\\\]+\\/?$"
-            },
-            "token_file": {
-              "$ref": "#/$defs/AbsolutePath"
-            }
-          },
-          "required": ["instance", "token_file"],
-          "additionalProperties": false
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
     "memory": {
       "anyOf": [
         {
@@ -286,16 +248,6 @@
         {
           "type": "string",
           "enum": ["manual", "attended-automatic", "unattended"]
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "auto_schedule": {
-      "anyOf": [
-        {
-          "type": "boolean"
         },
         {
           "type": "null"
@@ -945,42 +897,6 @@
                       "access_boundary": {
                         "type": "string",
                         "enum": ["isolated-installation"]
-                      },
-                      "ax_port": {
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 65535
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "api_port": {
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 65535
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "router_port": {
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 65535
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
                       },
                       "preview_port": {
                         "anyOf": [

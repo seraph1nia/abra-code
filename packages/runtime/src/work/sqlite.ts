@@ -6,13 +6,12 @@ import { Effect } from "effect";
 import { CrewError, ensure } from "../domain.ts";
 import { mkdir } from "../filesystem.ts";
 import { inboxTables } from "./inbox-index.ts";
-import { migrateCampaignSchema } from "./campaign-schema.ts";
+import { createCampaignSchema } from "./campaign-schema.ts";
 
 export type Row = Record<string, SQLOutputValue>;
 
-const workSchemaVersion = 2;
-// Distinguishes the fresh schema from the historical database also numbered 1.
-const workApplicationId = 0x41425241;
+export const workSchemaVersion = 3;
+export const workApplicationId = 0x41425241;
 
 export const sqlEffect = <A>(action: (at: Timestamp) => A) =>
   timestamp.pipe(
@@ -34,6 +33,17 @@ export function readDataVersion(db: DatabaseSync): number {
   const row = db.prepare("PRAGMA data_version").get();
   ensure(row && typeof row.data_version === "number", "WORK_DATABASE", "Missing data_version");
   return row.data_version;
+}
+
+function createIdeas(db: DatabaseSync) {
+  db.exec(`
+    CREATE TABLE ideas (
+      name TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE,
+      content TEXT NOT NULL, wording_hash TEXT NOT NULL, tags TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE INDEX ideas_recent ON ideas(created_at DESC, name DESC);
+    CREATE INDEX issues_idea_source ON issues(json_extract(thought_source_json,'$.reference.name'),id);
+  `);
 }
 
 function initialize(db: DatabaseSync): void {
@@ -81,12 +91,7 @@ function initialize(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS issues_status ON issues(status, priority, id);
   `);
   db.exec(inboxTables);
-  db.exec(
-    "CREATE TABLE IF NOT EXISTS thought_saves (request_key TEXT PRIMARY KEY, digest TEXT NOT NULL, memo_id TEXT NOT NULL UNIQUE, can_submit INTEGER NOT NULL DEFAULT 1 CHECK(can_submit IN (0,1)))",
-  );
-  db.exec(
-    `CREATE INDEX IF NOT EXISTS issues_thought_source ON issues(json_extract(thought_source_json,'$.reference.instance'),json_extract(thought_source_json,'$.reference.account'),json_extract(thought_source_json,'$.reference.name'),id)`,
-  );
+  createIdeas(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS work_batches (
       request_id TEXT PRIMARY KEY,
@@ -99,7 +104,7 @@ function initialize(db: DatabaseSync): void {
       PRIMARY KEY(batch_request_id, client_key)
     );
   `);
-  migrateCampaignSchema(db);
+  createCampaignSchema(db);
   db.exec(
     `PRAGMA application_id = ${workApplicationId}; PRAGMA user_version = ${workSchemaVersion}`,
   );
@@ -109,7 +114,6 @@ function isCurrentDatabase(db: DatabaseSync): boolean {
   const version = readUserVersion(db);
   const application = db.prepare("PRAGMA application_id").get()?.application_id;
   if (version === workSchemaVersion && application === workApplicationId) return true;
-  if (version === 1 && application === workApplicationId) return false;
   ensure(
     version === 0 && application === 0 && !db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get(),
     "WORK_DATABASE_VERSION",
@@ -133,12 +137,7 @@ export const openWorkDatabase = Effect.fn("WorkDatabase.open")(function* (
         db.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
         if (!runTransaction(db, () => isCurrentDatabase(db), false)) {
           runTransaction(db, () => {
-            if (!isCurrentDatabase(db)) {
-              if (readUserVersion(db) === 1) {
-                migrateCampaignSchema(db);
-                db.exec(`PRAGMA user_version = ${workSchemaVersion}`);
-              } else initialize(db);
-            }
+            if (!isCurrentDatabase(db)) initialize(db);
           });
         }
         db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;");

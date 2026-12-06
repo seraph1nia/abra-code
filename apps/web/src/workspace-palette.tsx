@@ -16,7 +16,13 @@ import { workspaceDraft } from "./workspace-state/draft.ts";
 import { EvidenceKind } from "@abracode/contracts/visibility/discovery-contracts";
 import { bootstrapQuery, exportDocument } from "./data.ts";
 import { queries } from "./work-data.ts";
-import { formLocation, destinations, destinationFor, type WorkspaceSearch } from "./navigation.ts";
+import {
+  taskSearch,
+  formLocation,
+  destinations,
+  destinationFor,
+  type WorkspaceSearch,
+} from "./navigation.ts";
 import { RunCommand, composerCommands, snippetDraft, workControl } from "./workspace-commands.ts";
 
 import {
@@ -256,7 +262,10 @@ function WorkspacePalette({
         () =>
           void navigate({
             to: destinationFor(location.pathname) ?? "/",
-            search: (previous) => ({ collection: previous.collection, issue: selected, tab }),
+            search: (previous) => ({
+              collection: previous.collection,
+              ...taskSearch(selected, tab),
+            }),
           }),
       );
     for (const action of ["pause", "resume", "advance"] as const) {
@@ -284,7 +293,7 @@ function WorkspacePalette({
       row.reason,
       row.title,
       "Open",
-      () => void navigate({ to: "/work", search: { issue: row.issue_id, tab: "Overview" } }),
+      () => void navigate({ to: "/work", search: taskSearch(row.issue_id) }),
     );
   for (const p of inbox?.permissions ?? [])
     add(

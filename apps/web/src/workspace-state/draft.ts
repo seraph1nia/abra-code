@@ -1,7 +1,7 @@
 import { useAtom } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { Equal, Schema } from "effect";
-import { ThoughtReference } from "@abracode/contracts/visibility/thoughts";
+import { IdeaReference } from "@abracode/contracts/visibility/thoughts";
 import { appendDraft } from "../workspace-commands.ts";
 import { toast } from "../notifications.tsx";
 import {
@@ -14,7 +14,7 @@ export type DraftAttachment = typeof AttachmentSchema.Type;
 const DraftSchema = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(32768)),
   attachment: Schema.optionalKey(AttachmentSchema),
-  thought: Schema.optionalKey(ThoughtReference),
+  thought: Schema.optionalKey(IdeaReference),
 });
 type Draft = typeof DraftSchema.Type;
 type Edit =
@@ -22,24 +22,14 @@ type Edit =
   | { append: string }
   | { attachment: DraftAttachment | undefined }
   | {
-      thought: ThoughtReference | undefined;
+      thought: IdeaReference | undefined;
       consume?: { text: string; start: number; end: number };
     }
   | { clearSent: Submission };
 export const workspaceDraft = Atom.family((sessionID: string) => {
-  const legacy = `abra-draft-${sessionID}`;
   const key = `abra-draft-v2-${sessionID}`;
-  function initial() {
-    const saved = readRetained(key, DraftSchema);
-    if (saved) return saved;
-    try {
-      return { text: (localStorage.getItem(legacy) ?? "").slice(0, 32768) };
-    } catch {
-      return { text: "" };
-    }
-  }
   const state = Atom.writable<Draft, Draft>(
-    () => initial(),
+    () => readRetained(key, DraftSchema) ?? { text: "" },
     (ctx, next) => ctx.setSelf(next),
   );
   return Atom.writable<Draft, Edit>(
@@ -73,13 +63,7 @@ export const workspaceDraft = Atom.family((sessionID: string) => {
         value = edit.attachment ? { ...rest, attachment: edit.attachment } : rest;
       }
       ctx.set(state, value);
-      if (writeRetained(key, value)) {
-        try {
-          localStorage.removeItem(legacy);
-        } catch {
-          /* Best effort migration. */
-        }
-      }
+      writeRetained(key, value);
     },
   );
 });

@@ -34,9 +34,9 @@ export function useCollectionSources({
       timeToLive: "15 seconds",
     }),
   );
-  const notebook = query.startsWith("#") ? { tag: query.slice(1) } : { text: query };
-  const notes = useSource(active("thought"), () =>
-    WorkspaceApi.query("work", "thoughtList", { query: notebook, timeToLive: "15 seconds" }),
+  const ideaQuery = query.startsWith("#") ? { tag: query.slice(1) } : { text: query };
+  const notes = useSource(active("idea"), () =>
+    WorkspaceApi.query("work", "thoughtList", { query: ideaQuery, timeToLive: "15 seconds" }),
   );
   function github(state: "OPEN" | "CLOSED" | "MERGED") {
     return WorkspaceApi.query("work", "githubInbox", {
@@ -71,12 +71,12 @@ export function useCollectionSources({
     );
   for (const row of notes.data?.entries ?? [])
     add(
-      "thought",
+      "idea",
       row.reference.name,
       row.snippet,
-      row.reference.account + " · " + row.tags.map((t) => "#" + t).join(" "),
+      row.tags.map((t) => "#" + t).join(" "),
       "Open",
-      () => void navigate({ to: "/thoughts", search: { collection: { memo: row.reference } } }),
+      () => void navigate({ to: "/ideas", search: { collection: { idea: row.reference } } }),
     );
   for (const part of [opened, closed, merged])
     for (const row of part.data?.entries ?? []) {
@@ -119,7 +119,7 @@ export function useCollectionSources({
     );
   report("Work", work);
   report("Sessions", workers);
-  report("Thoughts", notes);
+  report("Ideas", notes);
   report("Open GitHub", opened);
   report("Closed GitHub", closed);
   report("Merged GitHub", merged);
@@ -130,11 +130,11 @@ export function useCollectionSources({
     status.push("GitHub coverage is partial.");
   if (active("work"))
     more.push({ id: "all", label: "See all results in Work", run: () => finder(query) });
-  if (active("thought") && notes.data?.next_cursor)
+  if (active("idea") && notes.data?.next_cursor)
     more.push({
       id: "more-thought",
-      label: "More in Thoughts",
-      run: () => void navigate({ to: "/thoughts", search: { collection: { notebook } } }),
+      label: "More in Ideas",
+      run: () => void navigate({ to: "/ideas", search: { collection: { ideaQuery } } }),
     });
   if (active("session") && workers.data?.next_offset)
     more.push({

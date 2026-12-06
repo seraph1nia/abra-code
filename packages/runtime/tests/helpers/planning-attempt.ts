@@ -31,7 +31,7 @@ export function planningAttempt(e: Execution, overrides: Partial<PlanningAttempt
     expected_fingerprint: fingerprint,
     prior: { phase: "planning", approvals: [] },
     provenance: { kind: "trusted", commit: head },
-    source: { head, fingerprint, index: head, candidate: head },
+    source: { head, fingerprint, tree: head },
     pinned: true,
     stage: "planning",
     admissions: [

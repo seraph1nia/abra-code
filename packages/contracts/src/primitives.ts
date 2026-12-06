@@ -60,6 +60,18 @@ export const ApprovalSchema = Schema.Union([
   Schema.makeFilter(
     (a) => !(a.authorized_at && a.rejected_at) || "Approval cannot be both authorized and rejected",
   ),
+  Schema.makeFilter(
+    (a) =>
+      (!(
+        a.authorized_at &&
+        (a.response_intent?.authorize === false || a.conflicting_native_answer)
+      ) &&
+        !(
+          a.rejected_at &&
+          (a.response_intent?.authorize === true || a.conflicting_native_answer)
+        )) ||
+      "Approval settlement contradicts the recorded response",
+  ),
 );
 export const DeliveryReceiptSchema = Schema.Struct({
   source_commit: Schema.optional(Commit),

@@ -5,7 +5,6 @@ import { CrewError, type Config, type OnboardInput, type Project } from "../doma
 import type { Git } from "../git/repository.ts";
 import { AbsolutePath } from "@abracode/contracts/identities";
 import { remoteIdentity } from "../git/source.ts";
-import { devNotebookPath } from "./memos.ts";
 import { runtimePaths } from "./identity.ts";
 
 type PathKind = "file" | "directory";
@@ -149,7 +148,7 @@ export const verifyTeamRepositories = (
   });
 
 export const teamControllerResources = (config: Config) =>
-  check("work database, repository root and notebook credentials", () => {
+  check("work database and repository root", () => {
     for (const suffix of ["", "-wal", "-shm", "-journal"])
       ownedPath(config.home, config.work_database + suffix, "file");
     ownedPath(config.home, config.repository_root, "directory");
@@ -157,8 +156,6 @@ export const teamControllerResources = (config: Config) =>
     ownedPath(config.home, native.state, "directory");
     ownedPath(config.home, native.service, "file");
     ownedPath(config.home, native.hostConfig, "file");
-    if (!config.memos) ownedPath(config.home, devNotebookPath(config), "file");
-    else if ("token_file" in config.memos) ownedPath(config.home, config.memos.token_file, "file");
   }).pipe(
     Effect.andThen(() => teamMemoryReservation(config)),
     Effect.andThen(() => teamRepositoryPaths(config, config.repositories)),

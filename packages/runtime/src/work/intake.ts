@@ -1,7 +1,6 @@
 import { sha256 } from "../digest.ts";
 import { tryDomainValue } from "../effect.ts";
 import { WorkGraphError } from "../errors.ts";
-import { PersonalThoughts } from "./thoughts.ts";
 import { validateDispatch } from "../config/dispatch.ts";
 import { type Config } from "../domain.ts";
 import { batchItemRequest, type BatchInput } from "./batch.ts";
@@ -41,7 +40,7 @@ export class WorkIntake {
       );
     },
   );
-  private prepare = Effect.fn("WorkIntake.prepare")(
+  prepareIntake = Effect.fn("WorkIntake.prepareIntake")(
     { self: this },
     function* (input: WorkInput, supervisor: SessionId) {
       const request = yield* tryDomainValue(normalizeIssue, {
@@ -59,25 +58,6 @@ export class WorkIntake {
       return request;
     },
   );
-  prepareIntake = Effect.fn("WorkIntake.prepareIntake")(
-    { self: this },
-    function* (input: WorkInput, supervisor: SessionId) {
-      const request = yield* this.prepare(input, supervisor);
-      if (request.thought_source && !(yield* this.work.hasRequest(request.request_id))) {
-        const { reference, excerpt } = request.thought_source;
-        const memo = yield* new PersonalThoughts(this.config ?? {}, this.work).get(
-          reference,
-          "http",
-        );
-        if (!memo.content.includes(excerpt))
-          return yield* new WorkGraphError(
-            "MEMOS_EXCERPT",
-            "Reselect the exact wording to accept for this issue.",
-          );
-      }
-      return request;
-    },
-  );
   prepareBatch = Effect.fn("WorkIntake.prepareBatch")(
     { self: this },
     function* (input: BatchInput, supervisor: SessionId) {
@@ -90,7 +70,7 @@ export class WorkIntake {
       };
       for (const task of batch.tasks) {
         const { client_key, dependencies, ...fields } = task;
-        const request = yield* this.prepare(
+        const request = yield* this.prepareIntake(
           {
             ...fields,
             request_id: batchItemRequest(batch.request_id, client_key),

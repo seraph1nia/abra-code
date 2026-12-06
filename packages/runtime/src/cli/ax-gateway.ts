@@ -13,11 +13,7 @@ import { ModelGateway } from "../operator/ax/model-gateway.ts";
 import { axRelease } from "../sandbox/ax-contract.ts";
 import { modelHost, modelNamespace } from "../operator/ax/gateway-definition.ts";
 import { publishGatewayTrust } from "../operator/ax/gateway-trust.ts";
-import {
-  exportGateway,
-  importComposeGateway,
-  restoreGateway,
-} from "../operator/ax/gateway-transfer.ts";
+import { exportGateway, restoreGateway } from "../operator/ax/gateway-transfer.ts";
 
 async function explicitLogin(gateway: ModelGateway, model?: string) {
   await gateway.initialize(model);
@@ -67,9 +63,6 @@ export async function runAxGateway() {
       owner: { type: "string", default: "abra-local" },
       model: { type: "string" },
       backup: { type: "string" },
-      "compose-project": { type: "string" },
-      "compose-directory": { type: "string" },
-      "provider-profile": { type: "string" },
     },
   });
   const action = positionals[0];
@@ -86,7 +79,6 @@ export async function runAxGateway() {
       "export",
       "restore",
       "recover",
-      "import-compose",
       "login",
     ].includes(action)
   )
@@ -100,19 +92,6 @@ export async function runAxGateway() {
     await gateway.privateState();
     const operation = async () => {
       switch (action) {
-        case "import-compose":
-          if (
-            !values["compose-project"] ||
-            !values["compose-directory"] ||
-            !values["provider-profile"]
-          )
-            throw Error("Select explicit Compose inputs");
-          return importComposeGateway(
-            gateway,
-            values["compose-project"],
-            values["compose-directory"],
-            values["provider-profile"],
-          );
         case "export":
           if (!values.backup) throw Error("Select a new backup directory");
           return exportGateway(gateway, values.backup);

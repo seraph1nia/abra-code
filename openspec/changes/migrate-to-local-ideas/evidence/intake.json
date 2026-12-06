@@ -1,0 +1,40 @@
+{
+  "work": {
+    "issue_id": "abra-68cca54d-f73d-4ff4-9362-f9c976ce34d8",
+    "title": "Weekly planning view",
+    "repository_id": "api",
+    "priority": 2,
+    "issue_status": "open",
+    "policy": "full-openspec",
+    "sessions": [],
+    "eligible": false,
+    "eligibility_observed": false,
+    "blockers": [],
+    "dependencies": [],
+    "dependency_count": 0,
+    "supervision": {
+      "primary": "pending_admission",
+      "native_activity": "unobserved",
+      "observed_at": "2026-12-06T18:47:29.724Z"
+    },
+    "communication": {
+      "total": 0,
+      "outstanding": 0
+    },
+    "report_available": false,
+    "blocker_details": []
+  },
+  "description": "Add a weekly planning view",
+  "intent": {
+    "goal": "Add a weekly planning view",
+    "criteria": []
+  },
+  "thought_source": {
+    "reference": {
+      "name": "ideas/494c243a-aabb-4b5b-a582-645d5adac65a",
+      "wording_hash": "d059af13fd2af6d2b950148a08fef1e1d3865bf157ae93150579ad345c0fa533"
+    },
+    "excerpt": "make time for weekly planning"
+  },
+  "errors": []
+}

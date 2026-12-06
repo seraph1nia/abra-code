@@ -20,11 +20,7 @@ import { Effect, Schema } from "effect";
 import { WorkerMailbox } from "./worker-mailbox.ts";
 import { strictInput, toToolError } from "./tool-boundary.ts";
 import { readOwned } from "./worker-file.ts";
-import {
-  workerReports,
-  workerAssignmentRole,
-  workerBrowserDirectory,
-} from "@abracode/contracts/workflow/worker-report";
+import { workerReports, workerBrowserDirectory } from "@abracode/contracts/workflow/worker-report";
 import {
   type SpecCheckpointInput,
   type SpecCheckpointOutput,
@@ -67,7 +63,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
               event.message =
                 event.action === "external_directory"
                   ? "[READ_SCOPE] This resource is outside the assigned native read roots. Use the assigned workspace or evidence directory and report missing access."
-                  : !policyAllows(workerAssignmentRole(assignment), event.action)
+                  : !policyAllows(assignment.role, event.action)
                     ? "[ROLE_TOOL] This capability is outside the assigned worker role. Use the worker reporting tools to request the controller action."
                     : "[PROFILE_DENIED] The captured permissions deny this action. Report the restriction through the assigned worker tools; loading a skill does not override it.";
             return;
@@ -107,7 +103,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
             "This session no longer owns the actor assignment.",
             "Ask Abra to reconcile the current assignment; do not retry from the replaced session.",
           );
-        if (!policyAllows(workerAssignmentRole(assignment), event.tool))
+        if (!policyAllows(assignment.role, event.tool))
           throw toToolError(
             "ROLE_TOOL",
             "This tool is outside the assigned worker role.",
@@ -176,7 +172,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
                   "This session no longer owns the actor assignment.",
                   "Ask Abra to reconcile the current assignment.",
                 );
-              if (!policyAllows(workerAssignmentRole(assignment), "abra_" + name))
+              if (!policyAllows(assignment.role, "abra_" + name))
                 throw toToolError(
                   "ROLE_TOOL",
                   "This report is outside the assigned worker role.",
@@ -227,29 +223,9 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
       const runCheck = verifierChecks(ctx, mailbox);
       const campaign = campaignChecks(ctx);
       await ctx.rpc.register(campaignCheckChannel, campaign);
-      const assertLegacyScratch = async (
-        assignment: import("@abracode/contracts/workflow/worker-report").WorkerAssignment,
-      ) => {
-        if (assignment.browser_layout) return;
-        if (
-          await git(
-            ctx.location.directory,
-            "--literal-pathspecs",
-            "status",
-            "--porcelain=v1",
-            "--untracked-files=all",
-            "--",
-            workerBrowserDirectory(assignment, ctx.location.directory),
-          )
-        )
-          throw Error(
-            "Legacy browser evidence dirties the checkout. Preserve the assigned screenshots outside repository source and explicitly retry; existing files were retained.",
-          );
-      };
       const registration = await ctx.rpc.register(workerChannel, {
         specCheckpoint: async (raw) => {
           await mailbox.assertBound(raw.assignment);
-          await assertLegacyScratch(raw.assignment);
           return Schema.decodeSync(workerChannel.methods.specCheckpoint.output)(
             await specCheckpoint(raw, ctx.location.directory, mailbox),
           );
@@ -268,12 +244,10 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         initializeProject: (raw) => initializeProject(ctx.location.directory, mailbox, raw),
         workspace: async ({ assignment, base, expected, check_index }) => {
           await mailbox.assertBound(assignment);
-          await assertLegacyScratch(assignment);
           return inspectWorkspace(ctx.location.directory, base, expected, check_index);
         },
         plan: async ({ assignment, before, head }) => {
           await mailbox.assertBound(assignment);
-          await assertLegacyScratch(assignment);
           if (
             assignment.role !== "explore" ||
             !assignment.change ||
@@ -284,7 +258,6 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         },
         candidate: async (input) => {
           await mailbox.assertBound(input.assignment);
-          await assertLegacyScratch(input.assignment);
           return {
             ...(await candidateBundle(ctx.location.directory, input.base)),
             assignment: input.assignment,
@@ -305,9 +278,7 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
             throw Error("Missing actor capture");
           const source = report.input.capture;
           const root =
-            source.kind === "trace"
-              ? ctx.location.directory
-              : workerBrowserDirectory(assignment, ctx.location.directory);
+            source.kind === "trace" ? ctx.location.directory : workerBrowserDirectory(assignment);
           return { data: (await readOwned(root, source.path, 2 * 1024 * 1024)).toString("base64") };
         },
       });

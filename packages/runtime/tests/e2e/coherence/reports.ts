@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../../helpers/inspector-url.ts";
 import { FixtureViewSchema } from "../../helpers/web.ts";
 import { chooseAppearance } from "../../helpers/workspace-browser.ts";
 import assert from "node:assert/strict";
@@ -26,7 +27,7 @@ test("unstarted and unpublished Markdown reports are empty states and refresh in
       body: JSON.stringify({ reviews: [], diagnostics: [] }),
     }),
   );
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Reports`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Reports"));
   await page
     .getByRole("status")
     .filter({ hasText: "No Markdown report is available because this task has not started." })
@@ -443,21 +444,23 @@ test("an uncertain snapshot save survives reload and retries its original identi
   f.source.value = {
     ...f.source.value,
     surfaces: [
-      Schema.decodeSync(SurfaceRecordSchema)({
-        session_id: f.source.sessionID,
-        tool_call_id: "saved-layout-call",
-        revision: 1,
-        at: f.source.value.at,
-        snapshot: f.source.value.work.work,
-        surface: {
-          version: "1.0",
-          createSurface: {
-            surfaceId: "saveView",
-            catalogId,
-            components: [{ id: "root", component: "WorkTable", issueIds: ["abra-web"] }],
+      f.source.retainSurface(
+        Schema.decodeSync(SurfaceRecordSchema)({
+          session_id: f.source.sessionID,
+          tool_call_id: "saved-layout-call",
+          revision: 1,
+          at: f.source.value.at,
+          snapshot: f.source.value.work.work,
+          surface: {
+            version: "1.0",
+            createSurface: {
+              surfaceId: "saveView",
+              catalogId,
+              components: [{ id: "root", component: "WorkTable", issueIds: ["abra-web"] }],
+            },
           },
-        },
-      }),
+        }),
+      ),
     ],
   };
   let captures = 0;

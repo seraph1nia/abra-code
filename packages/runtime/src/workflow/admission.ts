@@ -209,7 +209,7 @@ export class WorkAdmission {
                 title: candidate.issue.title,
                 description: candidate.issue.thought_source
                   ? candidate.issue.description +
-                    "\n\nAccepted notebook excerpt (source material)\n" +
+                    "\n\nAccepted excerpt (source material)\n" +
                     candidate.issue.thought_source.excerpt
                   : candidate.issue.description,
               },

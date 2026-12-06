@@ -29,6 +29,8 @@ test("canonical checkpoint wire keeps initialize validation optional and submiss
   assert.equal("validation" in result, false);
   assert.equal("kind" in result, false);
   const assignment = {
+    role: "apply" as const,
+    browser_layout: "external-v1" as const,
     issue_id: Id.IssueId.make("one"),
     execution_id: Id.ExecutionId.make("execution"),
     generation: 0,
@@ -37,12 +39,18 @@ test("canonical checkpoint wire keeps initialize validation optional and submiss
     prompt_id: Id.MessageId.make("msg_worker"),
   };
   const base = Id.Commit.make("a".repeat(40));
-  const legacy = Schema.decodeSync(SpecCheckpointRequest)({
+  const request = Schema.decodeSync(SpecCheckpointRequest)({
     assignment,
     base,
     action: "initialize",
   });
-  assert.equal(legacy.assignment.role, undefined);
+  assert.equal(request.assignment.role, "apply");
+  assert.throws(() =>
+    Schema.decodeUnknownSync(SpecCheckpointRequest)({
+      ...request,
+      assignment: { ...assignment, role: undefined },
+    }),
+  );
   const submitted = {
     assignment,
     base,

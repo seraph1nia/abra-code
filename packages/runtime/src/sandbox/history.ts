@@ -14,7 +14,7 @@ import { decode } from "../decode.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
 import { projectMessage } from "../opencode/worker-history.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
-import { assignmentRole, sandboxIdentity, type Route } from "./assignments.ts";
+import { sandboxIdentity, type Route } from "./assignments.ts";
 import { actorLocation } from "./workspace.ts";
 import type { AssignmentConnections } from "./connections.ts";
 
@@ -52,7 +52,7 @@ const unadmitted = (route: Route, execution: Execution | undefined) => {
     intent &&
     intent.id === route.assignment.session_id &&
     intent.prompt === route.assignment.prompt_id &&
-    intent.role === assignmentRole(route.assignment) &&
+    intent.role === route.assignment.role &&
     !intent.native_started
   );
 };

@@ -6,7 +6,6 @@ import { WorkflowError } from "../errors.ts";
 import { diagnosticText } from "../opencode/diagnostics.ts";
 import { Effect, Option, Schema } from "effect";
 import { Agents, PreparedAgent } from "@abracode/agents";
-import { bundledAssets } from "@abracode/agents/bundled";
 import { join } from "node:path";
 import {
   type Config,
@@ -27,7 +26,7 @@ import {
 } from "@abracode/contracts/identities";
 import { type Records, type Store } from "../storage/store.ts";
 import { decode } from "../decode.ts";
-import { pathExists, readFile } from "../filesystem.ts";
+import { pathExists } from "../filesystem.ts";
 import { policyIdentity, compatiblePolicy, hasReviewDelegate } from "../opencode/role-policy.ts";
 import { workerBrowser } from "../opencode/browser.ts";
 import { workerBrowserDirectory } from "@abracode/contracts/workflow/worker-report";
@@ -107,13 +106,11 @@ export class WorkerContexts {
   constructor(
     private records: Records,
     private config: Config,
-    private assets: string = bundledAssets,
   ) {}
   prepareAgent = Effect.fn("WorkerContexts.prepareAgent")(
     { self: this },
     function* (e: Execution, role: Role, issue: Issue, prompt: MessageId) {
       const captured = e.configuration_snapshot?.definitions?.[role];
-      if (e.configuration_snapshot?.agent_selection_version !== 1) return;
       if (!captured)
         return yield* new WorkflowError(
           "PREPARATION_ASSIGNMENT",
@@ -206,13 +203,7 @@ export class WorkerContexts {
           "Worker context requires its owned worktree and retained base",
         );
       const prepared = yield* this.prepareAgent(e, role, issue, prompt);
-      const path = AbsolutePath.make(join(this.assets, `${role}.md`));
-      const source = prepared?.profile.system ?? (yield* readFile(path, "utf8"));
-      const content = prepared
-        ? source
-        : source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
-      if (!content)
-        return yield* new WorkflowError("CONTEXT_GUIDANCE", `Role guidance is empty: ${path}`);
+      const content = prepared.profile.system;
       const instructions = join(directory, "AGENTS.md");
       const browser = workerBrowser(this.config.home, session);
       const screenshotDirectory =
@@ -221,8 +212,8 @@ export class WorkerContexts {
           : browser.directory;
       const decisions = yield* tryDomainValue(assignmentDecisions, e);
       const material = {
-        schema_version: prepared ? 2 : 1,
-        ...(prepared ? { prepared } : {}),
+        schema_version: 2,
+        prepared,
         issue_id: e.issue_id,
         execution_id: e.execution_id,
         repository_id: e.repository_id,
@@ -235,7 +226,7 @@ export class WorkerContexts {
         base: e.base_commit,
         policy: policyIdentity(role),
         environment,
-        guidance: { ...(prepared ? {} : { path }), content, digest: digestText(content) },
+        guidance: { content, digest: digestText(content) },
         prompt:
           workerPrompt(e, issue, role, decisions) +
           (role === "review" && e.worker_evidence?.length
@@ -281,7 +272,7 @@ export class WorkerContexts {
       };
       const context = yield* decode(
         WorkerContextSchema,
-        { ...material, ...(prepared ? { capture_digest: contextDigest(material) } : {}) },
+        { ...material, capture_digest: contextDigest(material) },
         "Worker context",
       );
       yield* this.records.coordinateCommit(() =>
@@ -445,12 +436,10 @@ export class WorkerContexts {
       };
       yield* this.observe(e, context, observation, blocked);
       if (blocked) return yield* blocked;
-      return context.schema_version === 1
-        ? context.guidance.content
-        : [
-            ...(context.prepared.delivery === "external" ? [context.guidance.content] : []),
-            ...context.prepared.fragments.map((fragment) => fragment.content),
-          ].join("\n\n");
+      return [
+        ...(context.prepared.delivery === "external" ? [context.guidance.content] : []),
+        ...context.prepared.fragments.map((fragment) => fragment.content),
+      ].join("\n\n");
     },
   );
   summary = Effect.fn("WorkerContexts.summary")(
@@ -472,14 +461,13 @@ export class WorkerContexts {
         : [];
       const value = {
         role,
-        provenance: context ? "captured" : "legacy_unavailable",
+        provenance: context ? "captured" : "unavailable",
         context_id: context?.prompt_id,
         captured_at: context?.at,
         generation: context?.generation,
         policy: context?.policy,
-        definition: context?.schema_version === 2 ? context.prepared.profile.definition : undefined,
-        profile_revision:
-          context?.schema_version === 2 ? context.prepared.profile.revision : undefined,
+        definition: context?.prepared.profile.definition,
+        profile_revision: context?.prepared.profile.revision,
         directory: context?.directory ?? status?.directory,
         scope_reference: context?.scope_reference,
         scope_fingerprint: context?.scope_fingerprint,
@@ -588,7 +576,7 @@ export function workerPrompt(
 ) {
   const plan =
     e.workflow_policy === "full-openspec"
-      ? `OpenSpec change: ${e.openspec_change}. Retained schema: ${e.openspec_schema_binding?.state === "bound" ? e.openspec_schema_binding.name : "original metadata"}. Load abra-openspec-execution.`
+      ? `OpenSpec change: ${e.openspec_change}. Retained schema: ${e.openspec_schema_binding?.state === "bound" ? e.openspec_schema_binding.name : "unavailable"}. Load abra-openspec-execution.`
       : `Short contract revision: ${e.scope?.revision ?? "unavailable"}.`;
   const planReceipt = targetReceipts(e, "plan").current.at(-1);
   const authorization =

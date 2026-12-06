@@ -38,6 +38,7 @@ test("external suspension becomes an explicit same-prompt pause without replacem
           environment: axFixtureEnvironment,
           ...actor,
           assignment: {
+            browser_layout: "external-v1" as const,
             role: "apply",
             issue_id: f.execution.issue_id,
             execution_id: f.execution.execution_id,

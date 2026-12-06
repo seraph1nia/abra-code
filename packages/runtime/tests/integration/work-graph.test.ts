@@ -220,13 +220,13 @@ test("invalid creation, missing dependencies and normalized retries do not chang
   assert.deepEqual(first.dependencies, [a.id, b.id].sort());
 });
 
-test("fresh work databases have the complete version-two schema and reject other formats intact", async (t) => {
+test("fresh work databases have the complete version-three schema and reject other formats intact", async (t) => {
   const { graph, path, scope } = await database(t);
   const issue = await run(graph.create(goal("preserved")));
   await run(Scope.close(scope, Exit.void));
   const db = new DatabaseSync(path);
   t.onTestFinished(() => db.close());
-  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 2);
+  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 3);
   for (const table of [
     "issues",
     "work_events",
@@ -237,7 +237,7 @@ test("fresh work databases have the complete version-two schema and reject other
     "github_scans",
     "github_links",
     "github_cooldowns",
-    "thought_saves",
+    "ideas",
     "campaigns",
     "campaign_stages",
     "campaign_members",
@@ -253,7 +253,9 @@ test("fresh work databases have the complete version-two schema and reject other
   );
   assert.equal(opened.title, issue.title);
   for (const version of [0, 1, 2, 8, 10, 11, 12]) {
-    db.exec(`PRAGMA application_id=0; PRAGMA user_version=${version}`);
+    db.exec(
+      `PRAGMA application_id=${version === 1 || version === 2 ? 0x41425241 : 0}; PRAGMA user_version=${version}`,
+    );
     await assert.rejects(run(SqliteWorkGraph.open(path)), { code: "WORK_DATABASE_VERSION" });
     assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, version);
     assert.equal(
@@ -263,56 +265,8 @@ test("fresh work databases have the complete version-two schema and reject other
   }
 });
 
-test("version-one campaign upgrade preserves every ordinary receipt and rolls back a failed migration", async (t) => {
-  const { graph, path, scope } = await database(t);
-  const standalone = await run(graph.create(goal("before-campaigns")));
-  const batch = await run(graph.createBatch(batchGoal()));
-  await run(graph.claim(standalone.id, Id.ExecutionId.make("completed-owner")));
-  await run(graph.close(standalone.id, Id.ExecutionId.make("completed-owner")));
-  await run(Scope.close(scope, Exit.void));
-  const db = new DatabaseSync(path);
-  const snapshot = () =>
-    ["issues", "dependencies", "work_events", "work_batches", "batch_items"].map((table) => [
-      table,
-      db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all(),
-    ]);
-  try {
-    const before = snapshot();
-    const application = db.prepare("PRAGMA application_id").get()!.application_id;
-    // Reconstruct the exact preceding schema; this is a private test database.
-    db.exec(
-      "DROP TABLE campaign_events; DROP TABLE campaign_members; DROP TABLE campaign_checks; DROP TABLE campaign_stages; DROP TABLE campaigns; PRAGMA user_version=1",
-    );
-    db.exec("CREATE TABLE campaign_checks (unrelated TEXT)");
-    await assert.rejects(run(SqliteWorkGraph.open(path)));
-    assert.equal(db.prepare("PRAGMA user_version").get()!.user_version, 1);
-    assert.equal(db.prepare("PRAGMA application_id").get()!.application_id, application);
-    assert.deepEqual(snapshot(), before);
-    for (const table of ["campaigns", "campaign_stages", "campaign_members"])
-      assert.equal(db.prepare("SELECT name FROM sqlite_schema WHERE name=?").get(table), undefined);
-    db.exec("DROP TABLE campaign_checks");
-    await run(
-      Effect.gen(function* () {
-        const current = yield* SqliteWorkGraph.open(path);
-        assert.equal((yield* current.show(standalone.id)).status, "closed");
-        assert.deepEqual(
-          JSON.parse(JSON.stringify((yield* current.createBatch(batchGoal())).tasks)),
-          JSON.parse(JSON.stringify(batch.tasks)),
-        );
-        assert.equal((yield* current.create(goal("before-campaigns"))).id, standalone.id);
-      }),
-    );
-    assert.equal(db.prepare("PRAGMA user_version").get()!.user_version, 2);
-    assert.equal(db.prepare("PRAGMA application_id").get()!.application_id, application);
-    assert.deepEqual(snapshot(), before);
-    assert.equal(db.prepare("SELECT count(*) AS count FROM campaign_members").get()!.count, 0);
-  } finally {
-    db.close();
-  }
-});
-
-test("workflow/scope/report identities are persisted and cannot rebind a request; legacy full-spec input retries compatibly", async (t) => {
-  const { graph, path } = await database(t);
+test("workflow/scope/report identities are persisted and cannot rebind a request", async (t) => {
+  const { graph } = await database(t);
   const scope = {
     goal: "Investigate ownership",
     acceptance: ["Identify owners"],
@@ -330,14 +284,6 @@ test("workflow/scope/report identities are persisted and cannot rebind a request
     run(graph.create({ ...input, scope: { ...scope, goal: "Changed" } })),
     /different goal/,
   );
-  const old = goal("legacy-identity");
-  const legacy = await run(graph.create(old));
-  const db = new DatabaseSync(path);
-  const raw = JSON.stringify(old);
-  db.prepare("UPDATE issues SET request_input = ? WHERE id = ?").run(raw, legacy.id);
-  db.close();
-  assert.equal((await run(graph.create(old))).id, legacy.id);
-  assert.equal((await run(graph.show(legacy.id))).workflow_policy, "full-openspec");
 });
 
 const batchGoal = (request = "atomic-batch") => ({
@@ -517,7 +463,7 @@ test("batch receipts keep original mapping while new task dispatch is durable an
   );
   const verify = new DatabaseSync(path);
   try {
-    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 2);
+    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 3);
     assert.equal(
       verify.prepare("SELECT request_input FROM work_batches").get()!.request_input,
       receipt,
@@ -607,7 +553,7 @@ test("saved request bytes remain stable while new schema/approval choices surviv
   );
   const verify = new DatabaseSync(path);
   try {
-    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 2);
+    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 3);
     assert.equal(
       verify.prepare("SELECT request_input FROM issues WHERE id = ?").get(old.id)!.request_input,
       original,
@@ -680,25 +626,24 @@ test("batch integrity is checked on reopen and after peer commits, and reused on
   );
 });
 
-test("memo work lookup keeps both accepted wordings and excludes foreign notebooks and accounts", async (t) => {
-  const { graph } = await database(t);
-  const reference = {
-    instance: "https://memos.test",
-    account: "users/me",
-    name: "memos/design",
-    wording_hash: "a".repeat(64),
-  };
-  for (const [key, ref] of [
-    ["v1", reference],
-    ["v2", { ...reference, wording_hash: "b".repeat(64) }],
-    ["other-account", { ...reference, account: "users/other" }],
-    ["other-instance", { ...reference, instance: "https://other.test" }],
-  ] as const)
-    await run(graph.create({ ...goal(key), thought_source: { reference: ref, excerpt: key } }));
-  const result = await run(graph.thoughtWork(reference));
-  assert.deepEqual(result.entries.map((row) => row.wording_hash).sort(), [
-    "a".repeat(64),
-    "b".repeat(64),
+test("accepted idea work replays across connections and restart after source loss", async (t) => {
+  const { graph, path } = await database(t);
+  const peer = (await workGraphAt(t, path)).graph;
+  const reference = await run(
+    graph.ideas.save({ request_id: Id.RequestId.make("capture"), content: "One sentence." }),
+  );
+  const request = { ...goal("accept"), thought_source: { reference, excerpt: "One sentence." } };
+  const [first, second] = await Promise.all([
+    run(graph.create(request)),
+    run(peer.create(request)),
   ]);
-  assert.equal((await run(graph.thoughtWork({ ...reference, offset: 2 }))).entries.length, 0);
+  assert.equal(first.id, second.id);
+  const stored = await run(graph.show(first.id));
+  assert.equal((await run(graph.history(first.id))).length, 1);
+  graph["db"].exec("DELETE FROM ideas");
+  const restarted = (await workGraphAt(t, path)).graph;
+  assert.deepEqual(await run(restarted.create(request)), stored);
+  await assert.rejects(run(restarted.create({ ...request, description: "Different" })), {
+    code: "REQUEST_REBIND",
+  });
 });

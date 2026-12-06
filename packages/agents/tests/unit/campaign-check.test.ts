@@ -94,6 +94,8 @@ test("campaign source and recovered command result retain their own identity wit
           );
           await assert.rejects(
             new WorkerMailbox(storage).bind({
+              browser_layout: "external-v1" as const,
+              role: "apply" as const,
               actor_uid: bound.actor_uid,
               issue_id: "issue",
               execution_id: "execution",
@@ -123,6 +125,8 @@ test("concurrent issue and campaign binding grants only one actor owner", async 
       const outcomes = await Promise.allSettled([
         owner.bind(bound),
         mailbox.bind({
+          browser_layout: "external-v1" as const,
+          role: "apply" as const,
           actor_uid: bound.actor_uid,
           issue_id: "issue",
           execution_id: "execution",

@@ -29,8 +29,8 @@ export class Controller {
   get memory() {
     return this.services.memory;
   }
-  get thoughts() {
-    return this.services.thoughts;
+  get ideas() {
+    return this.services.ideas;
   }
   get inbox() {
     return this.services.inbox;

@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../helpers/inspector-url.ts";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "vite-plus/test";
@@ -41,7 +42,7 @@ test("Plan findings render historical evidence and only expose decisions for the
   f.detailOverrides.set(work.issue_id, { proposal_reviews: [old, current] });
   const page = await f.browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.setDefaultTimeout(8000);
-  await page.goto(f.origin + "/?issue=" + work.issue_id + "&tab=Plan");
+  await page.goto(inspectorUrl(f.origin + "/", work.issue_id, "Plan"));
   const panel = page.getByRole("region", { name: "Independent proposal review" });
   await panel.getByText("Model offline").waitFor();
   await panel.getByText("Retry review or continue").waitFor();

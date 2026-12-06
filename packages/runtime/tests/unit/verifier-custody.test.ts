@@ -32,6 +32,7 @@ async function fixture() {
     target_branch: Id.BranchName.make("main"),
     plan_fingerprint: Id.Fingerprint.make("b".repeat(64)),
     configuration_snapshot: {
+      definitions: {},
       digest: "fixture",
       supervisor: model,
       workers: {},
@@ -49,6 +50,7 @@ async function fixture() {
     },
   });
   const assignment = {
+    browser_layout: "external-v1" as const,
     actor_uid: Id.ActorUid.make(randomUUID()),
     role: "apply" as const,
     issue_id: f.execution.issue_id,

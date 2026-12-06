@@ -23,10 +23,6 @@ models:
 # Optional: manual | attended-automatic | unattended. Omit to preserve legacy flags/budgets.
 # supervision_mode: attended-automatic
 # Posture grants no repair budget or approval; restart after changing it.
-# Optional external notebook. pnpm dev connects its local Memos notebook automatically.
-# memos:
-#   instance: https://notes.example.net
-#   token: "YOUR_MEMOS_PERSONAL_ACCESS_TOKEN"
 repositories: []
 # Add repositories through Abra, or edit declarations then run pnpm config:apply.
 # repositories:
@@ -42,7 +38,6 @@ repositories: []
 #       workspace: abra-workspace-v1
 #       gateway: abra-model-v1
 #       access_boundary: isolated-installation
-#       ax_port: 18446
 #       preview_port: 3000
 # Generate this declaration with pnpm ax:enroll, then run pnpm ax:qualify.
 # AX requires matching qualification and scoped controller enrollment.

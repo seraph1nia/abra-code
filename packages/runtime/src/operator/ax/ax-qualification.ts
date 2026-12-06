@@ -183,6 +183,7 @@ export async function qualifyAx(
               yield* nativeDomain(c.rpc(workerChannel)).bind(
                 {
                   role: "apply",
+                  browser_layout: "external-v1",
                   actor_uid: actor.uid,
                   issue_id: Id.IssueId.make(id),
                   execution_id: Id.ExecutionId.make(id),

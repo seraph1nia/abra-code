@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../../helpers/inspector-url.ts";
 import { chooseAppearance } from "../../helpers/workspace-browser.ts";
 import { feedbackFixture } from "../../helpers/review-evidence.ts";
 import assert from "node:assert/strict";
@@ -27,7 +28,7 @@ test("typed inspector URLs render Pierre, preserve navigation and theme across r
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/bootstrap") bootstrapReads++;
   });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Diff&file=source.ts`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Diff", { file: "source.ts" }));
   await page.locator('[data-diff-renderer="pierre"]').waitFor();
   await page
     .locator('[data-diff-renderer="pierre"]')
@@ -226,7 +227,7 @@ test("late inspector responses cannot replace a new selection and live updates i
   const request = page.waitForRequest(
     (request) => request.url().includes("/api/work/detail") && request.url().includes("abra-slow"),
   );
-  await page.goto(`${f.origin}/?issue=abra-slow&tab=Plan`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-slow", "Plan"));
   await request;
   await page.getByRole("link", { name: "Work", exact: true }).click();
   await page.route("**/api/work/resolve", (route) => route.abort(), { times: 1 });
@@ -292,7 +293,7 @@ test("typed reviews and checks keep pending evidence distinct and paginate retai
     findings: findings.slice(20),
   });
   const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Feedback`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Activity", { activity: "checks" }));
   await page.getByRole("heading", { name: "Reviews & checks", exact: true }).waitFor();
   assert.equal(await page.locator('[data-presentation="finding"]').count(), 20);
   await page.getByText(/Feedback observation incomplete/).waitFor();
@@ -355,6 +356,7 @@ test("policy-specific planning and independent outcomes remain usable when a doc
   ]);
   f.detailOverrides.set("abra-full", {
     planning: { source: "archive", commit: "a".repeat(40), limited: false },
+    verification: { approved_plan_available: true },
     errors: ["One retained document is unavailable"],
     proposal: undefined,
   });
@@ -364,7 +366,7 @@ test("policy-specific planning and independent outcomes remain usable when a doc
     documents: undefined,
   });
   const page = await f.browser.newPage({ viewport: { width: 1600, height: 1000 } });
-  await page.goto(`${f.origin}/?issue=abra-full&tab=Plan`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-full", "Plan"));
   await page.getByText(/Retained archive at/).waitFor();
   await page.getByText("One retained document is unavailable", { exact: true }).waitFor();
   await page.getByText("Planning sources", { exact: true }).click();
@@ -382,12 +384,15 @@ test("policy-specific planning and independent outcomes remain usable when a doc
       .allTextContents(),
     ["Recorded", "Verified", "In progress", "Open"],
   );
-  await page.goto(f.origin + "/work?issue=abra-full&tab=Reports");
+  await page.goto(inspectorUrl(f.origin + "/work", "abra-full", "Reports"));
   const report = page.getByLabel("Outcome report");
   await report.getByText(/Branch preserved/).waitFor();
   await report.getByText("In progress", { exact: true }).waitFor();
   await page.reload();
   await report.getByText(/Clean up retained resources/).waitFor();
+  await report.getByRole("link", { name: "approved plan" }).click();
+  await page.getByText(/Retained archive at/).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("issue"), "abra-full");
   const previous = "a".repeat(40),
     current = "b".repeat(40);
   const comparison = "https://github.com/example/fixture/compare/" + previous + "..." + current;
@@ -400,9 +405,10 @@ test("policy-specific planning and independent outcomes remain usable when a doc
       comparison: { previous, current, url: comparison },
     },
   });
-  await page.goto(f.origin + "/work?issue=abra-fix&tab=Reports");
+  await page.goto(inspectorUrl(f.origin + "/work", "abra-fix", "Reports"));
   await report.getByText("Delivery and acceptance evidence", { exact: true }).click();
   await report.getByText(/Keep the result · No criterion-level verdict recorded/).waitFor();
+  assert.equal(await report.getByRole("link", { name: "approved plan" }).count(), 0);
   assert.equal(
     await report
       .getByRole("link", { name: "Compare with the previous delivery" })
@@ -413,7 +419,7 @@ test("policy-specific planning and independent outcomes remain usable when a doc
     ["abra-fix", "Recorded fix scope"],
     ["abra-research", "Recorded research contract"],
   ]) {
-    await page.goto(`${f.origin}/?issue=${issue}&tab=Plan`);
+    await page.goto(inspectorUrl(f.origin + "/", issue, "Plan"));
     await page.getByRole("heading", { name: title, exact: true }).waitFor();
     assert.equal(await page.getByText(/implementation tasks complete/).count(), 0);
     assert.equal(await page.getByRole("button", { name: "proposal.md", exact: true }).count(), 0);
@@ -431,7 +437,7 @@ test("review evidence retains uncertain submissions, preflight recovery and stal
   t.onTestFinished(f.close);
   f.feedbackPages.set(0, { ...feedbackFixture(), issue_id: IssueId.make("abra-web") });
   const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Feedback`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Activity", { activity: "checks" }));
   await page.getByText(/Stale retained observation/).waitFor();
   await page.getByText("Submission: Unsubmitted", { exact: true }).waitFor();
   await page.getByText(/Preflight retry available: Permission lookup unavailable/).waitFor();
@@ -446,7 +452,7 @@ test("review evidence retains uncertain submissions, preflight recovery and stal
   await screenshot(page, "retained-review-actions-390.png");
 });
 
-test("overview retains bounded schema, stronger approval and repair observations across a legacy refresh", async (t) => {
+test("overview retains bounded schema, stronger approval and repair observations across a supervision refresh", async (t) => {
   const f = await fixture();
   t.onTestFinished(f.close);
   const original = f.source.value.work.work[0]!;
@@ -468,7 +474,7 @@ test("overview retains bounded schema, stronger approval and repair observations
     },
   ]);
   const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Overview`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Overview"));
   const contract = page.getByRole("region", { name: "Planning and repair contract" });
   await contract.getByText(/Schema abra-compact-v1/).waitFor();
   await contract.getByText(/Human plan approval required · task requirement/).waitFor();
@@ -478,14 +484,14 @@ test("overview retains bounded schema, stronger approval and repair observations
     {
       ...original,
       execution_contract: {
-        schema: { state: "unavailable", reason: "legacy_record" },
+        schema: { state: "pending", selection_source: "task" },
         plan_approval: { required: true, source: "unavailable" },
         repair: { configured: 2, allowance: 0, consumed: 1, remaining: 0 },
       },
     },
   ]);
   await f.changed();
-  await contract.getByText(/Original schema provenance is unavailable/).waitFor();
+  await contract.getByText(/Schema selection is pending/).waitFor();
   await contract.getByText(/original policy source unavailable/).waitFor();
   await contract.getByText(/disabled by manual supervision/).waitFor();
   assert.equal(f.replies.length, 0);
@@ -507,7 +513,9 @@ test("an optional inspector chunk has local accessible loading/error states and 
   await page.goto(f.origin);
   const composer = page.getByRole("textbox", { name: "Message Abra", exact: true });
   await composer.fill("Keep this draft while inspection is unavailable");
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Overview`, { waitUntil: "domcontentloaded" });
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Overview"), {
+    waitUntil: "domcontentloaded",
+  });
   await page.getByRole("status").filter({ hasText: "Loading work inspection" }).waitFor();
   release();
   await page.getByRole("alert").filter({ hasText: "Work inspection could not load" }).waitFor();

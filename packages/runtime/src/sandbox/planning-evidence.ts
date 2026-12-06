@@ -1,4 +1,3 @@
-import { assertLegacyBrowserContent } from "./browser-evidence.ts";
 import type { WorkerAssignment } from "@abracode/contracts/workflow/worker-report";
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
@@ -24,7 +23,6 @@ export async function retainPlan(
     }
     const tree = (await privateIndex(root, index, "write-tree")).trim();
     if (tree !== delta.after) throw Error("Planning patch differs from the reported tree");
-    await assertLegacyBrowserContent(root, delta.before, tree, [assignment]);
     await assertPlanDelta(root, delta.before, tree, change, true);
     const ref = "refs/abra/plans/" + assignment.session_id;
     if ((await git(root, "for-each-ref", "--format=%(objectname)", ref)) !== tree)

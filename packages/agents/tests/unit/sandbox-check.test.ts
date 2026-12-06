@@ -44,6 +44,8 @@ test("verifier owner shutdown waits for its process group and retains an uncerta
       };
       const mailbox = new WorkerMailbox(storage);
       const assignment = await mailbox.bind({
+        browser_layout: "external-v1" as const,
+        role: "apply" as const,
         actor_uid: randomUUID(),
         issue_id: "issue",
         execution_id: "execution",
@@ -179,6 +181,8 @@ test("unclosed escaped pipes retain an uncertain command across restart and bloc
       };
       const mailbox = new WorkerMailbox(storage);
       const assignment = await mailbox.bind({
+        browser_layout: "external-v1" as const,
+        role: "apply" as const,
         actor_uid: randomUUID(),
         issue_id: "issue",
         execution_id: "execution",

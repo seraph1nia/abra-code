@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../../helpers/inspector-url.ts";
 import { verifyReturnAtMerge } from "./operator-return.ts";
 import { answerCheckpoint } from "./approval-browser.ts";
 import { browserProtocol, retainBrowserProof } from "./browser-proof.ts";
@@ -189,10 +190,7 @@ export async function sandboxJourney(h: NativeHarness) {
     id: "sandbox-parser",
     action: "register",
     path,
-    coding_execution:
-      shared && process.env.ABRACODE_ACCEPTANCE_RUN
-        ? { ...mode, endpoints: undefined, ax_port: 18446, api_port: 18443, router_port: 18444 }
-        : mode,
+    coding_execution: mode,
     plan_approval: shared,
     merge_approval: browserProof,
     ...(repair && { repair_rounds: 1 }),
@@ -831,7 +829,7 @@ async function withDiffBrowser(
     const web = await Effect.runPromise(
       workspaceServer({ port: 0, backend }).pipe(Effect.provideService(Scope.Scope, scope)),
     );
-    const location = web.origin + "/work?issue=" + encodeURIComponent(issue) + "&tab=Diff";
+    const location = inspectorUrl(web.origin + "/work", issue, "Diff");
     const observe = async (
       label: string,
       filename: string,
@@ -869,7 +867,7 @@ async function withDiffBrowser(
       if (filename === "delivered" && revision) {
         await browser(
           "open",
-          web.origin + "/work?issue=" + encodeURIComponent(issue) + "&tab=Feedback",
+          inspectorUrl(web.origin + "/work", issue, "Activity", { activity: "checks" }),
         );
         await browser("wait", "--text", "Independent verification");
         await browser("wait", "--text", "Independent Review");

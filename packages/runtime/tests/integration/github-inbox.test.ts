@@ -644,3 +644,41 @@ test("detail freshness expires on the caller clock", async (t) => {
   await run(clock.adjust(1));
   assert.equal((await observe()).at, 2);
 });
+
+test("refresh marker honors progress and restrictions committed by another connection", async (t) => {
+  const { graph, path, list } = await setup(t);
+  const warm = await list({ kind: "issue" });
+  const { stream } = graph["db"].prepare("SELECT stream FROM github_scans").get()!;
+  const key = String(stream);
+  const [partition] = JSON.parse(key) as [string];
+  const [credential] = JSON.parse(partition) as [string];
+  const before = graph.inbox.scan(key)!;
+  const peer = (await workGraphAt(t, path)).graph.inbox;
+  const now = before.last + 1;
+  const mark = () => graph.inbox.requestRefresh(key, partition, credential, now);
+  const page = { ...before, cursor: "second", watermark: now, attempt: now };
+  peer.page(key, partition, warm.entries, page, now);
+  mark();
+  const reopened = (await workGraphAt(t, path)).graph.inbox;
+  assert.deepEqual(reopened.scan(key), page);
+  assert.equal(reopened.find([partition], {}, []).entries[0]?.number, warm.entries[0]!.number);
+
+  const failed = { ...before, retry: now + 10, error: "retry later" };
+  peer.failedScan(key, failed);
+  mark();
+  assert.deepEqual(reopened.scan(key), failed);
+  peer.page(key, partition, [], before, now);
+  for (const scope of [credential, partition]) {
+    peer.backoff(scope, now + 10, "restricted");
+    mark();
+    assert.deepEqual(reopened.scan(key), before);
+    assert.equal(reopened.cooldown(scope, now)?.retry, now + 10);
+    peer.backoff(scope, now, "expired");
+  }
+  mark();
+  assert.deepEqual(reopened.scan(key), { ...before, requested: true });
+  peer.revoke(partition, now + 10, "revoked");
+  mark();
+  assert.equal(reopened.scan(key), undefined);
+  assert.equal(reopened.find([partition], {}, []).total, 0);
+});

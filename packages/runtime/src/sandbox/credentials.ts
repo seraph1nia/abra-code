@@ -15,7 +15,7 @@ export class SandboxCredentials {
   close() {
     this.owner.abort();
   }
-  private flight?: Promise<CredentialHealth | undefined>;
+  private flight?: Promise<CredentialHealth>;
   private cached?: CredentialHealth;
   private checked = 0;
 
@@ -38,7 +38,7 @@ export class SandboxCredentials {
     );
   }
 
-  async ensure(): Promise<CredentialHealth | undefined> {
+  async ensure(): Promise<CredentialHealth> {
     this.owner.signal.throwIfAborted();
     const now = this.nowSeconds();
     if (
@@ -56,16 +56,14 @@ export class SandboxCredentials {
     }
     const health = await this.flight;
     this.owner.signal.throwIfAborted();
-    if (health) {
-      const observed = this.nowSeconds();
-      this.cached = health;
-      this.checked = this.elapsedSeconds();
-      if (
-        !["healthy", "degraded"].includes(health.state) ||
-        (health.expires_at ?? 0) <= observed + 10
-      )
-        this.wait(health);
-    }
+    const observed = this.nowSeconds();
+    this.cached = health;
+    this.checked = this.elapsedSeconds();
+    if (
+      !["healthy", "degraded"].includes(health.state) ||
+      (health.expires_at ?? 0) <= observed + 10
+    )
+      this.wait(health);
     return health;
   }
 
@@ -85,7 +83,7 @@ export class SandboxCredentials {
             state: "enrollment_revoked" as const,
             reason: "enrollment_revoked",
           };
-        return undefined;
+        return { schema_version: 1 as const, state: "enrollment_required" as const };
       }
       throw new CrewError("SANDBOX_CREDENTIAL_WAIT", "Cannot read sandbox credential enrollment");
     }

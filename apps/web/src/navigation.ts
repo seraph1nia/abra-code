@@ -1,10 +1,10 @@
-import { FormId, MessageId, SessionId } from "@abracode/contracts/identities";
+import { IssueId, FormId, MessageId, SessionId } from "@abracode/contracts/identities";
 import {
   RetainedTarget,
   WorkDiscoveryQuery,
 } from "@abracode/contracts/visibility/discovery-contracts";
 import { InboxQuery, InboxTarget } from "@abracode/contracts/visibility/github-inbox";
-import { ThoughtQuery, ThoughtReference } from "@abracode/contracts/visibility/thoughts";
+import { ThoughtQuery, IdeaReference } from "@abracode/contracts/visibility/thoughts";
 import { SurfaceDestinationSchema } from "@abracode/contracts/web/surface-destination";
 import { Schema } from "effect";
 import { ResourceSelectionSchema, type ResourceSelection } from "@abracode/contracts/web/resources";
@@ -15,7 +15,10 @@ import { MissionSelection } from "@abracode/contracts/web/missions";
 export function formLocation(item: AttentionForm) {
   const issue = item.checkpoint?.issue_id;
   return issue
-    ? { to: "/" as const, search: { issue, decision: { id: item.form.id, binding: item.binding } } }
+    ? {
+        to: "/" as const,
+        search: { ...taskSearch(issue), decision: { id: item.form.id, binding: item.binding } },
+      }
     : { to: "/attention" as const, hash: "form-" + item.form.id + "-" + item.binding };
 }
 
@@ -35,7 +38,7 @@ export const destinations = {
   "/": "Chat",
   "/work": "Work",
   "/github": "GitHub",
-  "/thoughts": "Thoughts",
+  "/ideas": "Ideas",
   "/attention": "Inbox",
   "/more": "More",
 } as const;
@@ -59,8 +62,8 @@ const CollectionState = Schema.Struct({
     }),
   ),
   item: Schema.optional(InboxTarget),
-  notebook: Schema.optional(ThoughtQuery),
-  memo: Schema.optional(ThoughtReference),
+  ideaQuery: Schema.optional(ThoughtQuery),
+  idea: Schema.optional(IdeaReference),
   previousCursors: Schema.optional(
     Schema.Array(Schema.String.check(Schema.isMaxLength(4096))).check(Schema.isMaxLength(32)),
   ),
@@ -73,7 +76,6 @@ const FocusedForm = Schema.Struct({
 export type WorkspaceSearch = {
   decision?: typeof FocusedForm.Type;
   collection?: CollectionState;
-  view?: "finder" | "canvas";
   message?: { session_id: SessionId; message_id: MessageId };
   retained?: RetainedTarget;
   review?: { review_id: string; revision: number };
@@ -115,19 +117,6 @@ export function workspaceSearch(value: Record<string, unknown>): WorkspaceSearch
     const surface = Schema.decodeUnknownOption(SurfaceDestinationSchema)(value.surface);
     if (surface._tag === "Some") return { ...context, surface: surface.value };
   }
-  const legacy = {
-    Workers: "sessions",
-    Communication: "communication",
-    Feedback: "checks",
-  } as const;
-  const legacyActivity =
-    typeof value.tab === "string" && Object.hasOwn(legacy, value.tab)
-      ? legacy[value.tab as keyof typeof legacy]
-      : undefined;
-  const tab =
-    inspectorTabs.find((tab) => tab === value.tab) ??
-    (legacyActivity ? "Activity" : value.tab === "Decisions" ? "Overview" : undefined);
-  const activity = activitySections.find((section) => section === value.activity) ?? legacyActivity;
   let resource: ResourceSelection | undefined;
   if (value.resource !== undefined) {
     try {
@@ -139,46 +128,33 @@ export function workspaceSearch(value: Record<string, unknown>): WorkspaceSearch
       /* Invalid bookmarks grant no read capability. */
     }
   }
+  if (!resource) return context;
   const decision = Schema.decodeUnknownOption(FocusedForm)(value.decision);
-  const result: WorkspaceSearch = {
-    ...(decision._tag === "Some" &&
-      typeof value.issue === "string" && { decision: decision.value }),
+  return {
     ...context,
-    ...(typeof value.issue === "string" && value.issue.length <= 1024
-      ? { issue: value.issue }
-      : {}),
-    ...(tab ? { tab } : {}),
-    ...(activity ? { activity } : {}),
+    ...(decision._tag === "Some" && { decision: decision.value }),
     ...(Number.isSafeInteger(value.line) && Number(value.line) > 0
       ? { line: Number(value.line) }
       : {}),
     ...(typeof value.file === "string" && value.file.length <= 4096 ? { file: value.file } : {}),
-    ...(value.scope === "session" &&
+    ...(resource.action === "open_changes" &&
+    resource.scope === "session" &&
     typeof value.diff_session === "string" &&
     /^ses_[A-Za-z0-9_-]{1,128}$/.test(value.diff_session)
       ? { diff_session: value.diff_session }
       : {}),
-    ...(value.scope === "session" || value.scope === "uncommitted" ? { scope: value.scope } : {}),
     ...(typeof value.artifact_offset === "number" &&
     Number.isSafeInteger(value.artifact_offset) &&
     value.artifact_offset >= 0
       ? { artifact_offset: value.artifact_offset }
       : {}),
+    ...searchForResource(resource),
+    ...(resource.action === "open_artifact" && value.canvas === true && { canvas: true }),
   };
-  return resource
-    ? {
-        ...result,
-        ...searchForResource(resource),
-        ...(resource.action === "open_artifact" && value.canvas === true ? { canvas: true } : {}),
-      }
-    : !result.issue && (value.view === "finder" || value.view === "canvas")
-      ? { ...context, view: value.view }
-      : result;
 }
-export function resourceFromSearch(search: WorkspaceSearch): ResourceSelection | undefined {
-  if (search.resource) return search.resource;
-  if (!search.issue) return undefined;
-  const sections = {
+
+export function taskSearch(issue: string, tab: InspectorTab = "Overview") {
+  const section = {
     Overview: "summary",
     Plan: "plan",
     Verification: "verification",
@@ -186,30 +162,14 @@ export function resourceFromSearch(search: WorkspaceSearch): ResourceSelection |
     Reports: "reports",
     Preview: "preview",
   } as const;
-  const candidate =
-    search.tab === "Diff"
-      ? {
-          action: "open_changes",
-          issue_id: search.issue,
-          ...(search.file ? { file: search.file } : {}),
-          ...(search.scope ? { scope: search.scope } : {}),
-        }
-      : {
-          action: "open_task",
-          issue_id: search.issue,
-          section: sections[search.tab ?? "Overview"],
-          ...(search.tab === "Activity" && search.activity ? { activity: search.activity } : {}),
-        };
-  try {
-    return Schema.decodeUnknownSync(ResourceSelectionSchema, {
-      onExcessProperty: "error",
-      reportInput: false,
-    })(candidate);
-  } catch {
-    return undefined;
-  }
+  const issue_id = IssueId.make(issue);
+  const resource: ResourceSelection =
+    tab === "Diff"
+      ? { action: "open_changes", issue_id }
+      : { action: "open_task", issue_id, section: section[tab] };
+  return { ...searchForResource(resource), resource };
 }
-/** Legacy task/file/scope URLs continue to map into one shared inspector. */
+
 export function searchForResource(resource: ResourceSelection): WorkspaceSearch {
   const sections = {
     summary: "Overview",

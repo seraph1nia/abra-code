@@ -49,7 +49,12 @@ export type CommittedReview = ReturnType<typeof reviewReference>;
 const ResponseSchema = Schema.Struct({
   input: ReviewSubmitSchema,
   text: Schema.String.check(Schema.isMaxLength(32768)),
-});
+}).check(
+  Schema.makeFilter(
+    (receipt) =>
+      receipt.text === feedbackMessage(receipt.input) || "Unsupported review feedback receipt",
+  ),
+);
 const key = (session: string, suffix: string) => StorageKey.make(`web/review/${session}/${suffix}`);
 const recordHash = (record: Omit<ReviewRecord, "hash">) => presentationHash(record);
 const unsigned = ({ hash: _hash, ...record }: ReviewRecord) => record;

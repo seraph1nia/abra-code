@@ -11,7 +11,6 @@ import { decode } from "../decode.ts";
 import { ConfigInputSchema, ConfigSchema, parseYaml } from "./contracts.ts";
 import { resolveConfigurationPath, modelRoles } from "./identity.ts";
 import { remoteIdentity } from "../git/source.ts";
-import { readDevNotebook } from "./memos.ts";
 import { teamControllerResources, teamDirectory } from "./team-resources.ts";
 
 export const configDigest = (content: string) => sha256(content);
@@ -35,14 +34,7 @@ export function resolveConfig(
           ),
       ),
     );
-    const mode = input.supervision_mode;
-    const explicitSchedule = typeof raw === "object" && raw !== null && "auto_schedule" in raw;
-    const autoSchedule = mode ? mode !== "manual" : input.auto_schedule;
-    if (mode && explicitSchedule && input.auto_schedule !== autoSchedule)
-      return yield* new ConfigurationError(
-        "CONFIG",
-        "supervision_mode conflicts with explicit auto_schedule",
-      );
+
     const ids = new Set<string>();
     const remotes = new Set<string>();
     for (const repository of input.repositories ?? []) {
@@ -86,7 +78,7 @@ export function resolveConfig(
       ConfigSchema,
       {
         ...input,
-        auto_schedule: autoSchedule,
+        auto_schedule: input.supervision_mode !== "manual",
         home,
         config_path: path,
         config_digest: configDigest(content),
@@ -145,12 +137,7 @@ export function loadPersonalConfig(home: string): Effect.Effect<Config, CrewErro
   });
 }
 
-export const loadConfig = (home: string) =>
-  Effect.gen(function* () {
-    const config = yield* loadPersonalConfig(home);
-    if (!config.memos) config.memos = yield* readDevNotebook(config);
-    return config;
-  });
+export const loadConfig = loadPersonalConfig;
 
 /** Both the CLI bootstrap and native plugin validate the selected data before opening it. */
 export const loadControllerConfig = (home: string) =>
@@ -158,6 +145,5 @@ export const loadControllerConfig = (home: string) =>
     const config = yield* loadPersonalConfig(home);
     const team = yield* teamDirectory(config.home);
     if (team) yield* teamControllerResources(config);
-    if (!config.memos) config.memos = yield* readDevNotebook(config);
     return { config, team };
   });

@@ -22,8 +22,7 @@ const publish = (payload: MemoryPublication) =>
   Effect.flatMap(WorkspaceApi, (client) => client.workspace.memoryPublish({ payload }));
 export function RememberThought({ item }: { item: typeof ThoughtDetail.Type }) {
   const enabled = useAtomValue(memoryEnabledQuery);
-  const { instance, account, name, wording_hash } = item.reference;
-  const storageKey = "abra-remember/" + JSON.stringify([instance, account, name, wording_hash]);
+  const storageKey = "abra-remember/" + JSON.stringify(item.reference);
   const [open, setOpen] = useState(() => Boolean(readRetained(storageKey, Pending)));
   const [excerpt, setExcerpt] = useState("");
   if (!AsyncResult.isSuccess(enabled) || !enabled.value) return null;
@@ -156,7 +155,7 @@ function RememberForm({
         />
       </label>
       {excerpt && !item.content.includes(excerpt) && (
-        <p role="alert">Choose a continuous excerpt from this thought.</p>
+        <p role="alert">Choose a continuous excerpt from this idea.</p>
       )}
       <label className="block">
         Destination

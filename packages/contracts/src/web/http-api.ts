@@ -25,12 +25,7 @@ import {
   SessionPage,
 } from "../visibility/discovery-contracts.ts";
 import { ThoughtWorkQuery, ThoughtWorkPage } from "../visibility/thoughts.ts";
-import {
-  ThoughtQuery,
-  ThoughtPage,
-  ThoughtReference,
-  ThoughtDetail,
-} from "../visibility/thoughts.ts";
+import { ThoughtQuery, ThoughtPage, IdeaReference, ThoughtDetail } from "../visibility/thoughts.ts";
 import { InboxQuery, InboxPage, InboxTarget, InboxDetail } from "../visibility/github-inbox.ts";
 import { EvidenceDataSchema, EvidenceQuerySchema } from "./worker-evidence.ts";
 import { VerificationViewSchema } from "./verification.ts";
@@ -385,16 +380,16 @@ export const workspaceApi = HttpApi.make("abra-workspace")
       )
       .prefix("/api/work")
       .add(
-        apiGet("thoughtWork", "/api/thoughts/work", {
+        apiGet("thoughtWork", "/api/ideas/work", {
           query: ThoughtWorkQuery.annotate(exact),
           success: ThoughtWorkPage,
         }),
-        apiGet("thoughtList", "/api/thoughts", {
+        apiGet("thoughtList", "/api/ideas", {
           query: ThoughtQuery.annotate(exact),
           success: ThoughtPage,
         }),
-        apiGet("thoughtDetail", "/api/thoughts/detail", {
-          query: ThoughtReference.annotate(exact),
+        apiGet("thoughtDetail", "/api/ideas/detail", {
+          query: IdeaReference.annotate(exact),
           success: ThoughtDetail,
         }),
         apiPost("exportDocument", "/api/report/export", {

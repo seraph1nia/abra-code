@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../helpers/inspector-url.ts";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Form } from "@opencode/schema/form";
@@ -40,7 +41,7 @@ for (const width of [1440, 390])
       page.setDefaultTimeout(7000);
       await page.goto(f.origin);
       await page.getByLabel("Message Abra").fill("Keep the migration question");
-      await page.goto(f.origin + "/?issue=abra-web&tab=Overview");
+      await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Overview"));
       await page.getByRole("link", { name: "Open this mission" }).click();
       const canvas = page.getByRole("article", { name: "Mission canvas" });
       await canvas.waitFor();

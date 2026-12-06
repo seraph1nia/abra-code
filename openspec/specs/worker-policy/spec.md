@@ -22,7 +22,7 @@ The system SHALL derive native permissions, visible tool filtering and execution
 
 ### Requirement: Preserve role boundaries and controller checkpoints
 
-Explore SHALL edit only its assigned planning change and SHALL have no delegation authority. Explore, Review and Research SHALL be permitted to invoke agent-browser through native shell tooling under the browser command exception, while unrelated shell commands remain denied. Review and Research SHALL retain read-only repository scope with role-specific report submission; browser screenshots SHALL use their assigned scratch evidence directory. Apply SHALL retain development shell and owned-worktree file editing under the documented trusted-process boundary. The Supervisor SHALL retain central management authority without native implementation or shell tools. Workers MUST NOT authorize plans or merges, deliver changes, remove execution resources or close issues. Closing a worker's own named browser through the CLI SHALL NOT authorize removing native sessions, worktrees or execution resources. Inactive, replaced or wrong-role sessions MUST NOT acquire execution authority from retained context.
+Explore SHALL edit only its assigned planning change and SHALL have no delegation authority. Fresh Explore, Review and Research admissions SHALL permit in-scope sandbox shell commands, including agent-browser, subject to authored denials. Review and Research SHALL retain read-only native repository editing permissions with role-specific report submission; browser screenshots SHALL use their assigned scratch evidence directory. Apply SHALL retain development shell and owned-worktree file editing under the documented trusted-process boundary. The Supervisor SHALL retain central management authority without native implementation or shell tools. Workers MUST NOT authorize plans or merges, deliver changes, remove execution resources or close issues. Closing a worker's own named browser through the CLI SHALL NOT authorize removing native sessions, worktrees or execution resources. Inactive, replaced or wrong-role sessions MUST NOT acquire execution authority from retained context.
 
 #### Scenario: Planning edit escapes through a path or move
 
@@ -52,7 +52,7 @@ Explore SHALL edit only its assigned planning change and SHALL have no delegatio
 
 #### Scenario: Browser access does not grant general development access
 
-- **WHEN** Explore, Review or Research uses the native shell tool for an allowed agent-browser command and then attempts an unrelated development command
+- **WHEN** a worker with retained browser-only permissions uses agent-browser and then attempts an unrelated development command
 - **THEN** the browser command is permitted and the unrelated command is denied
 - **AND** the role's native editing and management restrictions remain effective
 

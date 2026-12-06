@@ -1,0 +1,84 @@
+- generic
+  - banner
+    - button "Search" [ref=e4]
+      - StaticText "Search"
+    - link "Inbox" [ref=e5]
+      - StaticText "Inbox"
+    - button "Switch to dark theme" [ref=e6]
+  - navigation "Workspace" [ref=e3]
+    - link "Chat" [ref=e7]
+      - StaticText "Chat"
+    - link "Work" [ref=e8]
+      - StaticText "Work"
+    - link "Ideas" [ref=e9]
+      - StaticText "Ideas"
+    - link "More" [ref=e10]
+      - StaticText "More"
+  - generic [ref=e18] clickable [onclick]
+    - main
+      - status
+        - StaticText "Abra is working"
+      - region "Operator availability" [ref=e19]
+        - button "Mark away" [ref=e20]
+      - log "Conversation with Abra"
+        - button "Load earlier messages" [ref=e21]
+        - article
+          - sectionheader
+            - strong
+              - StaticText "You"
+            - time
+              - StaticText "07:47 PM"
+          - StaticText "Initialize the Supervisor conversation."
+        - article
+          - sectionheader
+            - strong
+              - StaticText "Abra"
+            - time
+              - StaticText "07:47 PM"
+          - paragraph
+            - StaticText "Completed assigned role."
+        - article
+          - sectionheader
+            - strong
+              - StaticText "Abra"
+            - time
+              - StaticText "07:47 PM"
+          - group
+            - DisclosureTriangle "Thought Get Complete" [expanded=false]
+              - StaticText "Thought Get"
+              - StaticText "Complete"
+        - article
+          - sectionheader
+            - strong
+              - StaticText "You"
+            - time
+              - StaticText "07:47 PM"
+          - article
+            - strong
+              - StaticText "ideas/494c243a-aabb-4b5b-a582-645d5adac65a"
+            - link "Open idea" [ref=e26]
+            - group
+              - DisclosureTriangle "Idea preview" [expanded=false]
+                - StaticText "Idea preview"
+          - StaticText "AbraCode, discuss the thought I selected on the road."
+        - article
+          - sectionheader
+            - strong
+              - StaticText "Abra"
+            - time
+              - StaticText "07:47 PM"
+          - paragraph
+            - StaticText "I found the weekly planning thought."
+      - sectionfooter
+        - group
+          - DisclosureTriangle "Chat connection and model help" [expanded=false]
+            - StaticText "Chat connection and model help"
+        - form
+          - textbox "Message Abra" [ref=e22]
+          - combobox "Message delivery" [expanded=false, ref=e25]: Queue for Abra
+            - MenuListPopup
+              - option "Queue for Abra" [selected, ref=e27]
+              - option "Steer current Abra turn" [ref=e28]
+          - button "Stop current Abra turn" [ref=e23]
+            - StaticText "Stop"
+          - button "Send message" [disabled, ref=e24]

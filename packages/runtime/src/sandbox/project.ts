@@ -59,6 +59,7 @@ export const initializeProject = Effect.fn("Sandbox.initializeProject")(function
   e = yield* save(intent);
   const assignment = {
     role: "apply" as const,
+    browser_layout: "external-v1" as const,
     actor_uid: actor.uid,
     session_id: intent.session,
     prompt_id: intent.prompt,

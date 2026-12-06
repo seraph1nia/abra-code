@@ -337,6 +337,7 @@ test("unsupported execution resources remain unavailable and byte-identical whil
   const key = Id.StorageKey.make(`execution/${f.execution.issue_id}`);
   const actor = axFixtureTask();
   const assignment = {
+    browser_layout: "external-v1" as const,
     actor_uid: actor.uid,
     issue_id: f.execution.issue_id,
     execution_id: f.execution.execution_id,

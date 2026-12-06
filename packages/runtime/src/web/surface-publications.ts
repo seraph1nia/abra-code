@@ -1,6 +1,7 @@
 import { verifyDiagrams } from "../reporting/diagrams.ts";
 import { collectDiagrams } from "@abracode/contracts/presentation/diagrams";
 import {
+  BindingCoverageSchema,
   bindingRequirements,
   selectBindingRows,
   type BindingCoverage,
@@ -61,7 +62,12 @@ const PublicationSchema = Schema.Struct({
   record_hash: ContentHash,
   message_id: MessageId,
   call_id: Schema.String,
-  record: SurfaceRecordSchema,
+  record: Schema.Struct({
+    ...SurfaceRecordSchema.fields,
+    message_id: MessageId,
+    history: Schema.Literal("immutable"),
+    coverage: BindingCoverageSchema,
+  }),
 });
 const HeadSchema = Schema.Struct({
   schema_version: Schema.Literal(1),
@@ -98,7 +104,7 @@ const publicationKey = (session: string, id: ContentHash) =>
   StorageKey.make(`web/surface-publication/${session}/${id}`);
 const headKey = (session: string, surface: string) =>
   StorageKey.make(`web/surface-head/${session}/${surface}`);
-const legacyLatestKey = (session: string, surface: string) =>
+const retiredSurfaceKey = (session: string, surface: string) =>
   StorageKey.make(`web/surface/${session}/${surface}`);
 const revisionKey = (session: string, surface: string, revision: number) =>
   StorageKey.make(`web/surface-revision/${session}/${surface}/${revision}`);
@@ -241,13 +247,7 @@ export class SurfacePublications {
       const raw = yield* this.store.get(key);
       if (raw === undefined) {
         if (metadataOnly) return yield* conflict("Surface association has no committed head");
-        const latest = yield* this.store.get(legacyLatestKey(session, surface));
-        if (latest === undefined) return 0;
-        // A publisher may have reserved the first revision between these two reads.
-        const reserved = yield* this.store.get(key);
-        if (reserved !== undefined)
-          return (yield* decodeHead(reserved, session, surface)).committed_revision;
-        return yield* conflict("Missing committed surface head");
+        return 0;
       }
       return (yield* decodeHead(raw, session, surface)).committed_revision;
     });
@@ -264,14 +264,6 @@ export class SurfacePublications {
         if (observed._tag === "Failure")
           entries.push({ surface_id: id, unavailable: observed.failure.message });
         else if (observed.success) entries.push(observed.success);
-      }
-      // Older releases kept a latest layout. A headless layout is diagnostic evidence only.
-      const known = new Set(heads.map((head) => head.id));
-      for (const id of yield* this.publications.legacyIds(
-        StoragePrefix.make(`web/surface/${session}/`),
-      )) {
-        if (!known.has(id))
-          entries.push({ surface_id: id, unavailable: "Missing committed surface head" });
       }
       return entries;
     });
@@ -357,7 +349,7 @@ export class SurfacePublications {
         const id = surface.createSurface.surfaceId;
         const head = yield* this.publications.headForPublication(input.session_id, id);
         if (!head) {
-          if ((yield* this.store.get(legacyLatestKey(input.session_id, id))) !== undefined)
+          if ((yield* this.store.get(retiredSurfaceKey(input.session_id, id))) !== undefined)
             return yield* conflict("Missing committed surface head");
         }
         const snapshot = yield* checkSurfaceDraft(surface, observe);
@@ -373,7 +365,7 @@ export class SurfacePublications {
         );
         const committed = head?.committed_revision ?? 0;
         const revision = committed + 1;
-        const record: SurfaceRecord = {
+        const record: Publication["record"] = {
           session_id: input.session_id,
           message_id: input.message_id,
           tool_call_id: `${input.message_id}/${input.call_id}`,

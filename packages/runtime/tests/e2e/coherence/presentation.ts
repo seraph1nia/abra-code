@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../../helpers/inspector-url.ts";
 import { FixtureViewSchema } from "../../helpers/web.ts";
 import { chooseAppearance } from "../../helpers/workspace-browser.ts";
 import assert from "node:assert/strict";
@@ -229,7 +230,7 @@ test("native observation outages retain data and the server fallback recovers mi
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/bootstrap") bootstrapReads++;
   });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Overview`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Overview"));
   const composer = page.getByRole("textbox", { name: "Message Abra" });
   await composer.fill("Preserve my draft through native reconnect");
   await page.getByText("Details for Build a single workspace", { exact: true }).waitFor();
@@ -372,7 +373,7 @@ test("owned session bookmarks render paginated tools and refresh queued/unknown 
     ],
   });
   const page = await f.browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Workers`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Activity", { activity: "sessions" }));
   await page.getByText("Current worker observation", { exact: true }).waitFor();
   assert.equal(await page.getByLabel("Retained worker sessions").count(), 0);
   await page.getByRole("button", { name: "Session history (2)" }).click();
@@ -426,7 +427,9 @@ test("owned session bookmarks render paginated tools and refresh queued/unknown 
       work: [{ ...work, active_session_id: undefined, provisioning_role: "apply" }],
     },
   });
-  await page.goto(f.origin + "/work?issue=abra-web&tab=Workers");
+  await page.goto(
+    inspectorUrl(f.origin + "/work", "abra-web", "Activity", { activity: "sessions" }),
+  );
   await page.getByText("Waiting for the current worker session.").waitFor();
   assert.equal(await page.locator("[data-worker-message-id]").count(), 0);
 });
@@ -457,6 +460,8 @@ test("typed communication retains response obligations, pages and exact decision
       sender_session_id: "ses_supervisor",
       recipient_session_id: "ses_worker",
       role: "apply",
+      type: "request",
+      kind: "question",
       prompt: "PRIVATE NATIVE REPLAY MATERIAL",
       body: `Retained request ${index}`,
       response: "answer",
@@ -542,7 +547,9 @@ test("typed communication retains response obligations, pages and exact decision
     .waitFor();
   assert.equal(await page.locator('[data-presentation="communication"]').count(), 1);
 
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Communication`);
+  await page.goto(
+    inspectorUrl(f.origin + "/", "abra-web", "Activity", { activity: "communication" }),
+  );
   await page.locator('[data-presentation="communication"]').first().waitFor();
   assert.equal(await page.locator('[data-presentation="communication"]').count(), 20);
   await page.getByText("Acknowledged; awaiting answer", { exact: true }).waitFor();
@@ -584,7 +591,7 @@ test("typed communication retains response obligations, pages and exact decision
   );
   assert.equal(f.replies.length, 1);
   assert.deepEqual(f.replies[0].answer, { answer: "Retain SQLite" });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Decisions`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Overview"));
   await page.getByText(/The current native answer form is unavailable/).waitFor();
   f.setObligations({
     decisions: [{ ...decision, status: "answered", answer: "Retain SQLite", resolved_at: 2 }],
@@ -649,7 +656,7 @@ test("historical generated cards reopen exact revisions and repair-response atta
   });
   const value = Schema.decodeSync(FixtureViewSchema)({
     ...f.source.value,
-    surfaces: [second],
+    surfaces: [f.source.retainSurface(second)],
     older: "older-view",
     messages: [
       {

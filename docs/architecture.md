@@ -91,8 +91,7 @@ same workspace/delivery owners directly.
 Lifecycle snapshots preserve the phase evidence validated by storage. Preparation
 writes use explicit drafts, and shared evidence projections require their inner fields,
 including the retained object repository. Planning completion joins the plan-approval
-phase commit. New planning captures have one tree/pin; historical index/candidate pins
-remain authoritative at the compatibility seam. See the
+phase commit. Planning captures retain one tree and its matching Git ref. See the
 [owner/caller map and verification](verification/workflow-contract-quality.md).
 
 `workflow/authorization.ts` owns exact-content checkpoint evidence and durable
@@ -288,9 +287,9 @@ Schemas own record and protocol shapes. Domain types derive from them, with muta
 
 Project, setup and execution records use schema version 1. Durable execution variants require phase-specific ownership and preservation evidence. Reads require the current schema version, matching record identity and complete evidence for the recorded phase. A coordinated save preserves additive evidence and increments the record revision. Diagnostics identify unsupported or corrupt records individually in work lists, readiness, the native work surface and doctor. One unavailable record does not hide valid history; new admission and registry changes remain blocked until its ownership is resolved.
 
-Legacy records without a retained verification receipt normalize with an empty verification snapshot: no new commands are guessed from a later project configuration. Preserve their sessions, claims, approvals and worktrees and inspect the missing evidence before an explicit policy revision. A phase name never creates a receipt or authorization. New executions snapshot verification and delivery policy at admission.
+Executions capture verification and delivery policy at admission. Inspect missing evidence before changing policy or retrying work.
 
-Before upgrading real retained work, disable automatic admission, confirm all owned workers and operations have stopped, and export `abra_work_list({include_records:true})`. Save the complete `records` envelope, including unsupported entries and legacy originals, outside disposable worktrees. Keep the native session/worktree inventory and retained report files with that backup. Take a consistent SQLite backup using Node's `node:sqlite` `backup(database, destination)` API while admission is quiescent; do not copy only a live main database file and omit its WAL. Verify the exported identities and restore into a disposable environment before relying on the backup.
+Before upgrading real retained work, disable automatic admission, confirm all owned workers and operations have stopped, and export `abra_work_list({include_records:true})`. Save the complete `records` envelope, including unsupported entries, outside disposable worktrees. Keep the native session/worktree inventory and retained report files with that backup. Take a consistent SQLite backup using Node's `node:sqlite` `backup(database, destination)` API while admission is quiescent; do not copy only a live main database file and omit its WAL. Verify the exported identities and restore into a disposable environment before relying on the backup.
 
 Rollback requires writer quiescence. Do not start old code against schema versions it cannot read. A pre-upgrade snapshot is safe to restore only if no later external effects or new work need reconciliation; otherwise retain the upgraded read/recovery path and reconcile forward. Never reset delivery receipts or discard worktrees to make a rollback appear clean.
 
@@ -336,7 +335,7 @@ Canonical app-aware check/status observations supply both readiness and feedback
 
 ## Managed role policy
 
-`packages/agents/src/policy.ts` owns the five managed role boundaries. Worker tool visibility and execution use the captured profile, including historical Review permissions, read contributions and authored denials. Native session permissions, request tool filtering, execution checks and central profile transforms derive from it. Agent Markdown keeps discovery metadata and behavior guidance; injected frontmatter is not permission enforcement. Actor-local sessions receive the captured native profile and permissions. Native file guards protect control files and planning scope; Shell and CLI code execute within the actor under its worker user; tool permissions do not isolate that code from its same-user harness. Native command permissions restrict Explore/Review/Research to `agent-browser` and `agent-browser *` under default deny; arbitrary CLI file arguments or shell redirections are not filesystem isolation. Plan/merge approvals and delivery stay in the controller.
+`packages/agents/src/policy.ts` owns the five managed role boundaries. Worker tool visibility and execution use the captured profile, including Review permissions, read contributions and authored denials. Native session permissions, request tool filtering, execution checks and central profile transforms derive from it. Agent Markdown keeps discovery metadata and behavior guidance; injected frontmatter is not permission enforcement. Actor-local sessions receive the captured native profile and permissions. Native file guards protect control files and planning scope; Shell and CLI code execute within the actor under its worker user; tool permissions do not isolate that code from its same-user harness. Current Explore, Review and Research profiles allow in-scope sandbox shell commands, subject to authored denials. Source-changing experiments belong in separate scratch copies. Plan/merge approvals and delivery stay in the controller.
 
 Apply may edit repository `AGENTS.md` files within its owned worktree and approved scope. Native file tools continue to reject `.git` and `.opencode` paths; Explore retains planning-only writes and protected instruction files. `worker-assignment.ts` supplies the shared current-session, role/phase, generation and stop checks used by prompt/tool hooks, context observations and worker report endpoints. Checks evaluate fresh retained state at their existing entry and commit points rather than caching authorization across asynchronous work.
 
@@ -366,8 +365,8 @@ The shared optional `outcome.finishing` projection supplies consumed/remaining s
 
 ## Operational supervision
 
-The optional `supervision_mode` composes existing `auto_schedule`, attention and
-correction admission. Omission preserves legacy behavior; manual suppresses new
+The `supervision_mode` setting governs scheduling, attention and correction admission.
+The default manual mode suppresses new
 optional reasoning/repair admission, while automatic postures retain captured
 finite budgets and all approval/scope gates. Unattended mode retains human-owned
 question incidents without explanatory model turns. The existing form collector

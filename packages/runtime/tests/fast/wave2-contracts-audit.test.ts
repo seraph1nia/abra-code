@@ -41,6 +41,14 @@ test("ApprovalSchema binds plan to Fingerprint and merge to Commit", () => {
     fingerprint: Fingerprint.make("plan-digest-any-nonempty"),
   });
   assert.equal(plan.kind, "plan");
+  assert.equal(
+    Schema.is(ApprovalSchema)({
+      ...plan,
+      authorized_at: "2026-01-01T00:00:00Z",
+      response_intent: { authorize: false, feedback: "Revise the plan" },
+    }),
+    false,
+  );
 
   const mergeSha1 = Schema.decodeSync(ApprovalSchema)({
     ...base,

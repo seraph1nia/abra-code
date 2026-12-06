@@ -1,7 +1,7 @@
 import { Presence } from "./operator-presence.ts";
 import { WorkSelectionSchema } from "./resources.ts";
 import { ProposalReviewSource } from "../visibility/proposal-review.ts";
-import { ThoughtReference } from "../visibility/thoughts.ts";
+import { IdeaReference } from "../visibility/thoughts.ts";
 import { LinkedCheckSchema } from "../workflow/message-contracts.ts";
 import { BindingCoverageSchema } from "./bindings.ts";
 import { ObservationSchema } from "./changes.ts";
@@ -50,7 +50,7 @@ export const ReceiptSchema = Schema.Struct({
   answer: Schema.optionalKey(Schema.String),
   followups: Schema.optionalKey(Schema.Array(SelectionFollowupSchema)),
   capture: Schema.optionalKey(CapturedSelectionSchema),
-  thought: Schema.optionalKey(ThoughtReference),
+  thought: Schema.optionalKey(IdeaReference),
   native_text: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(32768))),
   text: Schema.String,
   delivery: Schema.Literals(["queue", "steer"]),
@@ -120,13 +120,15 @@ export const SurfaceReferenceSchema = Schema.Struct({
   at: SurfaceRecordSchema.fields.at,
   history: SurfaceRecordSchema.fields.history,
 });
-/** Full records remain a compatibility input; current native feeds emit references only. */
-export const SurfaceIndexEntrySchema = Schema.Union([SurfaceEntrySchema, SurfaceReferenceSchema]);
+export const SurfaceIndexEntrySchema = Schema.Union([
+  SurfaceReferenceSchema,
+  UnavailableSurfaceSchema,
+]);
 export const ProjectsSchema = Schema.Array(
   Schema.Struct({ id: Schema.String, name: Schema.String, path: Schema.optional(Schema.String) }),
 );
 export const SubmissionSchema = Schema.Struct({
-  thought: Schema.optionalKey(ThoughtReference),
+  thought: Schema.optionalKey(IdeaReference),
   selection: Schema.optionalKey(WorkSelectionSchema),
   request_id: WebSubmissionId,
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32768)),

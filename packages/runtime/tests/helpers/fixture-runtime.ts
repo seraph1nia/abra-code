@@ -56,7 +56,7 @@ export class FakeRuntime implements Runtime {
     _promptID?: Id.MessageId,
   ): Effect.Effect<WorkerEnvironment | void, CrewError> {
     if (_promptID && this.admissions.has(_promptID)) return Effect.void;
-    const profile = workerProfile(_e, _role, { workers: this.profiles });
+    const profile = workerProfile(_e, _role);
     const req = capabilityRequirements(_role, _e.workflow_policy, profile);
     return Effect.succeed({
       agent: profile?.agent ?? Agent.ID.make("build"),

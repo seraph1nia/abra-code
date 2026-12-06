@@ -1,8 +1,4 @@
-import {
-  conflictingAnswer,
-  targetReceipts,
-  planConflictOnStartedWork,
-} from "./approval-receipts.ts";
+import { targetReceipts, planConflictOnStartedWork } from "./approval-receipts.ts";
 import type { CheckpointOwner } from "@abracode/contracts/web/workspace-wire";
 import { checkpointClaim, assertCheckpointClaim } from "./checkpoint-owner.ts";
 import { reviewSatisfied } from "./proposal-review-contracts.ts";
@@ -116,7 +112,7 @@ export class CheckpointEvidence {
           (prior) =>
             prior.kind === receipt.kind &&
             prior.fingerprint === receipt.fingerprint &&
-            conflictingAnswer(prior),
+            prior.conflicting_native_answer,
         ) && { replaces_conflict: true }),
         ...(!e.setup && { issue_id: e.issue_id }),
         kind: receipt.kind,
@@ -259,7 +255,7 @@ export class Authorizations {
       );
       if (
         rejected?.rejected_at &&
-        !conflictingAnswer(rejected) &&
+        !rejected.conflicting_native_answer &&
         rejected.response_intent?.authorize === false
       )
         return { execution: e, decision: "rejected" as const, receipt: rejected };
@@ -298,7 +294,9 @@ export class Authorizations {
         e.plan_approval_required === false ||
         !fingerprint ||
         !session ||
-        (receipt && !conflictingAnswer(receipt) && (receipt.authorized_at || receipt.rejected_at))
+        (receipt &&
+          !receipt.conflicting_native_answer &&
+          (receipt.authorized_at || receipt.rejected_at))
       )
         return e;
       const actor = yield* this.assertActor(session).pipe(Effect.result);

@@ -7,7 +7,6 @@ export const presentConfig = (config: Config) => ({
   config_path: config.config_path,
   config_digest: config.config_digest,
   home: config.home,
-  memos: { configured: Boolean(config.memos) },
   memory: {
     enabled: config.memory?.enabled ?? false,
     retrieval: config.memory?.retrieval ?? "text",
@@ -19,7 +18,7 @@ export const presentConfig = (config: Config) => ({
   default_workflow: config.default_workflow,
   auto_schedule: config.auto_schedule,
   supervision: {
-    mode: config.supervision_mode ?? "legacy",
+    mode: config.supervision_mode,
     optional_diagnostics: config.supervision_mode !== "manual",
     optional_repairs: config.supervision_mode !== "manual",
     notifications:

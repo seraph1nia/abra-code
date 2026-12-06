@@ -1,7 +1,7 @@
 import { sandboxResearchJourney } from "./sandbox-research.ts";
 import { missionJourney } from "./missions.ts";
 import { sandboxJourney, sandboxSetupJourney } from "./sandbox.ts";
-import { thoughtsJourney } from "../memos-thoughts.ts";
+import { thoughtsJourney } from "../local-ideas.ts";
 import { inboxJourney } from "../github-inbox.ts";
 
 import { type NativeHarness } from "../native-harness.ts";
@@ -29,10 +29,6 @@ export async function runSelectedJourney(h: NativeHarness, companions: Companion
     await missionJourney(h);
     return true;
   }
-  if (journey === "sandbox")
-    throw Error(
-      "The legacy sandbox journey is retired; use sandbox-gateway, sandbox-issue or sandbox-repair with AX.",
-    );
   if (journey === "sandbox-research") {
     await sandboxResearchJourney(h);
     return true;
@@ -69,7 +65,7 @@ export async function runSelectedJourney(h: NativeHarness, companions: Companion
     );
     return true;
   }
-  if (journey === "memos-thoughts") {
+  if (journey === "local-ideas") {
     engineeringEvidence.push(
       await thoughtsJourney({
         home,

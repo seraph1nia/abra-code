@@ -11,7 +11,7 @@ import { type Config, CrewError } from "../domain.ts";
 import { AbsolutePath, type RepositoryId } from "@abracode/contracts/identities";
 import { FileLocks } from "../storage/lock.ts";
 import type { Records } from "../storage/store.ts";
-import type { PersonalThoughts } from "../work/thoughts.ts";
+import type { Ideas } from "../work/ideas.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import { teamMemoryReservation } from "../config/team-resources.ts";
 import { MemoryProvider, memoryDirectoryEffect, memoryError } from "./provider.ts";
@@ -89,7 +89,7 @@ export class AgentMemory {
   constructor(
     private config: Config,
     private records: Pick<Records, "projects">,
-    private thoughts: Pick<PersonalThoughts, "get">,
+    private ideas: Pick<Ideas, "verifyExcerpt">,
     private team = false,
   ) {}
   get enabled() {
@@ -184,11 +184,8 @@ export class AgentMemory {
       let saved = yield* Effect.try({ try: () => receipt(db, input), catch: memoryError });
       let project: Collection | undefined;
       if (!saved) {
-        if (input.source.kind === "thought") {
-          const memo = yield* this.thoughts.get(input.source.reference, "http");
-          if (!memo.content.includes(input.content))
-            return yield* new CrewError("MEMOS_EXCERPT", "Reselect the exact wording in Thoughts.");
-        }
+        if (input.source.kind === "thought")
+          yield* this.ideas.verifyExcerpt(input.source.reference, input.content);
         if (input.corrects) yield* this.read(repo, { reference: input.corrects });
         project = yield* withMemoryTimeout(notes.projectEffect(input.destination));
         saved = yield* Effect.try({

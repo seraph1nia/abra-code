@@ -116,7 +116,7 @@ export default function DiffRenderer({
                   scope,
                   diff_session: selected?.id,
                   file: undefined,
-                  resource: undefined,
+                  resource: { action: "open_changes", issue_id: IssueId.make(issue), scope },
                 }),
               });
             }}

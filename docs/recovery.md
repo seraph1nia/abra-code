@@ -131,7 +131,7 @@ Records already stranded in `recovery_required` by an older runtime are not auto
 
 ## Versioned plugin records and backup
 
-Project, setup and execution records use schema version 1. Durable execution variants require phase-specific ownership and preservation evidence. Reads decode records individually and normalize supported legacy data in memory. A coordinated save retains `legacy-original/<original-key>` before the first migration write, preserves additive evidence, and increments the record revision. Unknown versions, mismatched keys and incomplete legacy evidence remain unchanged and visible through `abra_work_list`, readiness, the native work surface and `pnpm doctor` when the service is available. One unavailable record does not hide valid history; new admission and registry changes remain blocked until its ownership is resolved.
+Project, setup and execution records use schema version 1. Durable execution variants require phase-specific ownership and preservation evidence. Reads validate each record’s version, identity and phase evidence. A coordinated save preserves additive evidence and increments the revision. Unknown versions, mismatched keys and incomplete records remain unchanged and visible through `abra_work_list`, readiness, the native work surface and `pnpm doctor` when the service is available. One unavailable record does not hide valid history; new admission and registry changes remain blocked until its ownership is resolved.
 
 `STALE_REVISION` refuses a full execution/setup replacement after another commit;
 neither retained bytes nor the rejected caller's revision/generation/timestamp
@@ -144,9 +144,9 @@ independently cleared progress or retry instructions. Scoped updates preserve
 additive unknown evidence and still refuse immutable-history rewrites and
 unsupported record versions.
 
-Legacy records without a retained verification receipt normalize with an empty verification snapshot: no new commands are guessed from a later project configuration. Preserve their sessions, claims, approvals and worktrees and inspect the missing evidence before an explicit policy revision. A phase name never creates a receipt or authorization. New executions snapshot verification and delivery policy at admission.
+Executions capture verification and delivery policy at admission. Inspect missing evidence before changing policy or retrying work.
 
-Before upgrading real retained work, disable automatic admission, confirm all owned workers and operations have stopped, and export `abra_work_list({include_records:true})`. Save the complete `records` envelope, including unsupported entries and legacy originals, outside disposable worktrees. Keep the native session/worktree inventory and retained report files with that backup. Take a consistent SQLite backup using Node's `node:sqlite` `backup(database, destination)` API while admission is quiescent; do not copy only a live main database file and omit its WAL. Verify the exported identities and restore into a disposable environment before relying on the backup.
+Before upgrading real retained work, disable automatic admission, confirm all owned workers and operations have stopped, and export `abra_work_list({include_records:true})`. Save the complete `records` envelope, including unsupported entries, outside disposable worktrees. Keep the native session/worktree inventory and retained report files with that backup. Take a consistent SQLite backup using Node's `node:sqlite` `backup(database, destination)` API while admission is quiescent; do not copy only a live main database file and omit its WAL. Verify the exported identities and restore into a disposable environment before relying on the backup.
 
 Rollback requires writer quiescence. Do not start old code against schema versions it cannot read. A pre-upgrade snapshot is safe to restore only if no later external effects or new work need reconciliation; otherwise retain the upgraded read/recovery path and reconcile forward. Never reset delivery receipts or discard worktrees to make a rollback appear clean.
 
@@ -198,7 +198,7 @@ The controller retains version-2 PR actions with kind-specific targets and expli
 
 After durable send admission, interruption, lost output, deadlines and malformed responses are potentially submitted. The controller observes the exact source before settling the action; it never resends merely because a receipt is absent. Replies require the retained marker, exact body, authenticated author and inline parent identity when applicable. Reruns are keyed by repository/PR/head/workflow/run/source attempt, so several failed job findings reserve one retry and cannot dispatch duplicate run-level requests while the old attempt is still visible.
 
-Supported version-1 actions normalize without changing their IDs, approval forms, payloads, own-reply markers, receipts, finding history or consumed reservations. Their original record is retained as legacy evidence. A historical running/uncertain record stays potentially submitted, including one whose error text mentions permission. Historical duplicate reservations are preserved and are not refunded. Unknown action versions or incomplete target identity remain preserved and unavailable for sending; use a compatible runtime and inspect authoritative source evidence. Older runtimes cannot resume version-2 actions and must not attempt a lossy downgrade.
+Actions with an unsupported version or incomplete target identity stay unavailable for sending. Inspect the retained record and the authoritative GitHub evidence before recovery.
 
 Every controller merge route evaluates required actions from current policy and fresh source evidence. A missing outbox record is pending work, not clearance; valid same-head approval remains retained while the required ready/reviewer/reply/resolution/rerun work is reconciled. Rejecting a required action does not silently waive the policy. Manual discussion defaults create no new automatic obligation.
 
@@ -281,9 +281,7 @@ without reviving the worker. Unanswered required requests survive failure and
 block their checkpoint; inspection never manufactures a response.
 
 See [message tools](operations.md#correlated-messages) for bounded input and
-inspection contracts. Captured legacy role policies are not silently widened
-to add reply tools: use existing explicit worker retry when a policy-incompatible
-capture blocks native requests. Retained research findings remain available
+inspection contracts. An incompatible role capture blocks native requests. Inspect the original admission before requesting a fresh turn. Retained research findings remain available
 after worktree retirement and are evidence only when forwarded.
 
 ## Finishing existing work

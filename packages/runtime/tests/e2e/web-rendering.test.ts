@@ -163,7 +163,7 @@ test("upstream A2UI renders every work widget, replaces revisions and retains va
       },
     }),
   });
-  backend.value = { ...backend.value, surfaces: [record(1)] };
+  backend.value = { ...backend.value, surfaces: [backend.retainSurface(record(1))] };
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -315,7 +315,7 @@ test("upstream A2UI renders every work widget, replaces revisions and retains va
     .first()
     .elementHandle();
   assert.ok(originalRoot);
-  backend.value = { ...backend.value, surfaces: [record(2)] };
+  backend.value = { ...backend.value, surfaces: [backend.retainSurface(record(2))] };
   await page.getByText("Upstream revision 2", { exact: true }).waitFor();
   assert.equal(await originalRoot.evaluate((node) => node.isConnected), true);
   await originalRoot.dispose();
@@ -385,7 +385,7 @@ test("live generated widgets resolve off-page tasks, share queries and label sta
     ...f.source.value,
     work: { ...f.source.value.work, work: rows.slice(0, 50) },
     surfaces: [
-      {
+      f.source.retainSurface({
         session_id: f.source.sessionID,
         tool_call_id: "offpage",
         revision: 1,
@@ -404,7 +404,7 @@ test("live generated widgets resolve off-page tasks, share queries and label sta
             ],
           },
         }),
-      },
+      }),
     ],
   };
   const page = await f.browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -499,7 +499,10 @@ test("replaced live selections ignore a late read and show pending counts withou
       },
     }),
   });
-  f.source.value = { ...f.source.value, surfaces: [record(1, rows[0]!.issue_id)] };
+  f.source.value = {
+    ...f.source.value,
+    surfaces: [f.source.retainSurface(record(1, rows[0]!.issue_id))],
+  };
   const page = await f.browser.newPage();
   let release!: () => void, started!: () => void, finished!: () => void;
   const gate = new Promise<void>((resolve) => {
@@ -530,7 +533,10 @@ test("replaced live selections ignore a late read and show pending counts withou
   await pending;
   await page.getByText("Loading current work…").waitFor();
   assert.equal(await page.locator(".metrics dd").count(), 0);
-  f.source.value = { ...f.source.value, surfaces: [record(2, rows[1]!.issue_id)] };
+  f.source.value = {
+    ...f.source.value,
+    surfaces: [f.source.retainSurface(record(2, rows[1]!.issue_id))],
+  };
   await f.changed();
   const table = page.locator('[data-work-widget="WorkTable"]');
   await table.getByRole("button", { name: "Live selection 53", exact: true }).waitFor();
@@ -644,14 +650,14 @@ test("work catalog renders the basic components, binds local inputs and prepares
   f.source.value = {
     ...f.source.value,
     surfaces: [
-      {
+      f.source.retainSurface({
         session_id: f.source.sessionID,
         tool_call_id: "basic",
         revision: 1,
         at: f.source.value.at,
         snapshot: [],
         surface,
-      },
+      }),
     ],
   };
   const page = await f.browser.newPage();

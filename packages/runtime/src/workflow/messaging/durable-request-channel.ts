@@ -140,6 +140,7 @@ type NewRequest = Pick<
   | "prompt"
   | "delivery"
   | "body"
+  | "kind"
   | "response"
 >;
 

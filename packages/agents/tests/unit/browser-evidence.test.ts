@@ -60,10 +60,6 @@ test("session screenshots stay readable outside planning and candidate content w
       "Fixture screenshot",
     );
   });
-  assert.equal(
-    workerBrowserDirectory({ session_id: assignment.session_id }),
-    "/workspace/.abracode/browser/" + assignment.session_id,
-  );
   const other = workerBrowserDirectory({
     ...assignment,
     session_id: SessionId.make("ses_another"),
@@ -89,7 +85,6 @@ test("browser session components cannot introduce path separators or permission 
   ]) {
     const path = workerBrowserDirectory({
       session_id: SessionId.make("ses_" + session),
-      browser_layout: "external-v1",
     });
     assert.equal(dirname(path), "/tmp/abracode-browser");
     assert.ok(
@@ -98,10 +93,6 @@ test("browser session components cannot introduce path separators or permission 
       ),
     );
     assert.ok(!path.includes("\0"));
-    assert.throws(
-      () => workerBrowserDirectory({ session_id: SessionId.make("ses_" + session) }),
-      /preserve original evidence/,
-    );
     assert.ok(!paths.has(path));
     paths.add(path);
   }

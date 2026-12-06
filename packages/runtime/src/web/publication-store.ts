@@ -78,12 +78,6 @@ export class PublicationStore<H extends { pending?: unknown }> {
     );
   }
 
-  legacyIds(prefix: StoragePrefix) {
-    return this.rows(prefix).pipe(
-      Effect.map((rows) => rows.map((row) => row.key.slice(prefix.length))),
-    );
-  }
-
   headForPublication(session: SessionId, id: string) {
     return this.readHead(session, id).pipe(
       Effect.tap((head) =>

@@ -113,7 +113,6 @@ export function createConfiguredExecution(
           sandbox: structuredClone(environment),
           sandbox_checks: structuredClone(project.verification),
         }),
-        agent_selection_version: 1 as const,
         definitions: Object.fromEntries(definitions),
       };
     });

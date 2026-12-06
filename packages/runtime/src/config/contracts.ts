@@ -66,9 +66,6 @@ export const AxEnvironment = Schema.Struct({
   gateway: axResourceName,
   verification_gateway: Schema.optional(axResourceName),
   access_boundary: Schema.Literal("isolated-installation"),
-  ax_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
-  api_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
-  router_port: Schema.optional(Positive.check(Schema.isLessThanOrEqualTo(65535))),
   preview_port: Schema.optional(
     Positive.check(
       Schema.isLessThanOrEqualTo(65535),
@@ -79,21 +76,7 @@ export const AxEnvironment = Schema.Struct({
       ),
     ),
   ),
-})
-  .check(
-    Schema.makeFilter(
-      (environment) =>
-        environment.endpoints !== undefined ||
-        (environment.ax_port !== undefined &&
-          new Set([
-            environment.ax_port,
-            environment.api_port ?? 18443,
-            environment.router_port ?? 18444,
-          ]).size === 3) ||
-        "Provide enrolled endpoints or distinct legacy forwarding ports",
-    ),
-  )
-  .annotate(exactParseOptions);
+}).annotate(exactParseOptions);
 export const CodingEnvironment = AxEnvironment;
 export const ProjectInputFields = {
   coding_execution: Schema.optional(CodingEnvironment),
@@ -150,25 +133,10 @@ export const SupervisionModeSchema = Schema.Literals([
   "attended-automatic",
   "unattended",
 ]);
-const memosInstance = NonEmpty.check(
-  Schema.isPattern(/^https?:\/\/[^\s/@?#\\]+\/?$/u),
-  Schema.makeFilter((value) => URL.canParse(value) || "Expected a Memos origin"),
-);
-export const InlineMemosSettings = Schema.Struct({
-  instance: memosInstance,
-  token: Schema.RedactedFromValue(Schema.String.check(Schema.isPattern(/^[!-~]+$/u)), {
-    disallowEncode: true,
-  }),
-});
-const memosSettings = Schema.Union([
-  InlineMemosSettings,
-  Schema.Struct({ instance: memosInstance, token_file: AbsolutePath }),
-]);
 export const ConfigInputSchema = Schema.Struct({
   version: Schema.Literal(1),
   mission_pilot: Schema.optional(Schema.Boolean),
   models: ModelsSchema,
-  memos: Schema.optional(memosSettings),
   memory: Schema.optional(
     Schema.Struct({
       enabled: Schema.Boolean,
@@ -184,8 +152,9 @@ export const ConfigInputSchema = Schema.Struct({
   repository_root: Schema.optional(AbsolutePath),
   server_url: Schema.optional(NonEmpty),
   default_workflow: PolicySchema.pipe(Schema.withDecodingDefault(Effect.succeed("full-openspec"))),
-  supervision_mode: Schema.optional(SupervisionModeSchema),
-  auto_schedule: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  supervision_mode: SupervisionModeSchema.pipe(
+    Schema.withDecodingDefault(Effect.succeed("manual" as const)),
+  ),
   max_workers: Positive.pipe(Schema.withDecodingDefault(Effect.succeed(2))),
   max_executions: Schema.optional(Positive),
   research_capacity: Schema.optional(Positive),
@@ -211,7 +180,6 @@ export const ConfigInputSchema = Schema.Struct({
 });
 export const ConfigSchema = Schema.Struct({
   ...ConfigInputSchema.fields,
-  memos: Schema.optional(Schema.toType(memosSettings)),
   config_path: AbsolutePath,
   config_digest: NonEmpty,
   supervisor_model: WorkerModelSchema,

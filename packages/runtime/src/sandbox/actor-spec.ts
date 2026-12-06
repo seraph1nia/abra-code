@@ -26,6 +26,8 @@ export const specCheckpoint: SpecOperation = async (raw, directory, mailbox) => 
   // After archive a retry reads its original implementation snapshot and completes the same submission.
   const previous = await mailbox.checkpoint(key);
   const run = Effect.runPromise;
+  if (action !== "initialize" && !binding)
+    throw Error("OpenSpec checkpoint requires its captured schema");
   const bound = binding ?? (await run(spec.bind(workspace)));
   const task = { ...workspace, openspec_schema_binding: bound };
   if (action === "initialize") {

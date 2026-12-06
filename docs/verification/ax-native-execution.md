@@ -70,14 +70,6 @@ The gateway publishes its public origin CA to native egress, preserving system
 roots. No static IP, external EndpointSlice, Compose bridge or node hosts patch
 is involved. Model requests never disable TLS verification.
 
-An explicitly selected old Compose gateway can be cut over with
-`ax:gateway import-compose --compose-project NAME --compose-directory PRIVATE_DIR
---provider-profile PRIVATE_PROFILE` and the usual kubeconfig/state flags. It
-verifies ownership and stops the selected old writer **before** copying current
-login and key database state. Volumes and backups remain preserved. A partial
-cutover leaves the old writer stopped: inspect and finish recovery before starting
-any writer. Do not independently refresh two copies of the same subscription.
-
 ## Publish the worker and enroll
 
 1. Run `pnpm ax:worker --output /private/worker-image.json`. It builds the approved

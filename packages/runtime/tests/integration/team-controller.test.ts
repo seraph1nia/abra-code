@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import {
   access,
-  link,
   mkdtemp,
   mkdir,
   realpath,
@@ -13,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { AbsolutePath } from "@abracode/contracts/identities";
+import { AbsolutePath, RequestId } from "@abracode/contracts/identities";
 import { Effect, Exit, Scope } from "effect";
 import { NodeFileSystem } from "@effect/platform-node";
 import { test, vi } from "vite-plus/test";
@@ -76,18 +75,13 @@ test(
     const outside = join(foreign, "work.sqlite");
     const aliased = join(team.home, "alias");
     await symlink(foreign, aliased);
-    const token = join(foreign, "token");
-    const tokenAlias = join(team.home, "token");
     const memory = (directory: string) =>
       `memory: {enabled: true, directory: ${directory}, executable: /missing/bm}\n`;
-    await writeFile(token, "fixture-token");
-    await link(token, tokenAlias);
     for (const extra of [
       `work_database: ${outside}\n`,
       `work_database: ${join(aliased, "work.sqlite")}\n`,
       `repository_root: ${aliased}\n`,
       `repositories: [{id: foreign, remote: ${pathToFileURL(foreign).href}}]\n`,
-      `memos: {instance: "http://127.0.0.1:8123", token_file: ${tokenAlias}}\n`,
       memory(join(team.home, "checkout")),
       memory(foreign),
       memory(foreign + ".memory"),
@@ -294,10 +288,8 @@ test(
       }
     });
     const install = await manifestFor(root, { Payments: payments.home, Search: search.home });
-    const notebook = (port: number) =>
-      `memos: {instance: "http://127.0.0.1:${port}", token: "fixture-private-token"}\n`;
-    const controllerConfig =
-      `work_database: ${join(payments.home, "alternate.sqlite")}\n` + notebook(8123);
+    const controllerConfig = `work_database: ${join(payments.home, "alternate.sqlite")}
+`;
     await payments.configure(controllerConfig);
     await payments.cli("serve");
     await assert.rejects(
@@ -310,12 +302,6 @@ test(
     await rename(savedDirectory, search.directory);
     await assert.rejects(Effect.runPromise(Effect.scoped(install)), /verifiable team identity/);
     await search.stop();
-    await search.configure(notebook(8123));
-    await search.cli("serve");
-    await assert.rejects(Effect.runPromise(Effect.scoped(install)), /conflicting resources/);
-
-    await search.stop();
-    await search.configure(notebook(8124));
     await search.cli("serve");
     // The defaults no longer describe the running controllers.
     await writeFile(join(payments.home, "abracode.yaml"), "not a valid configuration\n");
@@ -328,12 +314,29 @@ test(
       client.rpc(webGateway).teamIdentity({ session_id: supervisor.id }, { location }),
     );
     assert.equal(identity.work_database, join(payments.home, "alternate.sqlite"));
-    assert.equal(identity.notebook_origin, "http://127.0.0.1:8123");
-    assert.ok(!JSON.stringify(identity).includes("fixture-private-token"));
+    const idea = await Effect.runPromise(
+      Effect.scoped(
+        openWorkGraph(identity).pipe(
+          Effect.flatMap((graph) =>
+            graph.ideas.save({
+              request_id: RequestId.make("team-idea"),
+              content: "Payments only.",
+            }),
+          ),
+        ),
+      ),
+    );
+    assert.equal(
+      (await Effect.runPromise(backend.work.thoughtDetail(idea))).content,
+      "Payments only.",
+    );
+    const otherTeam = listener.teams[1]!.backend;
+    assert.deepEqual((await Effect.runPromise(otherTeam.work.thoughtList({}))).entries, []);
+    await assert.rejects(Effect.runPromise(otherTeam.work.thoughtDetail(idea)), /unavailable/);
     assert.equal(await Effect.runPromise(backend.memoryEnabled), false);
 
     await payments.stop();
-    await payments.configure(controllerConfig.replace("8123", "8124"));
+    await payments.configure(controllerConfig.replace("alternate.sqlite", "second.sqlite"));
     await payments.cli("serve");
     await assert.rejects(Effect.runPromise(backend.repositories), /conflicting resources/);
     assert.deepEqual(await Effect.runPromise(listener.teams[1]!.backend.repositories), []);

@@ -47,7 +47,7 @@ export const CommunicationCardSchema = Schema.Struct({
   role: request.role,
   body: request.body,
   status: Schema.optional(request.status),
-  response: request.response,
+  response: Schema.optional(request.response),
   source: request.source,
   created_at: request.created_at,
   reply: Schema.optional(
@@ -66,7 +66,7 @@ export function communicationSummary({
     request_id: record.request_id,
     generation: record.generation,
     role: record.role,
-    body: record.body?.slice(0, 1500),
+    body: record.body.slice(0, 1500),
     created_at: record.created_at,
     native_state,
     ...(record.type === "finding"

@@ -13,10 +13,9 @@ import { messageRequests } from "@abracode/contracts/workflow/message-contracts"
 
 export const workerSessionID = (e: ManagedExecution, role = e.active_role) =>
   role ? e[`${role}_session_id`] : undefined;
-/** Legacy intents are written at native creation. New intents also cover preflight. */
 export function nativeSessionIntent(e: Execution) {
   const intent = e.session_intent;
-  if (intent && (!intent.prompt || intent.native_started)) return intent;
+  if (intent?.native_started) return intent;
 }
 
 export const historicalWorkers = (e: Execution) => [

@@ -3,13 +3,13 @@ import { ExecutionId, IssueId, Timestamp, type RequestId } from "@abracode/contr
 
 import { Effect } from "effect";
 
-import { decodeSync } from "../decode.ts";
 import { ensure, identifier } from "../domain.ts";
 import { committedScope } from "../invalidations.ts";
 import { type InboxIndex, type SourceLink } from "./inbox-index.ts";
-import { SavedRequestSchema, normalizeIssue, type Issue, type NewIssue } from "./model.ts";
+import { normalizeIssue, type Issue, type NewIssue } from "./model.ts";
 
 import { runTransaction, sqlEffect } from "./sqlite.ts";
+import { verifyIdeaExcerpt } from "./ideas.ts";
 import { IssueQueries, type WorkEvent } from "./issue-queries.ts";
 export class IssueRepository {
   private readonly sql: import("node:sqlite").SQLTagStore;
@@ -62,15 +62,15 @@ export class IssueRepository {
         if (saved) {
           ensure(!source, "REQUEST_REBIND", "Request identity already belongs to ordinary intake");
           ensure(
-            JSON.stringify(
-              normalizeIssue(
-                decodeSync(SavedRequestSchema, String(saved.request_input), "Saved request"),
-              ),
-            ) === encoded,
+            saved.request_input === encoded,
             "REQUEST_REBIND",
             "This request_id belongs to a different goal; reuse its original input or choose a new request_id",
           );
           return this.queries.issue(IssueId.make(String(saved.id)));
+        }
+        if (request.thought_source) {
+          const { reference, excerpt } = request.thought_source;
+          verifyIdeaExcerpt(this.db, reference, excerpt);
         }
         const dependencies = new Set(
           this.queries.issuesByID(request.dependencies).map((issue) => issue.id),

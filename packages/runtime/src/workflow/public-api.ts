@@ -111,7 +111,7 @@ export interface ControllerServices {
     answer: string,
   ) => ReturnType<typeof import("./messaging/selected-requests.ts").answerSelection>;
   readonly memory: import("../memory/service.ts").AgentMemory;
-  readonly thoughts: import("../work/thoughts.ts").PersonalThoughts;
+  readonly ideas: import("../work/ideas.ts").Ideas;
   readonly inbox: import("../work/github-inbox.ts").GithubInbox;
   readonly queries: Queries;
   readonly admission: AdmissionCommands;

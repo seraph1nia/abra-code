@@ -44,6 +44,21 @@ test("a cached identity conflict never becomes permission to use still-valid cre
     );
 });
 
+test("unenrolled PEM files cannot establish a sandbox identity", async (t) => {
+  const f = await fixture(t);
+  await unlink(join(f.root, "client/credential-enrollment.json"));
+  await writeFile(join(f.root, "client/client.pem"), "unmanaged identity");
+  await writeFile(join(f.root, "client/ca.pem"), "unmanaged trust");
+  await assert.rejects(f.owner.identity(), (error) => {
+    if (!(error instanceof CrewError) || error.code !== "SANDBOX_CREDENTIAL_WAIT") return false;
+    assert.deepEqual(error.details, {
+      credential_health: { schema_version: 1, state: "enrollment_required" },
+      submitted: false,
+    });
+    return true;
+  });
+});
+
 test("removing a managed enrollment cannot fall back to legacy credential files", async (t) => {
   const f = await fixture(t);
   await writeFile(join(f.root, "client/metadata.json"), "{}");

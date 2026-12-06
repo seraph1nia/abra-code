@@ -34,7 +34,7 @@ function refused(error: CrewError) {
     typeof details === "object" && details && "rpcType" in details ? details.rpcType : undefined;
   const safe =
     type ||
-    /^(?:WEB_INPUT|WEB_CURSOR|STALE_|FORM_CONFLICT|REVIEW_|SELECTION_|MEMORY_|MEMOS_|INBOX_)/.test(
+    /^(?:WEB_INPUT|WEB_CURSOR|STALE_|FORM_CONFLICT|REVIEW_|SELECTION_|MEMORY_|IDEA_|INBOX_)/.test(
       code,
     );
   const fields = {

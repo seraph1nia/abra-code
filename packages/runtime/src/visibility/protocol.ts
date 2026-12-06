@@ -21,7 +21,7 @@ import {
   ThoughtSource,
   ThoughtQuery,
   ThoughtPage,
-  ThoughtReference,
+  IdeaReference,
   ThoughtDetail,
 } from "@abracode/contracts/visibility/thoughts";
 import {
@@ -228,7 +228,7 @@ export const visibility = Rpc.define({
     sessions: method(SessionQuery, SessionPage),
     thoughtWork: method(ThoughtWorkQuery, ThoughtWorkPage),
     thoughtList: method(ThoughtQuery, ThoughtPage),
-    thoughtDetail: method(ThoughtReference, ThoughtDetail),
+    thoughtDetail: method(IdeaReference, ThoughtDetail),
     githubInbox: method(InboxQuery, InboxPage),
     githubItem: method(InboxTarget, InboxDetail),
     find: method(WorkDiscoveryQuery, WorkPageSchema),
@@ -256,7 +256,7 @@ export const visibility = Rpc.define({
   },
   events: {
     changed: {
-      schema: Schema.Struct({ home: AbsolutePath, scope: Schema.optional(ChangeScopeSchema) }),
+      schema: Schema.Struct({ home: AbsolutePath, scope: ChangeScopeSchema }),
     },
   },
 });

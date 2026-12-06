@@ -225,7 +225,7 @@ function Thread({
   return (
     <CommunicationCard entry={communicationSummary(entry)} issue={issue}>
       <Disclosure title="Request body & replies">
-        <Body>{record.body ?? "This legacy request has no separately captured display body."}</Body>
+        <Body>{record.body}</Body>
         {record.type === "finding" ? (
           <>
             <p>Finding retained for Abra.</p>

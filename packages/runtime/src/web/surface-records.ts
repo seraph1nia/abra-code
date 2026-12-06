@@ -1,26 +1,8 @@
 import { collectDiagrams } from "@abracode/contracts/presentation/diagrams";
 import { presentationHash } from "../presentation/identity.ts";
-import { Schema } from "effect";
-import {
-  SurfaceRecordSchema,
-  type UnavailableSurfaceSchema,
-} from "@abracode/contracts/web/workspace-wire";
+import type { UnavailableSurfaceSchema } from "@abracode/contracts/web/workspace-wire";
 import type { SurfaceRecord } from "./contracts.ts";
 
-/** A corrupt saved view is isolated; the original native record is never modified. */
-export function loadSurfaceRecord(
-  value: unknown,
-  key: string,
-): SurfaceRecord | typeof UnavailableSurfaceSchema.Type {
-  try {
-    return Schema.decodeUnknownSync(SurfaceRecordSchema)(value);
-  } catch {
-    return {
-      surface_id: key.split("/").at(-1) ?? "unavailable",
-      unavailable: "Generated view unavailable: its saved catalog or structure is invalid.",
-    };
-  }
-}
 export function compactSurface(entry: SurfaceRecord | typeof UnavailableSurfaceSchema.Type) {
   return "unavailable" in entry
     ? entry
@@ -32,10 +14,10 @@ export function compactSurface(entry: SurfaceRecord | typeof UnavailableSurfaceS
       };
 }
 
-export function observedSurface(
-  record: SurfaceRecord,
+export function observedSurface<R extends SurfaceRecord>(
+  record: R,
   verifiedHash?: SurfaceRecord["surface_hash"],
-): SurfaceRecord {
+) {
   return collectDiagrams(record.surface.createSurface.components).length
     ? { ...record, surface_hash: verifiedHash ?? presentationHash(record.surface) }
     : record;

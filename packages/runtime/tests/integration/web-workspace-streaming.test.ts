@@ -302,14 +302,14 @@ test(
     web.backend.value = {
       ...web.backend.value,
       surfaces: [
-        {
+        web.backend.retainSurface({
           session_id: web.backend.sessionID,
           tool_call_id: "fixture",
           revision: 1,
           at: web.backend.value.at,
           surface,
           snapshot: [],
-        },
+        }),
       ],
     };
     for (const [owner, revision, available] of [

@@ -3,7 +3,6 @@ import { ChildProcess } from "effect/process";
 import { CrewError } from "../domain.ts";
 import { sourceInstallationRoot } from "../installation.ts";
 import { makeWorkspaceClient } from "../web/client.ts";
-import { connectDevNotebook } from "./dev-notebook.ts";
 
 export interface DevOptions {
   readonly port: number;
@@ -48,28 +47,6 @@ export const runDev = (options: DevOptions) =>
         killSignal: "SIGTERM" as const,
         forceKillAfter: "3 seconds" as const,
       };
-      const compose = yield* ChildProcess.make(
-        "docker",
-        [
-          "compose",
-          "-f",
-          "compose.yaml",
-          "up",
-          "-d",
-          "--force-recreate",
-          "--wait",
-          "--wait-timeout",
-          "60",
-        ],
-        childOptions,
-      );
-      const composeCode = yield* compose.exitCode;
-      if (Number(composeCode) !== 0)
-        return yield* new CrewError(
-          "DEV_COMPOSE",
-          `Docker Compose startup failed (${composeCode})`,
-        );
-      yield* connectDevNotebook(home);
       const restart = yield* ChildProcess.make("pnpm", ["service:restart"], childOptions);
       const restartCode = yield* restart.exitCode;
       if (Number(restartCode) !== 0)

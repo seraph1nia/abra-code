@@ -1,6 +1,6 @@
 import { formLocation } from "../navigation.ts";
-import { usableForm } from "@abracode/contracts/visibility/attention";
-import { Link, useRouterState } from "@tanstack/react-router";
+import type { operatorInbox } from "@abracode/contracts/visibility/attention";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { WorkspaceSnapshot } from "@abracode/contracts/web/contracts";
 import type { ResourceSelection } from "@abracode/contracts/web/resources";
@@ -18,33 +18,29 @@ const LeadsPanel = deferred<React.ComponentProps<typeof import("./leads.tsx").Le
 
 export function AttentionPanel({
   workspace,
-  workAttention,
-  attention,
+  inbox,
   attentionOpen,
   refresh,
   open,
   inspect,
-  focusForm,
 }: {
   workspace: WorkspaceSnapshot;
-  workAttention: NonNullable<WorkspaceSnapshot["work"]["fleet"]>["attention"];
-  attention: number;
+  inbox: ReturnType<typeof operatorInbox>;
   attentionOpen: boolean;
   refresh: () => void;
   open: (id: string) => void;
   inspect: (target: ResourceSelection) => void;
-  focusForm: (id: string, binding?: string) => void;
 }) {
+  const navigate = useNavigate();
   const managementAttention = workspace.work.management?.entries ?? [];
   const section = useRef<HTMLElement>(null);
   const hash = useRouterState({ select: (state) => state.location.hash });
+  const linkedForm = inbox.forms.find(
+    (item) => hash === "form-" + item.form.id + "-" + item.binding,
+  );
   const bound =
-    workspace.forms.some(
-      (item) => item.active && hash === "form-" + item.form.id + "-" + item.binding,
-    ) ||
-    workspace.permissions.some(
-      (item) => hash === "permission-" + item.request.id + "-" + item.binding,
-    );
+    Boolean(linkedForm) ||
+    inbox.permissions.some((item) => hash === "permission-" + item.request.id + "-" + item.binding);
   useLayoutEffect(() => {
     if (!attentionOpen || !bound) return;
     const container = section.current;
@@ -77,15 +73,8 @@ export function AttentionPanel({
       observer.disconnect();
     };
   }, [hash, attentionOpen, bound]);
-  const linkedTaskForm = workspace.forms.find(
-    (item) =>
-      usableForm(item) &&
-      item.checkpoint?.issue_id &&
-      hash === "form-" + item.form.id + "-" + item.binding,
-  );
-  const nextForm = workspace.forms.find((item) => item.active && item.checkpoint?.active);
-  const owners = [...new Set(workAttention.map((entry) => entry.owner))];
-  const totalCount = attention;
+  const nextForm = inbox.forms[0];
+  const owners = [...new Set(inbox.rows.map((entry) => entry.owner))];
 
   return (
     <section
@@ -97,12 +86,12 @@ export function AttentionPanel({
       <div className="section-heading">
         <AlertTriangle aria-hidden="true" className="attention-icon" />
         <h2>Inbox</h2>
-        <StatusBadge tone={totalCount > 0 ? "attention" : "success"}>{totalCount}</StatusBadge>
+        <StatusBadge tone={inbox.count > 0 ? "attention" : "success"}>{inbox.count}</StatusBadge>
       </div>
-      {linkedTaskForm && (
-        <Link {...formLocation(linkedTaskForm)}>Review decision and evidence</Link>
+      {linkedForm?.checkpoint?.issue_id && (
+        <Link {...formLocation(linkedForm)}>Review decision and evidence</Link>
       )}
-      {!totalCount && !workspace.work_unavailable && (
+      {!inbox.count && !workspace.work_unavailable && (
         <p className="muted">No pending human actions in the observed workspace.</p>
       )}
       {hash && !bound && /^(form|permission)-/.test(hash) && (
@@ -111,28 +100,24 @@ export function AttentionPanel({
             The selected request has closed or its binding has changed. Review the current requests
             below.
           </span>
-          {nextForm && (
-            <Link to="/attention" hash={"form-" + nextForm.form.id + "-" + nextForm.binding}>
-              Open next decision
-            </Link>
-          )}
+          {nextForm && <Link {...formLocation(nextForm)}>Open next decision</Link>}
         </output>
       )}
       {workspace.work_unavailable && (
         <output className="error-banner">{workspace.work_unavailable}</output>
       )}
-      {(workspace.forms.length > 0 || workspace.permissions.length > 0) && (
+      {(workspace.forms.length > 0 || inbox.permissions.length > 0) && (
         <div className="inspector-stack">
           <h3 className="eyebrow">Your forms and permissions</h3>
-          {workspace.forms
+          {inbox.forms
             .filter((item) => attentionOpen || !item.checkpoint?.issue_id)
             .map((item) =>
-              item.active && item.checkpoint?.issue_id ? (
+              item.checkpoint?.issue_id ? (
                 <Button
+                  onClick={() => void navigate(formLocation(item))}
                   key={item.form.id}
                   id={"form-" + item.form.id + "-" + item.binding}
                   variant="outline"
-                  onClick={() => focusForm(item.form.id, item.binding)}
                 >
                   {item.form.title}
                 </Button>
@@ -140,7 +125,16 @@ export function AttentionPanel({
                 <NativeForm key={`${item.form.id}-${item.binding}`} item={item} refresh={refresh} />
               ),
             )}
-          {workspace.permissions.map((item) => (
+          {inbox.staleForms
+            .filter((item) => attentionOpen || !item.checkpoint?.issue_id)
+            .map((item) => (
+              <NativeForm
+                key={item.form.id + "-" + item.binding}
+                item={{ ...item, active: false }}
+                refresh={refresh}
+              />
+            ))}
+          {inbox.permissions.map((item) => (
             <NativePermission key={item.request.id} item={item} refresh={refresh} />
           ))}
         </div>
@@ -152,7 +146,7 @@ export function AttentionPanel({
           aria-label={"Obligations for " + owner}
         >
           <div className="list-group">
-            {workAttention
+            {inbox.rows
               .filter((entry) => entry.owner === owner)
               .map((entry) => (
                 <div className="work-attention list-row" key={`${entry.issue_id}:${entry.key}`}>

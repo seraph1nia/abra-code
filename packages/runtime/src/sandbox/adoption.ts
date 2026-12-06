@@ -1,5 +1,3 @@
-import { assertLegacyBrowserContent } from "./browser-evidence.ts";
-import { assignmentRoutes } from "./assignments.ts";
 import { Candidate, SubmittedCandidate } from "@abracode/contracts/workflow/worker-channel";
 import { candidateRef } from "./objects.ts";
 import { checkCandidatePlan } from "../git/approved-artifacts.ts";
@@ -99,12 +97,6 @@ export const adoptCandidate = Effect.fn("Sandbox.adoptCandidate")(function* (
       );
     yield* importBundle(root, base, offered);
     yield* adoptionIO(async () => {
-      await assertLegacyBrowserContent(
-        root,
-        base,
-        offered.head,
-        assignmentRoutes(e).map((r) => r.assignment),
-      );
       for (const round of e.rounds ?? []) {
         if (
           round.archive_path &&

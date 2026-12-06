@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type { OpenCodeClient } from "@opencode/client/effect";
 import type { SessionMessage } from "@opencode/schema/session-message";
-import { timestamp, StorageKey, type SessionId } from "@abracode/contracts/identities";
+import { timestamp } from "@abracode/contracts/identities";
 import {
   workerHistoryMessage,
   type WorkerHistoryQuery,
@@ -13,9 +13,6 @@ import { toolPresentation } from "../presentation/tool-presentation.ts";
 
 export const projectMessage = (message: SessionMessage.Info) =>
   projectNativeMessage(message, toolPresentation);
-
-export const transcriptKey = (session: SessionId) =>
-  StorageKey.make("sandbox/transcripts/" + session);
 
 export const workerHistoryPage = Effect.fn("Web.workerHistoryPage")(function* (
   client: OpenCodeClient,

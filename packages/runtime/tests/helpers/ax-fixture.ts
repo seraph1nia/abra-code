@@ -14,7 +14,6 @@ export const axFixtureEnvironment = {
   workspace: "workspace-v1",
   gateway: "gateway-v1",
   access_boundary: "isolated-installation" as const,
-  ax_port: 18446,
   endpoints: {
     version: 1 as const,
     ax: { url: "https://127.0.0.1:30446", servername: "ax.abra.internal" },

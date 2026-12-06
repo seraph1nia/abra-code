@@ -31,7 +31,6 @@ import { activeSynchronization } from "./finishing/synchronization.ts";
 import { messageRequests } from "@abracode/contracts/workflow/message-contracts";
 import {
   currentPlanning,
-  planningTrees,
   samePlanningSource,
   type PlanningAttempt,
   type PlanningSource,
@@ -194,21 +193,16 @@ export class PlanningBaselines {
   );
   private pins = Effect.fn("Planning.pins")(
     { self: this },
-    function* (e: Execution, a: PlanningAttempt, check = false) {
+    function* (a: PlanningAttempt, check = false) {
       if (!a.source)
         return yield* new WorkflowError(
           "PLANNING_BASELINE_REQUIRED",
           "No reconstructable source baseline",
         );
-      const source = a.source;
-      yield* Effect.forEach(
-        planningTrees(source),
-        ({ ref, tree }) =>
-          check
-            ? this.c.git.assertPinnedTree(e.object_directory!, `${refs(a)}/${ref}`, tree)
-            : this.c.git.pinTree(e.object_directory!, `${refs(a)}/${ref}`, tree),
-        { concurrency: 2 },
-      );
+      const ref = `${refs(a)}/content`;
+      yield* check
+        ? this.c.git.assertPinnedTree(a.object_directory, ref, a.source.tree)
+        : this.c.git.pinTree(a.object_directory, ref, a.source.tree);
     },
   );
   private delta = Effect.fn("Planning.delta")(
@@ -220,19 +214,14 @@ export class PlanningBaselines {
           "Planning baseline/pins are unavailable",
         );
       const source = a.source;
-      yield* this.pins(e, a, true);
+      yield* this.pins(a, true);
       if (observed.head !== source.head)
         return yield* new WorkflowError("EXPLORE_SOURCE_EDIT", "Explore changed the admitted HEAD");
-      yield* Effect.forEach(
-        [...new Set(planningTrees(source).map((view) => view.tree))],
-        (tree) =>
-          this.c.git.planningDelta(
-            e.object_directory!,
-            tree,
-            planningTrees(observed)[0]!.tree,
-            e.openspec_change,
-          ),
-        { concurrency: 2 },
+      yield* this.c.git.planningDelta(
+        a.object_directory,
+        source.tree,
+        observed.tree,
+        e.openspec_change,
       );
     },
   );
@@ -245,11 +234,7 @@ export class PlanningBaselines {
       if (source.head !== commit)
         return yield* new WorkflowError("EXPLORE_SOURCE_EDIT", "Explore changed its trusted HEAD");
       const base = sync?.planning_base_tree ?? commit;
-      yield* Effect.forEach(
-        [...new Set(planningTrees(source).map((view) => view.tree))],
-        (tree) => this.c.git.planningDelta(e.object_directory!, base, tree, e.openspec_change),
-        { concurrency: 2 },
-      );
+      yield* this.c.git.planningDelta(e.object_directory!, base, source.tree, e.openspec_change);
       return commit;
     },
   );
@@ -479,7 +464,7 @@ export class PlanningBaselines {
         a = { ...a, source, stage: "captured" };
         e = yield* this.save(e, a);
       }
-      yield* this.pins(e, a, !!a.pinned);
+      yield* this.pins(a, !!a.pinned);
       a = { ...a, pinned: true };
       const observed = yield* this.observe(e);
       if (a.provenance.kind === "historical") yield* this.delta(e, a, observed);

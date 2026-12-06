@@ -1,22 +1,14 @@
 import { type DatabaseSync } from "node:sqlite";
 import { IssueId, type RequestId, type Timestamp } from "@abracode/contracts/identities";
-import { Effect, Graph, Schema } from "effect";
+import { Effect, Graph } from "effect";
 import { decodeSync } from "../decode.ts";
 import { ensure } from "../domain.ts";
 import { committedScope } from "../invalidations.ts";
-import {
-  BatchInputSchema,
-  BatchResultSchema,
-  normalizeBatch,
-  prepareBatch,
-  type BatchInput,
-} from "./batch.ts";
+import { BatchResultSchema, normalizeBatch, prepareBatch, type BatchInput } from "./batch.ts";
 import type { IssueQueries } from "./issue-queries.ts";
 import { type IssueRepository } from "./issue-repository.ts";
 import { type Issue } from "./model.ts";
 import { readDataVersion, runTransaction, sqlEffect } from "./sqlite.ts";
-
-const SavedBatchInputSchema = Schema.fromJsonString(BatchInputSchema);
 
 export class BatchRepository {
   constructor(
@@ -87,11 +79,8 @@ export class BatchRepository {
       .prepare("SELECT request_input FROM work_batches WHERE request_id = ?")
       .get(batch.request_id);
     if (saved) {
-      const previous = normalizeBatch(
-        decodeSync(SavedBatchInputSchema, String(saved.request_input), "Saved batch request"),
-      );
       ensure(
-        JSON.stringify(previous) === encoded,
+        saved.request_input === encoded,
         "REQUEST_REBIND",
         "Batch identity belongs to different keyed task definitions",
       );

@@ -18,6 +18,7 @@ test("an issue actor can rebind once from the exact preceding session, including
   };
   const mailbox = new WorkerMailbox(storage);
   const first = {
+    browser_layout: "external-v1" as const,
     actor_uid: randomUUID(),
     issue_id: "issue",
     execution_id: "execution",
@@ -66,6 +67,7 @@ test("a committed question survives a dropped event and a lost acknowledgement",
     throw Error("Dropped notification");
   });
   const assignment = await mailbox.bind({
+    browser_layout: "external-v1" as const,
     actor_uid: randomUUID(),
     issue_id: "issue",
     execution_id: "execution",
@@ -121,6 +123,7 @@ test("worker contracts reject malformed handoffs and evidence", async () => {
     workerChannel: { methods },
   } = await import("@abracode/contracts/workflow/worker-channel");
   const assignment = {
+    browser_layout: "external-v1" as const,
     role: "apply",
     actor_uid: randomUUID(),
     issue_id: "issue",

@@ -6,7 +6,7 @@ import { destinations, type CollectionState } from "./navigation.ts";
 const phoneIcons = {
   "/": MessageSquare,
   "/work": LayoutGrid,
-  "/thoughts": PenLine,
+  "/ideas": PenLine,
   "/more": Layers,
 } as const;
 
@@ -45,7 +45,7 @@ export default function PhoneNavigation({
   }, [shell]);
   return (
     <nav className="phone-navigation" aria-label="Workspace">
-      {(["/", "/work", "/thoughts", "/more"] as const).map((to) => {
+      {(["/", "/work", "/ideas", "/more"] as const).map((to) => {
         const Icon = phoneIcons[to];
         return (
           <Link

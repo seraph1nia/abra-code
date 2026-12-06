@@ -34,7 +34,7 @@ const input: PrepareAgentInput = {
   task: { id: "one", title: "Example", description: "private task facts" },
   repository: { id: "repo", directory: "/owned", base: "abc" },
 };
-test("captured browser-only profiles remain readable and authored denials survive the shorter shell baseline", async () => {
+test("obsolete shell profiles are refused and current profiles preserve authored denials", async () => {
   await run(
     Effect.gen(function* () {
       const catalog = Context.get(yield* Layer.build(AgentsLive), Agents);
@@ -49,20 +49,27 @@ test("captured browser-only profiles remain readable and authored denials surviv
         permissions.push({ action: "shell", resource: "*", effect: "deny" });
         const original = { ...material, permissions };
         const revision = profileRevision(original);
-        const legacy = yield* Schema.decodeEffect(CapturedProfile)({
+        const obsolete = {
           ...original,
           revision,
           id: NativeAgent.ID.make(`abra-${role}-${revision}`),
+        };
+        assert.equal(Schema.is(CapturedProfile)(obsolete), false);
+        const denied = {
+          ...material,
+          permissions: [
+            ...material.permissions,
+            { action: "shell", resource: "*", effect: "deny" as const },
+          ],
+        };
+        const current = profileRevision(denied);
+        const captured = yield* Schema.decodeEffect(CapturedProfile)({
+          ...denied,
+          revision: current,
+          id: NativeAgent.ID.make(`abra-${role}-${current}`),
         });
-        const before = JSON.stringify(legacy);
-        assert.ok(validProfile(legacy));
-        assert.equal(definitionAllows(legacy, "shell"), false);
-        assert.deepEqual(workerPermissions(role, legacy, "assigned", []).at(-1), {
-          action: "shell",
-          resource: "*",
-          effect: "deny",
-        });
-        assert.equal(JSON.stringify(legacy), before);
+        assert.equal(definitionAllows(captured, "shell"), false);
+        assert.equal(workerPermissions(role, captured, "assigned", []).at(-1)?.effect, "deny");
       }
     }),
   );

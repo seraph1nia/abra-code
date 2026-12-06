@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 /** Definitions and evidence only. Ordinary issues remain the work-state authority. */
-export function migrateCampaignSchema(db: DatabaseSync) {
+export function createCampaignSchema(db: DatabaseSync) {
   db.exec(`
     CREATE TABLE campaigns (
       id TEXT PRIMARY KEY,

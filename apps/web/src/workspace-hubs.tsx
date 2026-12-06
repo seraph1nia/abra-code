@@ -4,7 +4,7 @@ import { deferred } from "@abracode/presentation/deferred";
 import { AttentionPanel } from "./attention-panel-loader.tsx";
 import { RecentlyInspected } from "./recently-inspected.tsx";
 import type { Destination, WorkspaceSearch } from "./navigation.ts";
-import type { ThoughtReference } from "@abracode/contracts/visibility/thoughts";
+import type { IdeaReference } from "@abracode/contracts/visibility/thoughts";
 const MissionCanvas = deferred<ComponentProps<typeof import("./mission-canvas.tsx").MissionCanvas>>(
   () => import("./mission-canvas.tsx").then((m) => ({ default: m.MissionCanvas })),
   "Mission canvas",
@@ -22,7 +22,7 @@ const GithubInbox = deferred<ComponentProps<typeof import("./github-inbox.tsx").
 );
 const Thoughts = deferred<ComponentProps<typeof import("./thoughts.tsx").Thoughts>>(
   () => import("./thoughts.tsx").then((m) => ({ default: m.Thoughts })),
-  "Personal thoughts",
+  "Workspace ideas",
 );
 
 export function WorkspaceHubs({
@@ -32,6 +32,7 @@ export function WorkspaceHubs({
   historyWritable,
   ask,
   discuss,
+  focusForm,
   ...attentionProps
 }: ComponentProps<typeof AttentionPanel> & {
   destination: Destination;
@@ -39,9 +40,10 @@ export function WorkspaceHubs({
   route: WorkspaceSearch;
   historyWritable: boolean;
   ask: (text: string) => void;
-  discuss: (thought: ThoughtReference) => void;
+  focusForm: (id: string, binding?: string) => void;
+  discuss: (thought: IdeaReference) => void;
 }) {
-  const { workspace, open, inspect, attentionOpen, attention, workAttention } = attentionProps;
+  const { workspace, open, inspect, attentionOpen } = attentionProps;
   return (
     <div className="canvas-hub-host" hidden={!collectionVisible}>
       <section
@@ -57,7 +59,7 @@ export function WorkspaceHubs({
             workspace={workspace}
             open={open}
             shown={collectionVisible}
-            focusForm={attentionProps.focusForm}
+            focusForm={focusForm}
           />
         )}
         {destination === "/work" && !route.collection?.mission && (
@@ -71,7 +73,7 @@ export function WorkspaceHubs({
         {destination === "/github" && collectionVisible && (
           <GithubInbox projects={workspace.projects} open={open} ask={ask} />
         )}
-        {destination === "/thoughts" && collectionVisible && <Thoughts discuss={discuss} />}
+        {destination === "/ideas" && collectionVisible && <Thoughts discuss={discuss} />}
         {destination === "/more" && (
           <nav aria-label="More destinations" className="more-nav">
             <Link to="/github">GitHub</Link>
@@ -89,16 +91,7 @@ export function WorkspaceHubs({
       </section>
       <div className="collection-page" hidden={!attentionOpen}>
         {(attentionOpen || workspace.forms.length > 0 || workspace.permissions.length > 0) && (
-          <AttentionPanel
-            workspace={workspace}
-            workAttention={workAttention}
-            attention={attention}
-            attentionOpen={attentionOpen}
-            refresh={attentionProps.refresh}
-            focusForm={attentionProps.focusForm}
-            open={open}
-            inspect={inspect}
-          />
+          <AttentionPanel {...attentionProps} />
         )}
       </div>
     </div>

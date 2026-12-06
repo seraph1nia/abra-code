@@ -106,7 +106,15 @@ export class Queries {
     );
 
   verification = (id: IssueId) =>
-    queryVerification({ issue: this.issue, execution: this.execution, git: this.git }, id);
+    queryVerification(
+      {
+        issue: this.issue,
+        execution: this.execution,
+        git: this.git,
+        checkpoints: this.checkpoints,
+      },
+      id,
+    );
 
   feedback = (id: IssueId, page = 0, finding_id?: FindingId, revision?: FindingRevisionId) =>
     feedbackPage(this.records, id, page, finding_id, revision);
@@ -143,7 +151,6 @@ export class Queries {
   project = (id: RepositoryId) => this.records.project(id);
   executions = () => this.records.executions;
   execution = (id: IssueId) => this.records.execution(id);
-  thoughtWork = (query: Parameters<WorkGraph["thoughtWork"]>[0]) => this.work.thoughtWork(query);
   searchOwners = (after: string, repository?: RepositoryId, issue?: IssueId) =>
     this.work.searchOwners(after, repository, issue);
   discoverEvidence = (query: EvidenceSearch) =>

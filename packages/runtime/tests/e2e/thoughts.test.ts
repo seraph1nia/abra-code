@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
+import { RepositoryId, IssueId } from "@abracode/contracts/identities";
 import { Deferred, Effect } from "effect";
 import { CrewError } from "../../src/domain.ts";
 import { workspaceBrowserFixture } from "../helpers/workspace-browser.ts";
@@ -8,12 +9,10 @@ test("Thoughts browses private selections directly with zero projects and keeps 
   const f = await workspaceBrowserFixture();
   t.onTestFinished(f.close);
   f.source.value = { ...f.source.value, projects: [] };
-  const instance = "https://notes.example.test";
+  const localName = (id: string) => "ideas/" + (id === "first" ? "a" : "b").repeat(36);
   const row = (id: string, snippet: string) => ({
     reference: {
-      instance,
-      account: "users/me",
-      name: "memos/" + id,
+      name: localName(id),
       wording_hash: (id === "first" ? "a" : "b").repeat(64),
     },
     snippet,
@@ -23,15 +22,12 @@ test("Thoughts browses private selections directly with zero projects and keeps 
   });
   const first = row("first", "Similar thought"),
     second = row("second", "Similar thought");
-  let state = "unconfigured";
+  let state = "down";
   const started = Deferred.makeUnsafe<void>(),
     release = Deferred.makeUnsafe<void>();
   f.source.work.thoughtList = (query) =>
     Effect.gen(function* () {
-      if (state === "unconfigured")
-        return yield* new CrewError("MEMOS_UNCONFIGURED", "Configure a Memos notebook");
-      if (state === "down")
-        return yield* new CrewError("MEMOS_UNAVAILABLE", "Notebook connection failed");
+      if (state === "down") return yield* new CrewError("IDEA_UNAVAILABLE", "Could not read ideas");
       if (query.text === "old") {
         yield* Deferred.succeed(started, undefined);
         yield* Deferred.await(release);
@@ -50,7 +46,18 @@ test("Thoughts browses private selections directly with zero projects and keeps 
       ...second,
       reference: ref,
       content: "Exact " + ref.name,
-      url: instance + "/" + ref.name,
+    });
+  f.source.work.thoughtWork = (query) =>
+    Effect.succeed({
+      entries: [
+        {
+          id: IssueId.make("linked-" + (query.offset ?? 0)),
+          repository_id: RepositoryId.make("fixture"),
+          title: query.offset ? "Later linked work" : "First linked work",
+          wording_hash: query.wording_hash,
+        },
+      ],
+      next_offset: query.offset ? undefined : 20,
     });
   const page = await f.browser.newPage({ viewport: { width: 1440, height: 900 } });
   const origins = new Set<string>();
@@ -58,23 +65,20 @@ test("Thoughts browses private selections directly with zero projects and keeps 
     if (r.url().startsWith("http")) origins.add(new URL(r.url()).origin);
   });
   await page.goto(f.origin);
-  await page.getByRole("link", { name: "Thoughts", exact: true }).click();
-  await page.getByText(/Configure a Memos notebook/).waitFor();
-  state = "down";
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await page.getByText(/Notebook connection failed/).waitFor();
+  await page.getByRole("link", { name: "Ideas", exact: true }).click();
+  await page.getByText(/Could not read ideas/).waitFor();
   state = "ok";
   await page.getByRole("button", { name: "Retry", exact: true }).click();
-  const text = page.getByRole("textbox", { name: "Thought text" });
-  const submit = page.getByRole("button", { name: "Search thoughts" });
+  const text = page.getByRole("textbox", { name: "Idea text" });
+  const submit = page.getByRole("button", { name: "Search ideas" });
   await text.fill("empty");
   await submit.click();
-  await page.getByText("No matching thoughts.").waitFor();
+  await page.getByText("No matching ideas.").waitFor();
   await text.fill("old");
   await submit.click();
   await Effect.runPromise(Deferred.await(started));
   await text.fill("current");
-  await page.getByRole("textbox", { name: "Thought tag" }).fill("road");
+  await page.getByRole("textbox", { name: "Idea tag" }).fill("road");
   await page.getByLabel("From (UTC)").fill("2026-11-01");
   await page.getByLabel("Before (UTC)").fill("2026-12-01");
   await submit.click();
@@ -83,17 +87,25 @@ test("Thoughts browses private selections directly with zero projects and keeps 
     .first()
     .waitFor();
   await Effect.runPromise(Deferred.succeed(release, undefined));
+  assert.ok(await page.getByRole("button", { name: "Previous", exact: true }).isDisabled());
   await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.waitForURL((url) => url.search.includes("p2"));
   await page.getByRole("button", { name: /Similar thought/ }).click();
-  await page.getByText("Exact memos/second").waitFor();
-  assert.equal(
-    await page.getByRole("link", { name: "Open in Memos" }).getAttribute("href"),
-    instance + "/memos/second",
-  );
+  await page.getByText("Exact " + localName("second")).waitFor();
+  await page.getByText("Used in work", { exact: true }).click();
+  await page.getByRole("button", { name: "First linked work" }).waitFor();
+  assert.ok(await page.getByRole("button", { name: "Previous work" }).isDisabled());
+  await page.getByRole("button", { name: "More work" }).click();
+  await page.getByRole("button", { name: "Later linked work" }).waitFor();
+  assert.ok(await page.getByRole("button", { name: "More work" }).isDisabled());
+  await page.getByRole("button", { name: "Previous work" }).click();
+  await page.getByRole("button", { name: "First linked work" }).waitFor();
   await page.getByRole("button", { name: "Back to results" }).click();
+  await page.getByRole("button", { name: "Previous", exact: true }).waitFor();
+  assert.ok(await page.getByRole("button", { name: "Next", exact: true }).isDisabled());
   assert.equal(await text.inputValue(), "current");
   await page.getByRole("button", { name: "Previous", exact: true }).click();
-  assert.equal((await page.request.get(f.origin + "/api/thoughts")).status(), 200);
+  assert.equal((await page.request.get(f.origin + "/api/ideas")).status(), 200);
   assert.deepEqual([...origins], [f.origin]);
   assert.equal(f.source.submissions, 0);
 });
@@ -104,9 +116,7 @@ test("phone selection preserves an edited draft through navigation and submits t
   f.source.value = { ...f.source.value, projects: [] };
   const make = (name: string) => ({
     reference: {
-      instance: "https://notes.test",
-      account: "users/me",
-      name: "memos/" + name,
+      name: "ideas/" + (name === "first" ? "1" : "2").repeat(36),
       wording_hash: "3".repeat(64),
     },
     snippet: "Same opening",
@@ -121,13 +131,12 @@ test("phone selection preserves an edited draft through navigation and submits t
       ...rows[1]!,
       reference,
       content: "Selected second body",
-      url: reference.instance + "/" + reference.name,
     });
   const page = await f.browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(f.origin);
   const composer = page.getByRole("textbox", { name: "Message Abra" });
   await composer.fill("Keep my question");
-  await page.getByRole("link", { name: "Thoughts", exact: true }).click();
+  await page.getByRole("link", { name: "Ideas", exact: true }).click();
   await page
     .getByRole("button", { name: /Same opening/ })
     .nth(1)
@@ -139,7 +148,7 @@ test("phone selection preserves an edited draft through navigation and submits t
   await page.getByRole("link", { name: "More", exact: true }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("link", { name: "Chat", exact: true }).click();
-  await page.locator(".selection-chip").getByText("memos/second").waitFor();
+  await page.locator(".selection-chip").getByText(make("second").reference.name).waitFor();
   assert.equal(f.source.submissions, 0);
   await composer.fill("Keep my question and discuss this");
   await composer.press("Enter");
@@ -148,42 +157,13 @@ test("phone selection preserves an edited draft through navigation and submits t
   assert.deepEqual(f.source.value.receipts.at(-1)?.thought, make("second").reference);
 });
 
-test("accepted wording and its original link survive an unavailable live memo", async (t) => {
-  const f = await workspaceBrowserFixture();
-  t.onTestFinished(f.close);
-  const reference = {
-    instance: "https://notes.test",
-    account: "users/me",
-    name: "memos/deleted",
-    wording_hash: "a".repeat(64),
-  };
-  f.detailOverrides.set("abra-web", {
-    thought_source: { reference, excerpt: "Accepted sentence." },
-  });
-  f.source.work.thoughtDetail = () =>
-    Effect.fail(new CrewError("MEMOS_UNAVAILABLE", "This memo is unavailable."));
-  const page = await f.browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.goto(f.origin + "/work?issue=abra-web&tab=Overview");
-  const card = page.locator(".thought-source");
-  await card.getByText("Accepted sentence.").waitFor();
-  assert.equal(
-    await card.getByRole("link", { name: "Open in Memos" }).getAttribute("href"),
-    reference.instance + "/" + reference.name,
-  );
-  await card.getByText("Live notebook preview").click();
-  await card.getByText(/This memo is unavailable/).waitFor();
-  assert.equal(await card.locator("blockquote").innerText(), "Accepted sentence.");
-});
-
 test("phone and desktop remember exactly the selected sentence with one identity across a lost reply", async (t) => {
   const f = await workspaceBrowserFixture();
   t.onTestFinished(f.close);
   f.source.memoryEnabled = Effect.succeed(true);
   const text = "Remember our test procedure. The next sentence stays private.";
   const reference = {
-    instance: "https://notes.example.test",
-    account: "users/me",
-    name: "memos/lesson",
+    name: "ideas/" + "a".repeat(36),
     wording_hash: "a".repeat(64),
   };
   const item = {
@@ -193,7 +173,6 @@ test("phone and desktop remember exactly the selected sentence with one identity
     created_at: "2026-11-22T10:00:00Z",
     updated_at: "2026-11-22T10:00:00Z",
     content: text,
-    url: reference.instance + "/memos/lesson",
   };
   f.source.work.thoughtList = () => Effect.succeed({ entries: [item] });
   f.source.work.thoughtDetail = () => Effect.succeed(item);
@@ -207,7 +186,7 @@ test("phone and desktop remember exactly the selected sentence with one identity
   for (const width of [390, 1440]) {
     const page = await f.browser.newPage({ viewport: { width, height: 844 } });
     try {
-      await page.goto(f.origin + "/thoughts");
+      await page.goto(f.origin + "/ideas");
       await page.getByRole("button", { name: /Remember our test procedure/ }).click();
       await page.getByRole("button", { name: "Remember for…" }).click();
       await page.getByLabel("Exact wording").fill("Remember our test procedure.");

@@ -6,16 +6,16 @@ one issue/dependency lookup per row. Finder search, total count and bounded
 only its selected rows' dependencies. Search retains JavaScript Unicode
 lowercasing and literal substring semantics, including `%` and `_`.
 
-Format v9 orders finder pages by ascending priority and then by ascending issue ID using SQLite's binary collation. An uppercase ASCII letter precedes its lowercase counterpart across runtime locales. Existing issue links retain their targets. An offset into a set of tied issues can return different rows after the upgrade. Search still uses Unicode lowercasing.
+Finder pages sort by ascending priority and then by issue ID using SQLite’s binary collation.
 
 Closure timestamps are batched by latest event sequence. Completion totals,
 closure metadata, finder pages and issue/record collections participate in the
 same revision-validated retained capture. Claim and intake dependency checks
 hydrate dependencies in batches inside their original write transactions;
-missing legacy dependencies remain refused. Normalized request bytes, request
+missing dependencies prevent the transaction from committing. Normalized request bytes, request
 identity, event ordering and batch/claim atomicity are unchanged.
 
-The priority/ID index and its repository, status and repository/status variants support bounded pages. Startup replaces the v8 rank indexes and removes its rank column and locale metadata in the existing transaction. The service refuses a database from a newer format.
+The priority/ID index and its repository, status and repository/status variants support bounded pages.
 
 AbraCode stores issues in `work_database`, defaulting to `<home>/.abracode/work.sqlite`. Node’s built-in SQLite module provides persistence; Effect owns scoped connections and typed failures. No separate database process or issue CLI is required. Manage work through the Supervisor’s `abra_work_*` tools.
 
@@ -35,7 +35,7 @@ To roll back, stop all new writers, preserve the current state separately, and r
 
 Full-openspec creation accepts an optional kebab-case `openspec_schema` and an affirmative `require_plan_approval: true`. The schema is selected at the owned worktree before Explore; omitting it follows that repository’s default for a new execution. Other workflows reject these choices, and `false` is not an approval override. Single and atomic batch request identities retain both optional fields, so changing/removing a supplied choice requires a new request ID.
 
-A fresh work database initializes directly at version 1 with the current columns, tables, and indexes. Opening an incompatible database reports a version error. The native execution record captures effective approval policy separately before worker admission.
+A fresh work database initializes directly at version 3 with the current columns, tables, and indexes. Other schema versions produce a version error. To start fresh, point `work_database` at a new path. The native execution record captures effective approval policy separately before worker admission.
 
 Selected task detail uses a separate revision-validated capture of one issue,
 its direct dependency statuses and its exact execution record. Native activity
@@ -78,8 +78,8 @@ regression visits zero historical edges and hydrates zero issues, with 1,000
 unrelated issues each depending on the same parent. Identical receipt replays
 still return their original key-to-issue mapping.
 
-## Personal thought references
+## Ideas and accepted excerpts
 
-An ordinary issue may include an accepted thought source. Intake records the scoped Memos reference, digest of the selected wording and agreed excerpt in its transaction. Replaying the same intake uses the retained request even after an external edit. Worker intent includes the accepted excerpt alongside the goal.
+The workspace owns an `ideas` table alongside issues. Capture commits the exact text and a unique request ID together. Repeating the request returns its local reference. Search and detail read the same database.
 
-The separate `thought_saves` table maps a digest of the notebook, account and save request ID to a random upstream memo ID and the content digest. A durable submission claim permits one create at a time. A retry first reads the same upstream ID and compares the original wording. A verified 404 permits another create only when the request was never submitted or Memos explicitly refused it. After an uncertain submission, a missing memo stays missing. An unverified save remains unresolved. Notebook searches and detail reads go directly to Memos.
+On first intake, Abra verifies the selected idea and accepted excerpt. The issue retains the reference, wording digest and agreed excerpt. Worker intent includes only that excerpt as idea context. Replaying a committed request uses the retained input.

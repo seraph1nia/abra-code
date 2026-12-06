@@ -15,7 +15,7 @@ export default function HistoricalThought({
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Notebook source</summary>
+      <summary>Idea source</summary>
       {open && (
         <RequestState
           query={WorkspaceApi.query("workspace", "receipt", {
@@ -30,7 +30,7 @@ export default function HistoricalThought({
             receipt.thought ? (
               <ThoughtSource reference={receipt.thought} />
             ) : (
-              <output>No verified notebook association is available for this message.</output>
+              <output>No verified idea association is available for this message.</output>
             )
           }
         </RequestState>

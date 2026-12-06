@@ -1,4 +1,4 @@
-import { observedSurface } from "../../src/web/surface-records.ts";
+import { compactSurface, observedSurface } from "../../src/web/surface-records.ts";
 import { prepareDiagrams as prepareDiagramBatch } from "../../src/reporting/diagrams.ts";
 import { collectDiagrams } from "@abracode/contracts/presentation/diagrams";
 import { readReportDocument } from "@abracode/contracts/presentation/report-document";
@@ -96,15 +96,14 @@ export class WorkspaceFixture implements WebBackend {
   resolve = (target: ResourceSelection) => Effect.succeed(target);
   publications: WebBackend["publications"] = () =>
     Effect.succeed({ entries: [], incomplete: false });
+  retainSurface(record: Extract<SurfaceEntry, { surface: unknown }>) {
+    this.surfaceHistory.set(`${record.surface.createSurface.surfaceId}/${record.revision}`, record);
+    return compactSurface(record);
+  }
   surface = (id: string, revision: number) =>
     Effect.sync(
       () =>
-        this.surfaceHistory.get(`${id}/${revision}`) ??
-        this.value.surfaces
-          .filter((entry) => "surface" in entry)
-          .find(
-            (entry) => entry.surface.createSurface.surfaceId === id && entry.revision === revision,
-          ) ?? {
+        this.surfaceHistory.get(`${id}/${revision}`) ?? {
           surface_id: id,
           unavailable: "This exact generated-view revision is unavailable.",
         },

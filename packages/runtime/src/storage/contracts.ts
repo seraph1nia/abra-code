@@ -374,7 +374,7 @@ const fields = {
     Schema.Struct({
       role: RoleSchema,
       id: SessionId,
-      prompt: Schema.optional(MessageId),
+      prompt: MessageId,
       native_started: Schema.optional(Schema.Literal(true)),
     }),
   ),

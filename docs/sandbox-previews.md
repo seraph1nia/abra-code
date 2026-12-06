@@ -11,7 +11,6 @@ coding_execution:
   workspace: abra-workspace-v1
   gateway: abra-model-v1
   access_boundary: isolated-installation
-  ax_port: 18446
   preview_port: 3000
 ```
 

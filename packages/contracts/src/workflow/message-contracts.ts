@@ -50,7 +50,7 @@ export const ResponseRecoverySchema = Schema.Struct({
 });
 /** Controller-owned prompt provenance, not a second native inbox. */
 const RequestFields = {
-  type: Schema.optional(Schema.Literal("request")),
+  type: Schema.Literal("request"),
   schema_version: Schema.Literal(1),
   request_id: RequestId,
   prompt_id: MessageId,
@@ -58,9 +58,9 @@ const RequestFields = {
   sender_session_id: SessionId,
   recipient_session_id: SessionId,
   prompt: RequestPrompt,
-  body: Schema.optional(MessageBody),
-  kind: Schema.optional(Schema.Literals(["instruction", "question", "finding", "handoff"])),
-  response: Schema.optional(Schema.Literals(["none", "acknowledgement", "answer"])),
+  body: MessageBody,
+  kind: Schema.Literals(["instruction", "question", "finding", "handoff"]),
+  response: Schema.Literals(["none", "acknowledgement", "answer"]),
   source: Schema.optional(
     Schema.Union([
       Schema.Struct({ type: Schema.Literal("finding"), issue_id: IssueId, request_id: RequestId }),
@@ -97,7 +97,7 @@ const RequestFields = {
 };
 export const RequestSchema = Schema.Struct(RequestFields).check(
   Schema.makeFilter((m) => {
-    if (m.response_recovery && (!m.response || m.response === "none"))
+    if (m.response_recovery && m.response === "none")
       return "Response recovery requires an explicit response obligation";
     if (m.response_recovery?.prompt_id === m.prompt_id)
       return "Response recovery must retain a distinct native identity";
@@ -278,9 +278,9 @@ export const MessageSendSchema = Schema.Struct({
   role: RoleSchema,
   session_id: Schema.optional(SessionId),
   body: MessageBody,
-  kind: MessageIntentSchema.fields.kind,
+  kind: Schema.optional(MessageIntentSchema.fields.kind),
   delivery: Schema.optional(MessageIntentSchema.fields.delivery),
-  response: MessageIntentSchema.fields.response,
+  response: Schema.optional(MessageIntentSchema.fields.response),
   source: Schema.optional(
     Schema.Union([
       Schema.Struct({ type: Schema.Literal("finding"), issue_id: IssueId, request_id: RequestId }),

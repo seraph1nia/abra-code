@@ -86,7 +86,7 @@ export class SandboxAccess {
   }
   async ready(environment: Environment) {
     const material = this.credentials(environment);
-    if (!(await material.ensure())) return;
+    await material.ensure();
     if (this.closed) throw new CrewError("SANDBOX_STOPPED", "Sandbox access is closed");
     const endpoints = await this.loadEndpoints(environment).catch((error) => {
       if (error instanceof CrewError) throw error;

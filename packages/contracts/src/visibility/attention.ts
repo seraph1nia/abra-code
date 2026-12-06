@@ -169,6 +169,7 @@ export function operatorInbox(workspace: WorkspaceSnapshot) {
   const human = rows.filter((entry) => entry.owner === "user");
   return {
     forms,
+    staleForms: workspace.forms.filter((form) => !usableForm(form)),
     permissions,
     rows,
     human,

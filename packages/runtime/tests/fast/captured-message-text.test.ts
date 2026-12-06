@@ -12,7 +12,7 @@ import {
   thoughtSubmissionMarker,
   CapturedSelectionSchema,
 } from "@abracode/contracts/web/captured-message-text";
-import { ThoughtReference } from "@abracode/contracts/visibility/thoughts";
+import { IdeaReference } from "@abracode/contracts/visibility/thoughts";
 
 test("captured message formatting preserves retained text and combined selections", () => {
   const request = WebSubmissionId.make("submission-one");
@@ -28,10 +28,8 @@ test("captured message formatting preserves retained text and combined selection
     },
     excerpt: "Captured source",
   });
-  const thought = Schema.decodeSync(ThoughtReference)({
-    instance: "https://memos.test",
-    account: "users/one",
-    name: "memos/one",
+  const thought = Schema.decodeSync(IdeaReference)({
+    name: "ideas/" + "a".repeat(36),
     wording_hash: "a".repeat(64),
   });
   for (const selected of [undefined, capture]) {

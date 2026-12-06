@@ -8,14 +8,13 @@ import { writeRetained } from "./retained-input.ts";
 const visit = Schema.Struct({ issue: IssueId, title: Schema.optional(Schema.String) });
 function readVisits(key: string) {
   const raw = JSON.parse(localStorage.getItem(key) ?? "[]");
-  // Older rows also held verification and decision signatures. Only their IDs are needed.
   return Schema.decodeUnknownSync(Schema.Array(visit))(raw).slice(-20);
 }
 
 export function useRecordInspection(session: string, selected?: IssueId, title?: string) {
   const [writable, setWritable] = useState(true);
   const record = useEffectEvent((selected: IssueId) => {
-    const key = "abra-recap-v1-" + session;
+    const key = "abra-recent-tasks-" + session;
     try {
       const visits = readVisits(key);
       const previous = visits.find((row) => row.issue === selected);
@@ -52,7 +51,7 @@ export function RecentlyInspected({
 }) {
   const visits = useMemo(() => {
     try {
-      return readVisits("abra-recap-v1-" + session).reverse();
+      return readVisits("abra-recent-tasks-" + session).reverse();
     } catch {
       return undefined;
     }

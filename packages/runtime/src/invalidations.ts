@@ -3,11 +3,10 @@ import { mergeChanges, type ChangeScope } from "@abracode/contracts/web/changes"
 
 /** Committers enqueue hints; publication waits outside the commit lock. */
 export const Invalidations = Context.Reference<{
-  readonly committed: Effect.Effect<void>;
   readonly publish: (scope: ChangeScope) => Effect.Effect<void>;
   readonly take: Effect.Effect<ChangeScope>;
 }>("abracode/Invalidations", {
-  defaultValue: () => ({ committed: Effect.void, publish: () => Effect.void, take: Effect.never }),
+  defaultValue: () => ({ publish: () => Effect.void, take: Effect.never }),
 });
 
 /** Retry the barrier on this consumer so later hints coalesce during backoff. */
@@ -28,8 +27,6 @@ export const publishInvalidations = <E, R, R2>(
     Effect.forever,
   );
 
-/** Supported broad compatibility path for older callers. */
-export const committed = Effect.flatMap(Invalidations, (events) => events.committed);
 export const committedScope = (scope: ChangeScope) =>
   Effect.flatMap(Invalidations, (events) => events.publish(scope));
 
@@ -44,7 +41,6 @@ export const invalidationsLayer = Layer.effect(
         Effect.asVoid,
       );
     return {
-      committed: publish({ all: true }),
       publish,
       take: Queue.take(queue).pipe(Effect.andThen(Ref.getAndSet(pending, {}))),
     };

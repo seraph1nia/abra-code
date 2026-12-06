@@ -6,9 +6,9 @@ For development, run:
 pnpm dev
 ```
 
-Open `http://127.0.0.1:5173`. Vite serves the TanStack Router frontend and React Fast Refresh preserves component state. `tsx watch` restarts the Effect HTTP adapter when backend source changes. Each `pnpm dev` launch first recreates the root Docker Compose services and waits for Memos to be healthy, then starts or restarts the native OpenCode service and reuses the Abra session. Relaunch it when workers are idle to load native plugin changes. Ordinary HTTP reloads keep the native process running.
+Open `http://127.0.0.1:5173`. Vite serves the TanStack Router frontend and React Fast Refresh preserves component state. `tsx watch` restarts the Effect HTTP adapter when backend source changes. Each `pnpm dev` launch starts or restarts the native OpenCode service and reuses the Abra session. Relaunch it when workers are idle to load native plugin changes. Ordinary HTTP reloads keep the native process running.
 
-Use `pnpm dev --port 5174 --backend-port 4099` to change the frontend/backend ports. The Vite proxy validates the browser's exact origin before translating it to the private backend origin. Ctrl+C stops both development servers. Memos and the native service keep running. The workspace routes share one Abra session. Validated search parameters retain collection filters, paging and exact evidence selections through history and reload.
+Use `pnpm dev --port 5174 --backend-port 4099` to change the frontend/backend ports. The Vite proxy validates the browser's exact origin before translating it to the private backend origin. Ctrl+C stops both development servers. The native service keeps running. The workspace routes share one Abra session. Validated search parameters retain collection filters, paging and exact evidence selections through history and reload.
 
 Build and open the single-session frontend from the installation root:
 
@@ -19,7 +19,7 @@ pnpm web
 
 The default URL is `http://127.0.0.1:4097`. `pnpm web --port 4098 --no-open` selects another port and prints its URL. Keep the foreground process open. Closing a tab detaches its observer; stopping this process closes its listener and streams. Native Abra, workers, worktrees and work history continue in the existing background service. Provider login remains `pnpm auth`. The frontend uses the existing session's model and existing worker configuration, with no additional model configuration or CopilotKit account.
 
-Chat opens at `/`. Work (`/work`), GitHub (`/github`), Thoughts (`/thoughts`) and Inbox (`/attention`) have independent destinations. The Inbox shows pending human actions. A bound task decision opens the same reader from Chat, Work, search or an existing Attention link. Settings opens at `/settings`. Opening an issue keeps its collection path and filters in the URL. Closing the reader restores that collection. Legacy issue, file, surface and exact-revision links still resolve on the Chat route. Above 1250 px, Work opens a full-width task with its intent, progress and next owner. Plan opens with the brief and a count of completed steps. Expand the checklist for individual steps and source lines. Diff opens the changes. Reports brings checks, Review, criterion evidence and delivery together. Live session follows the assigned worker, with earlier sessions available on demand. Ask Abra opens the existing composer beside the task and preserves its draft. Evidence opened from Chat uses the split layout. At tablet widths evidence opens in a sheet. The divider sets the reader to 30–55% of the available pair, initially 39%. The browser remembers one deliberate adjustment across all tasks, sessions, same-origin tabs and reloads. The device recap tracks reading history separately. Chat prose wraps near 70 characters, with extra room for code and tables. Generated layouts and report attachments appear with their producing messages rather than replacing chat with a separate view mode. All instructions, including worker instructions and work-control requests, go through Abra. Work-control buttons fill a request in the main composer; sending it queues a normal native input. Stop current Abra turn is distinct from Pause work. Native OpenCode cannot stop an arbitrarily selected historical run, so the adapter refuses that operation.
+Chat opens at `/`. Work (`/work`), GitHub (`/github`), Ideas (`/ideas`) and Inbox (`/attention`) have independent destinations. The Inbox shows pending human actions. A bound task decision opens the same reader from Chat, Work, search or an existing Attention link. Settings opens at `/settings`. Opening an issue keeps its collection path and filters in the URL. Closing the reader restores that collection. Task and file links carry a typed resource selection. Surface links identify the saved revision. Above 1250 px, Work opens a full-width task with its intent, progress and next owner. Plan opens with the brief and a count of completed steps. Expand the checklist for individual steps and source lines. Diff opens the changes. Reports brings checks, Review, criterion evidence and delivery together. Live session follows the assigned worker, with earlier sessions available on demand. Ask Abra opens the existing composer beside the task and preserves its draft. Evidence opened from Chat uses the split layout. At tablet widths evidence opens in a sheet. The divider sets the reader to 30–55% of the available pair, initially 39%. The browser remembers one deliberate adjustment across all tasks, sessions, same-origin tabs and reloads. The device recap tracks reading history separately. Chat prose wraps near 70 characters, with extra room for code and tables. Generated layouts and report attachments appear with their producing messages rather than replacing chat with a separate view mode. All instructions, including worker instructions and work-control requests, go through Abra. Work-control buttons fill a request in the main composer; sending it queues a normal native input. Stop current Abra turn is distinct from Pause work. Native OpenCode cannot stop an arbitrarily selected historical run, so the adapter refuses that operation.
 
 See [the frontend architecture](frontend.md) for state ownership, shared components, CSS, native forms and Pierre diff rendering.
 
@@ -44,7 +44,7 @@ The loopback server uses pinned **Effect 4.1.4** `NodeHttpServer`, `HttpRouter`,
 
 Task summaries extend the shared visibility schema, and communication/review/check pages reuse their owning native schemas. The bounded discovery endpoint `/api/work/find` supports repository and active/closed/all filters, title/ID search across retained history, pages of at most 50 and explicit totals/continuations. Fleet counts are independent of the loaded page. Inbox retains current owners/next actions, examines obligations outside that page, and reports its 100-item coverage limit. Direct detail remains available for tasks outside the current filter. See [observation contracts](frontend.md#observation-and-resource-contracts) for bounds and freshness semantics.
 
-Typed resource selections name task sections, owned sessions, generation-bound decisions, changes or a report request with its exact hash. `/api/work/resolve` is a read-only ownership check through the native gateway; unknown actions, extra command fields, unsafe paths and foreign resources are refused before their evidence is opened. It grants no controller authority. Existing issue/tab/file/scope bookmarks remain valid, while typed resource bookmarks preserve exact identities.
+Typed resource selections name task sections, owned sessions, generation-bound decisions, changes or a report request with its exact hash. `/api/work/resolve` is a read-only ownership check through the native gateway; unknown actions, extra command fields, unsafe paths and foreign resources are refused before their evidence is opened. It grants no controller authority. Bookmarks use the same resource selection as the inspector.
 
 Observers share a conflated workspace-state channel and an independent native message stream. The five-second fallback runs while at least one client is connected. Unsubscribing AG-UI interrupts the observer fiber. HTTP request scopes abort the Fetch/response stream on disconnect. Native admission masks interruption only inside the short locked persist/admit/persist operation; observing a turn never owns that turn's lifetime.
 
@@ -79,7 +79,7 @@ Desktop Search sits at the top of the destination rail. On a phone use the heade
 | `work:`                                                 | Active and closed tasks across repositories. Exact IDs take precedence. **See all results in Work** preserves the query for paging and filters.                                                                              |
 | `session:`                                              | The central conversation and retained current or historical workers, including workers outside the bootstrap page. Look up a role, session ID, task title or repository. The worker reader is read-only.                     |
 | `memory:`                                               | Published Basic Memory notes. Search shared notes, or select a repository for its notes plus shared notes. Open a hit to read its cited revision and continue through long notes.                                            |
-| `thought:`                                              | Notebook text or a tag such as `thought:#road`. A result opens the exact memo in Thoughts. The notebook controls date filters and pagination.                                                                                |
+| `idea:`                                                 | Idea text or a tag such as `idea:#road`. A result opens the exact idea in Ideas. The collection controls date filters and pagination.                                                                                        |
 | `github:`                                               | Open, closed and merged remote inventory. The result retains repository, node, number and kind. The inbox reports source freshness and missing coverage.                                                                     |
 | `evidence:`                                             | Task and repository records in batches of four owners, up to twelve matches per page. **Search next retained evidence page** continues through later owners or revisions, including when the current page has no match.      |
 | `plan:`, `file:`, `report:`, `finding:`                 | A planning line and its document hash, a changed path at a head, a report request and hash, or a finding revision. Selecting it opens the corresponding reader. Changed-file search reads metadata without fetching patches. |
@@ -90,13 +90,13 @@ Desktop Search sits at the top of the destination rail. On a phone use the heade
 | `attention:`, `repo:`, `agent:`, `page:`                | Current form and permission bindings, registered repositories, agent definitions and destinations.                                                                                                                           |
 | `>` or `command:`                                       | Eligible actions, including onboarding and opening the selected task's Plan, Diff, Verification or Reports. **Return to chat** focuses the draft.                                                                            |
 
-A source failure has its own retry. Results from other sources remain accessible while that request runs. Result previews and private snippets live in the open picker. The notebook link opens Memos under the operator's own account.
+A source failure has its own retry. Results from other sources remain accessible while that request runs. Result previews and private snippets live in the open picker. Idea results open in the current workspace.
 
 Search checks the committed publication head for each matching association. A page can return a continuation even when all its revisions are pending. Damaged and unversioned heads report incomplete coverage.
 
 With Basic Memory enabled, choose `/memory` in Chat or **Search agent memory** in Ctrl+K to open memory search. The command preserves the surrounding draft. General palette searches include shared notes.
 
-Type `add project` in Search, or type `/onboard-repo` in Chat and choose the suggestion. Both prepare the same editable request. `/save-thought` prepares a private-save request. `/attach-thought` opens Thoughts so you can choose the exact wording. Escape or a pasted slash command leaves literal text in the draft. With a diff or plan selection, **Insert selected code in chat** includes a source label and fenced text. Sending a message, answering a form and exporting a report each require their own action.
+Type `add project` in Search, or type `/onboard-repo` in Chat and choose the suggestion. Both prepare the same editable request. `/save-idea` prepares a private-save request. `/attach-idea` opens Ideas so you can choose the exact wording. Escape or a pasted slash command leaves literal text in the draft. With a diff or plan selection, **Insert selected code in chat** includes a source label and fenced text. Sending a message, answering a form and exporting a report each require their own action.
 
 ## Boundaries and decisions
 
@@ -173,7 +173,7 @@ Opening Overview or a direct ticket link reads the selected ticket independently
 
 Activity contains owned worker transcripts, communication, Reviews & checks and scoped lead/proposal history. Disabled leads and accepted proposals remain inspectable after scope changes. Compact lead attention also works for repositories without tasks; opening it loads history without starting work. Current native approval links live in Overview and focus their existing forms. Reopening a review restores the latest saved answers for its exact revision, including edits from another tab. A pending response is checked under its original request ID without resending. Edits that could not be saved stay available in the same tab. Composer drafts survive reload in session-scoped browser storage without automatic submission.
 
-Reports can open an exact immutable JSON document using the shared A2UI/React catalog. Its captured values stay frozen through live work updates and reload, including pending checks. Local finding filters and evidence disclosures do not contact Abra. Download JSON retains the canonical bytes; unsupported or malformed documents show their own diagnostic while other reports remain usable. Existing HTML reports continue through their isolated legacy preview and download.
+Reports can open an exact immutable JSON document using the shared A2UI/React catalog. Its captured values stay frozen through live work updates and reload, including pending checks. Local finding filters and evidence disclosures do not contact Abra. Download JSON retains the canonical bytes; unsupported or malformed documents show their own diagnostic while other reports remain usable. An offline HTML export can be previewed or downloaded from its saved JSON report.
 
 An opened JSON report offers explicit offline HTML export, verified attachment download and a sandboxed preview. Export uses the exact saved values and an exporter fingerprint; it does not call the provider. [Saved reports](reports.md) describes local commands, runtime size bounds and exporter identity.
 
@@ -201,10 +201,9 @@ when available, with explicit stale or unavailable status and separate native
 activity coverage. Finder ordering is indexed using the host's locale comparison.
 New work databases create that index at initialization.
 
-Committed controller notifications now include an optional typed resource scope.
+Committed controller notifications carry a typed resource scope.
 The native authenticated location envelope is preserved; a matching controller
-home accepts commits from managed worker locations. Missing/malformed legacy
-scope triggers broad work recovery. Transcript, attention, admissions, affected
+home accepts commits from managed worker locations. The gateway ignores commits with an invalid or missing scope. Transcript, attention, admissions, affected
 issue IDs, finder/fleet, projects and presentations have separate hints; bounded
 burst coalescing unions identities, promoting overflow to broad work recovery.
 Hidden reasoning and unrelated native sessions do not trigger web observations.
@@ -225,8 +224,7 @@ timestamps; retained receipt/native/evidence times remain significant. Scoped
 native reads reuse the last valid display observations of unaffected resources;
 these values never authorize mutations. Issue hints invalidate exact mounted
 queries, including selected off-page issues; transcript/attention/admission-only
-updates do not invalidate work documents. Unknown legacy scopes still invalidate
-all mounted work. Browser/native integration acceptance remains tracked with
+updates do not invalidate work documents. Browser/native integration acceptance remains tracked with
 the final disposable journeys.
 
 Public `/assets/` files with content-hashed names use a one-year immutable cache
@@ -245,9 +243,8 @@ selects nothing. Navigation references validate ownership and reserve their
 referenced rows, but never filter an unfiltered sibling. Shared selection reserves
 explicit IDs first, deduplicates and fills remaining capacity deterministically up
 to 100 rows. More than 100 required identities is refused before publication.
-New surface revisions retain returned/total, unavailable and truncation coverage.
-Old revisions keep their original bytes and identities; absent historical coverage
-is unknown, and cannot be repaired by silently inserting current work.
+Each retained surface revision records returned rows, totals, unavailable IDs and truncation.
+A publication missing its coverage is unavailable.
 
 Mounted generated live widgets use an app-owned, selection-keyed shared query;
 the pure renderer receives only rows and coverage. Explicit references are read
@@ -375,7 +372,7 @@ Ask **“What should I focus on?”** for one action and its deciding fact. **�
 
 ## Phone workspace
 
-At 760 CSS pixels and below, the bottom navigation opens Chat, Work, Thoughts and More. More contains GitHub and Settings. Search and Inbox are in the header. Select Chat to return directly from any detail to the same draft. A legacy `/?view=finder` bookmark opens Work. A legacy `/?view=canvas` link restores the current tab and session’s last inspection or opens Work.
+At 760 CSS pixels and below, the bottom navigation opens Chat, Work, Ideas and More. More contains GitHub and Settings. Search and Inbox are in the header. Select Chat to return directly from any detail to the same draft.
 
 While writing a prompt, follow an evidence link in a message to inspect the exact file or revision. Select the relevant lines and choose **Ask Abra**. Chat reopens with the selection attached and the cursor in the original draft. Edit the prompt and press **Send** when ready.
 
@@ -383,14 +380,12 @@ While writing a prompt, follow an evidence link in a message to inspect the exac
 
 Open the current workspace in Chrome, open DevTools, and toggle the device toolbar (Ctrl+Shift+M, or Cmd+Shift+M on macOS). Choose Responsive, enable touch and set the viewport to 390 × 844. Type a draft in Chat, open Work, choose a task, visit Settings, then return to Chat. The draft should still be there. Try 375 × 812 and reduce the height to 450 pixels with the composer focused to approximate the space above a software keyboard. Restore the height and widen past 760 pixels to check the tablet layout. Actual keyboard animation, caret tracking and home-indicator insets need a physical phone.
 
-### Personal thoughts
+### Workspace ideas
 
-Choose **Thoughts** in the workspace navigation. Recent private personal memos appear across all projects, including when you have no projects. Search literal text, an optional tag, and UTC creation dates. **Before** excludes the date you enter. Open a result to read the memo, follow **Open in Memos**, or go back to the same filtered page.
+Choose **Ideas** to search literal wording, hashtags and UTC creation dates. **Before** excludes the date entered. Open a result to inspect it or return to its filtered page. **Ask Abra about this** attaches the versioned idea to your existing draft. Send when ready.
 
-**Ask Abra about this** attaches the selected memo to your existing chat draft. Edit your question and press Send. Abra checks the account, private scope and wording at submission and when reading the memo. If the wording changed, return to Thoughts and reselect the version you want to discuss.
+**Used in work** lists tasks that accepted an excerpt. Each task shows the exact wording it accepted.
 
-A verified save receipt, an attached draft and the admitted conversation message can each open the original in Memos. In Work → Overview, the accepted excerpt records the wording at intake. The live notebook preview can change or become unavailable. In Thoughts, **Used in work** lists accepted tasks for this memo and identifies which wording each task used.
-
-Programmatic callers can use the same workspace reads. `GET /api/thoughts?text=planning&tag=road&from=2026-11-01&until=2026-12-01` returns `entries` and, when another page exists, `next_cursor`. Send that value as `cursor` with the same filters. For detail, pass the returned reference fields (`instance`, `account`, `name`, `wording_hash`) as URL-encoded query parameters to `GET /api/thoughts/detail`. The workspace’s ordinary origin and session checks apply. The browser never needs a Memos access token.
+`GET /api/ideas` returns entries and an optional cursor for the same filters. Pass the selected local `name` and `wording_hash` to `GET /api/ideas/detail`.
 
 Review controls bind choices and comments to the review data model. A submission verifies its selected revision and source under the publication lock. The review list loads separately. Diagram preparation shares matching in-flight compilations and removes canceled requests from the launch queue.

@@ -86,7 +86,15 @@ export class InboxIndex {
     const row = this.db.prepare("SELECT data FROM github_scans WHERE stream=?").get(key);
     return row ? decodeSync(Schema.fromJsonString(Scan), row.data, "GitHub scan") : undefined;
   }
-  save(key: string, state: Scan) {
+  requestRefresh(stream: string, partition: string, credential: string, now: number) {
+    this.db
+      .prepare(`UPDATE github_scans SET data=json_set(data,'$.requested',json('true'))
+      WHERE stream=? AND json_extract(data,'$.last')>0 AND json_extract(data,'$.cursor') IS NULL
+        AND json_extract(data,'$.retry')<=?
+        AND NOT EXISTS (SELECT 1 FROM github_cooldowns WHERE scope IN (?,?) AND until_ms>?)`)
+      .run(stream, now, partition, credential, now);
+  }
+  private save(key: string, state: Scan) {
     this.db
       .prepare("INSERT OR REPLACE INTO github_scans VALUES (?,?)")
       .run(key, JSON.stringify(state));

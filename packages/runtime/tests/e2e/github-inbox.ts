@@ -1,3 +1,4 @@
+import { nativeEnvironment } from "../helpers/native-environment.ts";
 import { runBriefingBrowser } from "./work-briefing.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -43,7 +44,8 @@ export async function inboxJourney(input: {
     plan_approval: false,
     merge_approval: !input.briefing,
     delivery: "github-pr",
-    verification: [[process.execPath, "--version"]],
+    coding_execution: nativeEnvironment(),
+    verification: [["node", "--version"]],
   });
   const list = () => input.invoke("abra_github_inbox", {});
   const first = await list();

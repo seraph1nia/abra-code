@@ -126,6 +126,7 @@ test.skipIf(!process.env.ABRACODE_ACCEPTANCE_RUN || !process.env.ABRA_CODING_ENV
       const session = Id.SessionId.make("ses_operations" + index);
       sessions.push(session);
       const assignment = {
+        browser_layout: "external-v1" as const,
         role: "apply" as const,
         actor_uid: actor.uid,
         issue_id: Id.IssueId.make(namespace),

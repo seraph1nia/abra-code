@@ -335,15 +335,17 @@ test("feedback validates source and answers and reuses original admission after 
       text: legacyText,
     }),
   );
-  const replay = await Effect.runPromise(f.reviews.submit(session, legacy, f.admissions));
-  assert.equal(replay.text, legacyText);
+  await assert.rejects(
+    Effect.runPromise(f.reviews.submit(session, legacy, f.admissions)),
+    /Unsupported review feedback receipt/,
+  );
   f.setChanged();
   const restarted = new Reviews(f.store, f.locks, f.source);
   assert.deepEqual(
     await Effect.runPromise(restarted.submit(session, input, f.admissions)),
     receipt,
   );
-  assert.equal(f.prompts(), 2);
+  assert.equal(f.prompts(), 1);
   await assert.rejects(
     Effect.runPromise(
       restarted.submit(

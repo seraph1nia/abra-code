@@ -169,6 +169,8 @@ test("scoped lead observation retains paged requests, proposals and accepted wor
         generation: 1,
         sender_session_id: parent,
         recipient_session_id: initial.session_id,
+        type: "request",
+        kind: "question",
         prompt: "PRIVATE_NATIVE_PROMPT",
         body: `Retained historical request ${index}`,
         delivery: "queue",

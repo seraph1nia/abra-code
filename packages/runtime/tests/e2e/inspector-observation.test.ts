@@ -1,3 +1,4 @@
+import { inspectorUrl } from "../helpers/inspector-url.ts";
 import { nativeChangeScope } from "../../src/web/change-scopes.ts";
 import { Effect } from "effect";
 import { CrewError } from "../../src/domain.ts";
@@ -29,7 +30,7 @@ test("a delayed inspector read completes during live work observations", async (
   page.on("requestfailed", (request) => {
     if (request.url().includes("/api/work/overview")) aborted++;
   });
-  await page.goto(`${f.origin}/?issue=abra-slow&tab=Overview`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-slow", "Overview"));
   let revision = 0;
   const observations = setInterval(() => {
     f.source.value = {
@@ -89,7 +90,7 @@ test("an observation arriving in flight retains a pending Overview refresh and e
     }
     await route.fulfill({ response }).catch(() => {});
   });
-  await page.goto(`${f.origin}/?issue=abra-web&tab=Overview`);
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Overview"));
   await ready;
   f.detailOverrides.set("abra-web", { description: "Fresh after in-flight observation" });
   f.source.value = {
@@ -137,7 +138,7 @@ test("a diff selection and draft survive inspection of another task and reload",
     },
   };
   await page.setViewportSize({ width: 1600, height: 950 });
-  await page.goto(f.origin + "/?issue=abra-web&tab=Diff");
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Diff"));
   await page.getByLabel("Message Abra").fill("Does this cover a timeout?");
   const source = page.getByRole("region", { name: "source.ts", exact: true });
   await source.getByText("Select lines in source.ts").click();
@@ -145,7 +146,7 @@ test("a diff selection and draft survive inspection of another task and reload",
   await source.getByRole("button", { name: "Ask Abra", exact: true }).click();
   await page.locator(".selection-chip summary").click();
   assert.match(await page.locator(".selection-chip pre").innerText(), /export const newValue = 2/);
-  await page.goto(f.origin + "/?issue=abra-other&tab=Overview");
+  await page.goto(inspectorUrl(f.origin + "/", "abra-other", "Overview"));
   await page.getByText("Details for Another issue", { exact: true }).waitFor();
   await page.reload();
   await page.locator(".selection-chip").waitFor();
@@ -225,7 +226,7 @@ test("Verification uses one responsive canvas and keyboard resizing preserves th
   const f = await workspaceBrowserFixture();
   t.onTestFinished(f.close);
   const page = await f.browser.newPage({ viewport: { width: 1600, height: 980 } });
-  await page.goto(f.origin + "/?issue=abra-web&tab=Feedback");
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Activity", { activity: "checks" }));
   await page.getByLabel("Message Abra").fill("Keep this question");
   await page
     .getByRole("tablist", { name: "Work details", exact: true })
@@ -276,7 +277,7 @@ test("verification keeps a superseded check inspectable and distinguishes missin
   assert.ok(
     !f.calls.some((c) => ["verification", "document", "diff", "worker-history"].includes(c.name)),
   );
-  await page.goto(f.origin + "/?issue=abra-web&tab=Verification");
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Verification"));
   await page.getByRole("heading", { name: "Lightweight scope" }).waitFor();
   await page.getByText("Stop on timeout").waitFor();
   await page.getByText("Earlier pass · content has changed").click();
@@ -321,7 +322,7 @@ test("a retained screenshot loads only when its receipt is expanded", async (t) 
     evidence: { receipt, data },
   });
   const page = await f.browser.newPage({ viewport: { width: 1600, height: 900 } });
-  await page.goto(f.origin + "/?issue=abra-web&tab=Verification");
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Verification"));
   await page.getByText("Rendered result", { exact: true }).waitFor();
   assert.ok(!f.calls.some((c) => c.name === "evidence"));
   await page.getByText("Rendered result", { exact: true }).click();
@@ -393,7 +394,7 @@ test("a retained screenshot loads only when its receipt is expanded", async (t) 
   assert.equal(await smallImage.getAttribute("src"), "data:image/png;base64," + data);
 });
 
-test("recent visits reopen unchanged and off-page tasks from legacy storage after reload", async (t) => {
+test("recent visits reopen unchanged and off-page tasks after reload", async (t) => {
   const f = await workspaceBrowserFixture();
   t.onTestFinished(f.close);
   const current = f.source.value.work.work[0];
@@ -408,17 +409,16 @@ test("recent visits reopen unchanged and off-page tasks from legacy storage afte
     f.origin + "/work?collection=" + encodeURIComponent(JSON.stringify({ section: "recent" }));
   await page.goto(recent);
   await page.getByText(/Inspect a task to start/).waitFor();
-  const key = "abra-recap-v1-" + f.source.value.session_id;
-  await page.evaluate(
-    ({ key, id }) =>
-      localStorage.setItem(key, JSON.stringify([{ issue: id, result: "old", decisions: "old" }])),
-    { key, id: previous.issue_id },
-  );
+  const key = "abra-recent-tasks-" + f.source.value.session_id;
+  await page.evaluate(({ key, id }) => localStorage.setItem(key, JSON.stringify([{ issue: id }])), {
+    key,
+    id: previous.issue_id,
+  });
   await page.reload();
   const list = page.getByRole("region", { name: "Recently inspected tasks" });
   await list.getByRole("button", { name: previous.issue_id }).click();
   await page.getByRole("heading", { name: previous.title, exact: true }).waitFor();
-  await page.goto(f.origin + "/?issue=" + current.issue_id);
+  await page.goto(inspectorUrl(f.origin + "/", current.issue_id, "Overview"));
   await page.getByRole("heading", { name: current.title, exact: true }).waitFor();
   await page.goto(recent);
   const buttons = list.getByRole("button");
@@ -440,7 +440,7 @@ test("disabled local history leaves the main conversation and attention availabl
   await page.addInitScript(() => {
     const original = Storage.prototype.getItem.bind(localStorage);
     Storage.prototype.getItem = function (key) {
-      if (key.startsWith("abra-recap-")) throw new Error("Storage offline");
+      if (key.startsWith("abra-recent-tasks-")) throw new Error("Storage offline");
       return original(key);
     };
   });
@@ -480,7 +480,7 @@ test("a plan passage attaches to the existing composer and retains its exact sou
     document: { content: "Same criterion\nFirst context\nSame criterion\nSecond context" },
   });
   const page = await f.browser.newPage({ viewport: { width: 1600, height: 900 } });
-  await page.goto(f.origin + "/?issue=abra-web&tab=Plan&file=proposal.md");
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Plan", { file: "proposal.md" }));
   await page.getByText("Ask about a plan passage").click();
   await page.getByLabel("First plan line").fill("3");
   await page.getByLabel("Last plan line").fill("4");
@@ -542,7 +542,7 @@ test("matching checks and independent review are reported separately for a pendi
     },
   });
   const page = await f.browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.goto(f.origin + "/?issue=" + task.issue_id + "&tab=Verification");
+  await page.goto(inspectorUrl(f.origin + "/", task.issue_id, "Verification"));
   await page.getByText("Checks passed on the observed content.").waitFor();
   await page
     .getByText("Findings reported by ses_independent · current revision unconfirmed")
@@ -566,7 +566,7 @@ test("canvas refresh reads each visible section once and Retry recovers only its
     if (url.pathname.startsWith("/api/work/"))
       reads.push(url.pathname.slice(10) + "/" + url.searchParams.get("issue_id"));
   });
-  await page.goto(f.origin + "/?issue=abra-web&tab=Overview");
+  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Overview"));
   await page.getByText("No retained decisions.", { exact: true }).waitFor();
   await page.getByText("Details for Build a single workspace", { exact: true }).waitFor();
   reads.length = 0;
@@ -592,7 +592,9 @@ test("a deliberate reader split follows open tabs and tasks through reload and p
   const fresh = await f.browser.newPage({ viewport: { width: 1440, height: 900 } });
   await Promise.all(
     [page, peer, fresh].map((p, i) =>
-      p.goto(f.origin + "/?issue=abra-web&tab=" + ["Plan", "Diff", "Verification"][i]),
+      p.goto(
+        inspectorUrl(f.origin + "/", "abra-web", (["Plan", "Diff", "Verification"] as const)[i]),
+      ),
     ),
   );
   const handle = (p: typeof page) => p.getByRole("separator", { name: "Chat width" });
@@ -703,11 +705,11 @@ test("a briefing source opens its bound form and offers the next decision when t
   assert.equal(await page.getByRole("link", { name: "Open decision", exact: true }).count(), 0);
 });
 
-test("a legacy checkbox requires an explicit decision and preserves revision drafts on dismissal", async (t) => {
+test("a plan approval preserves the requested changes when its editor is dismissed", async (t) => {
   const f = await workspaceBrowserFixture();
   t.onTestFinished(f.close);
   const work = f.source.value.work.work[0];
-  const id = Form.ID.make("frm_legacy_checkpoint");
+  const id = Form.ID.make("frm_plan_checkpoint");
   f.source.value = {
     ...f.source.value,
     forms: [
@@ -719,7 +721,16 @@ test("a legacy checkbox requires an explicit decision and preserves revision dra
           sessionID: f.source.sessionID,
           id,
           title: "Review the plan",
-          fields: [{ key: "authorize", type: "boolean", required: true, default: false }],
+          metadata: { source: "abracode", fingerprint: "hash" },
+          fields: [
+            {
+              key: "authorize",
+              title: "Authorize this exact checkpoint",
+              type: "boolean",
+              required: true,
+              default: false,
+            },
+          ],
         },
       },
     ],
@@ -733,10 +744,10 @@ test("a legacy checkbox requires an explicit decision and preserves revision dra
   assert.equal(f.replies.length, 0);
   await page.goBack();
   assert.equal(await page.getByLabel("Requested changes").inputValue(), "Include offline behavior");
-  assert.equal(await page.locator('[data-native-form-id="frm_legacy_checkpoint"]').count(), 1);
+  assert.equal(await page.locator('[data-native-form-id="frm_plan_checkpoint"]').count(), 1);
   await page.getByRole("button", { name: "Send change request" }).click();
   await page.waitForFunction(
-    () => !document.querySelector('[data-native-form-id="frm_legacy_checkpoint"]'),
+    () => !document.querySelector('[data-native-form-id="frm_plan_checkpoint"]'),
   );
   assert.deepEqual(
     f.replies.map((r) => r.answer),
@@ -823,7 +834,7 @@ test("Work task keeps evidence and draft through optional chat and scopes live t
   f.workerPages.set(worker + "/", sessionPage("Before tokens"));
   const context = await f.browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  await page.goto(f.origin + "/work?issue=" + issue.issue_id);
+  await page.goto(inspectorUrl(f.origin + "/work", issue.issue_id, "Overview"));
   await page.getByText(/Implementation steps · 0 of 1 complete/).click();
   await page.getByText("Exercise worker observation").waitFor();
   const tabs = page.getByRole("tablist", { name: "Work details" });
@@ -853,10 +864,12 @@ test("Work task keeps evidence and draft through optional chat and scopes live t
     .first()
     .waitFor();
   const diff = await context.newPage();
-  await diff.goto(f.origin + "/work?issue=" + issue.issue_id + "&tab=Diff");
+  await diff.goto(inspectorUrl(f.origin + "/work", issue.issue_id, "Diff"));
   await diff.getByRole("region", { name: "source.ts", exact: true }).waitFor();
   const live = await context.newPage();
-  await live.goto(f.origin + "/work?issue=" + issue.issue_id + "&tab=Workers");
+  await live.goto(
+    inspectorUrl(f.origin + "/work", issue.issue_id, "Activity", { activity: "sessions" }),
+  );
   await live.getByText("Before tokens").waitFor();
   // Each new browser observer first invalidates its mounted reads against its baseline.
   // Measure the burst only after two coalescing windows of settled HTTP observations.

@@ -121,7 +121,7 @@ export class Enrollment {
     const recipe = sha256Json({
       definitions,
       providers: plan.providers,
-      ports: plan.ports,
+      preview_port: plan.preview_port,
       endpoint_ports: plan.endpoint_ports,
       endpoint_host: plan.endpoint_host,
       endpoints_version: 1,

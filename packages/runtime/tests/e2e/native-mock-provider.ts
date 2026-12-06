@@ -1,5 +1,5 @@
 import { MemoryFixture } from "./agent-memory.ts";
-import { roadExcerpt, roadQuestion } from "./memos-thoughts.ts";
+import { roadExcerpt, roadQuestion } from "./local-ideas.ts";
 import { briefingFixtureAnswer, briefingQuestion } from "./work-briefing.ts";
 import { leadJourney } from "./leads.ts";
 
@@ -283,7 +283,7 @@ export async function startMockProvider(
     if (returnInterval && role === "supervisor")
       calls.push({ name: "abra_work_briefing", args: { absence_id: Number(returnInterval[1]) } });
     if (briefing) calls.push({ name: "abra_work_briefing", args: {} });
-    const roadDiscussion = journey === "memos-thoughts" && user.startsWith(roadQuestion);
+    const roadDiscussion = journey === "local-ideas" && user.startsWith(roadQuestion);
     if (roadDiscussion)
       calls.push({ name: "abra_thought_get", args: JSON.parse(user.split("\n").at(-1)) });
     if (role === "supervisor" && user.startsWith("AbraCode workspace operation ")) {

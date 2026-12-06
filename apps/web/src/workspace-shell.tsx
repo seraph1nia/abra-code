@@ -35,7 +35,7 @@ const railIcons = {
   "/": MessageSquare,
   "/work": LayoutGrid,
   "/github": GitPullRequest,
-  "/thoughts": PenLine,
+  "/ideas": PenLine,
   "/attention": Bell,
 } as const;
 

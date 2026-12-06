@@ -95,7 +95,6 @@ export const fixture = domainEffect(
         runtime,
         delivery,
         locks,
-        join(root, "packages/agents/assets"),
       ).pipe(Scope.provide(scope));
       const admitPrompt = runtime.prompt.bind(runtime);
       runtime.prompt = (id, text, prompt) =>

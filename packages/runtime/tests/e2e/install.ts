@@ -92,9 +92,8 @@ export async function installSource(home: string, options: { buildWeb?: boolean 
     );
   }
   if (
-    process.env.ABRACODE_TEST_JOURNEY === "sandbox" ||
-    (process.env.ABRACODE_TEST_JOURNEY === "sandbox-missions" &&
-      (missionProfile === "recovery" || process.env.ABRACODE_MISSION_LOST_PROMPT === "1"))
+    process.env.ABRACODE_TEST_JOURNEY === "sandbox-missions" &&
+    (missionProfile === "recovery" || process.env.ABRACODE_MISSION_LOST_PROMPT === "1")
   ) {
     // Stall only this disposable installation after OpenCode accepts the original prompt.
     const path = join(home, "packages/runtime/src/sandbox/runtime.ts");

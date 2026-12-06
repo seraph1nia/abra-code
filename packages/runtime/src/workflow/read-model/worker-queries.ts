@@ -30,6 +30,7 @@ import {
   type SupervisionSummary,
 } from "./supervision.ts";
 import { type CheckpointEvidence } from "../authorization.ts";
+import { approvedPlanAvailable } from "./archived-plans.ts";
 import {
   hasWorkerSession,
   historicalWorkers,
@@ -133,7 +134,7 @@ export function inspectWorker(
       execution_contract: deps.executionContract(execution),
       role,
       model: state.model,
-      configured_model: workerProfile(execution, role, deps.config)?.model,
+      configured_model: workerProfile(execution, role)?.model,
       model_source: execution.configuration_snapshot?.dispatch_sources?.[role],
       outcome: state.outcome,
       busy: state.busy,
@@ -232,7 +233,7 @@ export function queryDiagnostics(
           const intent = nativeSessionIntent(e);
           const sessionID = workerSessionID(e, r) ?? (intent?.role === r ? intent.id : undefined);
           if (!sessionID) return undefined;
-          const configured_model = workerProfile(e, r, deps.config)?.model ?? e.worker_model;
+          const configured_model = workerProfile(e, r)?.model;
           const model_source = e.configuration_snapshot?.dispatch_sources?.[r];
           return yield* Effect.gen(function* () {
             const state = yield* deps.runtime.session(sessionID);
@@ -309,6 +310,7 @@ export function queryDiagnostics(
 
 export function queryVerification(
   deps: {
+    checkpoints: CheckpointEvidence;
     issue: (id: IssueId) => Effect.Effect<Issue, CrewError>;
     execution: (id: IssueId) => Effect.Effect<Execution | undefined, CrewError>;
     git: Git;
@@ -342,6 +344,9 @@ export function queryVerification(
       ...(e.review_receipt && { review: e.review_receipt }),
       ...(e.scope && { scope: e.scope.contract }),
       ...(e.plan_fingerprint && { plan: e.plan_fingerprint }),
+      ...((yield* approvedPlanAvailable(deps.git, deps.checkpoints, e)) && {
+        approved_plan_available: true as const,
+      }),
     };
   });
 }

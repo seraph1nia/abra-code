@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@abracode/presentation/ui/button";
 import { ThoughtSource } from "../thought-source.tsx";
 import { Schema } from "effect";
-import { ThoughtReference } from "@abracode/contracts/visibility/thoughts";
+import { IdeaReference } from "@abracode/contracts/visibility/thoughts";
 import type { WebWorkItem } from "@abracode/contracts/web/wire";
 import { actionable } from "@abracode/contracts/workflow/feedback-contracts";
 import { useContext, useState, type ReactNode } from "react";
@@ -274,7 +274,7 @@ export function ObservedTool({ toolCallId }: { toolCallId: string }) {
         : undefined;
   const saved =
     tool.status === "completed" && tool.name === "abra_thought_save" && tool.result
-      ? Schema.decodeOption(Schema.fromJsonString(ThoughtReference))(tool.result)
+      ? Schema.decodeOption(Schema.fromJsonString(IdeaReference))(tool.result)
       : undefined;
   const title = tool.name.replace(/^abra_/, "").replaceAll("_", " ");
   const status = {

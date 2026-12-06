@@ -261,7 +261,11 @@ test("explicit, scheduled and returning worker admissions preserve one unsatisfi
   assert.ok(ready.blockers.some((b) => b.includes("independent compatibility check")));
   const retained = await retainedExecution({
     issue_id: consumer.issue_id,
-    configuration_snapshot: { ...captureConfiguration(f.config), sandbox: axFixtureEnvironment },
+    configuration_snapshot: {
+      definitions: {},
+      ...captureConfiguration(f.config),
+      sandbox: axFixtureEnvironment,
+    },
   });
   let turns = 0;
   const sessions = new WorkerSessions(
@@ -282,7 +286,6 @@ test("explicit, scheduled and returning worker admissions preserve one unsatisfi
     {} as never,
     { idle: () => Effect.void } as never,
     {} as never,
-    undefined,
     new CampaignGuards(f.records, f.work, f.controller.queries.campaigns),
   );
   await assert.rejects(run(sessions.launch(retained.execution, "apply")), {

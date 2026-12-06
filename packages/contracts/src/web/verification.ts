@@ -16,6 +16,7 @@ export const VerificationViewSchema = Schema.Struct({
     }),
   ),
   plan: Schema.optionalKey(Fingerprint),
+  approved_plan_available: Schema.optionalKey(Schema.Literal(true)),
   observed: Schema.optionalKey(Fingerprint),
   references: Schema.optionalKey(Schema.Array(RetainedReferenceSchema)),
   evidence: Schema.optionalKey(Schema.Array(EvidenceReceiptSchema)),

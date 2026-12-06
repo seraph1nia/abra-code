@@ -1,0 +1,46 @@
+{
+  "fixture": "packages/runtime/tests/e2e/native-fixture.ts",
+  "result": "pass",
+  "cleanup_complete": true,
+  "observed_at": "2026-12-06T18:47:33.498Z",
+  "isolation": "Disposable service/data/config, loopback provider and local bare remotes; no operator service or user remote",
+  "observations": [
+    {
+      "idea": "ideas/494c243a-aabb-4b5b-a582-645d5adac65a",
+      "issue": "abra-68cca54d-f73d-4ff4-9362-f9c976ce34d8",
+      "accepted_excerpt": "make time for weekly planning"
+    }
+  ],
+  "agent_requests": [],
+  "metrics": {
+    "provider_requests": {
+      "supervisor": 3
+    },
+    "controller_calls": {
+      "abra_thought_save": {
+        "count": 3,
+        "total_ms": 521.6978379999964,
+        "max_ms": 185.96126699999877
+      },
+      "abra_project_onboard": {
+        "count": 1,
+        "total_ms": 436.26349200000186,
+        "max_ms": 436.26349200000186
+      },
+      "abra_work_create": {
+        "count": 2,
+        "total_ms": 415.0688650000011,
+        "max_ms": 224.01512000000002
+      }
+    },
+    "retained_state": {
+      "files": 2033,
+      "bytes": 21099229,
+      "complete": true,
+      "coverage": "Native data/state and central .abracode only; excludes source, dependency cache and worktree source bytes"
+    },
+    "usage_kind": "Deterministic provider requests and controller RPC calls; neither is billable tokens or a native turn count",
+    "billable_tokens": null,
+    "cost": null
+  }
+}

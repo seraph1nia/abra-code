@@ -4,22 +4,43 @@ import type { SessionId } from "@abracode/contracts/identities";
 import type { NativeRuntime, Runtime } from "../opencode/runtime.ts";
 import { observePromptAdmissions, observeSession } from "../opencode/session-observer.ts";
 import { nativeDomain } from "../opencode/native-call.ts";
-import { CrewError } from "../domain.ts";
+import { CrewError, type ManagedExecution, type Role } from "../domain.ts";
 import { workerPermissions } from "../opencode/role-policy.ts";
 import { workerProfile } from "../config/snapshot.ts";
 import { actorLocation } from "./workspace.ts";
 import type { Route } from "./assignments.ts";
-import { assignmentRole } from "./assignments.ts";
 import type { SandboxServices } from "./services.ts";
-import type { Config } from "../domain.ts";
 import { workerBrowserDirectory } from "@abracode/contracts/workflow/worker-report";
 
+function sessionPermissions(
+  e: ManagedExecution,
+  role: Role,
+  route: Route,
+): Effect.Effect<ReturnType<typeof workerPermissions>, CrewError> {
+  const profile = e.configuration_snapshot?.definitions[role];
+  if (
+    e.setup ||
+    route.assignment.execution_id !== e.execution_id ||
+    route.assignment.role !== role ||
+    !profile ||
+    profile.role !== role
+  )
+    return Effect.fail(
+      new CrewError(
+        "SANDBOX_ASSIGNMENT",
+        "Native session permissions require the matching assignment and captured role profile",
+      ),
+    );
+  return Effect.succeed(
+    workerPermissions(role, profile, e.openspec_change, [
+      actorLocation.directory,
+      workerBrowserDirectory(route.assignment),
+    ]),
+  );
+}
+
 /** Select a native session transport by its durable controller-issued session ID. */
-export function sandboxRuntime(
-  local: NativeRuntime,
-  sandbox: SandboxServices,
-  config: Config,
-): Runtime {
+export function sandboxRuntime(local: NativeRuntime, sandbox: SandboxServices): Runtime {
   const { connections, resolver, workspace, lifecycle } = sandbox;
   function dispatch<A>(
     id: SessionId,
@@ -87,28 +108,15 @@ export function sandboxRuntime(
         id,
         (c, r) =>
           Effect.gen(function* () {
-            if (
-              e.setup ||
-              r.assignment.execution_id !== e.execution_id ||
-              role !== assignmentRole(r.assignment)
-            )
-              return yield* new CrewError(
-                "SANDBOX_ASSIGNMENT",
-                "Session creation differs from actor assignment",
-              );
-            const profile = workerProfile(e, role, config);
+            const permissions = yield* sessionPermissions(e, role, r);
+            const profile = workerProfile(e, role);
             const input = {
               id,
               title: e.issue_id + " · " + role,
               location: actorLocation,
-              agent: profile?.agent ?? e.configuration_snapshot?.definitions?.[role]?.id,
+              agent: profile?.agent,
               model: profile?.model ?? e.worker_model,
-              permissions: workerPermissions(
-                role,
-                e.configuration_snapshot?.definitions?.[role],
-                e.openspec_change,
-                [actorLocation.directory, workerBrowserDirectory(r.assignment)],
-              ),
+              permissions,
               metadata: { abracode: { issue_id: e.issue_id, execution_id: e.execution_id, role } },
             };
             const created = yield* nativeDomain(c.session).create(input);
@@ -128,17 +136,12 @@ export function sandboxRuntime(
       routed(
         id,
         (c, r) =>
-          nativeDomain(c.session)
-            .update({
-              sessionID: id,
-              permissions: workerPermissions(
-                role,
-                e.configuration_snapshot?.definitions?.[role],
-                e.openspec_change,
-                [actorLocation.directory, workerBrowserDirectory(r.assignment)],
-              ),
-            })
-            .pipe(Effect.asVoid),
+          sessionPermissions(e, role, r).pipe(
+            Effect.flatMap((permissions) =>
+              nativeDomain(c.session).update({ sessionID: id, permissions }),
+            ),
+            Effect.asVoid,
+          ),
         () =>
           Effect.fail(
             new CrewError("SANDBOX_ASSIGNMENT", "No actor route for worker session permissions"),

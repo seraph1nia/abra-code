@@ -1,6 +1,5 @@
 import { retireFixtureActors } from "./sandbox-cleanup.ts";
 import { portableRpc } from "../helpers/portable-rpc.ts";
-import { configureMemosFixture } from "./memos-thoughts.ts";
 import { nativeObservation } from "../helpers/native-observation.ts";
 import { installNativeProbe } from "../helpers/native-probe.ts";
 import { reportBrowserExecutable } from "@abracode/report-renderer/browser";
@@ -277,7 +276,7 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
   await installSource(home, {
     buildWeb:
       journey === "agent-memory" ||
-      journey === "memos-thoughts" ||
+      journey === "local-ideas" ||
       inboxFixture ||
       journey === "workspace" ||
       journey === "cockpit" ||
@@ -385,9 +384,6 @@ export async function startNativeHarness(t: TestContext, options?: NativeOptions
       join(home, "abracode.yaml"),
       (await readFile(join(home, "abracode.yaml"), "utf8")) + "mission_pilot: true\n",
     );
-  if (journey === "memos-thoughts" || journey === "agent-memory") {
-    await configureMemosFixture(home);
-  }
   if (journey === "engineering")
     await writeFile(
       join(home, "abracode.yaml"),

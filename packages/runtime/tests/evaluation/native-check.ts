@@ -172,6 +172,8 @@ export async function qualifyMissionCheck(
         tasks.withClient(actor, (c) =>
           nativeDomain(c.rpc(workerChannel)).bind(
             {
+              browser_layout: "external-v1" as const,
+              role: "apply" as const,
               actor_uid: actor!.uid,
               issue_id: Id.IssueId.make("forged-issue"),
               execution_id: Id.ExecutionId.make("forged-execution"),

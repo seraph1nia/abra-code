@@ -19,7 +19,7 @@ import { memoryDirectoryEffect, memoryError } from "../../src/memory/provider.ts
 import { hash, MemoryCollections } from "../../src/memory/collections.ts";
 import { AbsolutePath, RepositoryId, RequestId } from "@abracode/contracts/identities";
 import type { Project } from "../../src/domain.ts";
-import type { PersonalThoughts } from "../../src/work/thoughts.ts";
+import { workGraphAt } from "../helpers/work-database.ts";
 
 async function fixture(binary: string, cleanup: (cb: () => Promise<void>) => void) {
   const root = await mkdtemp(join(tmpdir(), "abra-memory-test-"));
@@ -38,23 +38,15 @@ async function fixture(binary: string, cleanup: (cb: () => Promise<void>) => voi
     id: RepositoryId.make(id),
     path: join(root, id),
   })) as Project[];
-  const thought = {
-    instance: "https://private.invalid",
-    account: "users/test",
-    name: "memos/t",
-    wording_hash: hash("One sentence. Private sentence."),
-  };
-  let available = true;
-  let reads = 0;
-  const thoughts = {
-    get: () => {
-      reads++;
-      return available
-        ? Effect.succeed({ content: "One sentence. Private sentence." })
-        : Effect.die("Unexpected memo read");
-    },
-  } as unknown as Pick<PersonalThoughts, "get">;
-  const create = () => new AgentMemory(config, { projects: Effect.succeed(projects) }, thoughts);
+  const { graph } = await workGraphAt({ onTestFinished: cleanup });
+  const thought = await Effect.runPromise(
+    graph.ideas.save({
+      request_id: RequestId.make("memory-source"),
+      content: "One sentence. Private sentence.",
+    }),
+  );
+  const verify = vi.spyOn(graph.ideas, "verifyExcerpt");
+  const create = () => new AgentMemory(config, { projects: Effect.succeed(projects) }, graph.ideas);
   return {
     create,
     config,
@@ -63,9 +55,9 @@ async function fixture(binary: string, cleanup: (cb: () => Promise<void>) => voi
     projects,
     thought,
     disableThought: () => {
-      available = false;
+      verify.mockImplementation(() => Effect.die("Unexpected idea read"));
     },
-    reads: () => reads,
+    reads: () => verify.mock.calls.length,
   };
 }
 test("disabled, unsafe and missing installations are isolated from configuration and normal work", async (t) => {
@@ -126,7 +118,7 @@ test.skipIf(!process.env.ABRACODE_TEST_BM)(
     f.projects[0].path = AbsolutePath.make(join(f.root, "renamed-checkout"));
     const body = await call(memory.read(a, { reference: first }));
     assert.ok(body.complete && body.body.includes(one.content));
-    assert.doesNotMatch(body.body, /private.invalid|memos\/t|Private sentence/);
+    assert.doesNotMatch(body.body, /ideas\/|Private sentence/);
     await assert.rejects(call(memory.read(b, { reference: first })), /outside/);
     const result = await call(memory.search(a, { query: "sentence" }));
     assert.deepEqual(result.entries[0]?.reference, first);

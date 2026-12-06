@@ -9,16 +9,16 @@ export const composerCommands = [
     text: "Inspect registered projects and help me onboard a project.",
   },
   {
-    id: "save-thought",
-    label: "Save thought",
-    aliases: ["save memo", "capture thought"],
+    id: "save-idea",
+    label: "Save idea",
+    aliases: ["save thought", "capture idea"],
     effect: "Prepare draft",
-    text: "Save the following wording as a private thought in Memos:",
+    text: "Save the following wording as a private workspace idea:",
   },
   {
-    id: "attach-thought",
-    label: "Attach thought",
-    aliases: ["use memo"],
+    id: "attach-idea",
+    label: "Attach idea",
+    aliases: ["attach thought"],
     effect: "Attach to chat",
   },
   {
