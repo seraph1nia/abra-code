@@ -5,7 +5,7 @@ import type { createPreparedDiagrams } from "@abracode/report-renderer/preparati
 import { DiagramPreparationSchema } from "@abracode/contracts/presentation/diagrams";
 import { decode } from "../decode.ts";
 import { documentDiagrams } from "./diagrams.ts";
-import { RendererShell, type Shell } from "./renderer-shell.ts";
+import { acquireRenderer, type Shell } from "./renderer-shell.ts";
 import { Effect } from "effect";
 import { AbsolutePath, ContentHash } from "@abracode/contracts/identities";
 import { CrewError, ensure } from "../domain.ts";
@@ -15,7 +15,6 @@ import {
   type ReportDocument,
 } from "@abracode/contracts/presentation/report-document";
 import { embeddedReportJSON, reportHash, validatePortableHTML } from "./report-build.ts";
-import type { Runner } from "../process.ts";
 
 export interface DocumentRenderer {
   acquire: Effect.Effect<
@@ -72,15 +71,8 @@ export function embedReportPayload(shell: string, document: string, diagrams: st
 
 /** Reuses trusted application code; documents and prepared diagrams stay inert data. */
 export class ReactDocumentRenderer implements DocumentRenderer {
-  private shell: RendererShell;
-  constructor(
-    home: AbsolutePath,
-    private runner: Runner,
-  ) {
-    this.shell = new RendererShell(home, runner);
-  }
-  prepare = Effect.suspend(() => this.shell.prepare).pipe(Effect.map((value) => value.fingerprint));
-  acquire = Effect.suspend(() => this.shell.acquire).pipe(
+  constructor(private home: AbsolutePath) {}
+  acquire = Effect.suspend(() => acquireRenderer(this.home)).pipe(
     Effect.map((shell) => ({
       fingerprint: shell.fingerprint,
       render: (document: ReportDocument) => this.render(document, shell),

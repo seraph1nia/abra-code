@@ -5,10 +5,6 @@ import { AttentionPanel } from "./attention-panel-loader.tsx";
 import { RecentlyInspected } from "./recently-inspected.tsx";
 import type { Destination, WorkspaceSearch } from "./navigation.ts";
 import type { IdeaReference } from "@abracode/contracts/visibility/thoughts";
-const MissionCanvas = deferred<ComponentProps<typeof import("./mission-canvas.tsx").MissionCanvas>>(
-  () => import("./mission-canvas.tsx").then((m) => ({ default: m.MissionCanvas })),
-  "Mission canvas",
-);
 
 const WorkFinder = deferred<ComponentProps<typeof import("./work-finder.tsx").WorkFinder>>(
   () => import("./work-finder.tsx").then((module) => ({ default: module.WorkFinder })),
@@ -32,7 +28,6 @@ export function WorkspaceHubs({
   historyWritable,
   ask,
   discuss,
-  focusForm,
   ...attentionProps
 }: ComponentProps<typeof AttentionPanel> & {
   destination: Destination;
@@ -40,7 +35,6 @@ export function WorkspaceHubs({
   route: WorkspaceSearch;
   historyWritable: boolean;
   ask: (text: string) => void;
-  focusForm: (id: string, binding?: string) => void;
   discuss: (thought: IdeaReference) => void;
 }) {
   const { workspace, open, inspect, attentionOpen } = attentionProps;
@@ -51,18 +45,7 @@ export function WorkspaceHubs({
         className="collection-page"
         hidden={!collectionVisible || attentionOpen}
       >
-        {destination === "/work" && route.collection?.mission && (
-          <MissionCanvas
-            key={route.collection.mission.controller_id + route.collection.mission.id}
-            selection={route.collection.mission}
-            route={route}
-            workspace={workspace}
-            open={open}
-            shown={collectionVisible}
-            focusForm={focusForm}
-          />
-        )}
-        {destination === "/work" && !route.collection?.mission && (
+        {destination === "/work" && (
           <WorkFinder
             shown={collectionVisible}
             workspace={workspace}

@@ -220,16 +220,18 @@ test("invalid creation, missing dependencies and normalized retries do not chang
   assert.deepEqual(first.dependencies, [a.id, b.id].sort());
 });
 
-test("fresh work databases have the complete version-three schema and reject other formats intact", async (t) => {
+test("fresh work databases have the complete version-five schema and reject other formats intact", async (t) => {
   const { graph, path, scope } = await database(t);
   const issue = await run(graph.create(goal("preserved")));
   await run(Scope.close(scope, Exit.void));
   const db = new DatabaseSync(path);
   t.onTestFinished(() => db.close());
-  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 3);
+  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 5);
   for (const table of [
     "issues",
     "work_events",
+    "execution_checkpoints",
+    "execution_clock",
     "dependencies",
     "work_batches",
     "batch_items",
@@ -238,23 +240,22 @@ test("fresh work databases have the complete version-three schema and reject oth
     "github_links",
     "github_cooldowns",
     "ideas",
-    "campaigns",
-    "campaign_stages",
-    "campaign_members",
-    "campaign_checks",
-    "campaign_events",
   ])
     assert.ok(
       db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(table),
       table,
     );
+  assert.equal(
+    db.prepare("SELECT name FROM sqlite_schema WHERE name LIKE ?").all("campaign%").length,
+    0,
+  );
   const opened = await run(
     Effect.flatMap(openWorkGraph({ work_database: path }), (work) => work.show(issue.id)),
   );
   assert.equal(opened.title, issue.title);
-  for (const version of [0, 1, 2, 8, 10, 11, 12]) {
+  for (const version of [0, 1, 2, 3, 4, 8, 10, 11, 12]) {
     db.exec(
-      `PRAGMA application_id=${version === 1 || version === 2 ? 0x41425241 : 0}; PRAGMA user_version=${version}`,
+      `PRAGMA application_id=${version >= 1 && version <= 4 ? 0x41425241 : 0}; PRAGMA user_version=${version}`,
     );
     await assert.rejects(run(SqliteWorkGraph.open(path)), { code: "WORK_DATABASE_VERSION" });
     assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, version);
@@ -463,7 +464,7 @@ test("batch receipts keep original mapping while new task dispatch is durable an
   );
   const verify = new DatabaseSync(path);
   try {
-    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 3);
+    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 5);
     assert.equal(
       verify.prepare("SELECT request_input FROM work_batches").get()!.request_input,
       receipt,
@@ -553,7 +554,7 @@ test("saved request bytes remain stable while new schema/approval choices surviv
   );
   const verify = new DatabaseSync(path);
   try {
-    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 3);
+    assert.equal(verify.prepare("PRAGMA user_version").get()!.user_version, 5);
     assert.equal(
       verify.prepare("SELECT request_input FROM issues WHERE id = ?").get(old.id)!.request_input,
       original,

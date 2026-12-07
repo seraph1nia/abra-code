@@ -1,8 +1,6 @@
 import { OperatorPresence } from "../workflow/operator-presence.ts";
 import { sandboxRuntime } from "../sandbox/runtime.ts";
 import { SandboxAccess } from "../sandbox/access.ts";
-import { CampaignChecks } from "../workflow/campaign-checks.ts";
-import { CampaignGuards } from "../workflow/campaign-guards.ts";
 import { canonicalJSON } from "../presentation/identity.ts";
 import { sandboxServices, type SandboxServices } from "../sandbox/services.ts";
 import { type InboxDetailCache } from "../work/inbox-cache.ts";
@@ -40,13 +38,14 @@ import { Scheduler } from "../scheduler/scheduler.ts";
 import { ConfigApplication } from "../config/application.ts";
 import { invalidationsLayer } from "../invalidations.ts";
 import { readBindings } from "../visibility/bindings.ts";
-import { AbsolutePath, IssueId, SessionId } from "@abracode/contracts/identities";
+import { AbsolutePath, IssueId, SessionId, StoragePrefix } from "@abracode/contracts/identities";
 import type { BindingSelection } from "@abracode/contracts/web/bindings";
 import { Clock, Context, Effect, FileSystem, Layer, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { HttpClient } from "effect/http";
 import { type Context as PluginContext } from "@opencode/plugin/effect/plugin";
 import { join } from "node:path";
+import { acquireControllerCustody } from "../work/custody.ts";
 import { loadControllerConfig } from "../config/load.ts";
 import {
   teamControllerResources,
@@ -154,7 +153,6 @@ type Infrastructure = ReturnType<typeof createInfrastructure>;
 function createReporting(
   config: Config,
   records: Records,
-  git: Git,
   locks: Locks,
   work: WorkGraph,
   runtime: Runtime,
@@ -162,7 +160,6 @@ function createReporting(
   return new Reports(
     config.home,
     records,
-    git,
     locks,
     work,
     runtime.notify.bind(runtime),
@@ -212,7 +209,6 @@ function createWorkflowCore(
       issue_ids: selection.ids.map((id) => IssueId.make(id)),
       include_population: selection.unfiltered,
     });
-  const campaignGuards = new CampaignGuards(records, work, queries.campaigns);
   const sessions = new WorkerSessions(
     config,
     records,
@@ -225,7 +221,6 @@ function createWorkflowCore(
     infra.attention,
     infra.inspection,
     planning,
-    campaignGuards,
   );
   const messages = sessions.messages;
   const checks = new CodingChecks(
@@ -261,8 +256,6 @@ function createWorkflowCore(
   });
   const finishing = new Finishing({ git, sessions, obligations: infra.obligations });
   const finalization = new Finalization({
-    campaigns: campaignGuards,
-    operations: infra.operations,
     finishing,
     feedback: prFeedback,
     git,
@@ -271,14 +264,12 @@ function createWorkflowCore(
     work,
     reports,
     workspaces: infra.workspaces,
-    coordination: infra.coordination,
     obligations: infra.obligations,
     sessions,
     transitions,
   });
   return {
     planning,
-    campaignGuards,
     authorizations,
     queries,
     readBinding,
@@ -309,18 +300,7 @@ function createWorkflowControl(
   attention: AttentionService,
   messages: WorkflowCore["messages"],
 ) {
-  const campaigns = new CampaignChecks({
-    config,
-    records,
-    work,
-    git,
-    operations: infra.operations,
-    observations: core.queries.campaigns,
-    access: infra.sandboxAccess,
-  });
   const admission = new WorkAdmission({
-    campaignGuards: core.campaignGuards,
-    campaignChecks: campaigns,
     catalog: infra.catalog,
     config,
     records,
@@ -417,7 +397,6 @@ function createWorkflowControl(
     queries: core.queries,
     admission,
     execution: advancement,
-    campaigns,
     publication: advancement,
     verification: core.prFeedback,
     reviews: core.checks,
@@ -513,7 +492,7 @@ export function createWorkflow(
     const operations =
       resources?.operations ??
       (yield* Effect.acquireRelease(
-        Operations.make(records, locks, records.coordination, work),
+        Operations.make(records, locks, records.coordination),
         (operations) => operations.close,
       ));
     const memory =
@@ -528,7 +507,7 @@ export function createWorkflow(
       memory,
       sandboxAccess,
     });
-    const reports = createReporting(config, records, git, locks, work, runtime);
+    const reports = createReporting(config, records, locks, work, runtime);
     const core = createWorkflowCore(
       config,
       records,
@@ -617,10 +596,27 @@ export const applicationLayer = (
       const store = new NativeStore(ctx.storage);
       const locks = new FileLocks(AbsolutePath.make(join(config.home, ".abracode/locks")));
       const coordination = new Coordination(locks);
-      const records = new Records(store, coordination);
+      const location = yield* realpath(ctx.location.directory);
+      const central = location === config.home;
+      if (central) {
+        yield* acquireControllerCustody(config, locks);
+        const legacy = yield* store.page(StoragePrefix.make("execution/"), undefined, 1);
+        if (legacy.entries.length)
+          return yield* new CrewError(
+            "LEGACY_EXECUTIONS",
+            "Native issue checkpoints exist. Select a fresh, disjoint AbraCode installation.",
+          );
+      }
+      const work = yield* openWorkGraph(config);
+      const records = new Records(store, coordination, work.checkpoints);
+      if (central) {
+        const scan = yield* records.executionScan;
+        if (scan.diagnostics.length)
+          return yield* new CrewError("INVALID_RECORD", scan.diagnostics[0]!.message);
+        yield* work.checkpoints.bindController(config.home);
+      }
       if (team)
         yield* verifyTeamRepositories(config, config.repositories, yield* records.projects, git);
-      const work = yield* openWorkGraph(config);
       const nativeRuntime = new NativeRuntime(ctx, config, records);
       const viewers = team
         ? yield* Effect.acquireRelease(
@@ -633,7 +629,7 @@ export const applicationLayer = (
       yield* Effect.addFinalizer(() => sandbox.close);
       const routedRuntime = sandboxRuntime(nativeRuntime, sandbox);
       const operations = yield* Effect.acquireRelease(
-        Operations.make(records, locks, coordination, work),
+        Operations.make(records, locks, coordination),
         (ops) => ops.close,
       );
       const memory = yield* Effect.acquireRelease(
@@ -657,8 +653,6 @@ export const applicationLayer = (
           team: !!team,
         },
       );
-      const location = yield* realpath(ctx.location.directory);
-      const central = location === config.home;
       const profiles = central ? yield* resolveAgentProfiles(catalog) : [];
       yield* Layer.build(
         OpenCodeAgentsLive(ctx, {

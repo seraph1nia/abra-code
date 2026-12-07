@@ -14,7 +14,10 @@ export type Combination = (typeof compatibilityMatrix)[number];
 export type MigrationFixture = Awaited<ReturnType<typeof createMigration>>;
 
 /** Local repositories and immutable object IDs; no user remote is selected. */
-export async function createMigration(context: TrialContext) {
+export async function createMigration(
+  context: TrialContext,
+  repositories: readonly ("api" | "sdk" | "consumer")[] = ["api", "sdk", "consumer"],
+) {
   const paths = {
     api: join(context.root, "api"),
     sdk: join(context.root, "sdk"),
@@ -26,6 +29,7 @@ export async function createMigration(context: TrialContext) {
     ["sdk", ["S0", "S1"]],
     ["consumer", ["C0", "C1"]],
   ] as const) {
+    if (!repositories.includes(name)) continue;
     const path = paths[name];
     await mkdir(path, { mode: 0o700 });
     await context.command(["git", "init", "--object-format=sha1", "-b", "main"], path);
@@ -54,9 +58,8 @@ export async function createMigration(context: TrialContext) {
     await context.command(["git", "switch", "--detach", heads[versions[0]]!], path);
     await context.command(["git", "push", "origin", `${heads[versions[0]]}:refs/heads/main`], path);
   }
-  for (const version of Object.keys(migrationSources) as MigrationVersion[])
-    assert.match(heads[version]!, /^[a-f0-9]{40}$/);
-  return { paths, heads: heads as Record<MigrationVersion, string> };
+
+  return { paths, heads };
 }
 
 export async function composeMigration(
@@ -70,7 +73,7 @@ export async function composeMigration(
   for (const repository of ["api", "sdk", "consumer"] as const) {
     const version = combination[repository];
     const bytes = await context.command(
-      ["git", "show", `${fixture.heads[version]}:index.mjs`],
+      ["git", "show", `${fixture.heads[version]!}:index.mjs`],
       fixture.paths[repository],
     );
     await mkdir(join(root, repository), { mode: 0o700 });

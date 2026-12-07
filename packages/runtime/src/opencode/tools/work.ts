@@ -14,8 +14,6 @@ import { MessageInputSchema } from "@abracode/contracts/workflow/message-contrac
 import { CrewError } from "../../domain.ts";
 import { workBriefing } from "../../visibility/briefing.ts";
 import { BatchInputSchema } from "../../work/batch.ts";
-import { CampaignInputSchema, CampaignIntakeResult } from "../../work/campaign.ts";
-import { CampaignCheckRequest, CampaignCheckSummary } from "../../work/campaign-check.ts";
 import { WorkInputSchema } from "../../work/model.ts";
 import { ScopeSchema } from "../../work/scope.ts";
 import type { Controller } from "../../workflow/controller.ts";
@@ -27,24 +25,10 @@ import { defineTool as define, type DefinedTool } from "../tool-definition.ts";
 
 const issueInput = Schema.Struct({ issue_id: IssueId });
 
+import { MessageFollowUpSchema } from "@abracode/contracts/workflow/message-contracts";
+
 export function workTools(c: Controller): DefinedTool[] {
   return [
-    define({
-      name: "work_check_campaign",
-      description:
-        "Start, observe or stop one independent command-only campaign stage check. Reuse identical request_id after lost replies. Retained custody owns capacity until confirmed retirement. Worker checks cannot substitute for this compatibility receipt.",
-      input: CampaignCheckRequest,
-      output: CampaignCheckSummary,
-      run: (input, session) => c.admission.checkCampaign(input, session),
-    }),
-    define({
-      name: "work_create_campaign",
-      description:
-        "Record an opt-in bounded mission across registered repositories. Freeze its sources, ordinary members, ordered compatibility stages and independent oracle. Reuse identical request_id input after response loss. Creates no worker or checkpoint approval authority.",
-      input: CampaignInputSchema,
-      output: CampaignIntakeResult,
-      run: (input, session) => c.admission.createCampaign(input, session),
-    }),
     define({
       name: "work_briefing",
       diagnostic: true,
@@ -73,6 +57,14 @@ export function workTools(c: Controller): DefinedTool[] {
       input: MessageInputSchema,
       output: toolOutputs.work_message,
       run: (a, s) => c.execution.workMessage(a, s),
+    }),
+    define({
+      name: "work_message_follow_up",
+      description:
+        "Explicitly ask for the original missing required reply without repeating its task. Supply the original request_id and a stable follow_up_id.",
+      input: MessageFollowUpSchema,
+      output: toolOutputs.work_message,
+      run: (a, s) => c.execution.workMessageFollowUp(a, s),
     }),
     define({
       name: "work_messages",

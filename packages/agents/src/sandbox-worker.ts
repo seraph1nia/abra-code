@@ -4,8 +4,6 @@ import { policyAllows } from "./policy.ts";
 import { assertWorkerWrite, nativeWritePaths } from "./worker-write.ts";
 import { Tool } from "@opencode/schema/tool";
 import { verifierChecks } from "./sandbox-check.ts";
-import { campaignChecks } from "./campaign-check.ts";
-import { campaignCheckChannel } from "@abracode/contracts/workflow/campaign-check";
 import { checkoutSource, candidateBundle, inspectWorkspace } from "./sandbox-git.ts";
 import { capturePlan } from "./plan-transfer.ts";
 import { git } from "./sandbox-git.ts";
@@ -221,8 +219,6 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
         }
       });
       const runCheck = verifierChecks(ctx, mailbox);
-      const campaign = campaignChecks(ctx);
-      await ctx.rpc.register(campaignCheckChannel, campaign);
       const registration = await ctx.rpc.register(workerChannel, {
         specCheckpoint: async (raw) => {
           await mailbox.assertBound(raw.assignment);
@@ -285,7 +281,6 @@ export const sandboxWorker = (specCheckpoint: SpecOperation) =>
       return async () => {
         await mailbox.close();
         await runCheck.close();
-        await campaign.close();
       };
     },
   });

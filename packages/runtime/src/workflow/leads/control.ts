@@ -74,6 +74,11 @@ export type LeadControlDeps = {
   current: (session: SessionId, revision: number) => Effect.Effect<LeadRecord, CrewError>;
   scoped: (lead: LeadRecord, issue: IssueId) => Effect.Effect<Issue, CrewError>;
   root: (parent: SessionId) => Effect.Effect<readonly LeadRecord[], CrewError>;
+  followUp: (
+    lead: LeadRecord,
+    request: RequestId,
+    id: RequestId,
+  ) => Effect.Effect<LeadRequestEntry, CrewError>;
   reconcileOne: (lead: LeadRecord) => Effect.Effect<LeadRecord, CrewError>;
 };
 

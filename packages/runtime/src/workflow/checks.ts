@@ -8,7 +8,7 @@ import { progress } from "../opencode/progress.ts";
 import { timestamp, IssueId, SessionId, RelativePath } from "@abracode/contracts/identities";
 
 import type { CheckpointEvidence } from "./authorization.ts";
-import { Clock, Effect } from "effect";
+import { Effect } from "effect";
 import { type Execution, type Project } from "../domain.ts";
 import { removeOwnedField, type Records } from "../storage/store.ts";
 import { type Git } from "../git/repository.ts";
@@ -80,25 +80,7 @@ export class CodingChecks {
           "SANDBOX_UNAVAILABLE",
           "Missing sandbox verification transport",
         );
-      const commandOwner = yield* this.records.campaignCommandReservation;
-      if (commandOwner)
-        return yield* this.records.commitOwned(e, {
-          capacity_wait: {
-            role: "review",
-            reasons: [
-              `Independent command capacity is held by campaign check ${commandOwner.operation_id}`,
-            ],
-            consuming: [],
-            next_check_at: (yield* Clock.currentTimeMillis) + 1000,
-          },
-        });
-      const verified = yield* this.coding.verify(e).pipe(Effect.result);
-      if (verified._tag === "Failure") {
-        if (verified.failure.code === "VERIFIER_CAPACITY")
-          return yield* this.records.ownedSnapshot(e);
-        return yield* verified.failure;
-      }
-      e = verified.success;
+      e = yield* this.coding.verify(e);
       if (
         before !== (yield* submittedContent(this.git, e)).fingerprint ||
         e.sandbox_checks?.head !== e.sandbox_actor?.candidate?.head ||

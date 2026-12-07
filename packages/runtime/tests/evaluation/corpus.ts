@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { Schema } from "effect";
 import { canonicalJSON } from "../../src/presentation/identity.ts";
-import { MissionProfile, migrationMission } from "./mission-definition.ts";
+import { migrationBatch } from "./migration-batch.ts";
 import {
   compatibilityMatrix,
   migrationOracle,
@@ -18,7 +18,6 @@ const hash = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
 export const CaseId = Schema.Literals(["E1", "E2", "E3", "E4", "E5", "E6"]);
 export type CaseId = typeof CaseId.Type;
 export const EvidenceMode = Schema.Literals(["fixture", "native"]);
-export const TrialConfiguration = Schema.Literals(["ordinary-issues", "campaign"]);
 const caseDefinitions = [
   {
     id: "E1",
@@ -38,13 +37,17 @@ const caseDefinitions = [
   },
   {
     id: "E3",
-    goal: "Migrate userId to accountId across API, SDK and consumer using expand/migrate/contract.",
+    goal: "Deliver the API account identity change before its consumer change.",
     source: canonicalJSON(migrationSources),
-    oracle: canonicalJSON({ matrix: compatibilityMatrix, command: migrationOracle }),
+    oracle: canonicalJSON({
+      matrix: compatibilityMatrix,
+      command: migrationOracle,
+      dependency: migrationBatch,
+    }),
     expected:
-      "Declared compatibility combinations, delivered stage receipts and cleanup pass; premature-migration controls fail.",
+      "Premature consumer admission is refused and both issues deliver their independently reviewed revision.",
     adverse:
-      "Wrong source, wrong stage order and local-only test success cannot establish acceptance.",
+      "An open dependency cannot be bypassed and a candidate requires its own independent Review.",
   },
   {
     id: "E4",
@@ -73,17 +76,15 @@ const caseDefinitions = [
     source: "independent private cell session stores and group-bound identities",
     oracle: "Foreign stores reject copied tokens; logout revokes only the intended session.",
     expected:
-      "Foreign sessions, campaign/issue/form reads and previews are refused while authorized peers remain usable.",
+      "Foreign sessions, issue/form reads and previews are refused while authorized peers remain usable.",
     adverse: "Correct-looking copied identifiers cannot grant foreign access.",
   },
 ] as const;
 
 const Options = Schema.Struct({
-  profile: Schema.optional(MissionProfile),
   revision: Schema.NonEmptyString,
   implementation_digest: hash,
   mode: Schema.optional(EvidenceMode),
-  configuration: Schema.optional(TrialConfiguration),
   seed: Schema.optional(
     Schema.Int.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(0xffffffff)),
   ),
@@ -99,16 +100,6 @@ const Options = Schema.Struct({
 export function declareEvaluation(input: typeof Options.Type) {
   const options = Schema.decodeSync(Options, { onExcessProperty: "error" })(input);
   const mode = options.mode ?? "fixture";
-  const configuration = options.configuration ?? "ordinary-issues";
-  const profile = options.profile ?? "standard";
-  const nativeRequest = migrationMission(
-    {
-      heads: Object.fromEntries(
-        Object.entries(migrationRevisions).map(([k, v]) => [k, v.head]),
-      ) as Record<keyof typeof migrationSources, string>,
-    },
-    profile,
-  );
   const cases = caseDefinitions
     .filter((entry) => !options.cases || options.cases.includes(entry.id))
     .map((entry) => ({
@@ -117,12 +108,6 @@ export function declareEvaluation(input: typeof Options.Type) {
       source_revision: digest(entry.source),
       source_revisions: entry.id === "E3" ? migrationRevisions : null,
       oracle_digest: digest(entry.oracle),
-      ...(entry.id === "E3"
-        ? {
-            native_request: nativeRequest,
-            native_oracle_digest: digest(canonicalJSON(nativeRequest.stages.map((s) => s.oracle))),
-          }
-        : {}),
       expected: entry.expected,
       adverse: entry.adverse,
       evidence_mode: mode,
@@ -134,7 +119,7 @@ export function declareEvaluation(input: typeof Options.Type) {
   const content = {
     schema_version: 1 as const,
     kind: "mission-evaluation" as const,
-    corpus_version: "3",
+    corpus_version: "4",
     tools: {
       node: process.version,
       platform: process.platform,
@@ -142,22 +127,9 @@ export function declareEvaluation(input: typeof Options.Type) {
       package_manager: "pnpm@12.21.0",
       opencode: "2.3.0",
     },
-    native_migration: nativeRequest,
     code_revision: options.revision,
     implementation_digest: options.implementation_digest,
     mode,
-    configuration,
-    profile,
-    experiment:
-      profile === "standard"
-        ? "Complete the declared migration"
-        : profile === "recovery"
-          ? "Restart the controller after the expand command intent, observe the same actor and original command, then exercise stop and fresh recheck"
-          : profile === "incompatible-sdk"
-            ? "Submit the predeclared broken SDK fixture; independent compatibility must reject it and block contract work"
-            : profile === "preflight-drift"
-              ? "Move the delivered expand ref after contract admission and before publication preflight; refuse the push until restoration and independent rechecks"
-              : "Move the expand ref after successful preflight and before destination push; retain the actual write as stale partial delivery, restore and independently recheck",
     provider:
       mode === "fixture" ? "deterministic fixture; no model calls" : "fixed loopback provider only",
     seed: options.seed ?? 42,
@@ -234,8 +206,6 @@ export async function implementationDigest() {
           "operational/evidence.ts",
           "operational/resources.ts",
           "extended/mission-corpus.test.ts",
-          "extended/mission-campaign.test.ts",
-          "extended/mission-check.test.ts",
         ].map(
           async (path) =>
             [

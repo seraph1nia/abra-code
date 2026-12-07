@@ -29,7 +29,6 @@ test("changed evaluation input cannot reuse a declaration identity", () => {
     { seed: 43 },
     { revision: "changed" },
     { implementation_digest: "b".repeat(64) },
-    { configuration: "campaign" as const },
     { mode: "native" as const },
     { cases: ["E4"] as const },
   ])

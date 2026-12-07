@@ -418,7 +418,6 @@ export class NativeWebBackend implements WebBackend {
       this.read((client) => select(this.visibility(client))(input, this.location()));
   }
   readonly work: WorkQueries = {
-    mission: this.workMethod((rpc) => rpc.mission),
     evidenceSearch: this.workMethod((rpc) => rpc.evidenceSearch),
     sessions: this.workMethod((rpc) => rpc.sessions),
     thoughtWork: this.workMethod((rpc) => rpc.thoughtWork),

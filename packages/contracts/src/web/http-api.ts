@@ -1,7 +1,6 @@
 import { PresenceChange, PresenceResult } from "./operator-presence.ts";
 import { RepositoryReadiness, RepositoryReadinessQuery } from "./repository-readiness.ts";
 import { WorkerInventorySchema } from "./worker-inventory.ts";
-import { MissionQuery, MissionView } from "./missions.ts";
 import { PreviewStatus, PreviewQuery } from "./preview.ts";
 import { DiffScopeSchema } from "../visibility/document-contracts.ts";
 import { FeedbackQuery } from "../workflow/feedback-contracts.ts";
@@ -319,7 +318,6 @@ export const workspaceApi = HttpApi.make("abra-workspace")
           query: WorkQuery,
           success: WorkOverviewSchema,
         }),
-        apiGet("mission", "/mission", { query: MissionQuery, success: MissionView }),
         apiGet("detail", "/detail", {
           query: WorkQuery,
           success: WorkDetailSchema,

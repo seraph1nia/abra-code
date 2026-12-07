@@ -8,12 +8,13 @@ Make each managed worker's supplied context and required capabilities explicit, 
 
 ### Requirement: Assemble an explicit worker assignment context
 
-For every new managed worker prompt admission, the system SHALL assemble context identifying the issue, execution, generation, role, owned worktree, retained base, workflow policy, applicable accepted scope or planning references, role guidance, selected native agent/model and relevant retained decisions. It SHALL identify relevant repository instruction and artifact references and required skills/tools with their provenance. Workers SHALL remain independent sessions; the system MUST NOT implicitly copy the Supervisor conversation, all central skills, or the capabilities of another harness. Existing project instructions and configuration MUST NOT be overwritten to propagate OpenCrew context.
+For every new managed worker prompt admission, the system SHALL assemble context identifying the issue, execution, generation, role, owned worktree, retained base, workflow policy, applicable accepted scope or planning references, role guidance, selected definition, native agent/model and relevant retained decisions. It SHALL identify relevant repository instruction and artifact references and required skills/tools with their provenance. Workers SHALL remain independent sessions; the system MUST NOT implicitly copy the Supervisor conversation, all central skills, or the capabilities of another harness. Existing project instructions and configuration MUST NOT be overwritten to propagate AbraCode context. New executions SHALL use package-owned role profiles by default; explicit native profile overrides and historical execution selections SHALL remain effective.
 
 #### Scenario: Worker starts in another repository
 
-- **WHEN** a managed worker starts in a target repository whose native registry lacks the centrally named OpenCrew role
-- **THEN** the configured or native-default agent receives the assigned role guidance and explicit context through OpenCrew's supported integration without copying central agent files into the target repository
+- **WHEN** a managed worker starts in a target repository whose native registry lacks the centrally named role
+- **THEN** the package registers the selected managed worker profile at its owned location and supplies explicit assignment context without copying central agent files into the target repository
+- **AND** an explicit native agent override retains its own native instructions plus the selected definition's managed guidance and requirements
 
 #### Scenario: Research and lightweight work have no OpenSpec change
 
@@ -23,11 +24,11 @@ For every new managed worker prompt admission, the system SHALL assemble context
 #### Scenario: Project instructions are present
 
 - **WHEN** the target worktree contains repository instructions and locally discoverable skills
-- **THEN** OpenCrew preserves them, identifies relevant references and does not present the Supervisor's instructions as the target project's conventions
+- **THEN** AbraCode preserves them, identifies relevant references and does not present the Supervisor's instructions as the target project's conventions
 
 ### Requirement: Retain supplied context before uncertain submission
 
-The system SHALL persist the assembled OpenCrew context and its versioned identity before submitting a new native worker prompt, bound to the execution generation, role, session intent or session, and prompt identity. An uncertain-submission retry SHALL inspect native inbox/transcript evidence first and SHALL reuse the retained prompt identity and supplied context when resubmission is necessary. A deliberate new turn SHALL receive a new context identity. Historical or legacy admissions without retained manifests SHALL remain readable and be reported as lacking captured provenance; the system MUST NOT fabricate their original context.
+The system SHALL persist the assembled AbraCode context and its versioned identity before submitting a new native worker prompt, bound to the execution generation, role, session intent or session, and prompt identity. New contexts SHALL include the serializable prepared native profile, definition identity/revision, captured context fragments and resolved guidance/skill/tool evidence. An uncertain-submission retry SHALL inspect native inbox/transcript evidence first and SHALL reuse the retained prompt identity and supplied context when resubmission is necessary. A deliberate new turn SHALL receive a new context identity. Historical or legacy admissions without retained manifests SHALL remain readable and be reported as lacking captured provenance; the system MUST NOT fabricate their original context.
 
 #### Scenario: Submission succeeds but its response is lost
 
@@ -43,6 +44,12 @@ The system SHALL persist the assembled OpenCrew context and its versioned identi
 
 - **WHEN** diagnostics reads a historical execution without a context manifest
 - **THEN** it preserves the execution and labels context provenance unavailable without reconstructing an authoritative manifest from current files
+
+#### Scenario: Prepared context predates the installed definition
+
+- **WHEN** a supported prepared payload is restored after instruction sources or catalog defaults changed
+- **THEN** its original profile, fragments, guidance, skills, native agent/model and prompt identity remain authoritative
+- **AND** recovery does not relabel current instructions as the original captured definition
 
 ### Requirement: Resolve required skills at the worker location
 
@@ -126,3 +133,98 @@ For new full-openspec and lightweight-fix worker prompt admissions, the system S
 
 - **WHEN** diagnostics shows a resolved engineering skill without native invocation evidence
 - **THEN** it continues to identify loading as unobserved and does not claim that the procedure ran or its behavioral proof passed
+
+### Requirement: Assignment providers are not request hooks
+
+The system SHALL prepare definition context once per assignment and retain the result before admission. Request hooks SHALL consume captured fragments and filter effective tools without rerunning providers. Concurrent preparation or uncertain recovery MUST NOT repeat a provider under an existing assignment identity. Interrupted preparation without a complete capture SHALL remain unadmitted and require an explicit fresh assignment before provider execution can repeat.
+
+#### Scenario: Several model requests use one assignment
+
+- **WHEN** a captured worker assignment makes multiple provider requests or restarts
+- **THEN** each receives the same captured named fragments and the definition context provider has run once for that assignment
+
+#### Scenario: Preparation is interrupted before capture
+
+- **WHEN** preparation starts but is interrupted before the prepared payload is durably complete
+- **THEN** no worker prompt is submitted and recovery reports incomplete preparation rather than automatically invoking the provider again under that identity
+- **AND** ordinary controller recovery can authorize a fresh assignment without changing lifecycle gates
+
+### Requirement: Restore captured profiles before inventory validation
+
+Recovery SHALL register the exact captured managed native profile at its owned worker location before checking new-admission inventory. A supported captured profile MUST NOT be reconstructed from current instruction sources. Already admitted prompts SHALL retain native evidence-first reconciliation without duplicate submission. Unavailable or incompatible captured contributions SHALL produce a concrete blocker rather than silently substituting a current definition.
+
+#### Scenario: Native registry was rebuilt after restart
+
+- **WHEN** an unadmitted retained assignment references a captured profile absent from the rebuilt native registry
+- **THEN** registration restores the captured revision before inventory validation and any necessary same-ID submission uses the original payload
+
+#### Scenario: Captured custom tool implementation is unavailable
+
+- **WHEN** a captured definition requires a contribution whose compatible implementation is no longer supplied
+- **THEN** admission is blocked with the contribution identity and clearing action without another provider invocation or substituted handler
+
+### Requirement: Managed instructions are delivered exactly once
+
+Package-owned native profiles SHALL supply static definition instructions once. Assignment hooks SHALL add only captured assignment fragments and any managed guidance not already supplied by that profile. Explicit external native overrides SHALL keep their native instructions and receive the selected definition's managed guidance once. Instruction delivery MUST NOT remove repository instructions or preload an available-only skill.
+
+#### Scenario: Worker uses its bundled native profile
+
+- **WHEN** a model request is formed for a package-managed worker
+- **THEN** the effective system contains one copy of its static role instructions and one copy of each captured assignment fragment
+
+#### Scenario: External native override is selected
+
+- **WHEN** the worker uses an explicit external profile with its own system instructions
+- **THEN** those instructions are preserved alongside one copy of the selected managed definition guidance and captured fragments
+
+### Requirement: Decode historical contexts without retroactive adoption
+
+Supported prior context records SHALL remain readable with original agent, model, guidance, skills, prompt ID and provenance. Executions captured before definition selection SHALL preserve historical selection rules for all later role admissions until a deliberate new execution. Absence of new fields MUST NOT silently opt historical work into package defaults.
+
+#### Scenario: Legacy execution reaches a later phase
+
+- **WHEN** an execution lacking definition-selection capture advances to Apply after upgrade
+- **THEN** it uses its historical native-agent/model selection rather than adopting the new bundled default
+- **AND** current policy compatibility and existing checkpoints remain enforced
+
+#### Scenario: New execution follows upgrade
+
+- **WHEN** the controller deliberately creates a new execution after upgrade
+- **THEN** it captures the current definition selection and package-default native profile unless an explicit override is configured
+
+### Requirement: Distinguish unavailable preparation from an uncertain provider attempt
+
+Fresh preparation for a captured definition SHALL establish its required catalog before recording an attempt. Only the owner of the durable start claim may invoke the provider. Recovery SHALL validate the recorded assignment and stage before deciding whether to return a completed capture or report uncertainty.
+
+#### Scenario: Catalog is unavailable before a new attempt
+
+- **WHEN** a new preparation cannot acquire the required catalog
+- **THEN** it reports an unavailable prerequisite, creates no started receipt and invokes no provider
+- **AND** restoring the catalog permits the same assignment identity to be prepared once
+
+#### Scenario: A valid receipt already exists
+
+- **WHEN** preparation finds a matching complete capture or a matching start with no recorded completion
+- **THEN** recovery can reuse the complete capture without consulting a live catalog, while an existing start remains uncertain and unadmitted
+- **AND** neither path invokes the provider again under that identity
+
+#### Scenario: A completed receipt lacks its payload
+
+- **WHEN** the stored receipt claims completion but its prepared payload is absent or its assignment binding is invalid
+- **THEN** recovery preserves the receipt, reports corrupt or conflicting evidence and refuses automatic provider invocation
+
+### Requirement: Distinguish applicable decisions from historical answers
+
+A fresh assignment SHALL identify the accepted contract and applicable decisions with their scope and generation. A carried-forward answer SHALL identify its origin and applicability to the current contract. Conflicting or superseded history SHALL stay inspectable without being presented as current instructions. Exact retries SHALL retain their original captured inputs.
+
+#### Scenario: A revised contract changes an earlier answer
+
+- **WHEN** generations one and two answer the same question differently and a new Apply starts for generation two
+- **THEN** the assignment identifies the governing answer and its provenance
+- **AND** if the conflict cannot be resolved from the accepted contract and recorded decisions, the ambiguity is surfaced before dependent work proceeds
+
+#### Scenario: Retry an already admitted message
+
+- **WHEN** recovery reconciles an existing request after a new decision or a prompt-format change
+- **THEN** its captured text, request identity, admission and response obligations keep their original meaning
+- **AND** fresh lightweight and research assignments refer to their short contracts and applicable evidence without full-spec authoring instructions

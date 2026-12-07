@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -5,7 +6,6 @@ import { Effect } from "effect";
 import { test } from "vite-plus/test";
 import * as Id from "@abracode/contracts/identities";
 import { AssignmentResolver, selectAssignment, type Route } from "../../src/sandbox/assignments.ts";
-import { Records } from "../../src/storage/store.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 
 async function assigned() {
@@ -200,7 +200,7 @@ test("a session retained by two issues remains ambiguous after warm lookup", asy
     (await Effect.runPromise(resolver.select(route.assignment.session_id))).kind,
     "worker",
   );
-  const peer = new Records(records.store, records.coordination);
+  const peer = new FixtureRecords(records.store, records.coordination);
   const issue = Id.IssueId.make("second");
   const id = Id.ExecutionId.make("second");
   await Effect.runPromise(
@@ -334,7 +334,7 @@ test("warm assignment lookup refuses a peer's unreadable conflicting claim", asy
     (await Effect.runPromise(resolver.select(route.assignment.session_id))).kind,
     "worker",
   );
-  const peer = new Records(records.store, records.coordination);
+  const peer = new FixtureRecords(records.store, records.coordination);
   const issue = Id.IssueId.make("unreadable-peer");
   const conflicting = await Effect.runPromise(
     peer.create({

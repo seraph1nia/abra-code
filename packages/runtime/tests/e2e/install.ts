@@ -63,38 +63,7 @@ export async function installSource(home: string, options: { buildWeb?: boolean 
   });
   if (options.buildWeb !== false)
     await command("pnpm", ["web:build"], { cwd: home, timeout: 60000, maxBuffer: 4 * 1024 * 1024 });
-  const missionProfile = process.env.ABRACODE_MISSION_PROFILE;
-  if (missionProfile === "recovery") {
-    const file = join(home, "packages/runtime/src/workflow/campaign-checks.ts");
-    const source = await readFile(file, "utf8");
-    const anchor =
-      'check = yield* this.checks.update(check, () => ({ custody: { state: "retired" } }));';
-    if (!source.includes(anchor)) throw Error("Mission retirement fault seam changed");
-    await writeFile(
-      file,
-      'import { missionRetirementFault } from "../../tests/evaluation/mission-faults.ts";\n' +
-        source.replace(anchor, "yield* missionRetirementFault(check);\n" + anchor),
-    );
-  }
-  if (missionProfile === "preflight-drift" || missionProfile === "postflight-drift") {
-    const file = join(home, "packages/runtime/src/git/publish.ts");
-    const source = await readFile(file, "utf8");
-    const anchor = "if (beforeSubmit) yield* beforeSubmit();";
-    if (!source.includes(anchor)) throw Error("Mission publication fault seam changed");
-    const pause = `yield* missionPublicationFault("${missionProfile === "preflight-drift" ? "before" : "after"}", e);`;
-    await writeFile(
-      file,
-      'import { missionPublicationFault } from "../../tests/evaluation/mission-faults.ts";\n' +
-        source.replace(
-          anchor,
-          missionProfile === "preflight-drift" ? pause + "\n" + anchor : anchor + "\n" + pause,
-        ),
-    );
-  }
-  if (
-    process.env.ABRACODE_TEST_JOURNEY === "sandbox-missions" &&
-    (missionProfile === "recovery" || process.env.ABRACODE_MISSION_LOST_PROMPT === "1")
-  ) {
+  if (process.env.ABRACODE_TEST_LOST_PROMPT === "1") {
     // Stall only this disposable installation after OpenCode accepts the original prompt.
     const path = join(home, "packages/runtime/src/sandbox/runtime.ts");
     const source = await readFile(path, "utf8");

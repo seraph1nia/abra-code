@@ -22,6 +22,7 @@ import { CrewError, terminal, type Execution, type Project } from "../domain.ts"
 import type { Capacity } from "./capacity.ts";
 import { initialRole, phaseRole } from "./worker-assignment.ts";
 import type { Authorizations, CheckpointEvidence } from "./authorization.ts";
+import { decideVerificationContinuation } from "./verification-continuation.ts";
 interface Dependencies {
   readonly proposalReviews: ProposalReviews;
   readonly capacity: Capacity;
@@ -45,7 +46,7 @@ interface Dependencies {
 
 export type RecoveryOutcome =
   | Execution
-  | { action: "checkpoint"; execution: Execution }
+  | { action: "checkpoint"; execution: Execution; completedRole?: Execution["active_role"] }
   | { action: "beginApply"; execution: Execution; project: Project };
 
 /** Reconciles retained claims, uncertain effects, checkpoint/capacity waits and
@@ -97,6 +98,15 @@ export class ExecutionRecovery {
   private recoverWorker = Effect.fn("ExecutionRecovery.recoverWorker")(
     { self: this },
     function* (e: Execution) {
+      if (e.current_phase === "verifying") {
+        const decision = decideVerificationContinuation({
+          stage: "worker",
+          trigger: "background",
+          condition: e.active_role ? "active" : e.session_intent ? "retained-admission" : "idle",
+        });
+        if (decision.action === "checkpoint")
+          return { action: "checkpoint", execution: e } as const;
+      }
       if (e.active_role) {
         if (e.resume_after_decision) e = yield* this.c.messages.deliverAnswers(e);
         const turn = yield* this.c.sessions.reconcile(e);
@@ -107,7 +117,8 @@ export class ExecutionRecovery {
           e = yield* this.launch(e, turn.role);
           return e;
         }
-        if (turn.kind === "completed") return { action: "checkpoint", execution: e } as const;
+        if (turn.kind === "completed")
+          return { action: "checkpoint", execution: e, completedRole: turn.role } as const;
         return e;
       }
       const pendingRole = phaseRole(e.current_phase);
@@ -124,7 +135,7 @@ export class ExecutionRecovery {
         e = (yield* this.c.sessions.reconcile(e)).execution;
         return e;
       }
-      if (["archiving", "delivering", "verifying"].includes(e.current_phase))
+      if (["archiving", "delivering"].includes(e.current_phase))
         return { action: "checkpoint", execution: e } as const;
       return yield* new WorkflowError(
         "RECOVERY_REQUIRED",
@@ -168,6 +179,14 @@ export class ExecutionRecovery {
     const polled = yield* this.c.prFeedback.poll(e);
     e = polled.execution;
     const { assessment } = polled;
+    if (e.current_phase === "blocked" && e.resume_phase === "verifying") {
+      const decision = decideVerificationContinuation({
+        stage: "blocked-verification",
+        trigger: "background",
+        evidence: {},
+      });
+      if (decision.action === "wait") return e;
+    }
     if (["blocked", "interrupted", "failed", "recovery_required"].includes(e.current_phase))
       return e;
     if (e.current_phase === "awaiting_merge" && e.delivery_wait) {
@@ -191,22 +210,8 @@ export class ExecutionRecovery {
       if (!reservation.admitted) return e;
     }
     if (e.current_phase === "claiming") {
-      if (issue.status === "open" && !issue.assignee) {
-        if (!(yield* this.c.work.explainSelected([e.issue_id])).ready.length)
-          return yield* new WorkflowError(
-            "NOT_READY",
-            "Issue dependencies changed before claim recovery",
-          );
-        yield* this.c.work.claim(e.issue_id, e.execution_id);
-      } else {
-        if (issue.assignee !== e.execution_id || issue.status !== "in_progress")
-          return yield* new WorkflowError(
-            "CLAIM_AMBIGUOUS",
-            "Claim belongs elsewhere or issue is not in progress",
-          );
-      }
+      e = yield* this.c.transitions.move(e, "provisioning", {}, undefined, "claim");
       issue = yield* this.c.work.show(e.issue_id);
-      e = yield* this.c.transitions.move(e, "provisioning");
     }
     if (
       e.current_phase !== "cleaning" &&
@@ -244,11 +249,16 @@ export class ExecutionRecovery {
         yield* this.c.checks.prepareApply(e);
       }
       if (role === "review") {
-        if (e.verification_receipt?.fingerprint !== (yield* contentFingerprint(this.c.git, e)))
-          return yield* new WorkflowError(
-            "VERIFICATION_STALE",
-            "Content changed while awaiting Review capacity",
-          );
+        const decision = decideVerificationContinuation({
+          stage: "review-capacity",
+          trigger: "background",
+          condition:
+            e.verification_receipt?.fingerprint === (yield* contentFingerprint(this.c.git, e))
+              ? "matching-check"
+              : "unverified",
+        });
+        if (decision.action === "refuse")
+          return yield* new WorkflowError(decision.code, decision.reason);
       }
       e = yield* this.launch(e, role);
       return e;

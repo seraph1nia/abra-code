@@ -27,7 +27,7 @@ An assigned worker SHALL be able to report a structured question with a stable k
 
 ### Requirement: Declared waits are explicit and rechecked
 
-The system SHALL retain the condition, owner, start time, optional bounded expiry and clearing action for a declared wait. Known approval and command waits SHALL use the same observable vocabulary. Expired or invalid waits MUST return to inspection rather than suppressing attention indefinitely.
+The system SHALL retain the condition, owner, start time, optional bounded expiry and clearing action for a declared wait. Known approval and command waits SHALL use the same observable vocabulary. Expired or invalid waits MUST return to inspection rather than suppressing attention indefinitely. Only waits belonging to the current execution generation SHALL block current progress or request current disposition; earlier waits SHALL remain inspectable as historical evidence.
 
 #### Scenario: Worker declares a dependency wait
 
@@ -38,6 +38,22 @@ The system SHALL retain the condition, owner, start time, optional bounded expir
 
 - **WHEN** the declared deadline passes and no clearing evidence exists
 - **THEN** supervision surfaces a new incident with the unresolved condition and current owner
+
+#### Scenario: Generation advances past an expired or invalid wait
+
+- **WHEN** an authorized control action advances the execution generation while a previous-generation wait is expired or invalid
+- **THEN** that historical wait neither blocks the current generation nor requires an impossible stale-generation disposition
+- **AND** its original generation, condition, timing and existing disposition evidence remain inspectable after restart
+
+#### Scenario: Current-generation unresolved wait remains active
+
+- **WHEN** a wait in the current generation is waiting, expired or invalid without its required clearing evidence or authorized disposition
+- **THEN** it retains the applicable block and actionable owner rather than being ignored to allow progress
+
+#### Scenario: Observers and execution inspect the same waits
+
+- **WHEN** task detail, aggregate attention and execution reconciliation observe an unchanged retained generation and wait history
+- **THEN** they agree on which waits require current action while retaining access to historical waits
 
 ### Requirement: Progress is distinct from busy state
 
@@ -234,3 +250,209 @@ Native execution, progress, idle and relevant form observations SHALL trigger co
 
 - **WHEN** one task awaits human approval and another unrelated task is eligible
 - **THEN** supervision preserves the decision while allowing the independent task to progress within capacity
+
+### Requirement: Bound background report recovery per central monitor
+
+Each successful reconciliation and scheduler tick SHALL request background report recovery. Each central monitor SHALL allow at most one active recovery pass and one pending follow-up. Scheduling SHALL continue while recovery runs. Each pass SHALL read current durable report state and respect cross-process recovery ownership.
+
+#### Scenario: Several ticks complete during a slow recovery pass
+
+- **WHEN** several ticks complete while a recovery pass is still active
+- **THEN** those ticks can finish and exactly one follow-up pass starts after the active pass ends
+- **AND** the follow-up reads the current state, including report work recorded during the first pass
+
+#### Scenario: A recovery pass fails
+
+- **WHEN** a recovery pass reports an error and a further wakeup is pending or arrives later
+- **THEN** the monitor records the failure and processes the wakeup while its scope is open
+
+#### Scenario: The central monitor shuts down
+
+- **WHEN** the monitor closes with one recovery pass active and another pending
+- **THEN** it interrupts the active pass and discards the pending wakeup
+- **AND** a restarted monitor can rediscover unfinished work from durable report records
+
+### Requirement: Routine refresh uses no model turn
+
+Routine controller credential refresh SHALL run in connection preflight without
+model diagnostics or code-repair budget consumption. Refresh MUST NOT create
+execution authority.
+
+#### Scenario: A controller token expires
+
+- **WHEN** an authenticated operation needs a current token
+- **THEN** the platform helper renews it automatically
+- **AND** no worker or diagnostic prompt is submitted
+
+### Requirement: Worker report refusals return actionable outcomes
+
+An authorized current worker SHALL receive a correlated recoverable refusal with a stable code and bounded explanation when its report fails semantic validation. Such refusal MUST NOT leave the call indefinitely pending, claim acceptance, or authorize replay of an uncertain mutation. Only explicitly identified safe semantic refusals SHALL receive this treatment; authorization failure, unmarked failure, transport unavailability and defects SHALL retain conservative handling.
+
+#### Scenario: Research report names the wrong acceptance criterion
+
+- **WHEN** a current Research worker submits otherwise valid report input whose acceptance criteria differ from its retained scope
+- **THEN** the worker receives a recoverable acceptance refusal and can submit corrected input under a new tool-call identity
+- **AND** no report acceptance or publication receipt is fabricated
+
+#### Scenario: Research evidence names a different base
+
+- **WHEN** a current Research worker supplies file evidence for a base different from its assigned research base
+- **THEN** the worker receives a recoverable base-identity refusal with a bounded clearing action instead of an indefinitely pending tool call
+
+#### Scenario: Refusal acknowledgement is lost
+
+- **WHEN** a semantic refusal is durably answered but transport loses its acknowledgement and the same report call is observed again
+- **THEN** the worker can recover that refusal under the same correlation identity without duplicating accepted effects or rebinding the original input
+
+#### Scenario: Worker assignment changes during validation
+
+- **WHEN** pause, replacement or a generation change invalidates the worker before a report outcome is released
+- **THEN** the stale worker receives no accepted result or protected evidence from the superseding assignment
+- **AND** the existing authorization refusal remains distinct from a correctable semantic-input refusal
+
+#### Scenario: Storage or actor transport is unavailable
+
+- **WHEN** a report outcome or its delivery cannot be confirmed because storage or actor transport is unavailable
+- **THEN** the original identity and uncertainty are preserved for recovery without a fabricated semantic refusal or blind mutation replay
+
+#### Scenario: Report implementation contains a defect
+
+- **WHEN** an unexpected implementation defect occurs during report handling
+- **THEN** it retains its defect classification and is not converted into input guidance or accepted output
+
+### Requirement: Checkpoint targets have one canonical identity
+
+Checkpoint form creation, observation and response validation SHALL agree on the canonical identity of the same retained target. Object property ordering MUST NOT change that identity. Existing canonical form metadata and exact authorization targets SHALL retain their meaning; an identity mismatch MUST refuse the response rather than minting a replacement target.
+
+#### Scenario: Planning-baseline adoption is opened in the browser
+
+- **WHEN** the controller presents an active planning-baseline adoption form for an unchanged retained target
+- **THEN** browser observation matches the target identity created by the native form and permits an authorized response
+- **AND** answering the form alone does not admit Apply, publication or cleanup
+
+#### Scenario: Property order changes across serialization
+
+- **WHEN** the same supported target is decoded with a different object property order
+- **THEN** form creation, checkpoint observation and response validation retain the same target identity
+
+#### Scenario: A target's content or generation changes
+
+- **WHEN** a form response identifies an earlier target while the retained content, generation or source binding has changed
+- **THEN** the controller rejects the stale response without authorizing the changed target or replacing the original receipt
+
+#### Scenario: A form issued before upgrade remains pending
+
+- **WHEN** a pending native form with canonical target metadata is rediscovered after upgrade
+- **THEN** its original form ID, metadata and retained target remain usable under the same authority checks without recreating the form
+
+### Requirement: Approval forms retain explicit issue or setup ownership
+
+Issue and repository-setup approval forms SHALL remain observable and answerable through the central Abra session using their exact retained owner, execution, session, form and target. Observation MUST remain read-only. Setup ownership MUST NOT depend on a synthetic issue-ID prefix or require a work-graph issue, and ambiguous or superseded ownership MUST refuse mutation.
+
+#### Scenario: Repository setup awaits merge approval
+
+- **WHEN** an authorized repository setup has a pending native merge form for its retained delivered revision
+- **THEN** the browser presents the form as active and the human can approve or reject it through the setup owner
+- **AND** the receipt remains in the setup record and no work-graph issue is created
+
+#### Scenario: A setup response acknowledgement is lost
+
+- **WHEN** an exact setup form response was reserved or answered but its acknowledgement is lost
+- **THEN** retry reconciles the same response and native form without duplicating the reservation or granting a different answer
+- **AND** restart preserves the original response and target identity
+
+#### Scenario: Setup execution is replaced before response commit
+
+- **WHEN** a browser submits an earlier setup form after its execution, generation or delivered target has changed
+- **THEN** the response is refused and cannot authorize the current setup or an issue with a similar identifier
+
+#### Scenario: Multiple records claim a form
+
+- **WHEN** more than one retained owner claims the same session and form identity
+- **THEN** the controller reports ambiguous ownership and refuses to reserve or apply a response to either owner
+
+#### Scenario: Existing issue approval request is retried
+
+- **WHEN** an existing supported issue checkpoint request is retried after the setup approval repair
+- **THEN** it keeps its original issue, form, fingerprint and response meaning and still enforces human authority and conflict checks
+
+#### Scenario: Browser only reads approval state
+
+- **WHEN** the browser lists or opens issue or setup approval forms
+- **THEN** observation does not collect an answer, admit a worker, merge a PR or change lifecycle state
+
+### Requirement: Observe resource pressure without changing authority
+
+Operational measurements SHALL expose bounded AX acquisition and operation duration, diagram queue wait and admission outcomes, connection reuse and credential renewal outcomes. Metric labels SHALL use finite categories rather than resource, user or session identities. Correlated diagnostics SHALL remain safe and measurements MUST NOT authorize retries, release custody or reset meaningful progress.
+
+#### Scenario: Diagram work waits for a slot
+
+- **WHEN** accepted diagram work waits, starts, expires or is refused
+- **THEN** measurements distinguish queue wait and its classified outcome without including diagram source or document identity in metric labels
+
+#### Scenario: Credential renewal fails
+
+- **WHEN** renewal fails while prior credential state remains retained
+- **THEN** diagnostics expose a bounded classification without token material, and current credential evidence still determines access
+
+#### Scenario: Resources are repeatedly acquired and released
+
+- **WHEN** many different assignments acquire, reuse and close connections
+- **THEN** measurement categories remain bounded and any live-resource measurement returns to its correct state after release
+
+### Requirement: Trace composed failures with retained correlation
+
+Composed operations SHALL retain applicable issue, execution, generation and operation correlation through acquisition, cancellation and cleanup. A trace or progress-display failure MUST NOT replace a durable operation outcome or trigger another external effect solely to repair diagnostics.
+
+#### Scenario: An operation fails while cleanup also fails
+
+- **WHEN** a correlated operation ends with an expected failure and a cleanup defect
+- **THEN** its safe diagnostics retain the relevant correlation and distinct failure meanings while durable evidence remains unchanged
+
+#### Scenario: Progress delivery fails after completion
+
+- **WHEN** an external operation succeeds but its progress or trace delivery fails
+- **THEN** its retained success remains authoritative and that external operation is not repeated to recreate the display
+
+### Requirement: Keep unresolved communication separate from optional automatic turns
+
+Lead management and optional supervisor reasoning SHALL consume their applicable finite budgets. Missing worker and lead replies SHALL require explicit follow-up in every posture. Posture changes SHALL NOT grant approval, resume, repair or delivery authority, reset recovery budgets or discard unresolved human decisions. An escalated response incident SHALL remain durable and inspectable even when no model notification budget remains.
+
+#### Scenario: Repeated unchanged reconciliation exhausts no new turns
+
+- **WHEN** the same unresolved response is observed repeatedly after its first escalation
+- **THEN** no further automatic model turn is admitted and the incident still names its clearing action
+
+#### Scenario: Manual posture observes a missing response
+
+- **WHEN** a missing answer is verified under manual posture
+- **THEN** it remains visible for explicit controller action without waking a worker automatically
+
+#### Scenario: Required decision survives exhausted diagnostics
+
+- **WHEN** no optional reasoning budget remains and a human-owned decision is open
+- **THEN** its native form and retained decision remain available without treating diagnostic exhaustion as approval
+
+### Requirement: Attribute native worker observations to their proven identity
+
+A controller using native session observations SHALL distinguish a queued, consumed, cancelled or uncertain prompt by its bound identity and payload. Completion of a worker assignment requires evidence attributable to that input. Missing or ambiguous evidence SHALL retain uncertainty.
+
+#### Scenario: One turn contains two inputs
+
+- **WHEN** the session reports success after processing an assignment and a follow-up
+- **THEN** the controller advances the assignment only if the evidence covers it and required role evidence is present.
+
+#### Scenario: Observation loses its position
+
+- **WHEN** a log cursor is unavailable, the returned window has a gap or the actor cannot be reached
+- **THEN** the observer uses bounded supported evidence or reports unknown. It never interprets the missing window as absence or resubmits a new prompt.
+
+#### Scenario: An ID is rebound
+
+- **WHEN** an observed input shares a request ID but disagrees on text, attachments or session
+- **THEN** the observation cannot establish admission of the requested payload.
+
+#### Scenario: A research child returns findings
+
+- **WHEN** a qualification run returns findings from a child to its parent
+- **THEN** those findings alone cannot approve work, satisfy independent Review, close an issue or replace the managed parent’s accepted research report.

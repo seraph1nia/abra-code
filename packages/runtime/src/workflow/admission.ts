@@ -32,13 +32,7 @@ import { BatchInputSchema, type BatchInput } from "../work/batch.ts";
 import { decode } from "../decode.ts";
 import { createConfiguredExecution } from "./execution.ts";
 import { initialRole } from "./worker-assignment.ts";
-import type { CampaignInput } from "../work/campaign.ts";
-import { CampaignIntake } from "./campaign-intake.ts";
-import type { CampaignChecks } from "./campaign-checks.ts";
-import type { CampaignCheckRequest } from "../work/campaign-check.ts";
 interface Dependencies {
-  readonly campaignGuards: import("./campaign-guards.ts").CampaignGuards;
-  readonly campaignChecks: CampaignChecks;
   readonly catalog: typeof Agents.Service;
   readonly config: Config;
   readonly records: Records;
@@ -59,14 +53,8 @@ interface Dependencies {
 /** Owns validated intake, claim/capacity admission and resumable provisioning. */
 export class WorkAdmission {
   private readonly intake: WorkIntake;
-  private readonly campaigns: CampaignIntake;
   constructor(private c: Dependencies) {
     this.intake = new WorkIntake(c.work, c.records, c.config.default_workflow, c.config);
-    this.campaigns = new CampaignIntake({
-      ...c,
-      intake: this.intake,
-      prepareReportReference: (input) => this.prepareReportReference(input),
-    });
   }
   private get = (id: IssueId) => this.c.queries.get(id);
   private project = (e: Execution) => this.c.queries.effectiveProject(e);
@@ -171,20 +159,12 @@ export class WorkAdmission {
       );
     },
   );
-  createCampaign(input: CampaignInput, supervisor: SessionId) {
-    return this.campaigns.create(input, supervisor);
-  }
-  checkCampaign(input: typeof CampaignCheckRequest.Type, supervisor: SessionId) {
-    return this.c.campaignChecks.command(input, supervisor);
-  }
   start = Effect.fn("WorkAdmission.start")(
     { self: this },
     function* (id: IssueId, supervisor?: SessionId) {
       const existing = yield* this.c.records.execution(id);
       if (existing) return { action: "reconcile", execution: existing } as const;
-      const campaignSource = yield* this.c.campaignGuards.admissionBase(id);
       const external = yield* this.c.queries.readinessContext();
-      external.campaigns = new Map([[id, undefined]]);
       let e = yield* this.c.records.withActiveIndex(() =>
         Effect.gen({ self: this }, function* () {
           const candidate = (yield* this.c.queries.readinessFor([id], external)).get(id);
@@ -225,11 +205,6 @@ export class WorkAdmission {
                 (yield* indexEffect(() => this.c.work.inbox.isPrivateReview(id))),
               workflow_policy: candidate.issue.workflow_policy,
               current_phase: "claiming",
-              ...(campaignSource && {
-                campaign_source: campaignSource,
-                base_commit: campaignSource.head,
-                target_branch: project.target_branch,
-              }),
               branch: BranchName.make(`work/${id}`),
               openspec_change: ChangeName.make(
                 `abra-${id.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`,
@@ -259,8 +234,7 @@ export class WorkAdmission {
       );
       e = yield* this.c.operations.intent(e, OperationAction.make("start"));
       return yield* Effect.gen({ self: this }, function* () {
-        yield* this.c.coordination.with(() => this.c.work.claim(id, e.execution_id));
-        e = yield* this.c.transitions.move(e, "provisioning");
+        e = yield* this.c.transitions.move(e, "provisioning", {}, undefined, "claim");
         return yield* this.provision(e);
       }).pipe(Effect.tapError((error) => this.c.transitions.fail(e, error, "recovery_required")));
     },
@@ -268,7 +242,6 @@ export class WorkAdmission {
   provision = Effect.fn("WorkAdmission.provision")({ self: this }, function* (e: Execution) {
     const p = yield* this.project(e);
     yield* this.c.git.validate(p);
-    yield* this.c.campaignGuards.beforeAdmission(e);
     if (!p.project_id) {
       const discovered = yield* this.c.runtime.project(p.path);
       p.project_id = yield* this.c.records.coordinateCommit(() =>

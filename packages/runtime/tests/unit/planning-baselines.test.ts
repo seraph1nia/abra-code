@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,7 +14,6 @@ import { PlanningBaselines } from "../../src/workflow/planning.ts";
 import { currentPlanning, PlanningSourceSchema } from "../../src/workflow/planning-contracts.ts";
 import { Advancement } from "../../src/workflow/advancement.ts";
 import { ExecutionTransitions } from "../../src/workflow/transitions.ts";
-import { Records } from "../../src/storage/store.ts";
 import { CrewError, type Execution } from "../../src/domain.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 import { planningAttempt } from "../helpers/planning-attempt.ts";
@@ -214,9 +214,9 @@ test("reopened planning requires its captured tree, pin and schema binding", asy
   f.pins.set(ref, tree);
   const storeRoot = await mkdtemp(join(tmpdir(), "abra-planning-records-"));
   t.onTestFinished(() => removeFixture(storeRoot));
-  const disk = new Records(new FileStore(storeRoot), f.records.coordination);
+  const disk = new FixtureRecords(new FileStore(storeRoot), f.records.coordination);
   await run(disk.create(e));
-  const reopened = new Records(new FileStore(storeRoot), f.records.coordination);
+  const reopened = new FixtureRecords(new FileStore(storeRoot), f.records.coordination);
   const planning = f.makePlanning(reopened);
   await run(planning.assertDelta((await run(reopened.execution(e.issue_id)))!));
   assert.equal(f.deltas.length, 1);

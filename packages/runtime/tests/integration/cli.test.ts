@@ -1,6 +1,6 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { Onboarding } from "../../src/config/onboard.ts";
-import { Records } from "../../src/storage/store.ts";
 import { fixtureConfig, MemoryStore, TestLocks, writePlan, repo } from "../fixtures.ts";
 import { createConfiguredExecution } from "../../src/workflow/execution.ts";
 import * as Id from "@abracode/contracts/identities";
@@ -27,7 +27,7 @@ test("installed OpenSpec: schema planning, strict validation, unfinished tasks, 
   const project = (
     await run(
       new Onboarding(
-        new Records(new MemoryStore(), new Coordination(new TestLocks())),
+        new FixtureRecords(new MemoryStore(), new Coordination(new TestLocks())),
         new Git(r),
       ).register({
         id: Id.RepositoryId.make("api"),
@@ -95,7 +95,6 @@ test("real kernel lock excludes independent controllers and releases safely", as
 });
 test("registration records missing OpenSpec without editing existing project instructions", async (t) => {
   const { Onboarding } = await import("../../src/config/onboard.ts");
-  const { Records } = await import("../../src/storage/store.ts");
   const { MemoryStore } = await import("../fixtures.ts");
   const { writeFile, mkdir } = await import("node:fs/promises");
   const root = await mkdtemp(join(tmpdir(), "abracode-onboard-"));
@@ -106,7 +105,7 @@ test("registration records missing OpenSpec without editing existing project ins
   await writeFile(join(path, "AGENTS.md"), "Keep this project instruction.\n");
   await mkdir(join(path, ".agents/skills/existing"), { recursive: true });
   await writeFile(join(path, ".agents/skills/existing/SKILL.md"), "Existing skill.\n");
-  const records = new Records(new MemoryStore(), new Coordination(new TestLocks()));
+  const records = new FixtureRecords(new MemoryStore(), new Coordination(new TestLocks()));
   const onboarding = new Onboarding(records, new Git(r));
   assert.equal(
     (

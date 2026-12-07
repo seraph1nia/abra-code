@@ -61,17 +61,12 @@ export class BatchRepository {
     }).pipe(Effect.tap(() => committedScope({ finder: true, work_all: true })));
   }
 
-  /** Shared atomic insertion; campaign ownership joins the same SQL transaction. */
-  commitBatch(input: BatchInput, at: Timestamp): typeof BatchResultSchema.Type {
+  private commitBatch(input: BatchInput, at: Timestamp): typeof BatchResultSchema.Type {
     ensure(this.db.isTransaction, "WORK_TRANSACTION", "Batch insertion requires a transaction");
     const batch = normalizeBatch(input);
     const encoded = JSON.stringify(batch);
     ensure(
-      !this.db
-        .prepare(
-          "SELECT id FROM issues WHERE request_id = ? UNION ALL SELECT id FROM campaigns WHERE request_id = ?",
-        )
-        .get(batch.request_id, batch.request_id),
+      !this.db.prepare("SELECT id FROM issues WHERE request_id = ?").get(batch.request_id),
       "REQUEST_REBIND",
       "Batch identity belongs to single-item intake",
     );

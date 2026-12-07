@@ -58,10 +58,10 @@ function communicationReferences(e: Execution): MessageReference[] {
     .sort((a, b) => a.request_id.localeCompare(b.request_id));
 }
 
-const pendingCommunicationNotice = (
-  e: Execution,
-  code: "message_update" | "message_pending" = "message_update",
-) => e.attention?.find((a) => a.code === code && ["pending", "uncertain"].includes(a.status));
+const pendingCommunicationNotice = (e: Execution) =>
+  e.attention?.find(
+    (a) => a.code === "message_update" && ["pending", "uncertain"].includes(a.status),
+  );
 
 type DetectionOutcome =
   | { readonly kind: "suppress" }
@@ -84,7 +84,6 @@ interface AttentionContext {
   readonly hasActiveWait: boolean;
   readonly replies: MessageReference[];
   readonly pendingNotice: Attention | undefined;
-  readonly pendingBlocker: Attention | undefined;
 }
 
 type AttentionDetector = (ctx: AttentionContext) => DetectionOutcome | undefined;
@@ -167,15 +166,6 @@ const ATTENTION_DETECTORS: readonly AttentionDetector[] = [
           evidence: `${e.worker_failure.error.type}: ${e.worker_failure.error.message}`,
         }
       : undefined,
-  ({ pendingBlocker }) =>
-    pendingBlocker
-      ? {
-          kind: "incident",
-          code: "message_pending",
-          key: pendingBlocker.key,
-          evidence: pendingBlocker.evidence,
-        }
-      : undefined,
   ({ e, replies, pendingNotice }) =>
     replies.length || pendingNotice
       ? {
@@ -245,7 +235,6 @@ export function detectAttention(
       ) ?? false,
     replies: communicationReferences(e),
     pendingNotice: pendingCommunicationNotice(e),
-    pendingBlocker: pendingCommunicationNotice(e, "message_pending"),
   };
   for (const detector of ATTENTION_DETECTORS) {
     const result = detector(ctx);
@@ -297,6 +286,7 @@ export function planAttentionDelivery(
   capacity: DiagnosticCapacitySnapshot,
   config: Config,
 ) {
+  if (a.code === "message_pending") return;
   if (
     a.code === "decision_pending" &&
     capacity.activeAttention.some(

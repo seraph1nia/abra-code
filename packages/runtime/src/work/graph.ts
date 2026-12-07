@@ -24,9 +24,8 @@ import {
 } from "./issue-queries.ts";
 import { type Issue, type NewIssue, type ReadyExplanation } from "./model.ts";
 import { openWorkDatabase } from "./sqlite.ts";
+import { SqliteExecutionCheckpoints } from "./execution-checkpoints.ts";
 import { Ideas } from "./ideas.ts";
-import { CampaignRepository } from "./campaign-repository.ts";
-import { CampaignCheckRepository } from "./campaign-check-repository.ts";
 
 export type { NewIssue, ReadyExplanation } from "./model.ts";
 export {
@@ -44,8 +43,6 @@ export function openWorkGraph(config: Pick<Config, "work_database">) {
 
 /** All ownership checks and writes are atomic, including across independent processes. */
 export interface WorkGraph {
-  readonly campaigns: CampaignRepository;
-  readonly campaignChecks: CampaignCheckRepository;
   readonly inbox: InboxIndex;
   readonly ideas: Ideas;
   create(input: NewIssue, source?: SourceLink): Effect.Effect<Issue, CrewError>;
@@ -82,10 +79,9 @@ export interface WorkGraph {
 
 /** A scoped connection. Transactions contain only synchronous SQL and domain checks. */
 export class SqliteWorkGraph implements WorkGraph {
-  readonly campaigns: CampaignRepository;
-  readonly campaignChecks: CampaignCheckRepository;
   readonly inbox: InboxIndex;
   private readonly db: DatabaseSync;
+  readonly checkpoints: SqliteExecutionCheckpoints;
   private readonly issuesRepo: IssueRepository;
   private readonly queries: IssueQueries;
   private readonly batchesRepo: BatchRepository;
@@ -106,6 +102,7 @@ export class SqliteWorkGraph implements WorkGraph {
     this.inbox = new InboxIndex(db);
     this.queries = new IssueQueries(db);
     this.issuesRepo = new IssueRepository(db, this.queries, this.inbox, nextId);
+    this.checkpoints = new SqliteExecutionCheckpoints(db, this.issuesRepo);
     this.batchesRepo = new BatchRepository(
       db,
       this.issuesRepo,
@@ -114,8 +111,6 @@ export class SqliteWorkGraph implements WorkGraph {
       validatedVersion,
     );
     this.ideas = new Ideas(db);
-    this.campaigns = new CampaignRepository(db, this.batchesRepo);
-    this.campaignChecks = new CampaignCheckRepository(db);
 
     this.list = this.queries.list();
     this.revision = this.queries.revision();

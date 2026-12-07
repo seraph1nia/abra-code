@@ -7,7 +7,6 @@ import { canonicalJson } from "@abracode/contracts/canonical-json";
 import { WorkerAssignment, WorkerReport } from "@abracode/contracts/workflow/worker-report";
 import { Schema } from "effect";
 import { toToolError } from "./tool-boundary.ts";
-import { claimWorkerMode } from "./worker-ownership.ts";
 
 const decodeAssignment = Schema.decodeUnknownSync(WorkerAssignment, { onExcessProperty: "error" });
 const decodeReport = Schema.decodeUnknownSync(WorkerReport, { onExcessProperty: "error" });
@@ -67,35 +66,32 @@ export class WorkerMailbox {
     return a.role ? "pending/" + hash(a) + "/" : "pending/";
   }
   async bind(raw: unknown) {
-    return this.serialize(() =>
-      claimWorkerMode(this.storage, "issue", async () => {
-        const transfer = Schema.decodeUnknownSync(
-          Schema.Struct({ assignment: WorkerAssignment, previous: WorkerAssignment }),
-        );
-        const next =
-          raw && typeof raw === "object" && "previous" in raw ? transfer(raw) : undefined;
-        const assignment = next?.assignment ?? decodeAssignment(raw);
-        const old = await this.storage.get("assignment");
-        if (next && old === undefined) throw Error("Missing previous issue assignment");
-        if (old !== undefined && canonicalJson(old) !== canonicalJson(assignment)) {
-          if (
-            !next ||
-            !assignment.role ||
-            !next.previous.role ||
-            canonicalJson(old) !== canonicalJson(next.previous) ||
-            next.previous.actor_uid !== assignment.actor_uid ||
-            next.previous.issue_id !== assignment.issue_id ||
-            next.previous.execution_id !== assignment.execution_id ||
-            next.previous.generation > assignment.generation ||
-            (await this.storage.get("closed/" + assignment.session_id))
-          )
-            throw Error("Actor is bound to another assignment");
-          await this.storage.set("closed/" + next.previous.session_id, true);
-        }
-        await this.storage.set("assignment", assignment);
-        return assignment;
-      }),
-    );
+    return this.serialize(async () => {
+      const transfer = Schema.decodeUnknownSync(
+        Schema.Struct({ assignment: WorkerAssignment, previous: WorkerAssignment }),
+      );
+      const next = raw && typeof raw === "object" && "previous" in raw ? transfer(raw) : undefined;
+      const assignment = next?.assignment ?? decodeAssignment(raw);
+      const old = await this.storage.get("assignment");
+      if (next && old === undefined) throw Error("Missing previous issue assignment");
+      if (old !== undefined && canonicalJson(old) !== canonicalJson(assignment)) {
+        if (
+          !next ||
+          !assignment.role ||
+          !next.previous.role ||
+          canonicalJson(old) !== canonicalJson(next.previous) ||
+          next.previous.actor_uid !== assignment.actor_uid ||
+          next.previous.issue_id !== assignment.issue_id ||
+          next.previous.execution_id !== assignment.execution_id ||
+          next.previous.generation > assignment.generation ||
+          (await this.storage.get("closed/" + assignment.session_id))
+        )
+          throw Error("Actor is bound to another assignment");
+        await this.storage.set("closed/" + next.previous.session_id, true);
+      }
+      await this.storage.set("assignment", assignment);
+      return assignment;
+    });
   }
   checkpoint(key: string) {
     return this.storage.get(key);

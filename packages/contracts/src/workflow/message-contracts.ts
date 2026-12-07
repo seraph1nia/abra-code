@@ -39,8 +39,9 @@ export const MessageReplySchema = Schema.Struct({
 const RequestPrompt = Schema.NonEmptyString.check(
   Schema.makeFilter((text) => utf8Bytes(text) <= 32768 || "Maximum rendered prompt 32 KiB"),
 );
-/** A single reserved response-only turn; presence permanently consumes the attempt. */
+/** One explicitly authorized response-only turn for the original request. */
 export const ResponseRecoverySchema = Schema.Struct({
+  follow_up_id: RequestId,
   prompt_id: MessageId,
   prompt: RequestPrompt,
   created_at: Timestamp,
@@ -83,13 +84,11 @@ const RequestFields = {
   ]),
   created_at: Timestamp,
   response_recovery: Schema.optional(ResponseRecoverySchema),
-  /** Lead requests can precede an execution, so their notice receipt stays on the request. */
+  /** Lead requests can precede an execution, so the incident stays on the request. */
   response_escalation: Schema.optional(
     Schema.Struct({
       body: MessageBody,
       created_at: Timestamp,
-      notice_id: MessageId,
-      notified: Schema.optional(Schema.Boolean),
     }),
   ),
   acknowledged_at: Schema.optional(Timestamp),
@@ -205,10 +204,8 @@ export function requestHistoryError(
     return "Reply cannot be rebound";
   if (escalation) {
     if (!nextEscalation) return "Response escalation cannot be removed";
-    const { notified, ...intent } = escalation;
-    const { notified: nextNotified, ...replacement } = nextEscalation;
-    if (JSON.stringify(intent) !== JSON.stringify(replacement) || (notified && !nextNotified))
-      return "Response escalation receipt cannot be rebound";
+    if (escalation.created_at !== nextEscalation.created_at)
+      return "Response incident identity cannot be rebound";
   } else if (nextEscalation && !requiresResponse(old) && recovery?.status !== "admission_uncertain")
     return "Response escalation requires an unresolved obligation";
   if (
@@ -289,6 +286,12 @@ export const MessageSendSchema = Schema.Struct({
     ]),
   ),
 });
+export const MessageFollowUpSchema = Schema.Struct({
+  issue_id: IssueId,
+  request_id: RequestId,
+  follow_up_id: RequestId,
+});
+
 export const MessageInputSchema = MessageSendSchema;
 export const WorkerReplySchema = Schema.Union([
   Schema.Struct({

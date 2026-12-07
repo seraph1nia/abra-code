@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { run } from "../effects.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import assert from "node:assert/strict";
@@ -20,7 +21,6 @@ import {
 } from "@abracode/contracts/identities";
 import { remoteIdentity } from "../../src/git/source.ts";
 import { createConfiguredExecution } from "../../src/workflow/execution.ts";
-import { Records } from "../../src/storage/store.ts";
 import { fixtureConfig, MemoryStore, TestLocks } from "../fixtures.ts";
 import { CrewError, type Project } from "../../src/domain.ts";
 
@@ -147,7 +147,7 @@ test("Records.coordinateCommit preserves callback error and environment types", 
   class CustomError {
     readonly _tag = "CustomError";
   }
-  const records = new Records(new MemoryStore(), new Coordination(new TestLocks()));
+  const records = new FixtureRecords(new MemoryStore(), new Coordination(new TestLocks()));
   const eff: Effect.Effect<string, CrewError | CustomError, CustomService> =
     records.coordinateCommit(() =>
       Effect.gen(function* () {

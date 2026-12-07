@@ -6,10 +6,8 @@ import { Ax } from "../sandbox/ax.ts";
 import type { RetainedActor } from "../sandbox/task.ts";
 import type { Route } from "../sandbox/assignments.ts";
 import type { Execution } from "../domain.ts";
-import { Effect, Schema } from "effect";
-import { ExecutionRecordSchema, CampaignCommandReservation } from "../storage/contracts.ts";
-import { CampaignCheckRepository } from "../work/campaign-check-repository.ts";
-import { OperationId } from "@abracode/contracts/identities";
+import { Schema } from "effect";
+import { ExecutionRecordSchema } from "../storage/contracts.ts";
 
 import { workApplicationId, workSchemaVersion } from "../work/sqlite.ts";
 
@@ -35,6 +33,8 @@ try {
     version !== workSchemaVersion
   )
     throw Error("Select the Abra work graph for this installation.");
+  if (db.prepare("SELECT home FROM work_controller WHERE id = 1").get()?.home !== home)
+    throw Error("The selected graph is not owned by this installation home.");
   db.prepare("ATTACH DATABASE ? AS oc").run(native);
   const issues = new Set(
     db
@@ -49,69 +49,17 @@ try {
   const objects = new Set<string>();
   const sessions = new Set<string>();
   const prompts = new Set<string>();
-  const checkOperations = new Set<string>();
-  const repository = new CampaignCheckRepository(db);
-  for (const row of db.prepare("SELECT operation_id FROM campaign_checks").all()) {
-    const check = await Effect.runPromise(
-      repository.get(OperationId.make(String(row.operation_id))),
-    );
-    checkOperations.add(check.operation_id);
-    const expected = join(home, ".abracode/campaigns", check.operation_id + ".git");
-    if (
-      check.custody.artifact_path !== expected ||
-      (check.custody.composite && check.custody.composite.directory !== expected)
-    )
-      throw Error("Unexpected campaign artifact path.");
-    if (
-      await stat(expected).catch((error: NodeJS.ErrnoException) =>
-        error.code === "ENOENT" ? undefined : Promise.reject(error),
-      )
-    ) {
-      if ((await realpath(expected)) !== expected) throw Error("Campaign artifact is redirected.");
-      objects.add(expected);
-    }
-    if (check.custody.state !== "retired") {
-      if (!check.custody.actor && check.custody.state !== "prepared")
-        throw Error(
-          "Campaign provisioning is uncertain. Reconcile the original AX Task before resetting.",
-        );
-      if (check.custody.actor)
-        actors.set(check.custody.actor.uid, {
-          env: check.custody.environment,
-          actor: check.custody.actor,
-        });
-    }
-  }
-  const reservationRow = rows.find(
-    (row) => String(row.key) === namespace + "campaign-check/reservation",
-  );
-  if (
-    reservationRow &&
-    Schema.is(Schema.Struct({ state: Schema.Literal("released") }))(
-      JSON.parse(String(reservationRow.value)),
-    )
-  )
-    keys.add(String(reservationRow.key));
-  else if (reservationRow && JSON.parse(String(reservationRow.value)) !== null) {
-    const reservation = Schema.decodeUnknownSync(CampaignCommandReservation)(
-      JSON.parse(String(reservationRow.value)),
-    );
-    if (!checkOperations.has(reservation.operation_id))
-      throw Error(
-        "Command reservation has no owned campaign operation; preserve it for inspection.",
-      );
-    keys.add(String(reservationRow.key));
-  }
-  for (const row of rows) {
-    const key = String(row.key).slice(namespace.length);
-    if (!key.startsWith("execution/") || !issues.has(key.slice(10))) continue;
+  for (const row of db.prepare("SELECT issue_id, record FROM execution_checkpoints").all()) {
     const e = Schema.decodeUnknownSync(ExecutionRecordSchema, { reportInput: false })(
-      JSON.parse(String(row.value)),
+      JSON.parse(String(row.record)),
     );
-    if (e.issue_id !== key.slice(10) || !/^abra-[0-9a-f-]{36}$/.test(e.execution_id))
+    if (
+      e.issue_id !== row.issue_id ||
+      !issues.has(e.issue_id) ||
+      !/^abra-[0-9a-f-]{36}$/.test(e.execution_id)
+    )
       throw Error("Execution identity differs from the work graph.");
     executions.set(e.execution_id, e);
-    keys.add(String(row.key));
     for (const id of [
       e.explore_session_id,
       e.apply_session_id,
@@ -216,25 +164,17 @@ try {
     try {
       const remove = db.prepare("DELETE FROM oc.kv WHERE key=?");
       for (const key of keys) remove.run(key);
-      db.exec("UPDATE campaign_stages SET accepted_operation_id=NULL");
-      for (const table of [
-        "campaign_members",
-        "campaign_events",
-        "campaign_checks",
-        "campaign_stages",
-        "campaigns",
-      ])
-        db.exec("DELETE FROM " + table);
       for (const table of [
         "batch_items",
         "work_batches",
         "github_links",
         "dependencies",
         "work_events",
+        "execution_checkpoints",
         "issues",
       ])
         db.exec("DELETE FROM " + table);
-      db.exec("COMMIT");
+      db.exec("UPDATE execution_clock SET revision = revision + 1 WHERE id = 1; COMMIT");
     } catch (error) {
       db.exec("ROLLBACK");
       throw error;

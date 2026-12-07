@@ -10,10 +10,46 @@ import * as Id from "@abracode/contracts/identities";
 import { run } from "../effects.ts";
 
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { Git } from "../../src/git/repository.ts";
 import { delay } from "./native-timing.ts";
+function sendQualification(
+  res: ServerResponse,
+  content: string,
+  call?: { name: string; args: Record<string, string> },
+) {
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  const send = (delta: object, finish_reason: string | null) =>
+    res.write(
+      `data: ${JSON.stringify({
+        id: "qualification",
+        object: "chat.completion.chunk",
+        created: 0,
+        model: "fixture",
+        choices: [{ index: 0, delta, finish_reason }],
+      })}\n\n`,
+    );
+  if (call) {
+    send(
+      {
+        role: "assistant",
+        tool_calls: [
+          {
+            index: 0,
+            id: `qualification-${call.name}`,
+            type: "function",
+            function: { name: call.name, arguments: JSON.stringify(call.args) },
+          },
+        ],
+      },
+      null,
+    );
+    send({}, "tool_calls");
+  } else send({ role: "assistant", content }, "stop");
+  res.end("data: [DONE]\n\n");
+}
+
 export async function startMockProvider(
   journey: string | undefined,
   git: Git,
@@ -72,6 +108,41 @@ export async function startMockProvider(
           .map((part: any) => part.text)
           .join("\n")
       : latestUser;
+    if (
+      journey === "native-delegation-probe" &&
+      typeof latestText === "string" &&
+      (hasUserMarker("QUALIFICATION_PARENT") ||
+        hasUserMarker("QUALIFICATION_CHILD") ||
+        latestText.includes("<subagent>"))
+    ) {
+      const child = !hasUserMarker("QUALIFICATION_PARENT") && hasUserMarker("QUALIFICATION_CHILD");
+      const history = JSON.stringify(messages);
+      const result = /child-finding-[0-9a-f]{24}/.exec(history)?.[0];
+      if (result) {
+        engineeringEvidence.push({ child, result });
+        sendQualification(res, child ? result : `Reader reported ${result}`);
+      } else if (child && hasUserMarker("QUALIFICATION_CHILD HOLD")) {
+        engineeringEvidence.push({ active_child_provider: true });
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.flushHeaders();
+        res.on("close", () => engineeringEvidence.push({ cancelled_child_provider: true }));
+      } else if (child) {
+        await delay(800);
+        sendQualification(res, "", { name: "read", args: { path: "child-only.txt" } });
+      } else if (history.includes("working in the background")) {
+        sendQualification(res, "The child is working.");
+      } else {
+        sendQualification(res, "", {
+          name: "subagent",
+          args: {
+            description: "Read a disposable child-only file",
+            prompt: `QUALIFICATION_CHILD ${hasUserMarker("QUALIFICATION_PARENT HOLD") ? "HOLD" : "READ"}`,
+            agent: "qualification-reader",
+          },
+        });
+      }
+      return;
+    }
     const returnInterval =
       typeof latestText === "string" &&
       /Give me my return briefing for absence (\d+)\./.exec(latestText);
@@ -310,7 +381,7 @@ export async function startMockProvider(
         response[2] !== "native-recovery-escalation" &&
         (response[2] !== "native-recovery-answer" ||
           hasUserMarker(
-            "AbraCode response-only reminder for original request native-recovery-answer",
+            "AbraCode response-only follow-up for original request native-recovery-answer",
           )) &&
         Number(response[3]) === Number(/Control generation: (\d+)/.exec(user)?.[1])
       )
@@ -791,9 +862,10 @@ export async function startMockProvider(
         `data: ${JSON.stringify({ id: "fixture", object: "chat.completion.chunk", created: 0, model: "fixture", choices: [{ index: 0, ...(chunk as object) }] })}\n\n`,
       );
     const controlled =
-      journey === "workspace" &&
-      role === "supervisor" &&
-      user.startsWith("AbraCode workspace operation ");
+      (journey === "workspace" &&
+        role === "supervisor" &&
+        user.startsWith("AbraCode workspace operation ")) ||
+      (journey === "native-turn-probe" && hasUserMarker("Abra native turn probe"));
     if (controlled && next && streamProof.tool) {
       streamProof.tool = false;
       const args = JSON.stringify(next.args),

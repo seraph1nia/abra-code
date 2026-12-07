@@ -45,13 +45,14 @@ export class LeadLifecycle {
     this.store.commit(() =>
       Effect.gen({ self: this }, function* () {
         const current = yield* this.store.current(lead.session_id, lead.revision);
-        const item = current.requests.find((r) => r.request.request_id === id)!;
+        const item = current.requests.find((r) => r.request.request_id === id);
+        if (!item || !isUnresolvedRecovery(item.request)) return current;
         const m = item.request;
-        if (m.response_escalation || !isUnresolvedRecovery(m)) return current;
+        const body = `Project lead ${current.id} communication requires inspection. Issue: ${item.issue_id}. Request: ${m.request_id}. Registration revision: ${m.generation}. Original admission: ${m.status}. Follow-up: ${m.response_recovery?.status ?? "unrequested"}. Reason: ${reason}. Native state: ${formatNativeState(state)}. Inspect abra_lead_control status. For a confirmed missing reply, use abra_lead_control follow_up with the original request_id and a stable follow_up_id.`;
+        if (m.response_escalation?.body === body) return current;
         const escalation = {
-          body: `Project lead ${current.id} communication requires inspection. Issue: ${item.issue_id}. Request: ${m.request_id}. Registration revision: ${m.generation}. Original admission: ${m.status}. Outstanding: ${requiresResponse(m) ? m.response : "reminder admission observation; response already committed"}. Recovery: ${m.response_recovery?.status ?? "not attempted"}, maximum one. Reason: ${reason}. Native state: ${formatNativeState(state)}. Inspect abra_lead_control status and the native lead session; explicitly stop/revise or issue authorized follow-up if needed. This notice grants no task, scope, approval or delivery authority.`,
-          notice_id: SessionMessage.ID.create(),
-          created_at: yield* timestamp,
+          body,
+          created_at: m.response_escalation?.created_at ?? (yield* timestamp),
         };
         const next = mapRequest(current, id, (r) => ({
           ...r,
@@ -63,10 +64,12 @@ export class LeadLifecycle {
     );
 
   /** Per-lead operation ownership; only record/budget reservations take coordination. */
-  private recoverResponse = (lead: LeadRecord, id: RequestId) =>
+  private recoverResponse = (lead: LeadRecord, id: RequestId, followUp?: RequestId) =>
     Effect.gen({ self: this }, function* () {
       let l = yield* this.store.current(lead.session_id, lead.revision);
-      const m = l.requests.find((r) => r.request.request_id === id)!.request;
+      const m = l.requests.find((r) => r.request.request_id === id)?.request;
+      if (!m || m.generation !== l.revision || m.recipient_session_id !== l.session_id)
+        return yield* new CrewError("MESSAGE_STALE", "Current lead request required");
       if (!requiresResponse(m) && !m.response_recovery) return l;
       const escalate = (reason: string, state?: SessionState) =>
         this.escalate(l, id, reason, state).pipe(
@@ -77,8 +80,8 @@ export class LeadLifecycle {
           ),
           Effect.asVoid,
         );
-      yield* new DurableRequestChannel(this.runtime, m).recover("lead", {
-        manual: this.config.supervision_mode === "manual",
+      const channel = new DurableRequestChannel(this.runtime, m);
+      const host: Parameters<typeof channel.recover>[0] = {
         reconcileExisting: true,
         validateState: (state) => this.assertLeadSession(state),
         escalate,
@@ -99,25 +102,26 @@ export class LeadLifecycle {
                   "Lead repository is no longer registered",
                 );
               const budget = e?.effective_policy.diagnostic_turns ?? project.diagnostic_turns;
-              if (this.config.supervision_mode === "manual")
-                return {
-                  kind: "escalate",
-                  reason: "Manual posture requires explicit recovery",
-                } as const;
+              if (
+                current.requests.some(
+                  ({ request }) =>
+                    request.request_id === followUp ||
+                    request.response_recovery?.follow_up_id === followUp,
+                )
+              )
+                return yield* new CrewError(
+                  "MESSAGE_REBIND",
+                  "Follow-up identity is already in use",
+                );
               const capacity = yield* readDiagnosticCapacity(this.records, original.issue_id, {
                 attentionTurns: e?.attention_turns,
                 budget,
                 excludeCurrentLeadActive: current.active,
               });
-              if (capacity.exhausted)
-                return {
-                  kind: "escalate",
-                  reason: "Diagnostic budget exhausted; no reminder admitted",
-                } as const;
               if (capacity.totalActive >= this.config.attention_capacity)
                 return {
                   kind: "escalate",
-                  reason: "Management capacity unavailable; no reminder admitted",
+                  reason: "Management capacity unavailable for follow-up",
                 } as const;
               const attempt = yield* reminder;
               const next = {
@@ -155,8 +159,7 @@ export class LeadLifecycle {
                     const current = yield* this.store.current(l.session_id, l.revision);
                     const item = current.requests.find((r) => r.request.request_id === id)!;
                     const suppressed =
-                      status === "admission_uncertain" &&
-                      suppressReminder(item.request, this.config.supervision_mode === "manual");
+                      status === "admission_uncertain" && suppressReminder(item.request);
                     const finalStatus: RecoveryStatus = suppressed ? "suppressed" : status;
                     const next = withRecoveryStatus(current, id, finalStatus);
                     yield* this.store.save(next);
@@ -170,15 +173,22 @@ export class LeadLifecycle {
             },
             observed,
           ),
-      });
+      };
+      if (followUp) yield* channel.followUp("lead", followUp, host);
+      else yield* channel.recover(host);
       return l;
     }).pipe(
       Effect.catch((error) =>
-        this.escalate(
-          lead,
-          id,
-          `Native recovery unavailable (${error.code}); inspect before explicit recovery`,
-        ),
+        followUp
+          ? Effect.fail(error)
+          : this.escalate(lead, id, `Native reply outcome unavailable (${error.code})`),
+      ),
+    );
+
+  followUp = (lead: LeadRecord, request: RequestId, id: RequestId) =>
+    this.recoverResponse(lead, request, id).pipe(
+      Effect.map((retained) =>
+        retained.requests.find((entry) => entry.request.request_id === request)!,
       ),
     );
 
@@ -248,7 +258,7 @@ export class LeadLifecycle {
             }),
           ),
         );
-        if (admission === "absent") return l;
+        if (admission === "absent") return yield* this.recoverResponse(l, m.request_id);
         const state = yield* this.runtime.session(l.session_id);
         yield* this.assertLeadSession(state, "Management session moved or changed agent");
         yield* channel.wakeQueued(
@@ -297,34 +307,6 @@ export class LeadLifecycle {
   private notices = (lead: LeadRecord) =>
     Effect.gen({ self: this }, function* () {
       let l = lead;
-      for (const item of l.requests.filter(
-        (r) =>
-          r.request.response_escalation &&
-          !r.request.response_escalation.notified &&
-          isUnresolvedRecovery(r.request),
-      )) {
-        const incident = item.request.response_escalation!;
-        l = yield* deliverSyntheticNotice(
-          this.runtime,
-          l.parent_session_id,
-          incident.body,
-          incident.notice_id,
-          () =>
-            this.store.updateLead(l.id, l, (current) =>
-              mapRequest(current, item.request.request_id, (r) =>
-                r.request.response_escalation
-                  ? {
-                      ...r,
-                      request: {
-                        ...r.request,
-                        response_escalation: { ...r.request.response_escalation, notified: true },
-                      },
-                    }
-                  : r,
-              ),
-            ),
-        );
-      }
       for (const item of l.requests.filter(
         (r) => r.request.status === "answered" && r.request.reply && !r.notified,
       )) {

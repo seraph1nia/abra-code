@@ -1,6 +1,5 @@
 import { sha256 } from "../digest.ts";
 import { WorkflowError } from "../errors.ts";
-import { SessionMessage } from "@opencode/schema/session-message";
 import { correlate } from "../observability.ts";
 import {
   OperationAction,
@@ -9,8 +8,7 @@ import {
   Fingerprint,
   IssueId,
 } from "@abracode/contracts/identities";
-import type { WorkGraph } from "../work/graph.ts";
-import { removeOwnedField, type Records } from "../storage/store.ts";
+import { type Records } from "../storage/store.ts";
 
 import { Cause, Clock, Effect, Exit, Fiber, FiberMap, PubSub, Scope } from "effect";
 import { randomUUID } from "node:crypto";
@@ -47,26 +45,14 @@ export class ExecutionBusy extends CrewError {
 
 /** Single writer per execution; short commits and interruption remain independently available. */
 export class Operations {
-  static make(records: Records, locks: Locks, coordination: Coordination, work: WorkGraph) {
+  static make(records: Records, locks: Locks, coordination: Coordination) {
     return Effect.gen(function* () {
       const scope = yield* Scope.make();
       const running = yield* FiberMap.make<IssueId, unknown, CrewError>().pipe(
         Scope.provide(scope),
       );
-      const checks = yield* FiberMap.make<OperationId, void, CrewError>().pipe(
-        Scope.provide(scope),
-      );
       const controlEvents = yield* PubSub.sliding<IssueId>(64);
-      return new Operations(
-        records,
-        locks,
-        coordination,
-        work,
-        scope,
-        running,
-        controlEvents,
-        checks,
-      );
+      return new Operations(records, locks, coordination, scope, running, controlEvents);
     });
   }
   get close() {
@@ -78,70 +64,10 @@ export class Operations {
     private records: Records,
     private locks: Locks,
     private coordination: Coordination,
-    private work: WorkGraph,
     private scope: Scope.Closeable,
     private running: FiberMap.FiberMap<IssueId, unknown, CrewError>,
     private controlEvents: PubSub.PubSub<IssueId>,
-    private checks: FiberMap.FiberMap<OperationId, void, CrewError>,
   ) {}
-  launchCheck(id: OperationId, body: () => Effect.Effect<void, CrewError>) {
-    return FiberMap.run(
-      this.checks,
-      id,
-      this.locks
-        .with(LockKey.make("campaign-check-" + sha256(id).slice(0, 40)), body, { waitSeconds: 0 })
-        .pipe(
-          Effect.catch((error) =>
-            error.code === "LOCKED"
-              ? Effect.void
-              : Effect.logWarning("Campaign check waiting", error.code),
-          ),
-        ),
-      { onlyIfMissing: true },
-    ).pipe(Effect.asVoid);
-  }
-  stopCheck(id: OperationId) {
-    return Effect.forkIn(FiberMap.remove(this.checks, id), this.scope).pipe(Effect.asVoid);
-  }
-  /** Reapply the same owner-checked SQLite change after interruption or a lost acknowledgement. */
-  reflectIssue(e: Execution) {
-    return this.coordination.with(() =>
-      Effect.gen({ self: this }, function* () {
-        e = yield* this.records.commitOwned(e, () => undefined);
-        const target = e.pending_issue_status;
-        if (!target) return e;
-        switch (target) {
-          case "blocked":
-            yield* this.work.block(e.issue_id, e.execution_id, e.error_or_recovery_reason ?? "");
-            break;
-          case "in_progress":
-            yield* this.work.resume(e.issue_id, e.execution_id);
-            break;
-          case "closed":
-            yield* this.work.close(e.issue_id, e.execution_id);
-            break;
-        }
-        return yield* this.records.commitOwned(e, {
-          pending_issue_status: removeOwnedField,
-          ...(target === "closed" && {
-            current_phase: "completed",
-            finishing: {
-              ...e.finishing,
-              schema_version: 1,
-              current_question: undefined,
-              completion_notice: e.finishing?.completion_notice ?? {
-                message_id: SessionMessage.ID.create(),
-                session_id: e.supervisor_session_id,
-                status: "pending" as const,
-                attempts: 0,
-                next_check_at: 0,
-              },
-            },
-          }),
-        });
-      }),
-    );
-  }
   /** Wake in-process watchdogs immediately after a control generation or stop-status write. */
   notifyControl(id: IssueId) {
     return PubSub.publish(this.controlEvents, id).pipe(Effect.asVoid);
@@ -172,8 +98,7 @@ export class Operations {
               Effect.gen({ self: this }, function* () {
                 const initial = yield* this.coordination.with(() =>
                   Effect.gen({ self: this }, function* () {
-                    let e: Execution | undefined = yield* this.records.execution(id);
-                    if (e?.pending_issue_status) e = yield* this.reflectIssue(e);
+                    let e = yield* this.records.execution(id);
                     if (
                       e &&
                       e.current_phase !== "completed" &&

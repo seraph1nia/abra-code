@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 import { Ax } from "../../src/sandbox/ax.ts";
 import assert from "node:assert/strict";
@@ -14,7 +15,6 @@ import * as Id from "@abracode/contracts/identities";
 import { SandboxAccess } from "../../src/sandbox/access.ts";
 import { verifyRemote, reconcileVerifier } from "../../src/sandbox/verifier.ts";
 import { CrewError } from "../../src/domain.ts";
-import { Records } from "../../src/storage/store.ts";
 import { FileLocks } from "../../src/storage/lock.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { FileStore } from "../helpers/file-store.ts";
@@ -34,7 +34,7 @@ test.skipIf(!state || !template)(
     t.onTestFinished(() => removeFixture(root));
     const environment = nativeEnvironment();
     const makeRecords = () =>
-      new Records(
+      new FixtureRecords(
         new FileStore(join(root, "store")),
         new Coordination(new FileLocks(Id.AbsolutePath.make(join(root, "locks")))),
       );
@@ -167,7 +167,7 @@ test.skipIf(!state || !template)(
       assert.deepEqual(recovered.sandbox_checks?.results, []);
       assert.ok(!(await substrate.listActorStates()).some((s) => s.uid === actor!.uid));
       vi.restoreAllMocks();
-      const pipeRecords = new Records(
+      const pipeRecords = new FixtureRecords(
         new FileStore(join(root, "pipe-store")),
         records.coordination,
       );

@@ -5,15 +5,8 @@ import { parseArgs } from "node:util";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
-import {
-  CaseId,
-  EvidenceMode,
-  TrialConfiguration,
-  declareEvaluation,
-  implementationDigest,
-} from "./corpus.ts";
+import { CaseId, EvidenceMode, declareEvaluation, implementationDigest } from "./corpus.ts";
 import { runEvaluation, reconcileInterruptedEvaluation } from "./runner.ts";
-import { MissionProfile } from "./mission-definition.ts";
 
 const { values } = parseArgs({
   options: {
@@ -23,8 +16,6 @@ const { values } = parseArgs({
     seed: { type: "string", default: "42" },
     case: { type: "string", multiple: true },
     mode: { type: "string", default: "fixture" },
-    configuration: { type: "string", default: "ordinary-issues" },
-    profile: { type: "string", default: "standard" },
     "native-environment": { type: "string" },
   },
 });
@@ -38,8 +29,6 @@ const declaration = declareEvaluation({
   implementation_digest: await implementationDigest(),
   seed: Number(values.seed),
   mode: Schema.decodeUnknownSync(EvidenceMode)(values.mode),
-  configuration: Schema.decodeUnknownSync(TrialConfiguration)(values.configuration),
-  profile: Schema.decodeUnknownSync(MissionProfile)(values.profile),
   ...(values.case && {
     cases: values.case.map((value) => Schema.decodeUnknownSync(CaseId)(value)),
   }),

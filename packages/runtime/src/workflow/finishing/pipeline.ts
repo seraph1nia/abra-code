@@ -12,7 +12,6 @@ import { type Delivery, type DeliveryAssessment } from "../../git/delivery.ts";
 import { type Workspaces } from "../../git/workspaces.ts";
 import { type Records } from "../../storage/store.ts";
 import { type WorkGraph } from "../../work/graph.ts";
-import { type Coordination } from "../coordination.ts";
 import { type WorkerSessions } from "../sessions.ts";
 import { type Reports } from "../../reporting/reports.ts";
 import { type Obligations } from "../obligations.ts";
@@ -26,16 +25,13 @@ import { timestamp } from "@abracode/contracts/identities";
 import { SessionMessage } from "@opencode/schema/session-message";
 import { MAX_OUTBOX_ATTEMPTS, nextAttemptCount, nextCheckAt } from "../messaging/outbox.ts";
 interface Dependencies {
-  campaigns?: import("../campaign-guards.ts").CampaignGuards;
   finishing: Finishing;
   feedback: PRFeedback;
-  operations: import("../operations.ts").Operations;
   git: Git;
   records: Records;
   delivery: Delivery;
   reports: Reports;
   workspaces: Workspaces;
-  coordination: Coordination;
   work: WorkGraph;
   obligations: Obligations;
   sessions: WorkerSessions;
@@ -44,25 +40,12 @@ interface Dependencies {
 /** Reviewed content proceeds through archival, delivery evidence and safe retirement. */
 export class Finalization {
   constructor(private c: Dependencies) {}
-  publicationPreflight = (e: Execution) =>
-    this.c.campaigns?.beforePublication(e) ??
-    (e.campaign_source
-      ? Effect.fail(
-          new WorkflowError("CAMPAIGN_UNAVAILABLE", "Campaign publication guard is unavailable"),
-        )
-      : Effect.void);
-  publicationObservation = (e: Execution) =>
-    this.c.campaigns?.afterPublication(e) ?? Effect.succeed(e);
   recoverFinalization = Effect.fn("Finalization.recoverFinalization")(
     { self: this },
     function* (e: Execution, p: Project) {
       if (e.current_phase !== "recovery_required" || e.stop_status) return undefined;
       const issue = yield* this.c.work.show(e.issue_id);
-      if (
-        issue.status !== "closed" &&
-        (issue.status !== "in_progress" || issue.assignee !== e.execution_id)
-      )
-        return undefined;
+      if (issue.status !== "in_progress" || issue.assignee !== e.execution_id) return undefined;
       if (
         e.resume_phase === "awaiting_merge" &&
         e.finishing?.publication?.commit === e.delivered_commit &&
@@ -319,16 +302,6 @@ export class Finalization {
     };
     e = yield* this.c.records.saveFinishing(e, ["publication", "synchronization"]);
     const result = yield* this.c.delivery.deliver(p, e, {
-      beforeSubmit: () =>
-        this.c.campaigns?.beforePublication(e) ??
-        (e.campaign_source
-          ? Effect.fail(
-              new WorkflowError(
-                "CAMPAIGN_UNAVAILABLE",
-                "Campaign publication guard is unavailable",
-              ),
-            )
-          : Effect.void),
       commit,
       destination: bound?.pr ? { ...destination, pr: bound.pr } : destination,
     });
@@ -355,7 +328,6 @@ export class Finalization {
       pr_screenshot_warning: result.screenshot_warning ?? removeOwnedField,
       pull_request_reference: result.pr ?? removeOwnedField,
     }));
-    if (this.c.campaigns) e = yield* this.c.campaigns.afterPublication(e);
     yield* this.c.transitions.notice(
       e,
       p.delivery === "branch"
@@ -484,12 +456,6 @@ export class Finalization {
                     "FINISHING_CHANGED",
                     "Current publication binding is unavailable or changed",
                   );
-                if (this.c.campaigns) yield* this.c.campaigns.beforePublication(e);
-                else if (e.campaign_source)
-                  return yield* new WorkflowError(
-                    "CAMPAIGN_UNAVAILABLE",
-                    "Campaign publication guard is unavailable",
-                  );
               });
             yield* guard();
             const result = yield* this.c.delivery.merge(p, e, clearance.assessment, guard);
@@ -517,7 +483,6 @@ export class Finalization {
           delivery_receipt: yield* this.c.delivery.evidence(p, e),
           delivery_wait: removeOwnedField,
         });
-        if (this.c.campaigns) e = yield* this.c.campaigns.afterPublication(e);
       }
       return yield* this.cleanup(e, p);
     },
@@ -538,11 +503,32 @@ export class Finalization {
     e = yield* this.c.workspaces.retire(p, e, (candidate, fields) =>
       this.c.records.saveOwned(candidate, fields),
     );
-    yield* this.c.coordination.with(() =>
-      Effect.gen({ self: this }, function* () {
-        e = yield* this.c.records.commitOwned(e, { pending_issue_status: "closed" });
-        e = yield* this.c.operations.reflectIssue(e);
-      }),
+    const message = SessionMessage.ID.create();
+    e = yield* this.c.records.commitOwned(
+      e,
+      (current) => {
+        if (current.current_phase !== "cleaning" || current.retirement?.actors !== "confirmed")
+          throw new WorkflowError(
+            "DELIVERY_REQUIRED",
+            "Confirmed actor retirement is required to close the issue",
+          );
+        return {
+          current_phase: "completed",
+          finishing: {
+            ...current.finishing,
+            schema_version: 1,
+            current_question: undefined,
+            completion_notice: current.finishing?.completion_notice ?? {
+              message_id: message,
+              session_id: current.supervisor_session_id,
+              status: "pending",
+              attempts: 0,
+              next_check_at: 0,
+            },
+          },
+        };
+      },
+      "close",
     );
     e = yield* this.notifyCompletion(e);
     yield* progress({ stage: "cleanup", status: "completed" });

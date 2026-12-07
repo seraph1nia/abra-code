@@ -161,22 +161,6 @@ export function validateExecutionTransition(
   control: boolean,
 ): Effect.Effect<void, CrewError> {
   return Effect.gen(function* () {
-    if (
-      prior.pending_issue_status &&
-      (prior.control_generation !== next.control_generation ||
-        (next.pending_issue_status !== undefined &&
-          next.pending_issue_status !== prior.pending_issue_status) ||
-        (prior.current_phase !== next.current_phase &&
-          !(
-            prior.pending_issue_status === "closed" &&
-            next.pending_issue_status === undefined &&
-            next.current_phase === "completed"
-          )))
-    )
-      return yield* new StorageError(
-        "PENDING_ISSUE_STATUS",
-        "Reconcile the pending issue update before changing execution control",
-      );
     const syncFailure =
       validateControlAndRevision(key, prior, next, control) ??
       validateSchemaAndPolicy(key, prior, next, control) ??

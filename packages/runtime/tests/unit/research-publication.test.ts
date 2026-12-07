@@ -41,7 +41,7 @@ async function fixture(t: { onTestFinished: (f: () => Promise<void>) => void }) 
     f.records.store.set(Id.StorageKey.make(`execution/${f.execution.issue_id}`), f.execution),
   );
   const create = () =>
-    new Reports(home, f.records, {} as never, f.locks, {} as never, () => Effect.void, {
+    new Reports(home, f.records, f.locks, {} as never, () => Effect.void, {
       assertClean: () => Effect.void,
     });
   const reports = create();

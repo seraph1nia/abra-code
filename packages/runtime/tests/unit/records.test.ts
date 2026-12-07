@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { Effect } from "effect";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
@@ -6,7 +7,7 @@ import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { run } from "../effects.ts";
 import { MemoryStore, TestLocks } from "../fixtures.ts";
-import { Records, removeOwnedField } from "../../src/storage/store.ts";
+import { removeOwnedField } from "../../src/storage/store.ts";
 
 const originalOperation = {
   id: Id.OperationId.make("op-original"),
@@ -17,41 +18,6 @@ const originalOperation = {
   expected: "advance execution",
   started_at: 0,
 };
-test("command reservations release through a native-compatible record and cannot clear a successor", async () => {
-  const store = new MemoryStore();
-  const write = store.set.bind(store);
-  store.set = (key, value) => {
-    assert.notEqual(value, null, "Native KV values are NOT NULL");
-    return write(key, value);
-  };
-  const records = new Records(store, new Coordination(new TestLocks()));
-  const reservation = {
-    kind: "campaign-check" as const,
-    operation_id: Id.OperationId.make("check-one"),
-    campaign_id: Id.CampaignId.make("mission-one"),
-    input_hash: Id.ContentHash.make("a".repeat(64)),
-    name: "abra-check-one",
-    repositories: [Id.RepositoryId.make("api"), Id.RepositoryId.make("sdk")],
-  };
-  await run(records.reserveCampaignCommand(reservation));
-  assert.deepEqual(await run(records.campaignCommandReservation), reservation);
-  await assert.rejects(
-    run(
-      records.releaseCampaignCommand({
-        ...reservation,
-        input_hash: Id.ContentHash.make("b".repeat(64)),
-      }),
-    ),
-    { code: "CAMPAIGN_CHECK_IDENTITY" },
-  );
-  await run(records.releaseCampaignCommand(reservation));
-  assert.equal(await run(records.campaignCommandReservation), undefined);
-  const successor = { ...reservation, operation_id: Id.OperationId.make("check-two") };
-  await run(records.reserveCampaignCommand(successor));
-  await run(records.releaseCampaignCommand(reservation));
-  assert.deepEqual(await run(records.campaignCommandReservation), successor);
-});
-
 test("setup owned commits preserve newer capacity and independent evidence without replacing identity", async () => {
   const f = await retainedExecution();
   const original = f.execution;
@@ -63,7 +29,7 @@ test("setup owned commits preserve newer capacity and independent evidence witho
   };
   setup = await run(f.records.create(setup));
   let stale = structuredClone(setup);
-  const peer = new Records(f.records.store, f.records.coordination);
+  const peer = new FixtureRecords(f.records.store, f.records.coordination);
   let latest = (await run(peer.setup(setup.repository_id)))!;
   latest = { ...latest, retry_instructions: "Preserve setup recovery instructions" };
   latest = { ...latest, capacity_observed_idle: true };
@@ -226,7 +192,7 @@ test("owned patches preserve extensions and refuse stale or invalid writes witho
 test("independent repository instances commit disjoint owned fields from current state", async () => {
   const f = await retainedExecution();
   const initial = f.execution;
-  const peer = new Records(f.records.store, f.records.coordination);
+  const peer = new FixtureRecords(f.records.store, f.records.coordination);
   let first = (await run(f.records.execution(initial.issue_id)))!;
   let second = (await run(peer.execution(initial.issue_id)))!;
   first = { ...first, retry_instructions: "Independent instructions" };
@@ -310,7 +276,7 @@ test("malformed finishing additions retain original evidence and cannot manufact
 });
 
 test("unversioned project and setup remain isolated and unchanged", async () => {
-  const records = new Records(new MemoryStore(), new Coordination(new TestLocks()));
+  const records = new FixtureRecords(new MemoryStore(), new Coordination(new TestLocks()));
   const id = Id.RepositoryId.make("api");
   for (const [key, raw, read] of [
     [Id.StorageKey.make("project/api"), { id }, records.project(id).pipe(Effect.asVoid)],

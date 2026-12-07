@@ -109,6 +109,35 @@ These projections are transient, never persisted as authority. Message
 reconciliation invalidates its local observations after prompt/wake/recovery;
 the worker's independent execution observation still governs capacity and gates.
 
+### Sequenced session log and native subagent qualification
+
+The pinned OpenCode 2.3.0 clients exposed `experimental.session.log` on both
+central and AX connections. The central SDK and raw SSE reported `log.synced`
+and a watermark of 31 after sequence 11 without returning intervening records.
+A cursor beyond the new head likewise yielded no records. AX reported watermark
+35 without event bodies after a lost prompt acknowledgement and controller
+restart. The existing inbox and session observers confirmed one consumed
+original AX input. The central observers separately bound two consumed inputs
+to the same idle completion, refused a text mismatch and observed the third
+input's cancellation. Retain the existing observer until the ordered log can
+supply the relevant event bodies and exact identity bindings.
+
+The native callable is `subagent` with an `agent` argument. In the disposable
+AX Research qualification, the parent and child used separate native `agents`
+rules. Retained parent session permissions had carried into the child in an
+earlier probe, so the final fixture scoped the grant to the two agent definitions
+and checked each action against the bound assignment. The gateway reached only
+the fixture provider. The child read one tracked file and the native result
+returned its private value to the parent. Abra accepted the parent's attributed
+report, and the job list separately established the parent, child, agent and job
+identities.
+
+Interrupting the idle parent left the job running. Interrupting the exact child
+ended its provider request and left zero running descendants while the actor
+was still retained. Decline production delegation until a separate reviewed
+change defines grants and confirms descendant shutdown before release. Abra
+retains report acceptance, independent Review, approval, delivery and closure.
+
 ### Follow-up outcome and restart reconciliation
 
 Rechecked against the pinned 2.0.28 installed declarations and embedded
@@ -252,7 +281,7 @@ Effect **4.0.1** matches the pinned OpenCode host. Installed `@opencode/plugin/e
 
 ## Work graph storage
 
-Verified on 2026-10-15 with Node **24.21.0** and the pinned OpenCode CLI’s bundled Bun: `node:sqlite` exposes `DatabaseSync`, prepared queries and `exec` transactions in both runtimes. AbraCode uses this built-in interface without another package. Write transactions use `BEGIN IMMEDIATE`; WAL readers use read transactions. Foreign keys, unique request IDs, full synchronous commits and a busy timeout provide the persistence primitives; Effect scopes own connection cleanup. SQL transactions contain no asynchronous effects. Database schema version 3 upgrades earlier versions transactionally with scoped policy/report references, preserving original request identity, including the early import-receipt table without export evidence, and rejects newer schemas.
+Verified on 2026-10-15 with Node **24.21.0** and the pinned OpenCode CLI’s bundled Bun: `node:sqlite` exposes `DatabaseSync`, prepared queries and `exec` transactions in both runtimes. AbraCode uses this built-in interface without another package. Write transactions use `BEGIN IMMEDIATE`; WAL readers use read transactions. Foreign keys, unique request IDs, full synchronous commits and a busy timeout provide the persistence primitives; Effect scopes own connection cleanup. SQL transactions contain no asynchronous effects. Fresh graphs use the current schema version. The opener checks the application and schema identifiers before selecting WAL or writing schema changes.
 
 The real native-server test exercises issue creation, worker failures, guarded status recovery, dependency closure and restart persistence using this database. See [work graph storage](work-graph.md).
 

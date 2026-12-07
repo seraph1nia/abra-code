@@ -326,7 +326,6 @@ function Workspace({
     <WorkspaceHubs
       destination={destination}
       collectionVisible={collectionVisible}
-      focusForm={focusForm}
       attentionOpen={attentionOpen}
       workspace={workspace}
       route={route}

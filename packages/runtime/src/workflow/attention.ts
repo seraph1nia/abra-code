@@ -64,7 +64,7 @@ export class AttentionService {
         )
           return;
         const key = `response:${m.generation}:${m.request_id}`;
-        const evidence = `Worker communication requires inspection. Issue: ${current.issue_id}. Role: ${m.role}. Request: ${m.request_id}. Outstanding: ${requiresResponse(m) ? m.response : "reminder admission observation (business response already committed)"}. Original instruction: ${m.status}. Recovery: ${m.response_recovery?.status ?? "not attempted"} (maximum one). Last verified completion: ${m.response_recovery?.completed_at ?? state?.assignment?.completion?.at ?? "unavailable"}. Reason: ${reason}. Native state: ${formatNativeState(state)}. Inspect abra_work_messages using the original request identity; inspect the worker context and explicitly retry/resume if needed. Admission and escalation do not answer this request.`;
+        const evidence = `Worker communication requires inspection. Issue: ${current.issue_id}. Role: ${m.role}. Request: ${m.request_id}. Outstanding: ${requiresResponse(m) ? m.response : "follow-up admission observation (response already committed)"}. Original instruction: ${m.status}. Follow-up: ${m.response_recovery?.status ?? "unrequested"}. Last verified completion: ${m.response_recovery?.completed_at ?? state?.assignment?.completion?.at ?? "unavailable"}. Reason: ${reason}. Native state: ${formatNativeState(state)}. Inspect abra_work_messages using the original request identity; For a confirmed missing reply, use abra_work_message_follow_up with the original request_id and a stable follow_up_id. Admission and escalation do not answer this request.`;
         const existing = current.attention?.find(
           (a) =>
             a.generation === m.generation &&
@@ -358,7 +358,7 @@ export class AttentionService {
                     status:
                       result._tag === "Success"
                         ? "admitted"
-                        : promptAttempted && ["message_update", "message_pending"].includes(a.code)
+                        : promptAttempted && a.code === "message_update"
                           ? "uncertain"
                           : "unavailable",
                     ...(result._tag === "Success"

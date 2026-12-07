@@ -1,9 +1,9 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileStore } from "../helpers/file-store.ts";
 import { removeFixture } from "../helpers/resources.ts";
-import { Records } from "../../src/storage/store.ts";
 import { workGraphAt } from "../helpers/work-database.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 import { Queries } from "../../src/workflow/queries.ts";
@@ -53,7 +53,7 @@ async function checkpointFixture(t: TestContext, root: string) {
   });
   const storeRoot = await mkdtemp(join(tmpdir(), "abra-checkpoint-records-"));
   t.onTestFinished(() => removeFixture(storeRoot));
-  const records = new Records(new FileStore(storeRoot), retained.records.coordination);
+  const records = new FixtureRecords(new FileStore(storeRoot), retained.records.coordination);
   const execution = await run(records.create(retained.execution));
   const config = await run(fixtureConfig(root));
   const queries = new Queries(
@@ -184,7 +184,7 @@ for (const authorize of [true, false])
       run(
         collectForm(
           setup,
-          new Records(f.records.store, f.records.coordination),
+          new FixtureRecords(f.records.store, f.records.coordination),
           runtime,
           f.approval,
           "Approve setup",

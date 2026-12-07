@@ -120,11 +120,8 @@ export const repositoryReadiness = Effect.fn("Queries.repositoryReadiness")(func
     );
     facts.push(...diagnostics.filter((result) => !result.ready).map(axFact));
   }
-  const capacity = yield* Effect.all([
-    records.capacityRecords(),
-    records.campaignCommandReservation,
-  ]).pipe(Effect.result);
-  if (capacity._tag === "Failure" || capacity.success[0].diagnostics.length) {
+  const capacity = yield* records.capacityRecords().pipe(Effect.result);
+  if (capacity._tag === "Failure" || capacity.success.diagnostics.length) {
     facts.push({
       prerequisite: "Worker capacity",
       status: "unavailable",
@@ -133,15 +130,13 @@ export const repositoryReadiness = Effect.fn("Queries.repositoryReadiness")(func
       next_action: "Inspect retained record diagnostics with pnpm doctor and refresh.",
     });
   } else {
-    const [scan, reservation] = capacity.success;
+    const scan = capacity.success;
     for (const blocker of capacityBlockers(
       config,
       project,
       [...scan.executions, ...scan.setups],
       initialRole(query.workflow),
       true,
-      undefined,
-      reservation,
     ))
       facts.push({
         prerequisite: "Worker capacity",

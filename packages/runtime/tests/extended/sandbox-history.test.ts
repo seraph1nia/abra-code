@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { nativeEnvironment } from "../helpers/native-environment.ts";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
@@ -13,7 +14,6 @@ import { CrewError } from "../../src/errors.ts";
 import { Ax } from "../../src/sandbox/ax.ts";
 import { sandboxServices } from "../../src/sandbox/services.ts";
 import { nativeDomain } from "../../src/opencode/native-call.ts";
-import { Records } from "../../src/storage/store.ts";
 import { FileLocks } from "../../src/storage/lock.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { historyKey, historyPageKey } from "../../src/sandbox/history.ts";
@@ -37,7 +37,7 @@ test.skipIf(!state || !template)(
     t.onTestFinished(() => substrate.retire(actor));
     await substrate.resume(actor);
     const makeRecords = () =>
-      new Records(
+      new FixtureRecords(
         new FileStore(join(root, "store")),
         new Coordination(new FileLocks(Id.AbsolutePath.make(join(root, "locks")))),
       );

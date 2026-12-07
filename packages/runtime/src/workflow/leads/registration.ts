@@ -123,6 +123,8 @@ export function controlLead(deps: LeadControlDeps, parent: SessionId, raw: LeadC
           return yield* leadJson(
             yield* createLeadRequest(deps, l, input.issue_id, input.request_id, input.body),
           );
+        if (input.action === "follow_up")
+          return yield* leadJson(yield* deps.followUp(l, input.request_id, input.follow_up_id));
         const p = l.proposals.find((item) => item.request_id === input.request_id);
         if (!p || p.revision !== l.revision)
           return yield* new WorkflowError("LEAD_PROPOSAL", "Current retained proposal required");

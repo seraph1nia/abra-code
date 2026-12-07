@@ -92,6 +92,7 @@ test("Effect HTTP boundary rejects foreign origins, raw native routes and encode
   const web = await fixture();
   t.onTestFinished(web.close);
   for (const path of [
+    "/api/work/mission?campaign_id=retired-pilot",
     "/api/session",
     "/api/server",
     "/api/auth",

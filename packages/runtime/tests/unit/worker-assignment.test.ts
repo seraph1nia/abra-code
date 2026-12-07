@@ -1,5 +1,5 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
-import { Records } from "../../src/storage/store.ts";
 import { Effect } from "effect";
 import { test, vi } from "vite-plus/test";
 import assert from "node:assert/strict";
@@ -10,7 +10,7 @@ test("assignment results cache a coherent revision and refresh after peer commit
   const a = SessionId.make("ses_first"),
     b = SessionId.make("ses_peer");
   const { execution, records } = await retainedExecution({ apply_session_id: a });
-  const restarted = new Records(records.store, records.coordination);
+  const restarted = new FixtureRecords(records.store, records.coordination);
   const scans = vi.spyOn(restarted, "executionScan", "get");
   assert.equal((await run(restarted.workerAssignment(a)))?.issue_id, execution.issue_id);
   assert.equal(scans.mock.calls.length, 1);
@@ -41,7 +41,7 @@ test("assignment cache snapshots are isolated from caller mutation", async () =>
 test("a peer commit during assignment capture retries the inventory before returning", async () => {
   const session = SessionId.make("ses_capture_race");
   const { execution, records } = await retainedExecution({ apply_session_id: session });
-  const reader = new Records(records.store, records.coordination);
+  const reader = new FixtureRecords(records.store, records.coordination);
   const scan = reader.executionScan;
   vi.spyOn(reader, "executionScan", "get").mockReturnValueOnce(
     scan.pipe(

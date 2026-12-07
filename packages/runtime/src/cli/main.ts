@@ -7,7 +7,7 @@ import { runConfigApply, runConfigSchema, runConfigShow, runConfigValidate } fro
 import { runDev } from "./dev.ts";
 import { runDoctor } from "./doctor.ts";
 import { runLaunch } from "./launch.ts";
-import { runReportExport, runReportPrepare, runReportPreview } from "./report.ts";
+import { runReportExport, runReportInstall, runReportPrepare, runReportPreview } from "./report.ts";
 import { runServe } from "./start.ts";
 import { runStop } from "./stop.ts";
 import { runWeb } from "./web.ts";
@@ -181,8 +181,18 @@ const configCommand = Command.make(
 );
 
 const reportPrepareCommand = Command.make("prepare", {}, () => runReportPrepare).pipe(
-  Command.withDescription("Prepare or reuse this installation's portable renderer shell"),
+  Command.withDescription("Build and install the portable renderer bundle"),
 );
+
+const reportInstallCommand = Command.make(
+  "install",
+  {
+    bundle: Argument.String("bundle").pipe(
+      Argument.withDescription("Path to a prepared renderer bundle directory"),
+    ),
+  },
+  ({ bundle }) => runReportInstall(bundle),
+).pipe(Command.withDescription("Verify and install a prepared portable report renderer"));
 
 const reportExportCommand = Command.make(
   "export",
@@ -212,8 +222,13 @@ const reportPreviewCommand = Command.make(
 ).pipe(Command.withDescription("Serve an exported portable HTML report on localhost"));
 
 const reportCommand = Command.make("report").pipe(
-  Command.withDescription("Prepare, export, and preview portable AbraCode reports"),
-  Command.withSubcommands([reportPrepareCommand, reportExportCommand, reportPreviewCommand]),
+  Command.withDescription("Install, prepare, export, and preview portable AbraCode reports"),
+  Command.withSubcommands([
+    reportPrepareCommand,
+    reportInstallCommand,
+    reportExportCommand,
+    reportPreviewCommand,
+  ]),
 );
 
 export const abracodeCommand = Command.make("abracode").pipe(

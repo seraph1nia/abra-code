@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "vite-plus/test";
-import { Effect } from "effect";
+import { Effect, Scope } from "effect";
 import * as Id from "@abracode/contracts/identities";
 import { CrewError } from "../../src/domain.ts";
 import { readLeads, leadAccounting } from "../../src/workflow/leads/contracts.ts";
+import { createWorkflow } from "../../src/opencode/application.ts";
 import { type Runtime } from "../../src/opencode/runtime.ts";
 import { run } from "../effects.ts";
 import { parent, leadID, repo, issue, declaration, prepare } from "../helpers/registered-lead.ts";
@@ -50,46 +51,96 @@ async function recoverableLead(t: TestContext, budget = 2) {
   return { f, lead, request, read, idle };
 }
 
-test("lead missing replies consume one management diagnostic attempt and retain one escalation without creating an execution", async (t) => {
-  const { f, lead, read, idle } = await recoverableLead(t);
-  assert.equal(await run(f.records.execution(issue)), undefined);
-  const prompts = f.runtime.prompts;
-  await run(f.controller.leads.scan());
-  const recovery = (await read()).response_recovery!;
-  assert.equal(recovery.status, "admitted");
-  assert.match(recovery.prompt, /ORIGINAL request_id lead-required-response/);
-  assert.equal((await read()).response_escalation, undefined);
-  assert.equal(f.runtime.prompts, prompts + 1);
-  assert.equal((await run(leadAccounting(f.records))).turns(issue), 2);
-  assert.equal(
-    await run(
-      f.controller.leads.prompt(lead.session_id, recovery.prompt_id, recovery.prompt, "queue"),
-    ),
-    true,
-  );
-  await assert.rejects(
-    run(f.controller.leads.prompt(lead.session_id, recovery.prompt_id, "Changed", "queue")),
-    { code: "LEAD_PROMPT" },
-  );
-  await assert.rejects(
-    run(f.controller.leads.prompt(lead.session_id, recovery.prompt_id, recovery.prompt, "steer")),
-    { code: "LEAD_PROMPT" },
-  );
-  idle();
-  for (let tick = 0; tick < 3; tick++) await run(f.controller.leads.scan());
-  const incident = (await read()).response_escalation!;
-  assert.match(incident.body, /automatic attempt exhausted/);
-  assert.equal(incident.notified, true);
-  assert.equal((await read()).response_recovery?.prompt_id, recovery.prompt_id);
-  assert.equal(f.runtime.prompts, prompts + 1);
-  assert.equal(await run(f.records.execution(issue)), undefined);
+const followUp = (request_id: Id.RequestId, revision: number) => ({
+  action: "follow_up" as const,
+  id: leadID,
+  revision,
+  request_id,
+  follow_up_id: Id.RequestId.make("explicit-follow-up"),
 });
 
-test("lead recovery replies resolve the original identity and accepted evidence survives disable", async (t) => {
-  const { f, lead, request, read, idle } = await recoverableLead(t);
+test("lead observes one incident and recovers one explicitly requested follow-up after restart", async (t) => {
+  const { f, lead, request, read } = await recoverableLead(t);
+  const prompts = f.runtime.prompts;
+  for (let tick = 0; tick < 3; tick++) await run(f.controller.leads.scan());
+  const incident = (await read()).response_escalation;
+  assert.match(incident?.body ?? "", /Required reply is missing/);
+  assert.equal((await read()).response_recovery, undefined);
+  assert.equal(f.runtime.prompts, prompts);
+  assert.equal((await run(leadAccounting(f.records))).turns(issue), 1);
+
+  const nativePrompt = f.runtime.prompt.bind(f.runtime);
+  let lost = true;
+  f.runtime.prompt = (...args) =>
+    nativePrompt(...args).pipe(
+      Effect.andThen(() => {
+        if (!lost) return Effect.void;
+        lost = false;
+        return Effect.fail(new CrewError("TRANSPORT", "Lost follow-up receipt"));
+      }),
+    );
+  const input = followUp(request, lead.revision);
+  await assert.rejects(run(f.controller.leads.control(parent, input)), /Lost follow-up receipt/);
+  const retained = (await read()).response_recovery!;
+  assert.equal(retained.status, "admission_uncertain");
+  assert.equal(retained.follow_up_id, input.follow_up_id);
+  const restarted = await run(
+    createWorkflow(
+      f.catalog,
+      f.config,
+      f.records,
+      f.work,
+      f.spec,
+      f.git,
+      f.runtime,
+      f.delivery,
+      f.locks,
+    ).pipe(Scope.provide(f.scope)),
+  );
+  await run(restarted.controller.leads.control(parent, input));
+  await run(restarted.controller.leads.control(parent, input));
+  assert.equal((await read()).response_recovery?.prompt_id, retained.prompt_id);
+  assert.equal((await read()).response_recovery?.status, "admitted");
+  assert.equal((await read()).response_escalation?.created_at, incident?.created_at);
+  assert.equal(f.runtime.prompts, prompts + 1);
+  assert.equal(await run(f.records.execution(issue)), undefined);
+  await assert.rejects(
+    run(
+      restarted.controller.leads.control(parent, {
+        ...input,
+        follow_up_id: Id.RequestId.make("another-follow-up"),
+      }),
+    ),
+    { code: "MESSAGE_REBIND" },
+  );
+});
+
+test("a late lead reply settles the incident when it races explicit follow-up admission", async (t) => {
+  const { f, lead, request, read } = await recoverableLead(t);
   await run(f.controller.leads.scan());
   const prompts = f.runtime.prompts;
-  await run(
+  const observe = f.runtime.promptAdmission.bind(f.runtime);
+  let observationStarted!: () => void;
+  let continueAdmission!: () => void;
+  const observed = new Promise<void>((resolve) => {
+    observationStarted = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    continueAdmission = resolve;
+  });
+  const original = (await read()).prompt_id;
+  f.runtime.promptAdmission = (...args) =>
+    (args[1] === original
+      ? Effect.promise(() => {
+          observationStarted();
+          return held;
+        })
+      : Effect.void
+    ).pipe(Effect.andThen(() => observe(...args)));
+  const input = followUp(request, lead.revision);
+  const admission = run(f.controller.leads.control(parent, input));
+  await observed;
+  const reply = run(
     f.controller.leads.action(lead.session_id, {
       action: "reply",
       revision: lead.revision,
@@ -97,17 +148,12 @@ test("lead recovery replies resolve the original identity and accepted evidence 
       body: "Scoped evidence retained",
     }),
   );
-  idle();
+  continueAdmission();
+  await Promise.all([admission, reply]);
+  await run(f.controller.leads.control(parent, input));
   await run(f.controller.leads.scan());
   assert.equal((await read()).status, "answered");
-  assert.equal((await read()).response_escalation, undefined);
-  assert.equal(f.runtime.prompts, prompts);
-  const owned: Id.MessageId[] = [];
-  const interrupt = f.runtime.interrupt.bind(f.runtime);
-  f.runtime.interrupt = (session, prompt, additional) => {
-    owned.push(...(prompt ? [prompt] : []), ...(additional ?? []));
-    return interrupt(session, prompt, additional);
-  };
+  assert.equal(f.runtime.prompts, prompts + 1);
   await run(
     f.controller.leads.control(parent, {
       ...declaration,
@@ -115,57 +161,31 @@ test("lead recovery replies resolve the original identity and accepted evidence 
       enabled: false,
     }),
   );
-  assert.ok(owned.includes((await read()).response_recovery!.prompt_id));
   assert.equal((await read()).reply?.body, "Scoped evidence retained");
-  await run(f.controller.leads.scan());
-  assert.equal(f.runtime.prompts, prompts);
 });
 
-test("manual posture, exhausted lead budgets, queued requests and busy sessions cannot produce reminders", async (t) => {
+test("lead scanning never turns an incident, uncertain queue or busy session into a prompt", async (t) => {
   for (const condition of ["manual", "budget", "queued", "busy"] as const) {
-    const { f, read, lead } = await recoverableLead(t, condition === "budget" ? 1 : 2);
+    const { f, read, lead, request } = await recoverableLead(t, condition === "budget" ? 1 : 2);
     if (condition === "manual") f.config.supervision_mode = "manual";
     if (condition === "queued") f.runtime.promptAdmission = () => Effect.succeed("queued" as const);
     if (condition === "busy")
       Object.assign(f.runtime.sessions.get(lead.session_id)!, { busy: true, executing: true });
+    const wake = f.runtime.prompt.bind(f.runtime);
+    f.runtime.prompt = (...args) =>
+      args[2] === f.runtime.admissions.keys().next().value ? Effect.void : wake(...args);
     const prompts = f.runtime.prompts;
     for (let tick = 0; tick < 3; tick++) await run(f.controller.leads.scan());
     assert.equal((await read()).response_recovery, undefined);
     assert.equal(f.runtime.prompts, prompts);
-    assert.equal((await run(leadAccounting(f.records))).turns(issue), 1);
     if (condition === "manual" || condition === "budget")
-      assert.ok((await read()).response_escalation?.notice_id);
+      assert.match((await read()).response_escalation?.body ?? "", /Required reply is missing/);
+    else
+      await assert.rejects(
+        run(f.controller.leads.control(parent, followUp(request, lead.revision))),
+        { code: "MESSAGE_RESPONSE_UNKNOWN" },
+      );
   }
-});
-
-test("lead escalation notification loss retries one retained synthetic notice and cannot wake a model", async (t) => {
-  const { f, read, idle } = await recoverableLead(t);
-  await run(f.controller.leads.scan());
-  idle();
-  const notices = new Map<Id.MessageId, string>();
-  let calls = 0;
-  f.runtime.notify = (_session, text, id) =>
-    Effect.sync(() => {
-      assert.ok(id);
-      if (notices.has(id)) assert.equal(notices.get(id), text);
-      notices.set(id, text);
-      calls++;
-    });
-  const set = f.records.store.set.bind(f.records.store);
-  let lose = true;
-  f.records.store.set = (key, value) =>
-    key === `lead/${leadID}` && lose && JSON.stringify(value).includes('"notified":true')
-      ? ((lose = false), Effect.fail(new CrewError("STORAGE", "Lost escalation receipt")))
-      : set(key, value);
-  const prompts = f.runtime.prompts;
-  await run(f.controller.leads.scan());
-  assert.equal((await read()).response_escalation?.notified, undefined);
-  await run(f.controller.leads.scan());
-  await run(f.controller.leads.scan());
-  assert.equal((await read()).response_escalation?.notified, true);
-  assert.equal(notices.size, 1);
-  assert.equal(calls, 2);
-  assert.equal(f.runtime.prompts, prompts);
 });
 
 test("shared native request recovery preserves correlation, budget, duplicate reply and unresolved interrupted work", async (t) => {

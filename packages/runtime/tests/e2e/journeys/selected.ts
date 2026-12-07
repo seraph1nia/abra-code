@@ -1,5 +1,4 @@
 import { sandboxResearchJourney } from "./sandbox-research.ts";
-import { missionJourney } from "./missions.ts";
 import { sandboxJourney, sandboxSetupJourney } from "./sandbox.ts";
 import { thoughtsJourney } from "../local-ideas.ts";
 import { inboxJourney } from "../github-inbox.ts";
@@ -25,10 +24,6 @@ export async function runSelectedJourney(h: NativeHarness, companions: Companion
   } = h;
   const { memory, controls } = h.mock;
   const { runLeads } = companions;
-  if (journey === "sandbox-missions") {
-    await missionJourney(h);
-    return true;
-  }
   if (journey === "sandbox-research") {
     await sandboxResearchJourney(h);
     return true;

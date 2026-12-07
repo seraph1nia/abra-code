@@ -275,23 +275,19 @@ answers fail. Native completion alone resolves neither acknowledgement nor answe
 Required responses block the applicable checkpoint; native quiescence releases
 worker capacity so unrelated tasks can continue.
 
-When native history proves the exact request was consumed and its relevant turn
-completed successfully without the required response, the controller can reserve
-one response-only reminder. It uses the original request ID, captured diagnostic
-budget and ordinary worker capacity. Manual posture and zero remaining diagnostic
-budget admit no reminder. Queued, busy, failed, interrupted or ambiguous native
-state does not authorize a speculative reminder. Capacity waits retain the request
-and its budget until a slot is available.
+When an exact required request has completed without a correlated response, or
+its outcome needs inspection, reconciliation retains one `message_pending`
+incident. For a confirmed missing worker reply, the Supervisor can call
+`abra_work_message_follow_up` with the issue, original request and a stable
+`follow_up_id`. For a project lead, use `abra_lead_control` with
+`action:"follow_up"`, its current revision, the original request and a stable
+`follow_up_id`. Both actions recheck current ownership and capacity.
 
-`record.response_recovery` exposes the sole reserved attempt, its exact native
-identity, original completion evidence and pending/uncertain/admitted/suppressed
-transport disposition. A correlated reply still resolves the original request.
-An unanswered reminder produces one actionable `message_pending` incident. Native
-admission alone never resolves it. A lost receipt preserves the same reminder ID;
-repeated reconciliation cannot allocate another automatic attempt. A response
-accepted at the native guard suppresses the unused reminder without refunding its
-reservation. An admitted reminder with unavailable transport evidence remains
-inspectable even if the business answer has arrived.
+`record.response_recovery` exposes the explicit follow-up's native identity,
+original completion evidence and transport disposition. Retry the same
+`follow_up_id` after a lost acknowledgement. A correlated reply resolves the
+original request and can suppress an unused follow-up at admission. Queued,
+busy, failed, interrupted and ambiguous native outcomes remain inspectable.
 
 Workers can instead submit `action:"finding"` with a stable `request_id`,
 generation, body and optional bounded base/path/line or URL evidence. An optional
@@ -614,10 +610,10 @@ are same-user application boundaries, not OS isolation.
 Save exact generated views as immutable JSON, then explicitly export HTML from an opened report. New authorized generation requests also default to JSON. No preview service starts automatically. Use `pnpm report:export /absolute/saved.json /absolute/new.html` and `pnpm report:preview /absolute/new.html 4174` for a foreground loopback preview; Ctrl+C stops only that preview. See [saved report operations](reports.md) for browser prerequisites, local feedback, supported document formats, storage integrity and downgrade limits.
 
 Saved-report backups must retain canonical generated JSON, published HTML exports
-and their native receipts together. The reusable `reports/renderers/v2` directory
-is derived code/style cache and can be reconstructed by `pnpm report:prepare` for
-the installed renderer. Removing it does not migrate or rewrite old report receipts;
-retain published export bytes if an older renderer identity must remain readable.
+and their native receipts together. Install the digest-verified renderer bundle
+with `pnpm report:install /path/to/bundle`. The bundle under
+`.abracode/reports/renderers/v5` supplies code, style and notices for future
+exports. Existing published bytes and their original receipts remain readable.
 
 ## Native lock binding
 

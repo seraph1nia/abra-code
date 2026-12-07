@@ -1,3 +1,4 @@
+import { FixtureRecords } from "./fixture-records.ts";
 import { run } from "../effects.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { createConfiguredExecution } from "../../src/workflow/execution.ts";
@@ -6,7 +7,6 @@ import { Effect, Schedule } from "effect";
 import { join } from "node:path";
 import { loadConfig } from "../../src/config/load.ts";
 import { identifier, ensure } from "../../src/domain.ts";
-import { Records } from "../../src/storage/store.ts";
 import { FileLocks } from "../../src/storage/lock.ts";
 import { Capacity } from "../../src/workflow/capacity.ts";
 import { exists, writeFile } from "../../src/filesystem.ts";
@@ -19,7 +19,7 @@ await run(
     identifier(repository);
     const config = yield* loadConfig(root);
     const coordination = new Coordination(new FileLocks(Id.AbsolutePath.make(join(root, "locks"))));
-    const records = new Records(new FileStore(join(root, "records")), coordination);
+    const records = new FixtureRecords(new FileStore(join(root, "records")), coordination);
     const project = yield* records.project(Id.RepositoryId.make(repository));
     ensure(project, "FIXTURE", "Missing fixture project");
     const e = yield* createConfiguredExecution(

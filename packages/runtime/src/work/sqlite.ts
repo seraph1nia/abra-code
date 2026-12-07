@@ -4,13 +4,12 @@ import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { type AbsolutePath, type Timestamp, timestamp } from "@abracode/contracts/identities";
 import { Effect } from "effect";
 import { CrewError, ensure } from "../domain.ts";
-import { mkdir } from "../filesystem.ts";
+import { mkdir, pathExists } from "../filesystem.ts";
 import { inboxTables } from "./inbox-index.ts";
-import { createCampaignSchema } from "./campaign-schema.ts";
 
 export type Row = Record<string, SQLOutputValue>;
 
-export const workSchemaVersion = 3;
+export const workSchemaVersion = 5;
 export const workApplicationId = 0x41425241;
 
 export const sqlEffect = <A>(action: (at: Timestamp) => A) =>
@@ -73,6 +72,26 @@ function initialize(db: DatabaseSync): void {
       PRIMARY KEY (issue_id, dependency_id),
       CHECK (issue_id <> dependency_id)
     );
+    CREATE TABLE execution_checkpoints (
+      issue_id TEXT PRIMARY KEY REFERENCES issues(id),
+      execution_id TEXT NOT NULL UNIQUE,
+      revision INTEGER NOT NULL CHECK (revision > 0),
+      record TEXT NOT NULL CHECK (
+        json_valid(record) AND
+        json_extract(record, '$.issue_id') IS issue_id AND
+        json_extract(record, '$.execution_id') IS execution_id AND
+        json_extract(record, '$.revision') IS revision
+      )
+    );
+    CREATE TABLE work_controller (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      home TEXT NOT NULL
+    );
+    CREATE TABLE execution_clock (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      revision INTEGER NOT NULL
+    );
+    INSERT INTO execution_clock (id, revision) VALUES (1, 0);
     CREATE TABLE IF NOT EXISTS work_events (
       sequence INTEGER PRIMARY KEY,
       issue_id TEXT NOT NULL REFERENCES issues(id),
@@ -104,7 +123,6 @@ function initialize(db: DatabaseSync): void {
       PRIMARY KEY(batch_request_id, client_key)
     );
   `);
-  createCampaignSchema(db);
   db.exec(
     `PRAGMA application_id = ${workApplicationId}; PRAGMA user_version = ${workSchemaVersion}`,
   );
@@ -113,7 +131,22 @@ function initialize(db: DatabaseSync): void {
 function isCurrentDatabase(db: DatabaseSync): boolean {
   const version = readUserVersion(db);
   const application = db.prepare("PRAGMA application_id").get()?.application_id;
-  if (version === workSchemaVersion && application === workApplicationId) return true;
+  if (version === workSchemaVersion && application === workApplicationId) {
+    for (const table of [
+      "issues",
+      "dependencies",
+      "work_events",
+      "execution_checkpoints",
+      "execution_clock",
+      "work_controller",
+    ])
+      ensure(
+        db.prepare("SELECT 1 FROM sqlite_schema WHERE name = ? AND type = 'table'").get(table),
+        "WORK_DATABASE",
+        `Current work database is missing ${table}`,
+      );
+    return true;
+  }
   ensure(
     version === 0 && application === 0 && !db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get(),
     "WORK_DATABASE_VERSION",
@@ -121,6 +154,24 @@ function isCurrentDatabase(db: DatabaseSync): boolean {
   );
   return false;
 }
+
+/** Bootstrap diagnoses an incompatible existing database without creating or migrating it. */
+export const checkWorkDatabase = (path: AbsolutePath) =>
+  Effect.gen(function* () {
+    if (!(yield* pathExists(path))) return;
+    yield* sqlEffect(() => {
+      const db = new DatabaseSync(path, { readOnly: true });
+      try {
+        ensure(
+          isCurrentDatabase(db),
+          "WORK_DATABASE_VERSION",
+          "Select an absent path for a fresh work database.",
+        );
+      } finally {
+        db.close();
+      }
+    });
+  });
 
 export const openWorkDatabase = Effect.fn("WorkDatabase.open")(function* (
   path: AbsolutePath | ":memory:",

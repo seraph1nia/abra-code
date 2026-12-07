@@ -170,8 +170,9 @@ test("interrupted polling releases every handle and does not proceed to KILL", a
       opened++;
       return {
         exited: () => false,
-        signal: () => {
+        signal: (value) => {
           signals++;
+          if (value === 15) queueMicrotask(() => abort.abort());
         },
         close: () => {
           closed++;
@@ -180,13 +181,13 @@ test("interrupted polling releases every handle and does not proceed to KILL", a
     },
     close() {},
   };
-  const timer = setTimeout(() => abort.abort(), 5);
   await expect(
     stopOwnedProcesses("fixture", native, {
+      candidates: [process.pid + 1, process.pid + 2],
       owns: async () => opened === 1,
       signal: abort.signal,
       graceMs: 5000,
-    }).finally(() => clearTimeout(timer)),
+    }),
   ).rejects.toThrow();
   expect(signals).toBe(1);
   expect(closed).toBe(opened);

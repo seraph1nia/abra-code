@@ -159,7 +159,6 @@ export class PRFeedback {
         e = correction.execution;
         const { role } = correction;
         if (!role) return e;
-        if (e.pending_issue_status) e = yield* this.c.operations.reflectIssue(e);
         if (role === "explore") yield* this.c.spec.create(e);
         e = yield* this.c.sessions.launch(e, role);
         return e;
@@ -247,11 +246,15 @@ export class PRFeedback {
         e.feedback?.complete &&
         !e.feedback.findings.some((f) => f.blocking)
       ) {
-        e = yield* this.c.transitions.move(e, "awaiting_merge", {
-          delivery_block: removeOwnedField,
-          pending_issue_status: "in_progress",
-        });
-        e = yield* this.c.operations.reflectIssue(e);
+        e = yield* this.c.transitions.move(
+          e,
+          "awaiting_merge",
+          {
+            delivery_block: removeOwnedField,
+          },
+          undefined,
+          "resume",
+        );
       }
     }
     return { execution: e, assessment };

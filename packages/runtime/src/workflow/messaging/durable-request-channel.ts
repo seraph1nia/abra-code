@@ -12,7 +12,7 @@ import {
   requiresResponse,
   type RequestSchema,
 } from "@abracode/contracts/workflow/message-contracts";
-import { ensure, type CrewError } from "../../domain.ts";
+import { ensure, CrewError } from "../../domain.ts";
 
 type Request = typeof RequestSchema.Type;
 export type RecoveryStatus = "pending" | "admission_uncertain" | "admitted" | "suppressed";
@@ -46,28 +46,7 @@ function reminderTarget(request: Request) {
   return recovery && recovery.status !== "suppressed" ? recovery : request;
 }
 
-function reminderDecision(request: Request, state: SessionState, admission: PromptAdmission) {
-  const observed = responseState(
-    { ...request, prompt_id: reminderTarget(request).prompt_id },
-    state,
-    admission,
-  );
-  if (
-    state.completion_pending ||
-    ["queued", "executing", "resolved", "superseded"].includes(observed)
-  )
-    return { action: "wait" } as const;
-  if (observed !== "missing") return { action: "escalate", reason: observed } as const;
-  if (!request.response_recovery) return { action: "reserve" } as const;
-  const reason =
-    request.response_recovery.status === "suppressed"
-      ? "Reserved reminder suppressed before admission; inspect before explicit retry"
-      : "Recovery completed without the required response; automatic attempt exhausted";
-  return { action: "escalate", reason } as const;
-}
-
-export const suppressReminder = (request: Request, manual: boolean) =>
-  !requiresResponse(request) || manual;
+export const suppressReminder = (request: Request) => !requiresResponse(request);
 
 export const isUnresolvedRecovery = (m: Request) =>
   requiresResponse(m) ||
@@ -103,9 +82,9 @@ function renderReminderPrompt(
   },
 ): string {
   if (kind === "lead")
-    return `AbraCode response-only reminder for original project-lead request ${opts.requestId}, registration revision ${opts.generation}. Its admitted native turn completed without the required answer. Do not repeat its substantive task, create work or broaden scope. Use abra_lead_action action reply, revision ${opts.generation}, ORIGINAL request_id ${opts.requestId}. No approval or delivery authority is granted.`;
+    return `AbraCode response-only follow-up for original project-lead request ${opts.requestId}, registration revision ${opts.generation}. Its admitted native turn completed without the required answer. Do not repeat its substantive task, create work or broaden scope. Use abra_lead_action action reply, revision ${opts.generation}, ORIGINAL request_id ${opts.requestId}. No approval or delivery authority is granted.`;
   const action = opts.response === "answer" ? "answer" : "acknowledge";
-  return `AbraCode response-only reminder for original request ${opts.requestId}, generation ${opts.generation}. The admitted request's native turn completed, but its required ${opts.response} is missing. Do not repeat the substantive task or broaden scope. This grants no approval. Use abra_worker_reply action ${action} with the ORIGINAL request_id ${opts.requestId} and generation ${opts.generation}.`;
+  return `AbraCode response-only follow-up for original request ${opts.requestId}, generation ${opts.generation}. The admitted request's native turn completed, but its required ${opts.response} is missing. Do not repeat the substantive task or broaden scope. This grants no approval. Use abra_worker_reply action ${action} with the ORIGINAL request_id ${opts.requestId} and generation ${opts.generation}.`;
 }
 
 export function formatNativeState(state?: SessionState): string {
@@ -119,9 +98,10 @@ export function formatNativeState(state?: SessionState): string {
     : "unavailable";
 }
 
-const reserveReminder = (completion: NativeCompletion, prompt: string) =>
+const reserveFollowUp = (follow_up_id: RequestId, completion: NativeCompletion, prompt: string) =>
   Effect.gen(function* () {
     return {
+      follow_up_id,
       prompt_id: SessionMessage.ID.create(),
       prompt,
       created_at: yield* timestamp,
@@ -326,20 +306,9 @@ export class DurableRequestChannel<T extends Request> {
     });
   }
 
-  recover(
-    recipient: "worker" | "lead",
-    host: ResponseRecoveryHost<T>,
-  ): Effect.Effect<void, CrewError> {
+  observeResponse(host: Pick<ResponseRecoveryHost<T>, "validateState">) {
     const { request, runtime } = this;
     return Effect.gen(function* () {
-      const recovery = request.response_recovery;
-      if (host.reconcileExisting && recovery?.status === "suppressed") {
-        if (requiresResponse(request))
-          yield* host.escalate(
-            "Reserved reminder suppressed before admission; explicit recovery required",
-          );
-        return;
-      }
       const input = reminderTarget(request);
       const state = yield* runtime.session(request.recipient_session_id, input.prompt_id);
       yield* host.validateState(state);
@@ -348,42 +317,77 @@ export class DurableRequestChannel<T extends Request> {
         input.prompt_id,
         input.prompt,
       );
-      if (!recovery) {
-        const decision = reminderDecision(request, state, admission);
-        if (decision.action === "wait") return;
-        if (decision.action === "escalate") {
-          yield* host.escalate(decision.reason, state);
-          return;
-        }
-        if (host.manual) {
-          yield* host.escalate("Manual posture requires explicit recovery", state);
-          return;
-        }
-        const completion = state.assignment?.completion;
-        if (!completion) return;
-        const reminder = reserveReminder(
+      return {
+        state,
+        admission,
+        disposition: responseState({ ...request, prompt_id: input.prompt_id }, state, admission),
+      };
+    });
+  }
+
+  recover(host: ResponseRecoveryHost<T>) {
+    const { request } = this;
+    return Effect.gen({ self: this }, function* () {
+      if (!isUnresolvedRecovery(request)) return;
+      if (request.response_recovery?.status === "pending") {
+        if (host.reconcileExisting) yield* host.transport(request);
+        return;
+      }
+      const observed = yield* this.observeResponse(host);
+      if (
+        host.reconcileExisting &&
+        request.response_recovery &&
+        request.response_recovery.status !== "suppressed"
+      ) {
+        const outcome = yield* host.transport(request, observed);
+        if (!outcome.settled) return;
+      }
+      if (observed.disposition === "missing")
+        yield* host.escalate(
+          request.response_recovery
+            ? "Required reply still missing after the explicit follow-up"
+            : "Required reply is missing; request an explicit follow-up",
+          observed.state,
+        );
+      else if (["unavailable", "failed", "interrupted", "uncertain"].includes(observed.disposition))
+        yield* host.escalate(`Required reply outcome is ${observed.disposition}`, observed.state);
+    });
+  }
+
+  followUp(recipient: "worker" | "lead", id: RequestId, host: ResponseRecoveryHost<T>) {
+    const { request } = this;
+    return Effect.gen({ self: this }, function* () {
+      if (request.response_recovery) {
+        if (request.response_recovery.follow_up_id !== id)
+          return yield* new CrewError(
+            "MESSAGE_REBIND",
+            "A different follow-up already owns this request",
+          );
+        yield* host.transport(request);
+        return;
+      }
+      if (!requiresResponse(request)) return;
+      const observed = yield* this.observeResponse(host);
+      const completion = observed.state.assignment?.completion;
+      if (observed.disposition !== "missing" || !completion)
+        return yield* new CrewError(
+          "MESSAGE_RESPONSE_UNKNOWN",
+          "The original required reply is not confirmed missing",
+        );
+      const reservation = yield* host.reserve(
+        reserveFollowUp(
+          id,
           completion,
           renderReminderPrompt(recipient, {
             requestId: request.request_id,
             generation: request.generation,
             response: request.response,
           }),
-        );
-        const outcome = yield* host.reserve(reminder);
-        if (outcome.kind === "escalate") {
-          yield* host.escalate(outcome.reason, state);
-          return;
-        }
-        if (outcome.kind !== "reserved") return;
-        yield* host.transport(outcome.request);
-        return;
-      }
-      if (host.reconcileExisting) {
-        const outcome = yield* host.transport(request, { state, admission });
-        if (!outcome.settled || outcome.submitted) return;
-      }
-      const decision = reminderDecision(request, state, admission);
-      if (decision.action === "escalate") yield* host.escalate(decision.reason, state);
+        ),
+      );
+      if (reservation.kind === "escalate")
+        return yield* new CrewError("MESSAGE_CAPACITY", reservation.reason);
+      if (reservation.kind === "reserved") yield* host.transport(reservation.request);
     });
   }
 }
@@ -413,10 +417,9 @@ type ReservationOutcome<T extends Request> =
   | { readonly kind: "reserved"; readonly request: T };
 
 interface ResponseRecoveryHost<T extends Request> {
-  readonly manual: boolean;
   readonly validateState: (state: SessionState) => Effect.Effect<void, CrewError>;
   readonly reserve: (
-    reminder: ReturnType<typeof reserveReminder>,
+    reminder: ReturnType<typeof reserveFollowUp>,
   ) => Effect.Effect<ReservationOutcome<T>, CrewError>;
   readonly escalate: (reason: string, state?: SessionState) => Effect.Effect<void, CrewError>;
   readonly transport: (

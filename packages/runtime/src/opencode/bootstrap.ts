@@ -11,7 +11,8 @@ import { loadControllerConfig } from "../config/load.ts";
 import { verifyTeamRepositories } from "../config/team-resources.ts";
 import { Git } from "../git/repository.ts";
 import { ProcessRunner } from "../process.ts";
-import { openWorkGraph } from "../work/graph.ts";
+import { checkWorkDatabase } from "../work/sqlite.ts";
+import { acquireControllerCustody } from "../work/custody.ts";
 import { generateHostConfiguration, assertFreshPaths } from "../config/host.ts";
 import { identity, runtimePaths, resolveInstallationHome } from "../config/identity.ts";
 import { CrewError } from "../domain.ts";
@@ -47,10 +48,17 @@ export const bootstrapService = Effect.gen(function* () {
     file: runtimePaths(home).service,
     version: OPENCODE_VERSION,
   });
+  yield* checkWorkDatabase(config.work_database);
+  if (!existingEndpoint)
+    yield* Effect.scoped(
+      acquireControllerCustody(
+        config,
+        new FileLocks(Id.AbsolutePath.make(join(home, ".abracode/locks"))),
+      ),
+    );
   const hostConfig = existingEndpoint
     ? runtimePaths(home).hostConfig
     : yield* generateHostConfiguration(config);
-  if (!existingEndpoint) yield* Effect.scoped(openWorkGraph(config));
   const endpoint =
     existingEndpoint ??
     (yield* Service.ensure({

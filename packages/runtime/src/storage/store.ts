@@ -1,6 +1,5 @@
 import { tryDomainValue } from "../effect.ts";
 import { stripUndefined } from "../json-wire.ts";
-import { canonicalJson } from "@abracode/contracts/canonical-json";
 import { randomUUID } from "node:crypto";
 import {
   IssueId,
@@ -35,7 +34,6 @@ import {
   ProjectRecordSchema,
   SetupRecordSchema,
   executionRecordFields,
-  CampaignCommandReservation,
   type RecordDiagnostic,
 } from "./contracts.ts";
 import {
@@ -44,6 +42,7 @@ import {
   type SavedManagedRecord,
 } from "./invariants.ts";
 import { type Store } from "./native-store.ts";
+import type { ExecutionCheckpoints, IssueTransition } from "../work/execution-checkpoints.ts";
 
 export { NativeStore, type Store } from "./native-store.ts";
 
@@ -51,7 +50,6 @@ const executionSchema = ExecutionRecordSchema;
 const setupSchema = SetupRecordSchema;
 const projectSchema = ProjectRecordSchema;
 const observationKey = StorageKey.make("observation/records-revision");
-const campaignReservationKey = StorageKey.make("campaign-check/reservation");
 const projectOwnedFields = new Set(Object.keys(ProjectRecordSchema.fields));
 const executionOwnedFields = new Set(Object.keys(executionRecordFields));
 /** Identity/control replacement is separate from a writer's explicitly owned fields. */
@@ -102,71 +100,19 @@ export class Records {
   constructor(
     public store: Store,
     readonly coordination: Coordination,
+    readonly checkpoints: ExecutionCheckpoints,
   ) {}
 
   /** Captured under coordinateRead alongside the records described by this stamp. */
-  readonly observationRevision = Effect.suspend(() => this.store.get(observationKey)).pipe(
-    Effect.flatMap((value) => decode(Schema.UndefinedOr(Schema.String), value, observationKey)),
-  );
-  get campaignCommandReservation() {
-    return this.store.get(campaignReservationKey).pipe(
-      Effect.flatMap((value) =>
-        decode(
-          Schema.UndefinedOr(
-            Schema.NullOr(
-              Schema.Union([
-                CampaignCommandReservation,
-                Schema.Struct({ state: Schema.Literal("released") }),
-              ]),
-            ),
-          ),
-          value,
-          "Campaign command reservation",
+  readonly observationRevision = Effect.suspend(() =>
+    Effect.all([this.store.get(observationKey), this.checkpoints.revision]).pipe(
+      Effect.flatMap(([value, executionRevision]) =>
+        decode(Schema.UndefinedOr(Schema.String), value, observationKey).pipe(
+          Effect.map((nativeRevision) => JSON.stringify([nativeRevision, executionRevision])),
         ),
       ),
-      Effect.map((value) => (value && "kind" in value ? value : undefined)),
-    );
-  }
-  reserveCampaignCommand(input: typeof CampaignCommandReservation.Type) {
-    return this.coordinateCommit(() =>
-      Effect.gen({ self: this }, function* () {
-        const value = yield* decode(
-          CampaignCommandReservation,
-          input,
-          "Campaign command reservation",
-        );
-        const old = yield* this.campaignCommandReservation;
-        if (old) {
-          ensure(
-            canonicalJson(old) === canonicalJson(value),
-            "CAMPAIGN_CAPACITY",
-            "Another campaign command operation retains capacity",
-          );
-          return;
-        }
-        yield* this.store.set(observationKey, randomUUID());
-        yield* this.store.set(campaignReservationKey, value);
-        yield* committedScope({ finder: true, work_all: true });
-      }),
-    );
-  }
-  releaseCampaignCommand(expected: typeof CampaignCommandReservation.Type) {
-    return this.coordinateCommit(() =>
-      Effect.gen({ self: this }, function* () {
-        const old = yield* this.campaignCommandReservation;
-        if (!old || old.operation_id !== expected.operation_id) return;
-        ensure(
-          canonicalJson(old) === canonicalJson(expected),
-          "CAMPAIGN_CHECK_IDENTITY",
-          "Command reservation belongs to changed inputs",
-        );
-        yield* this.store.set(observationKey, randomUUID());
-        yield* this.store.set(campaignReservationKey, { state: "released" });
-        yield* committedScope({ finder: true, work_all: true });
-      }),
-    );
-  }
-
+    ),
+  );
   coordinateCommit<A, E, R>(
     action: () => Effect.Effect<A, E, R>,
   ): Effect.Effect<A, E | CrewError, R> {
@@ -188,11 +134,14 @@ export class Records {
     });
   }
 
-  private scan<S extends Schema.ConstraintDecoder<unknown>>(prefix: StoragePrefix, schema: S) {
+  private scan<S extends Schema.ConstraintDecoder<unknown>>(
+    schema: S,
+    entries: ReturnType<Store["entries"]>,
+  ) {
     return Effect.gen({ self: this }, function* () {
       const values: S["Type"][] = [];
       const diagnostics: RecordDiagnostic[] = [];
-      for (const entry of yield* this.store.entries(prefix)) {
+      for (const entry of yield* entries) {
         const result = yield* Effect.result(
           Effect.suspend(() => decodeRecord(entry.key, entry.value, schema)),
         );
@@ -215,21 +164,21 @@ export class Records {
     { values: Project[]; diagnostics: RecordDiagnostic[] },
     CrewError
   > {
-    return this.scan(StoragePrefix.make("project/"), projectSchema);
+    return this.scan(projectSchema, this.store.entries(StoragePrefix.make("project/")));
   }
 
   get executionScan(): Effect.Effect<
     { values: SavedExecution[]; diagnostics: RecordDiagnostic[] },
     CrewError
   > {
-    return this.scan(StoragePrefix.make("execution/"), executionSchema);
+    return this.scan(executionSchema, this.checkpoints.entries);
   }
 
   get setupScan(): Effect.Effect<
     { values: SetupExecution[]; diagnostics: RecordDiagnostic[] },
     CrewError
   > {
-    return this.scan(StoragePrefix.make("setup/"), setupSchema);
+    return this.scan(setupSchema, this.store.entries(StoragePrefix.make("setup/")));
   }
 
   get projects() {
@@ -257,7 +206,15 @@ export class Records {
   }
 
   execution(id: IssueId): Effect.Effect<SavedExecution | undefined, CrewError> {
-    return this.read(StorageKey.make(`execution/${id}`), executionSchema);
+    return this.checkpoints
+      .get(id)
+      .pipe(
+        Effect.flatMap((raw) =>
+          raw === undefined
+            ? Effect.undefined
+            : decodeRecord(StorageKey.make(`execution/${id}`), raw, executionSchema),
+        ),
+      );
   }
 
   setup(id: RepositoryId): Effect.Effect<SetupExecution | undefined, CrewError> {
@@ -271,9 +228,12 @@ export class Records {
   }
 
   get export() {
-    return this.store
-      .entries(StoragePrefix.make(""))
-      .pipe(Effect.map((entries) => ({ format: "abracode-plugin-records-v1", entries })));
+    return Effect.all([this.store.entries(StoragePrefix.make("")), this.checkpoints.entries]).pipe(
+      Effect.map(([native, executions]) => ({
+        format: "abracode-plugin-records-v1",
+        entries: [...native.filter(({ key }) => !key.startsWith("execution/")), ...executions],
+      })),
+    );
   }
 
   get diagnostics() {
@@ -293,15 +253,7 @@ export class Records {
       yield* this.store.set(observationKey, randomUUID());
       // Preserve additive unknown evidence when updating fields owned by this version.
       yield* this.store.set(key, { ...record, ...decoded });
-      yield* committedScope(
-        key.startsWith("execution/")
-          ? {
-              issues: [IssueId.make(key.slice("execution/".length))],
-              finder: true,
-              attention: true,
-            }
-          : { projects: true, finder: true, work_all: true },
-      );
+      yield* committedScope({ projects: true, finder: true, work_all: true });
       return decoded;
     });
   }
@@ -311,10 +263,14 @@ export class Records {
     schema: S,
     change: (prior: S["Type"] | undefined) => ManagedExecutionDraft | undefined,
     control = false,
+    transition?: IssueTransition,
   ): Effect.Effect<S["Type"], CrewError> {
     return this.coordinateCommit(() =>
       Effect.gen({ self: this }, function* () {
-        const original = yield* this.store.get(key);
+        const id = key.startsWith("execution/")
+          ? IssueId.make(key.slice("execution/".length))
+          : undefined;
+        const original = yield* id ? this.checkpoints.get(id) : this.store.get(key);
         const prior: S["Type"] | undefined =
           original === undefined ? undefined : yield* decodeRecord(key, original, schema);
         const value = yield* tryDomainValue(change, prior);
@@ -332,7 +288,24 @@ export class Records {
           revision: prior ? prior.revision + 1 : 1,
         });
         const decoded = yield* decodeRecord(key, record, schema);
-        yield* this.commitRecord(key, record, decoded);
+        if (id && !decoded.setup) {
+          yield* this.checkpoints.commit({
+            issue_id: id,
+            execution_id: decoded.execution_id,
+            expected_revision: prior?.revision,
+            revision: decoded.revision,
+            record: { ...record, ...decoded },
+            transition,
+          });
+          yield* committedScope({
+            issues: [id],
+            finder: true,
+            attention: true,
+            ...(transition && { work_all: true }),
+          });
+        } else {
+          yield* this.commitRecord(key, record, decoded);
+        }
         const failureRole = newWorkerFailureRole(prior, decoded);
         if (failureRole) yield* providerFailure(failureRole);
         yield* updateActiveIndex(this, decoded);
@@ -357,6 +330,7 @@ export class Records {
     e: E,
     change: (current: SavedManagedRecord | undefined) => ManagedExecutionDraft | undefined,
     control = false,
+    transition?: IssueTransition,
   ) {
     const key = StorageKey.make(e.setup ? `setup/${e.repository_id}` : `execution/${e.issue_id}`);
     return this.writeManagedRecord(
@@ -364,6 +338,7 @@ export class Records {
       e.setup ? setupSchema : executionSchema,
       change,
       control,
+      transition,
     ).pipe(
       Effect.map((saved) => saved as E extends SetupExecution ? SetupExecution : SavedExecution),
     );
@@ -391,13 +366,19 @@ export class Records {
   commitOwned<E extends ManagedExecution>(
     e: E,
     change: ExecutionPatch | ((current: ManagedExecution) => ExecutionPatch | undefined),
+    transition?: IssueTransition,
   ) {
-    return this.mutate(e, (current) => {
-      ensure(current, "EXECUTION_MISSING", "No retained execution for owned update");
-      this.assertOwner(e, current);
-      const patch = typeof change === "function" ? change(current) : change;
-      return patch ? applyExecutionPatch(current, patch) : undefined;
-    });
+    return this.mutate(
+      e,
+      (current) => {
+        ensure(current, "EXECUTION_MISSING", "No retained execution for owned update");
+        this.assertOwner(e, current);
+        const patch = typeof change === "function" ? change(current) : change;
+        return patch ? applyExecutionPatch(current, patch) : undefined;
+      },
+      false,
+      transition,
+    );
   }
   create<E extends ManagedExecutionDraft>(e: E, patch: ExecutionPatch = {}) {
     return this.mutate(e, (current) => {
@@ -448,7 +429,7 @@ export class Records {
     );
   }
 
-  commitControl(e: ExecutionDraft) {
+  commitControl(e: ExecutionDraft, transition?: IssueTransition) {
     const generation = e.control_generation + 1;
     const messages = e.messages?.map((m) =>
       m.type !== "finding" && m.generation !== generation && needsDisposition(m)
@@ -468,6 +449,7 @@ export class Records {
       e,
       () => ({ ...e, control_generation: generation, messages, attention }),
       true,
+      transition,
     );
   }
 

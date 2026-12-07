@@ -50,6 +50,31 @@ Provisional draft publication and external validation success SHALL remain disti
 - **WHEN** configured feedback handling requires a reply whose result has not been reconciled
 - **THEN** controller merge waits for the action's exact result rather than treating prepared content as a posted response
 
+#### Scenario: Protected branch responds with exactly the requested fields
+
+- **WHEN** a supported protected branch returns exactly the fields selected by the controller's policy query
+- **THEN** the complete response decodes and readiness applies its required checks, linear-history restriction and approving-review requirement to the exact delivered PR
+
+#### Scenario: Linear history conflicts with the captured merge method
+
+- **WHEN** legacy branch protection requires linear history and the execution's captured merge method is a merge commit
+- **THEN** readiness reports the merge-method restriction without attempting a bypass or silently choosing squash or rebase
+
+#### Scenario: Legacy protection requires an approving review
+
+- **WHEN** legacy branch protection requires approving reviews and the delivered PR lacks the required approval
+- **THEN** readiness reports a review blocker while preserving the separate human merge-authorization requirement
+
+#### Scenario: Authoritative policy field is absent
+
+- **WHEN** an authoritative protection response omits or corrupts a required consumed field
+- **THEN** readiness remains unavailable or unconfirmed and no merge is submitted from that observation
+
+#### Scenario: Branch has no legacy protection rule
+
+- **WHEN** the authoritative target-branch response explicitly reports no legacy protection rule
+- **THEN** readiness evaluates the remaining applicable rules and captured policy without fabricating a missing legacy requirement or bypassing existing checks
+
 ### Requirement: Feedback rounds retain gates and have finite scope
 
 An explicitly enabled corrective policy SHALL support a finite number of rounds for failed checks, independent review and actionable forge findings within approved scope. Every changed head MUST obtain fresh verification and independent review and invalidate prior merge authorization. Full-spec post-archive corrections SHALL use a tracked revision planning cycle rather than mutating approved archived artifacts. Exhausted budgets, ambiguous feedback and scope changes MUST become durable decisions.

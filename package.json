@@ -52,6 +52,7 @@
     "dev": "tsx scripts/cli.ts dev",
     "report:export": "tsx scripts/cli.ts report export",
     "runtime:check": "pnpm --filter @abracode/runtime check",
+    "report:install": "tsx scripts/cli.ts report install",
     "report:prepare": "tsx scripts/cli.ts report prepare",
     "check:packages": "pnpm -r --sort --workspace-concurrency=1 run check",
     "test:fast": "vp test run --project fast",
@@ -69,7 +70,6 @@
     "ax:enroll": "tsx scripts/sandbox/ax-enroll.ts",
     "ax:gateway": "tsx scripts/sandbox/ax-gateway.ts",
     "ax:worker": "tsx scripts/sandbox/ax-worker.ts",
-    "sandbox:mission-pilot": "tsx scripts/sandbox/mission-pilot.ts",
     "evaluate:missions:native": "tsx scripts/sandbox/mission-corpus.ts"
   },
   "dependencies": {

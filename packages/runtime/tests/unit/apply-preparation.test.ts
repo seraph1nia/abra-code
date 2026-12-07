@@ -283,3 +283,37 @@ test("synchronization selects verification without an additional Apply admission
   assert.deepEqual(f.admitted, []);
   assert.deepEqual(f.verified, ["verifying"]);
 });
+
+test("blocked Review waits in background, Resume retains the failed verdict, and Retry invalidates it", async () => {
+  const f = await fixture();
+  const review = {
+    passed: false,
+    findings: "Correct the in-scope parser behavior",
+    scope_status: "in_scope" as const,
+    fingerprint: Id.Fingerprint.make("reviewed"),
+    session_id: Id.SessionId.make("ses_independent"),
+    at: Id.timestampAt(1),
+  };
+  const id = f.execution.issue_id;
+  f.set({ current_phase: "blocked", resume_phase: "verifying", review_receipt: review });
+  await run(f.c.execution.reconcile(id));
+  assert.equal(f.get().current_phase, "blocked");
+  assert.deepEqual(f.admitted, []);
+  await assert.rejects(run(f.c.execution.control(id, "resume")), { code: "REVIEW_FAILED" });
+  assert.equal(f.get().review_receipt?.findings, review.findings);
+  f.set({ current_phase: "blocked", resume_phase: "verifying" });
+  await run(f.c.execution.control(id, "retry"));
+  assert.equal(f.get().current_phase, "applying");
+  assert.equal(f.get().review_receipt, undefined);
+  assert.equal(f.get().retry_instructions, review.findings);
+  assert.deepEqual(f.admitted, ["apply"]);
+});
+
+test("the public Retry entry point waits for confirmed stop", async () => {
+  const f = await fixture();
+  f.set({ current_phase: "interrupted", stop_status: "requested", resume_phase: "verifying" });
+  await assert.rejects(run(f.c.execution.control(f.execution.issue_id, "retry")), {
+    code: "STOP_PENDING",
+  });
+  assert.deepEqual(f.admitted, []);
+});

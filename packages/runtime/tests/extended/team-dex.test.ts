@@ -247,6 +247,38 @@ test.skipIf(process.env.ABRACODE_TEST_DEX !== "1")(
         403,
       );
     }
+    const mention = "Alice: continue the Payments sample invoice in abra-web.";
+    const addMessage = async (page: Page, text: string) => {
+      await page.goto(origin);
+      const draft = page.getByRole("textbox", { name: "Message Abra" });
+      await draft.fill(text);
+      const [response] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url().includes("/api/abra/submit") && response.request().method() === "POST",
+        ),
+        page.getByRole("button", { name: "Send message", exact: true }).click(),
+      ]);
+      assert.ok(response.ok());
+      await page.getByText(text, { exact: true }).waitFor();
+    };
+    await addMessage(alice, mention);
+    await bob.reload();
+    await bob.getByText(mention, { exact: true }).waitFor();
+    await bob.getByRole("button", { name: "Search", exact: true }).click();
+    const finder = bob.getByRole("dialog", { name: "Search workspace" });
+    await finder
+      .getByRole("combobox", { name: "Search work and commands" })
+      .fill("Payments sample invoice");
+    await finder.getByText("Payments sample invoice", { exact: true }).waitFor();
+    await bob.keyboard.press("Escape");
+    await addMessage(bob, "Bob: I will continue reconciling abra-web.");
+    const transcript = teams[0]!.backend.value.messages.map(({ text }) => text);
+    assert.ok(
+      transcript.includes(mention) &&
+        transcript.includes("Bob: I will continue reconciling abra-web."),
+    );
+    assert.equal(teams[1]!.backend.value.messages.length, 0);
     const issueURL = inspectorUrl(origin + "/work", "abra-web", "Diff") + "#changes";
     const expectIssue = async (page: Page) => {
       await page
@@ -258,15 +290,20 @@ test.skipIf(process.env.ABRACODE_TEST_DEX !== "1")(
           );
         });
       await page.getByRole("tab", { name: "Diff", selected: true }).waitFor();
-      return page.url();
+      const current = new URL(page.url());
+      const expected = new URL(issueURL);
+      assert.equal(current.pathname, expected.pathname);
+      assert.equal(current.searchParams.get("resource"), expected.searchParams.get("resource"));
+      assert.equal(current.hash, expected.hash);
     };
     await alice.goto(issueURL);
-    const shared = await expectIssue(alice);
+    await expectIssue(alice);
+    const shared = issueURL;
     const fresh = await bob.context().newPage();
     await fresh.goto(shared);
-    assert.equal(await expectIssue(fresh), issueURL);
+    await expectIssue(fresh);
     await fresh.reload();
-    assert.equal(await expectIssue(fresh), issueURL);
+    await expectIssue(fresh);
     await fresh.close();
     const direct = await browser.newPage({ ignoreHTTPSErrors: true });
     assert.equal((await direct.goto(preview))?.status(), 403);
@@ -386,6 +423,14 @@ test.skipIf(process.env.ABRACODE_TEST_DEX !== "1")(
     ]);
     assert.equal(results.status(), 200);
     assert.deepEqual((await results.json()).entries, []);
+    await alice.goto(shared);
+    await alice.getByText("Carol · Search").waitFor();
+    const foreign = await alice.request.get(origin + "/api/work/overview?issue_id=abra-web");
+    assert.equal(foreign.status(), 404);
+    assert.equal(await alice.getByRole("heading", { name: "Payments sample invoice" }).count(), 0);
+    assert.equal(await alice.getByText(mention, { exact: true }).count(), 0);
+    await alice.goto(origin);
+
     assert.equal((await aliceView.tab.goto(preview))?.status(), 403);
     assert.equal(await alice.getByRole("textbox", { name: "Message Abra" }).inputValue(), "");
     await alice.reload();

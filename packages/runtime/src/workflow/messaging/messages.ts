@@ -39,6 +39,10 @@ export class Messages {
   }
   reconcile = (e: Execution) => this.transport.reconcile(e);
   recover = (e: Execution) => this.transport.recover(e);
+  followUp = (e: Execution, sender: SessionId, request: RequestId, id: RequestId) =>
+    sender === e.supervisor_session_id
+      ? this.transport.followUp(e, request, id)
+      : Effect.fail(new CrewError("ABRA_REQUIRED", "Only retained Abra may request a follow-up"));
   refuseResolvedReminder = (
     ...args: Parameters<WorkerMessageTransport["refuseResolvedReminder"]>
   ) => this.transport.refuseResolvedReminder(...args);

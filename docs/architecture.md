@@ -283,9 +283,23 @@ Schemas own record and protocol shapes. Domain types derive from them, with muta
 
 `Records.update` performs read/validate/change/save under controller coordination. Stale operation commits retain newer observation values and removals. Synchronizing an execution replaces all owned fields, including absence, so a cleared observation cannot survive in a caller's object and reappear on a later save. Unsupported records and invalid record identities stay visible as diagnostics without preventing valid history from rendering.
 
-## Versioned plugin records and backup
+## Issue checkpoints and backup
 
-Project, setup and execution records use schema version 1. Durable execution variants require phase-specific ownership and preservation evidence. Reads require the current schema version, matching record identity and complete evidence for the recorded phase. A coordinated save preserves additive evidence and increments the record revision. Diagnostics identify unsupported or corrupt records individually in work lists, readiness, the native work surface and doctor. One unavailable record does not hide valid history; new admission and registry changes remain blocked until its ownership is resolved.
+The version-five work graph stores issue executions with an immutable issue and
+execution identity, a checkpoint revision and the full version-one execution
+record. A claim, block, resume or closure commits issue status, checkpoint and
+history together. A preclaim reservation remains visibly unclaimed while it
+holds capacity. Native sessions, setup records and unrelated plugin records
+retain their original owners. Execution and native record revision stamps fence
+the combined read projections.
+
+A central controller holds its home and database custody locks for its
+lifetime. Fresh installations select a disjoint home, work database and native
+and AX resources. The current controller refuses previous database formats and
+native issue checkpoints. Existing data remains available to its original
+installation. Guarded Git preparation, verification, publication and native
+calls execute outside the local transaction. Uncertain publication checks the
+exact owned remote ref and retained reviewed commit before proceeding.
 
 Executions capture verification and delivery policy at admission. Inspect missing evidence before changing policy or retrying work.
 

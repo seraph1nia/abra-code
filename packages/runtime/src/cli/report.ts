@@ -1,17 +1,18 @@
 import { createServer } from "node:http";
 import { basename, dirname, join, resolve } from "node:path";
 import { NodeHttpServer } from "@effect/platform-node";
-import { Console, Effect, FileSystem } from "effect";
+import { Console, Effect } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { CrewError } from "../domain.ts";
 import { AbsolutePath } from "@abracode/contracts/identities";
 import { sourceInstallationRoot } from "../installation.ts";
 import { readReportDocument } from "@abracode/contracts/presentation/report-document";
-import { realpath } from "../filesystem.ts";
+import { link, realpath, rm, temporaryDirectory, writeFile } from "../filesystem.ts";
 import { ProcessRunner } from "../process.ts";
 import { maximumHTMLBytes, validatePortableHTML } from "../reporting/report-build.ts";
 import { readBoundedText } from "../reporting/renderer-evidence.ts";
 import { ReactDocumentRenderer } from "../reporting/report-export.ts";
+import { installRenderer, prepareRenderer } from "../reporting/renderer-preparation.ts";
 
 const readBoundedReportFile = (input: string, maxBytes: number) => {
   const path = resolve(input);
@@ -27,31 +28,39 @@ const readBoundedReportFile = (input: string, maxBytes: number) => {
   );
 };
 
+const reportHome = () => AbsolutePath.make(sourceInstallationRoot());
+
 export const runReportPrepare = Effect.gen(function* () {
-  const renderer = new ReactDocumentRenderer(
-    AbsolutePath.make(sourceInstallationRoot()),
-    new ProcessRunner(),
-  );
-  const prepared = yield* renderer.prepare;
-  yield* Console.log(`Portable renderer: ${prepared}`);
+  const bundle = yield* prepareRenderer(reportHome(), new ProcessRunner());
+  yield* Console.log(`Portable renderer ${bundle.fingerprint} installed at ${bundle.directory}`);
 });
+
+export const runReportInstall = (source: string) =>
+  Effect.gen(function* () {
+    const bundle = yield* installRenderer(reportHome(), source);
+    yield* Console.log(`Portable renderer ${bundle.fingerprint} installed at ${bundle.directory}`);
+  });
 
 export const runReportExport = (input: string, output: string) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
     const text = yield* readBoundedReportFile(input, 1024 * 1024);
     const parsed = readReportDocument(text);
     if (!parsed.supported) return yield* new CrewError("REPORT_DOCUMENT", parsed.reason);
-    const renderer = new ReactDocumentRenderer(
-      AbsolutePath.make(sourceInstallationRoot()),
-      new ProcessRunner(),
-    );
-    const bundle = yield* renderer.acquire;
+    const bundle = yield* new ReactDocumentRenderer(reportHome()).acquire;
     const html = yield* bundle.render(parsed.document);
     const target = resolve(output);
-    yield* fs
-      .writeFileString(target, html, { flag: "wx", mode: 0o600 })
-      .pipe(Effect.mapError((cause) => CrewError.from(cause.reason.cause ?? cause)));
+    const parent = yield* realpath(dirname(target));
+    yield* Effect.acquireUseRelease(
+      temporaryDirectory(parent, ".abra-report-"),
+      (scratch) =>
+        Effect.gen(function* () {
+          const staged = join(scratch, "report.html");
+          yield* writeFile(staged, html, { flag: "wx", mode: 0o600 });
+          // Link publishes the complete bytes while refusing replacement of any existing output.
+          yield* link(staged, join(parent, basename(target)));
+        }),
+      (scratch) => Effect.orDie(rm(scratch, { recursive: true, force: false })),
+    );
     yield* Console.log(`Exported ${Buffer.byteLength(html)} bytes to ${target}`);
   });
 

@@ -354,7 +354,6 @@ test.skipIf(!state || !template)(
                   const reports = new Reports(
                     Id.AbsolutePath.make(join(root, "report-home")),
                     f.records,
-                    new Git(new ProcessRunner()),
                     f.locks,
                     {} as never,
                     () => Effect.void,

@@ -85,6 +85,7 @@ test("lazy sandbox previews isolate app origins and preserve drafts across both 
     !allCookies.some((cookie) => cookie.name === "shared" && cookie.domain === ".localhost"),
   );
   await peerPage.evaluate(() => localStorage.setItem("preview", "peer"));
+  await peerPage.close();
   assert.equal(await inner.locator("body").evaluate(() => localStorage.getItem("preview")), "own");
   const link = page.getByRole("link", { name: "Open in browser", exact: true });
   assert.equal(await link.getAttribute("href"), url);
@@ -96,11 +97,12 @@ test("lazy sandbox previews isolate app origins and preserve drafts across both 
   await page.waitForFunction((frame) => !frame.isConnected, previousFrame);
   await previousFrame.dispose();
   await inner.getByRole("heading", { name: "Live sandbox app" }).waitFor();
-  const submitted = page.waitForResponse(
-    (response) => response.url() === url + "/submit" && response.request().method() === "POST",
-  );
-  await inner.getByRole("button", { name: "Submit app" }).click();
-  const response = await submitted;
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.url() === url + "/submit" && response.request().method() === "POST",
+    ),
+    inner.getByRole("button", { name: "Submit app" }).press("Enter"),
+  ]);
   assert.equal(response.status(), 200);
   assert.equal(await response.text(), "Form submitted");
   await response.frame().waitForURL(url + "/submit");

@@ -36,11 +36,9 @@ Older applications do not understand the new receipt union or catalog: downgradi
 Choose **Export offline HTML** in an opened report. The explicit export uses only its saved JSON, compatible installed React/catalog components, shared design tokens, prepared SVG diagrams and supplier notices. The file has local filtering/disclosures and Markdown/JSON feedback controls; feedback is review input only. App navigation is unavailable offline. External images, fonts, scripts and framework/diagram downloads are unsupported. Mermaid runs during preparation and is absent from the exported runtime.
 
 Exports are cached by document hash and exporter identity. The
-`abracode-portable-renderer-v4` identity covers the prepared shell bytes, actual
-compiler modules, explicit stylesheet scan inputs, resolved package/tool links,
-Mermaid preparation sources and installed rendering dependency closure, shared
-asset-format ABI and embedded notices. Backend-only changes and unrelated lockfile
-changes do not change that identity. Verified receipt/hash/byte checks protect preview and attachment download. Identical exports reuse existing bytes; an interrupted receipt can reconcile already published HTML. A changed exporter creates a separate destination under `.abracode/reports/exports/<document-hash>/<exporter-hash>/`. Export failures leave canonical JSON usable. The HTML cap is 8 MiB; verification evidence records actual bytes for each exercised fixture rather than guaranteeing one report size.
+The exporter identity covers the portable viewer, inline styles and notices,
+diagram host and engine, and the versioned digest manifest. Builds that produce
+identical assets use the same exporter identity.
 
 Contributors can export an explicitly downloaded JSON document and run an independent foreground preview:
 
@@ -62,11 +60,18 @@ See [frontend contracts](frontend.md), [API evidence](supported-apis.md#report-h
 
 ## Reusable renderer preparation
 
-`pnpm build` prepares the exporter after the plugin and web builds. On a source installation, use `pnpm report:prepare` directly. Both commands inspect the renderer inputs and resolved dependencies, build the React shell and diagram worker when needed, verify their bytes and atomically select the complete bundle. An interrupted preparation leaves the prior selection available.
+Build a renderer with `pnpm build` or `pnpm report:prepare`. The command prints
+the directory containing the complete versioned bundle. Copy that directory to
+the installation and use `pnpm report:install /path/to/bundle`. The installer
+checks all asset digests before activating the bundle. Interrupted preparation or
+installation preserves the previous selection.
 
-CLI and workspace exports load the selected bundle into memory before rendering. Source edits take effect after the next successful preparation. Each export verifies the prepared HTML (including styles and notices), diagram host, browser engine and integrity metadata. Mermaid documents use the runtime’s Playwright driver and require a compatible Chromium installation. Export reads no renderer source files and runs no application compiler. Missing bundles report the preparation command. Damaged bytes remain available for inspection.
-
-The cache is `.abracode/reports/renderers/v4/<identity>/` and retains up to eight complete identities. An in-flight export can finish using its captured bytes after another preparation activates or evicts a bundle. Published HTML and historical export receipts remain independently readable under their original hashes. Source verification during preparation is bounded to 8192 files, 128 MiB and a 2 MiB manifest. Saved JSON and exported HTML retain their 1 MiB and 8 MiB limits.
+The installed renderer lives under `.abracode/reports/renderers/v5/<identity>/`.
+CLI and workspace exports verify and capture its complete bytes before rendering.
+The build checkout and compiler can be absent. Preparing a Mermaid document
+still requires compatible Chromium. Relocated exported HTML can open offline
+with any supported browser. Published HTML and historical receipts remain
+independently readable. Saved JSON is limited to 1 MiB and HTML to 8 MiB.
 
 Each export injects escaped canonical JSON and separately prepared SVG as inert
 JSON script data. Captured content never becomes source code, a Vite config or a

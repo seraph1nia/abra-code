@@ -1,3 +1,4 @@
+import { FixtureRecords } from "./fixture-records.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { Effect, Schema } from "effect";
 import { ApprovalSchema } from "@abracode/contracts/primitives";
@@ -9,7 +10,7 @@ import { run } from "../effects.ts";
 
 export async function retainedExecution(fields: Partial<ExecutionDraft> = {}) {
   const locks = new TestLocks();
-  const records = new Records(new MemoryStore(), new Coordination(locks));
+  const records = new FixtureRecords(new MemoryStore(), new Coordination(locks));
   const execution: ExecutionDraft = {
     schema_version: 1,
     revision: 1,

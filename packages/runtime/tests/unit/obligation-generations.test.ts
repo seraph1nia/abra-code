@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Effect } from "effect";
@@ -6,7 +7,6 @@ import type { DeclaredWait } from "../../src/workflow/obligation-contracts.ts";
 import { Obligations } from "../../src/workflow/obligations.ts";
 import { retainedExecution } from "../helpers/retained-execution.ts";
 import { run } from "../effects.ts";
-import { Records } from "../../src/storage/store.ts";
 import { supervision } from "../../src/visibility/projections.ts";
 import { taskAttention } from "@abracode/contracts/visibility/attention";
 
@@ -28,7 +28,10 @@ test("historical waits never strand a new generation and remain inspectable afte
       status,
     };
     const f = await retainedExecution({ control_generation: 1, waits: [wait] });
-    for (const records of [f.records, new Records(f.records.store, f.records.coordination)]) {
+    for (const records of [
+      f.records,
+      new FixtureRecords(f.records.store, f.records.coordination),
+    ]) {
       const obligations = new Obligations(
         records,
         {} as never,

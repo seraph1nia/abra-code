@@ -1,6 +1,7 @@
 import { WorkflowError } from "../errors.ts";
 import { tryDomainValue } from "../effect.ts";
 import { type IssueId } from "@abracode/contracts/identities";
+import { type IssueTransition } from "../work/execution-checkpoints.ts";
 import { type Operations } from "./operations.ts";
 import { type WorkerSessions } from "./sessions.ts";
 import { Effect } from "effect";
@@ -160,7 +161,6 @@ export class ExecutionTransitions {
         Effect.gen({ self: this }, function* () {
           let e = yield* this.queries.get(id);
           if (suspend && e.paused_session_id && e.stop_status) return e;
-          if (e.pending_issue_status) e = yield* this.operations.reflectIssue(e);
           if (terminal(e))
             return yield* new WorkflowError("CONTROL_PHASE", "Completed work cannot be paused");
           yield* tryDomainValue(assertTransition, e, "interrupted");
@@ -222,17 +222,22 @@ export class ExecutionTransitions {
       phase: Phase,
       changes: ExecutionPatch | ((current: ManagedExecution) => ExecutionPatch) = {},
       command?: RecoveryCommand,
+      transition?: IssueTransition,
     ) {
       yield* tryDomainValue(assertTransition, e, phase, command);
-      return yield* this.records.commitOwned(e, (current) => {
-        assertTransition(current, phase, command);
-        const resolved = typeof changes === "function" ? changes(current) : changes;
-        return {
-          ...resolved,
-          current_phase: phase,
-          error_or_recovery_reason: removeOwnedField,
-        };
-      });
+      return yield* this.records.commitOwned(
+        e,
+        (current) => {
+          assertTransition(current, phase, command);
+          const resolved = typeof changes === "function" ? changes(current) : changes;
+          return {
+            ...resolved,
+            current_phase: phase,
+            error_or_recovery_reason: removeOwnedField,
+          };
+        },
+        transition,
+      );
     },
   );
   notice = Effect.fn("ExecutionTransitions.notice")(
@@ -315,10 +320,6 @@ export class ExecutionTransitions {
             !e.review_session_id &&
             !e.research_session_id;
 
-          if (e.pending_issue_status) {
-            e = yield* this.operations.reflectIssue(e);
-            return;
-          }
           yield* tryDomainValue(assertTransition, e, phase);
           const issue =
             phase === "blocked" || phase === "failed"
@@ -328,17 +329,19 @@ export class ExecutionTransitions {
           const keepResume = ["blocked", "failed", "recovery_required", "interrupted"].includes(
             e.current_phase,
           );
-          e = yield* this.records.commitOwned(e, {
-            ...(block && { pending_issue_status: "blocked" }),
-            ...(!keepResume && { resume_phase: e.current_phase }),
-            current_phase: phase,
-            error_or_recovery_reason: reason,
-            ...(release && {
-              capacity_observed_idle: true,
-              capacity_reservation: removeOwnedField,
-            }),
-          });
-          if (block) e = yield* this.operations.reflectIssue(e);
+          e = yield* this.records.commitOwned(
+            e,
+            {
+              ...(!keepResume && { resume_phase: e.current_phase }),
+              current_phase: phase,
+              error_or_recovery_reason: reason,
+              ...(release && {
+                capacity_observed_idle: true,
+                capacity_reservation: removeOwnedField,
+              }),
+            },
+            block ? "block" : undefined,
+          );
         }),
       );
       yield* this.notice(e, reason);

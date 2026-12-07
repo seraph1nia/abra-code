@@ -472,6 +472,7 @@ test("typed communication retains response obligations, pages and exact decision
         ? {
             source: { type: "decision", key: "storage" },
             response_recovery: {
+              follow_up_id: "explicit-follow-up",
               prompt_id: "msg_recovery",
               prompt: "PRIVATE RECOVERY PROMPT",
               created_at: at,

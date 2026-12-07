@@ -1,12 +1,10 @@
 import { PRScreenshot } from "@abracode/contracts/workflow/review-contracts";
 import { ActorSpec } from "../openspec/contracts.ts";
-import { CampaignBase } from "@abracode/contracts/workflow/campaign-check";
 import {
   ActorUid,
   ReportReceipt,
   WorkerAssignment,
 } from "@abracode/contracts/workflow/worker-report";
-import { CampaignId, ContentHash } from "@abracode/contracts/identities";
 import { ProposalReviewSelection } from "@abracode/contracts/visibility/proposal-review";
 import { ReviewRevision } from "../workflow/proposal-review-contracts.ts";
 import {
@@ -174,14 +172,6 @@ export const resourceActor = Schema.Struct({
   template_uid: Schema.optional(Schema.Never),
   ax: AxCustody,
 });
-export const CampaignCommandReservation = Schema.Struct({
-  kind: Schema.Literal("campaign-check"),
-  operation_id: OperationId,
-  campaign_id: CampaignId,
-  input_hash: ContentHash,
-  name: NonEmpty.check(Schema.isMaxLength(128)),
-  repositories: Schema.Array(RepositoryId).check(Schema.isMinLength(2), Schema.isMaxLength(3)),
-});
 export const ActorRoute = Schema.Struct({
   location_ready: Schema.optional(Schema.Literal(true)),
   environment: CodingEnvironment,
@@ -198,14 +188,6 @@ export const ActorRoute = Schema.Struct({
   stopped: Schema.optional(Schema.Literals(["completed", "interrupted", "paused"])),
 });
 const fields = {
-  campaign_source: Schema.optional(CampaignBase),
-  campaign_stale: Schema.optional(
-    Schema.Struct({
-      at: Timestamp,
-      code: Schema.NonEmptyString,
-      reason: Schema.String.check(Schema.isMaxLength(4096)),
-    }),
-  ),
   setup_runtime: Schema.optional(
     Schema.Struct({
       session: SessionId,
@@ -439,7 +421,6 @@ const fields = {
   delivered_commit: Schema.optional(Commit),
   error_or_recovery_reason: Schema.optional(Schema.String),
   resume_phase: Schema.optional(PhaseSchema),
-  pending_issue_status: Schema.optional(Schema.Literals(["blocked", "in_progress", "closed"])),
   delivery_wait: Schema.optional(DeliveryWaitSchema),
   operation: Schema.optional(OperationIntentSchema),
 };
@@ -500,20 +481,6 @@ type PersistedExecution =
   | Evidence<"cleaning" | "completed", Provisioned>;
 
 function phaseEvidence(e: RecordFields): true | string {
-  if (
-    e.pending_issue_status === "closed" &&
-    (e.current_phase !== "cleaning" || e.retirement?.actors !== "confirmed")
-  )
-    return "Closing the issue requires confirmed actor retirement during cleaning";
-  if (e.pending_issue_status === "blocked" && !["blocked", "failed"].includes(e.current_phase))
-    return "Blocking the issue requires a stopped execution";
-  if (
-    e.pending_issue_status === "in_progress" &&
-    ["queued", "completed", "blocked", "failed", "recovery_required", "interrupted"].includes(
-      e.current_phase,
-    )
-  )
-    return "Resuming the issue requires an active execution phase";
   const provisioned = Schema.is(ProvisionedEvidenceSchema)(e);
   const approved = Schema.is(ApprovedEvidenceSchema)(e);
   switch (e.current_phase) {
@@ -601,7 +568,6 @@ export const SetupRecordSchema = Schema.Struct({
   openspec_change: Schema.Union([ChangeName, Schema.Literal("")]),
 }).check(
   Schema.makeFilter((e) => {
-    if (e.pending_issue_status) return "Setup has no issue claim";
     const finishing = validFinishingGenerations(e);
     if (finishing !== true) return finishing;
     const messages = validMessageGenerations(e);

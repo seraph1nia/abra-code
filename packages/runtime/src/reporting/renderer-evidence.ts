@@ -1,17 +1,14 @@
 import { captureRegularFile, captureText } from "@abracode/report-renderer/renderer-cache";
 import { ContentHash } from "@abracode/contracts/identities";
 import { Effect, Schema } from "effect";
-import { NoticeInventorySchema } from "@abracode/contracts/presentation/notices";
 import { CrewError } from "../domain.ts";
 export {
-  Manifest,
-  ManifestJSON,
   PointerJSON,
   readPreparedBundle,
+  rendererSegments,
   diagramFileLimit,
   evidence,
 } from "@abracode/report-renderer/renderer-cache";
-export const NoticeInventoryJSON = Schema.fromJsonString(NoticeInventorySchema);
 
 export type Shell = { fingerprint: ContentHash; html: string; engine: string; host: string };
 export const io = <A>(read: () => Promise<A>) =>

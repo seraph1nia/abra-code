@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,7 +8,6 @@ import { WebSubmissionId, IssueId } from "@abracode/contracts/identities";
 import { briefingLimit } from "@abracode/contracts/visibility/briefing";
 import { OperatorPresence } from "../../src/workflow/operator-presence.ts";
 import { workBriefing } from "../../src/visibility/briefing.ts";
-import { Records } from "../../src/storage/store.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { FileStore } from "../helpers/file-store.ts";
 import { removeFixture } from "../helpers/resources.ts";
@@ -19,7 +19,7 @@ test("presence survives restart, response loss and competing submissions", async
   t.onTestFinished(() => removeFixture(root));
   const locks = new TestLocks();
   const connect = () =>
-    new OperatorPresence(new Records(new FileStore(root), new Coordination(locks)));
+    new OperatorPresence(new FixtureRecords(new FileStore(root), new Coordination(locks)));
   const first = connect();
   const away = {
     action: "away" as const,

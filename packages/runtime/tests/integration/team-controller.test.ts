@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   access,
+  readFile,
   mkdtemp,
   mkdir,
   realpath,
@@ -22,6 +23,8 @@ import { webGateway } from "../../src/web/protocol.ts";
 import { teamInstallation } from "../../src/web/team-installation.ts";
 import { workspaceServer } from "../../src/web/server.ts";
 import { openWorkGraph } from "../../src/work/graph.ts";
+import { resolveConfig } from "../../src/config/load.ts";
+import { teamControllerResources } from "../../src/config/team-resources.ts";
 import { teamController } from "../helpers/team-controller.ts";
 import { removeFixture } from "../helpers/resources.ts";
 import { goal } from "../helpers/work-goal.ts";
@@ -77,6 +80,17 @@ test(
     await symlink(foreign, aliased);
     const memory = (directory: string) =>
       `memory: {enabled: true, directory: ${directory}, executable: /missing/bm}\n`;
+    const baseConfig = await readFile(team.selected, "utf8");
+    const validate = (extra: string) =>
+      Effect.runPromise(
+        resolveConfig(team.home, team.selected, baseConfig + extra).pipe(
+          Effect.flatMap(teamControllerResources),
+        ),
+      );
+    // The real CLI proves the validation is wired before bootstrap.
+    await team.configure(`work_database: ${outside}\n`);
+    await assert.rejects(team.cli("serve"), /Expected private team/);
+    await assert.rejects(access(team.service), { code: "ENOENT" });
     for (const extra of [
       `work_database: ${outside}\n`,
       `work_database: ${join(aliased, "work.sqlite")}\n`,
@@ -86,14 +100,15 @@ test(
       memory(foreign),
       memory(foreign + ".memory"),
     ]) {
-      await team.configure(extra);
-      await assert.rejects(team.cli("serve"), /Expected private team/);
+      await assert.rejects(validate(extra), { code: "TEAM_CONFIG" });
       await assert.rejects(access(outside), { code: "ENOENT" });
       await assert.rejects(access(team.service), { code: "ENOENT" });
     }
     await symlink(foreign, team.home + ".memory");
-    await team.configure(memory(team.home + ".memory"));
-    await assert.rejects(team.cli("serve"), /Expected private team memory directory/);
+    await assert.rejects(
+      validate(memory(team.home + ".memory")),
+      /Expected private team memory directory/,
+    );
     await unlink(team.home + ".memory");
     const work_database = AbsolutePath.make(join(team.home, "selected.sqlite"));
     await team.configure(`work_database: ${work_database}\n`);

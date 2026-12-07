@@ -8,7 +8,7 @@ Deliver reviewed changes through explicit forge policies, explain ordinary block
 
 ### Requirement: Readiness is exact and explains blockers
 
-Delivery readiness SHALL be bound to the recorded repository, PR identity, target and reviewed head. It SHALL distinguish required checks, advisory checks, review requirements, draft status, mergeability and transport uncertainty. Missing or unreadable required-check policy MUST NOT imply success. Existing projects SHALL retain their conservative all-reported-check policy until explicitly configured otherwise; no-check merging SHALL require an explicit project policy.
+Delivery readiness SHALL be bound to the recorded repository, PR identity, target and reviewed head. It SHALL distinguish required checks, advisory checks, review requirements, draft status, mergeability and transport uncertainty. Missing or unreadable required-check policy MUST NOT imply success. Existing projects SHALL retain their conservative all-reported-check policy until explicitly configured otherwise; no-check merging SHALL require an explicit project policy. Authoritative protection observations SHALL request and validate every consumed policy field, including legacy linear-history and approving-review requirements. A valid protected-branch response MUST NOT fail solely because the controller omitted a field it requires.
 
 #### Scenario: Advisory check fails under an explicit required-only policy
 
@@ -29,6 +29,31 @@ Delivery readiness SHALL be bound to the recorded repository, PR identity, targe
 
 - **WHEN** the current PR head differs from the verified delivered commit
 - **THEN** merge is refused and fresh verification and authorization are required
+
+#### Scenario: Protected branch responds with exactly the requested fields
+
+- **WHEN** a supported protected branch returns exactly the fields selected by the controller's policy query
+- **THEN** the complete response decodes and readiness applies its required checks, linear-history restriction and approving-review requirement to the exact delivered PR
+
+#### Scenario: Linear history conflicts with the captured merge method
+
+- **WHEN** legacy branch protection requires linear history and the execution's captured merge method is a merge commit
+- **THEN** readiness reports the merge-method restriction without attempting a bypass or silently choosing squash or rebase
+
+#### Scenario: Legacy protection requires an approving review
+
+- **WHEN** legacy branch protection requires approving reviews and the delivered PR lacks the required approval
+- **THEN** readiness reports a review blocker while preserving the separate human merge-authorization requirement
+
+#### Scenario: Authoritative policy field is absent
+
+- **WHEN** an authoritative protection response omits or corrupts a required consumed field
+- **THEN** readiness remains unavailable or unconfirmed and no merge is submitted from that observation
+
+#### Scenario: Branch has no legacy protection rule
+
+- **WHEN** the authoritative target-branch response explicitly reports no legacy protection rule
+- **THEN** readiness evaluates the remaining applicable rules and captured policy without fabricating a missing legacy requirement or bypassing existing checks
 
 ### Requirement: Merge method is configured and guarded
 
@@ -65,7 +90,22 @@ Cleanup after a GitHub merge SHALL require authoritative confirmation that the e
 
 ### Requirement: PR content describes intent and evidence
 
-Created PRs SHALL identify the issue title, requested outcome, relevant planning/report references and actual verification/review results. Retrying delivery SHALL rediscover the same owned PR. Automatic updates MUST be limited to a controller-owned summary section and preserve user-authored text.
+Created PRs SHALL identify the issue title, requested outcome, relevant planning/report references and actual verification and Review results for the candidate. A reviewer SHALL be able to read the outcome, check status and Review finding above the command details. The controller SHALL render supplied text literally. Retrying delivery SHALL rediscover the same owned PR and preserve human-authored text outside its summary.
+
+#### Scenario: Draft or ready publication
+
+- **WHEN** a candidate is published
+- **THEN** the summary distinguishes completed verification and independent Review from pending delivery steps and discloses missing evidence.
+
+#### Scenario: Review designates a screenshot
+
+- **WHEN** independent Review selects one retained PNG for this candidate and the target repository
+- **THEN** the controller verifies its receipt and bytes before attaching it to the owned open PR. Its caption distinguishes worker-reported revision provenance. A replacement head cannot inherit the prior selection.
+
+#### Scenario: The attachment reply is lost
+
+- **WHEN** the upload fails or the caller loses its result
+- **THEN** the publisher observes the exact PR before retrying and reuses an existing image for that selection. Temporary references cannot rewrite human text. A missing image leaves the text summary usable with a visible diagnostic.
 
 #### Scenario: PR content is generated
 
@@ -167,3 +207,78 @@ Incomplete source pagination, mismatched heads, or insufficient identity to matc
 
 - **WHEN** a policy requires a particular check application and the available source does not establish that application
 - **THEN** readiness remains unconfirmed or waiting for the required source rather than accepting another same-name result
+
+### Requirement: Publish the commit bound to final review
+
+Final delivery SHALL bind a commit whose Git tree matches the controller’s retained tree before a remote write. Each publication attempt SHALL use that immutable commit and the owned destination. Success SHALL require confirmation of the exact remote branch head and, for PR delivery, the matching owned PR, target and head.
+
+#### Scenario: Work changes after review
+
+- **WHEN** the prepared commit's tree differs from the retained tree
+- **THEN** delivery refuses publication before changing the remote branch or PR.
+- **WHEN** the local branch moves or the worktree changes after a valid commit is bound
+- **THEN** the attempt can publish only the bound commit and preserves the later work for inspection.
+
+#### Scenario: Retry after a lost push or PR creation response
+
+- **WHEN** a final delivery restarts with a retained publication binding and the owned remote branch already points to that SHA
+- **THEN** recovery uses the original binding, reconciles the existing branch and PR, and avoids a duplicate push or PR.
+- **AND** a conflicting remote head or mismatched PR results in a diagnostic and preserves the conflicting state for inspection.
+
+#### Scenario: A newly created PR points elsewhere
+
+- **WHEN** the forge reports PR creation but subsequent observation identifies a different head or target
+- **THEN** delivery withholds successful publication evidence and the transition to awaiting merge.
+
+#### Scenario: Branch-only publication
+
+- **WHEN** the project uses preserved-branch delivery
+- **THEN** final delivery confirms the exact SHA at the intended remote ref before recording success without requiring a PR.
+
+### Requirement: Finishing consistently binds verification to the current candidate
+
+Archival, publication and merge preparation SHALL freshly establish that the retained candidate belongs to the execution and approved scope, its Git head and tree match retained identity, and successful command verification and independent passing Review identify that same content. Review session binding and completed verifier retirement MUST remain valid. Applicable archive, delivered-commit and publication bindings SHALL also match at their respective gates.
+
+#### Scenario: Verification fields exist but describe different content
+
+- **WHEN** verification and Review receipts are present but a candidate ref, command-check head, Review head or content fingerprint differs
+- **THEN** archival, publication or merge preparation refuses the applicable mismatch without treating field presence as verified content
+
+#### Scenario: Publication or archive binds another tree
+
+- **WHEN** delivery or merge preparation observes an archive tree, delivered commit or publication binding that differs from its current candidate
+- **THEN** the mismatching gate refuses advancement and performs no corresponding publish or merge operation
+
+#### Scenario: Review or command verification lacks its required binding
+
+- **WHEN** the candidate content matches but Review names a foreign session, captured checks are unsuccessful or incomplete, or required verifier retirement is unconfirmed
+- **THEN** the candidate cannot gain finishing authority from matching fingerprints alone
+
+#### Scenario: Candidate changes between finishing observations
+
+- **WHEN** an earlier candidate observation passed but candidate identity changes before a later publication or merge gate
+- **THEN** that later gate observes the change and refuses the effect rather than reusing the earlier observation as lasting authority
+
+#### Scenario: Independent Review follows an earlier producer assignment
+
+- **WHEN** a retained candidate came from an earlier valid Apply assignment and still matches its approved scope and current verification, Review and publication evidence
+- **THEN** its producer generation differing from the current controller generation is not by itself treated as a content conflict, while current action ownership and authorization remain required
+
+### Requirement: Content consistency remains separate from action authorization
+
+Matching candidate evidence SHALL establish content consistency only. Archival SHALL retain full-spec verification and task/archive gates; publication SHALL retain its workflow policy and ownership gates; merge SHALL retain exact-content human authorization, current generation and operation ownership, feedback obligations and forge protections. A prior observation MUST NOT become a reusable persisted readiness authorization.
+
+#### Scenario: Consistent candidate lacks merge approval
+
+- **WHEN** checks, Review and publication all identify the same candidate but current policy requires a missing or stale human merge approval
+- **THEN** merge remains unauthorized and no merge request is sent
+
+#### Scenario: Full-spec verification is incomplete
+
+- **WHEN** command checks and Review identify the candidate but required specification verification or tracked implementation tasks are incomplete
+- **THEN** the applicable full-spec gate still refuses advancement
+
+#### Scenario: Action ownership is superseded
+
+- **WHEN** a candidate observation succeeds and the operation or control generation is superseded before its effect is admitted
+- **THEN** the observation cannot authorize publication or merge under the superseded owner

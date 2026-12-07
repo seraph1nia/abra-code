@@ -35,7 +35,7 @@ To roll back, stop all new writers, preserve the current state separately, and r
 
 Full-openspec creation accepts an optional kebab-case `openspec_schema` and an affirmative `require_plan_approval: true`. The schema is selected at the owned worktree before Explore; omitting it follows that repository’s default for a new execution. Other workflows reject these choices, and `false` is not an approval override. Single and atomic batch request identities retain both optional fields, so changing/removing a supplied choice requires a new request ID.
 
-A fresh work database initializes directly at version 3 with the current columns, tables, and indexes. Other schema versions produce a version error. To start fresh, point `work_database` at a new path. The native execution record captures effective approval policy separately before worker admission.
+A fresh work database initializes directly at version 4 with the current columns, tables, and indexes. Earlier schema versions are refused before writes. Start a fresh installation with a separate graph and controller state root. The native execution record captures effective approval policy separately before worker admission.
 
 Selected task detail uses a separate revision-validated capture of one issue,
 its direct dependency statuses and its exact execution record. Native activity

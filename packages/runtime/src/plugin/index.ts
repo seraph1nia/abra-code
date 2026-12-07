@@ -13,7 +13,6 @@ import { nativeInvoke, nativeRpcRegister } from "../opencode/native-call.ts";
 import { assertSupervisor } from "../opencode/session-authority.ts";
 import { stripUndefined } from "../json-wire.ts";
 import { visibility } from "../visibility/protocol.ts";
-import { LockKey } from "@abracode/contracts/identities";
 import { Plugin } from "@opencode/plugin/effect";
 import type { Context as PluginContext } from "@opencode/plugin/effect/plugin";
 import { Context, Effect, Layer, Queue, Schedule } from "effect";
@@ -46,7 +45,6 @@ export const createPlugin = (
         const c = application.controller;
         const { config, central, locks } = application;
         const reviews = nativeReviews(c, application.store, locks, application.surfaces);
-        if (central) yield* locks.acquire(LockKey.make("scheduler-leader"));
         yield* installGuards(ctx, c, provide, application.teamWorkspace);
         yield* installReaderGuards(ctx, c, provide);
         yield* registerTools(
@@ -183,11 +181,6 @@ export const createPlugin = (
           evidence: read((query) => c.queries.evidence(query)),
           verification: read(({ issue_id }) => c.queries.verification(issue_id)),
           overview: read(({ issue_id }) => observer.overview(issue_id), "overview"),
-          mission: read(({ campaign_id, controller_id, operation_id }) =>
-            central
-              ? c.queries.missions.read(campaign_id, controller_id, operation_id)
-              : Effect.fail(new CrewError("ABRA_REQUIRED", "Use the central mission workspace")),
-          ),
           detail: read(({ issue_id }) => observer.detail(issue_id), "detail"),
         });
         const invalidations = Context.get(services, Invalidations);

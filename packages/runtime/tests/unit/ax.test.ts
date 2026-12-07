@@ -178,7 +178,7 @@ async function fixture(t: TestContext) {
 test("AX creation recovery observes the original intent and never allocates a missing Task", async (t) => {
   const f = await fixture(t),
     client = f.client();
-  const identity = { kind: "campaign-check", operation: "recover-original" };
+  const identity = { kind: "verification", operation: "recover-original" };
   await assert.rejects(client.observeProvision(identity, {}, "commands"), { code: "AX_NOT_FOUND" });
   assert.equal(f.state.creates, 0);
   const original = await client.provision(identity, {}, "commands");

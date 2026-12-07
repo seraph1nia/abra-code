@@ -100,6 +100,13 @@ export const LeadControlSchema = Schema.Union([
     body: MessageBody,
   }),
   Schema.Struct({
+    action: Schema.Literal("follow_up"),
+    id: LeadId,
+    revision: Count,
+    request_id: RequestId,
+    follow_up_id: RequestId,
+  }),
+  Schema.Struct({
     action: Schema.Literal("accept"),
     id: LeadId,
     revision: Count,
@@ -198,13 +205,7 @@ export const leadAccounting = (records: Records) =>
       active: leads.filter((l) => l.active || l.stop_pending).length,
       turns: (issue: IssueId) =>
         leads.reduce(
-          (n, l) =>
-            n +
-            l.requests.reduce(
-              (used, r) =>
-                used + (r.issue_id === issue ? 1 + (r.request.response_recovery ? 1 : 0) : 0),
-              0,
-            ),
+          (n, l) => n + l.requests.reduce((used, r) => used + (r.issue_id === issue ? 1 : 0), 0),
           0,
         ),
     })),

@@ -12,13 +12,7 @@ export class FakeDelivery implements Delivery {
   cleanupFails = false;
   constructor(private git: Git) {}
   deliver = Effect.fn("FakeDelivery.deliver")(
-    function* (
-      this: FakeDelivery,
-      _p: Project,
-      e: ManagedExecution,
-      { commit, beforeSubmit }: Publication,
-    ) {
-      if (beforeSubmit) yield* beforeSubmit();
+    function* (this: FakeDelivery, _p: Project, e: ManagedExecution, { commit }: Publication) {
       this.calls++;
       yield* this.git.run(e.object_directory!, [
         "push",

@@ -32,7 +32,7 @@ export async function dexProvider(t: TestContext, root: string, origin: string) 
     override,
     `services:\n  dex:\n    user: "${process.getuid!()}:${process.getgid!()}"\n    ports: !override ["127.0.0.1:${port}:5556"]\n    volumes:\n      - "${file}:/etc/dex/abra.yaml:ro"\n      - "${trust.cert}:/etc/dex/tls.crt:ro"\n      - "${trust.key}:/etc/dex/tls.key:ro"\n`,
   );
-  const project = "abra-mission-dex-" + randomUUID();
+  const project = "abra-team-dex-" + randomUUID();
   const compose = (...args: string[]) =>
     command("docker", [
       "compose",

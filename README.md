@@ -44,6 +44,8 @@ pnpm start
 
 For development, run `pnpm dev` when workers are idle and open `http://127.0.0.1:5173`. Each launch restarts the native OpenCode service and reuses the existing Abra session. [Workspace Ideas](docs/configuration.md#workspace-ideas) uses the local work database. Vite provides React Fast Refresh and `tsx watch` reloads the Effect HTTP backend.
 
+Install the prepared renderer before exporting saved reports with `pnpm report:install /path/to/bundle`. The release builder produces the bundle with `pnpm build` or `pnpm report:prepare`. [Portable reports](docs/reports.md)
+
 For browser access, run `pnpm web:build` and `pnpm web`. The CopilotKit v2 workspace opens at `http://127.0.0.1:4097` and shares the existing Abra session, work graph and native approvals. It includes work navigation, an inspector and bounded A2UI v1 work views. Use `pnpm web --port 4098 --no-open` to print another local URL. Closing the frontend leaves native work running. See [workspace operation and architecture](docs/web-workspace.md).
 
 [mise](https://mise.jdx.dev/walkthrough.html) installs the pinned Node, pnpm and

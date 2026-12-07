@@ -29,6 +29,7 @@ test("browser communication codecs distinguish native admission from retained an
     status: "admitted",
     created_at: "2026-11-15T10:00:00Z",
     response_recovery: {
+      follow_up_id: "explicit-follow-up",
       prompt_id: "msg_recovery",
       prompt: "Answer the original request",
       created_at: "2026-11-15T10:01:00Z",

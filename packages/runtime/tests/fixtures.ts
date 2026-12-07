@@ -1,3 +1,4 @@
+import { FixtureRecords } from "./helpers/fixture-records.ts";
 import { Agents } from "@abracode/agents";
 import { Coordination } from "../src/workflow/coordination.ts";
 import { symlink } from "node:fs/promises";
@@ -12,7 +13,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProcessRunner } from "../src/process.ts";
 import { Git } from "../src/git/repository.ts";
-import { Records } from "../src/storage/store.ts";
 import { fixtureGraph } from "./helpers/work-database.ts";
 import { createWorkflow } from "../src/opencode/application.ts";
 import { Onboarding } from "../src/config/onboard.ts";
@@ -28,112 +28,121 @@ export { FakeDelivery } from "./helpers/fixture-delivery.ts";
 import { repo, fixtureConfig } from "./helpers/fixture-repository.ts";
 export { repo, fixtureConfig } from "./helpers/fixture-repository.ts";
 
-export const fixture = domainEffect(
-  Effect.gen(function* () {
-    const root = yield* temporaryDirectory(
-      process.env.ABRACODE_TEST_REPOSITORY_SEED ?? tmpdir(),
-      "abracode-unit-",
-    );
-    const scope = Scope.makeUnsafe();
-    const cleanup = Scope.close(scope, Exit.void).pipe(
-      Effect.ensuring(Effect.promise(() => removeFixture(root))),
-    );
-    return yield* Effect.gen(function* () {
-      yield* mkdir(join(root, "packages/agents/assets"), { recursive: true });
-      for (const role of ["explore", "apply", "review", "research"])
-        yield* writeFile(
-          join(root, "packages/agents/assets", `${role}.md`),
-          yield* readFile(join(process.cwd(), "packages/agents/assets", `${role}.md`), "utf8"),
-        );
-      yield* mkdir(join(root, "node_modules/.bin"), { recursive: true });
-      yield* Effect.tryPromise({
-        try: () =>
-          symlink(
-            join(process.cwd(), "node_modules/.bin/ocr"),
-            join(root, "node_modules/.bin/ocr"),
-          ),
-        catch: CrewError.from,
-      });
-      const runner = new ProcessRunner();
-      const git = new Git(runner);
-      const store = new MemoryStore();
-      const locks = new TestLocks();
-      const records = new Records(store, new Coordination(locks));
-      const { work, seed } = yield* fixtureGraph.pipe(Effect.provideService(Scope.Scope, scope));
-      const spec = new FakeSpec();
-      const runtime = new FakeRuntime(git);
-      runtime.managementHome = root;
-      const supervisor = Id.SessionId.make("ses_supervisor");
-      runtime.sessions.set(supervisor, {
-        id: supervisor,
-        directory: root,
-        agent: Agent.ID.make("abra"),
-        busy: false,
-      });
-      const delivery = new FakeDelivery(git);
-      const config: Config = yield* fixtureConfig(root);
-      yield* writeFile(
-        config.config_path,
-        "version: 1\nmodels: { default: { providerID: fixture, id: fixture } }\nrepositories: []\n",
+const createFixture = (sqlite = false) =>
+  domainEffect(
+    Effect.gen(function* () {
+      const root = yield* temporaryDirectory(
+        process.env.ABRACODE_TEST_REPOSITORY_SEED ?? tmpdir(),
+        "abracode-unit-",
       );
-      runtime.profiles = config.workers;
-      const onboarding = new Onboarding(records, git, config.repository_root, locks, config);
-      for (const id of ["frontend", "api", "worker"].map((value) => Id.RepositoryId.make(value)))
-        yield* onboarding.register({
-          id,
-          path: Id.AbsolutePath.make(yield* repo(root, id)),
-          verification: [[process.execPath, "-e", "process.exit(0)"]],
+      const scope = Scope.makeUnsafe();
+      const cleanup = Scope.close(scope, Exit.void).pipe(
+        Effect.ensuring(Effect.promise(() => removeFixture(root))),
+      );
+      return yield* Effect.gen(function* () {
+        yield* mkdir(join(root, "packages/agents/assets"), { recursive: true });
+        for (const role of ["explore", "apply", "review", "research"])
+          yield* writeFile(
+            join(root, "packages/agents/assets", `${role}.md`),
+            yield* readFile(join(process.cwd(), "packages/agents/assets", `${role}.md`), "utf8"),
+          );
+        yield* mkdir(join(root, "node_modules/.bin"), { recursive: true });
+        yield* Effect.tryPromise({
+          try: () =>
+            symlink(
+              join(process.cwd(), "node_modules/.bin/ocr"),
+              join(root, "node_modules/.bin/ocr"),
+            ),
+          catch: CrewError.from,
         });
-      const catalog = yield* Agents;
-      const { controller, setup, scheduler } = yield* createWorkflow(
-        catalog,
-        config,
-        records,
-        work,
-        spec,
-        git,
-        runtime,
-        delivery,
-        locks,
-      ).pipe(Scope.provide(scope));
-      const admitPrompt = runtime.prompt.bind(runtime);
-      runtime.prompt = (id, text, prompt) =>
-        admitPrompt(id, text, prompt).pipe(
-          Effect.andThen(
-            Effect.gen(function* () {
-              if (
-                !runtime.consumeReviewPages ||
-                !text.startsWith("You are the AbraCode review for issue")
-              )
-                return;
-              let offset: number | undefined = 0;
-              while (offset !== undefined)
-                offset = (yield* controller.reviews.reviewChanges(id, offset)).next_offset;
-            }),
-          ),
+        const runner = new ProcessRunner();
+        const git = new Git(runner);
+        const store = new MemoryStore();
+        const locks = new TestLocks();
+        const { work, seed } = yield* fixtureGraph.pipe(Effect.provideService(Scope.Scope, scope));
+        const records = new FixtureRecords(
+          store,
+          new Coordination(locks),
+          work,
+          sqlite ? work.checkpoints : undefined,
         );
-      return {
-        root,
-        scope,
-        git,
-        records,
-        locks,
-        seed,
-        work,
-        spec,
-        runtime,
-        delivery,
-        config,
-        onboarding,
-        catalog,
-        controller,
-        setup,
-        scheduler,
-        close: () => controller.close().pipe(Effect.ensuring(cleanup)),
-      };
-    }).pipe(Effect.onError(() => cleanup));
-  }),
-);
+        const spec = new FakeSpec();
+        const runtime = new FakeRuntime(git);
+        runtime.managementHome = root;
+        const supervisor = Id.SessionId.make("ses_supervisor");
+        runtime.sessions.set(supervisor, {
+          id: supervisor,
+          directory: root,
+          agent: Agent.ID.make("abra"),
+          busy: false,
+        });
+        const delivery = new FakeDelivery(git);
+        const config: Config = yield* fixtureConfig(root);
+        yield* writeFile(
+          config.config_path,
+          "version: 1\nmodels: { default: { providerID: fixture, id: fixture } }\nrepositories: []\n",
+        );
+        runtime.profiles = config.workers;
+        const onboarding = new Onboarding(records, git, config.repository_root, locks, config);
+        for (const id of ["frontend", "api", "worker"].map((value) => Id.RepositoryId.make(value)))
+          yield* onboarding.register({
+            id,
+            path: Id.AbsolutePath.make(yield* repo(root, id)),
+            verification: [[process.execPath, "-e", "process.exit(0)"]],
+          });
+        const catalog = yield* Agents;
+        const { controller, setup, scheduler } = yield* createWorkflow(
+          catalog,
+          config,
+          records,
+          work,
+          spec,
+          git,
+          runtime,
+          delivery,
+          locks,
+        ).pipe(Scope.provide(scope));
+        const admitPrompt = runtime.prompt.bind(runtime);
+        runtime.prompt = (id, text, prompt) =>
+          admitPrompt(id, text, prompt).pipe(
+            Effect.andThen(
+              Effect.gen(function* () {
+                if (
+                  !runtime.consumeReviewPages ||
+                  !text.startsWith("You are the AbraCode review for issue")
+                )
+                  return;
+                let offset: number | undefined = 0;
+                while (offset !== undefined)
+                  offset = (yield* controller.reviews.reviewChanges(id, offset)).next_offset;
+              }),
+            ),
+          );
+        return {
+          root,
+          scope,
+          git,
+          records,
+          locks,
+          seed,
+          work,
+          spec,
+          runtime,
+          delivery,
+          config,
+          onboarding,
+          catalog,
+          controller,
+          setup,
+          scheduler,
+          close: () => controller.close().pipe(Effect.ensuring(cleanup)),
+        };
+      }).pipe(Effect.onError(() => cleanup));
+    }),
+  );
+export const fixture = createFixture();
+export const sqliteFixture = createFixture(true);
+
 type PlanningChoices = Pick<Issue, "openspec_schema" | "require_plan_approval">;
 export function planned(
   f: Effect.Success<typeof fixture>,

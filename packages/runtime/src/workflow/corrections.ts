@@ -91,24 +91,27 @@ export class Corrections {
       const revision = e.workflow_policy === "full-openspec" && postArchive;
       const nextPhase = revision ? ("planning" as const) : ("applying" as const);
       yield* tryDomainValue(assertTransition, e, nextPhase, "correction");
-      e = yield* this.records.commitOwned(e, {
-        ...resetDeliveryArtifactsPatch({
-          clearDeliveryArtifacts: true,
-          clearDeliveredCommit: true,
-          clearPlanningArtifacts: revision,
-        }),
-        rounds: [...(e.rounds ?? []), round],
-        retry_instructions: `Correction round ${ordinal}/${budget}: ${instructions}. Preserve accepted scope and all previous archived artifacts.`,
-        ...(revision && {
-          openspec_base_change: e.openspec_base_change ?? e.openspec_change,
-          openspec_change: ChangeName.make(
-            `${e.openspec_base_change ?? e.openspec_change}-r${ordinal}`,
-          ),
-          planning_base_commit: head,
-        }),
-        current_phase: nextPhase,
-        ...(resumeIssue && { pending_issue_status: "in_progress" }),
-      });
+      e = yield* this.records.commitOwned(
+        e,
+        {
+          ...resetDeliveryArtifactsPatch({
+            clearDeliveryArtifacts: true,
+            clearDeliveredCommit: true,
+            clearPlanningArtifacts: revision,
+          }),
+          rounds: [...(e.rounds ?? []), round],
+          retry_instructions: `Correction round ${ordinal}/${budget}: ${instructions}. Preserve accepted scope and all previous archived artifacts.`,
+          ...(revision && {
+            openspec_base_change: e.openspec_base_change ?? e.openspec_change,
+            openspec_change: ChangeName.make(
+              `${e.openspec_base_change ?? e.openspec_change}-r${ordinal}`,
+            ),
+            planning_base_commit: head,
+          }),
+          current_phase: nextPhase,
+        },
+        resumeIssue ? "resume" : undefined,
+      );
       return { execution: e, role: revision ? ("explore" as const) : ("apply" as const) };
     },
   );

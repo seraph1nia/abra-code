@@ -1,3 +1,4 @@
+import { prepareRenderer } from "../../src/reporting/renderer-preparation.ts";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { readdir, writeFile } from "node:fs/promises";
@@ -68,7 +69,7 @@ test(
       current_phase: "provisioning",
     });
     await run(f.records.create(execution));
-    const reports = new Reports(f.config.home, f.records, f.git, f.locks, f.work, (...args) =>
+    const reports = new Reports(f.config.home, f.records, f.locks, f.work, (...args) =>
       f.runtime.notify(...args),
     );
     const docs = await Promise.all(
@@ -119,9 +120,9 @@ test(
             }),
         ),
     };
-    const renderer = new ReactDocumentRenderer(f.config.home, runner),
+    const renderer = new ReactDocumentRenderer(f.config.home),
       owner = new ReportExports(f.config.home, f.locks, renderer);
-    await run(renderer.prepare);
+    await run(prepareRenderer(f.config.home, runner));
     const exported = await Promise.all(
       docs.map((doc) =>
         run(

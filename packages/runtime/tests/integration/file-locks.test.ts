@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Deferred, Effect, Exit, Fiber, Scope } from "effect";
 import { AbsolutePath, LockKey } from "@abracode/contracts/identities";
+import { acquireControllerCustody } from "../../src/work/custody.ts";
 import { FileLocks } from "../../src/storage/lock.ts";
 import { run } from "../effects.ts";
 
@@ -15,6 +16,7 @@ async function holder(
   root: string,
   shared = false,
   nodeBinary?: string,
+  key?: string,
 ) {
   const owner = spawn(
     process.execPath,
@@ -25,6 +27,7 @@ async function holder(
       root,
       shared ? "shared" : "exclusive",
       nodeBinary ?? "",
+      ...(key ? [key] : []),
     ],
     {
       cwd: process.cwd(),
@@ -254,4 +257,21 @@ require(holder);
     run(new FileLocks(root, join(root, "missing-node")).with(key, () => Effect.void)),
     { code: "ENOENT" },
   );
+});
+
+test("startup refuses a live older controller before creating its graph", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "abra-controller-custody-"));
+  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const home = AbsolutePath.make(root);
+  const oldLocks = AbsolutePath.make(join(home, ".abracode", "locks"));
+  const work_database = AbsolutePath.make(join(home, ".abracode", "work.sqlite"));
+  const { owner, exited } = await holder(t, oldLocks, false, undefined, "scheduler-leader");
+  await assert.rejects(run(acquireControllerCustody({ work_database }, new FileLocks(oldLocks))), {
+    code: "LOCKED",
+  });
+  await assert.rejects(access(work_database), { code: "ENOENT" });
+  owner.kill("SIGKILL");
+  await exited;
+  await run(acquireControllerCustody({ work_database }, new FileLocks(oldLocks)));
+  await assert.rejects(access(work_database), { code: "ENOENT" });
 });

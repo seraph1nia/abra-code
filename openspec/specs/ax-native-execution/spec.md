@@ -179,3 +179,158 @@ Doctor SHALL provide bounded per-installation results for missing setup, authent
 
 - **WHEN** configured access is missing, denied, unreachable, mismatched or unqualified
 - **THEN** doctor reports the specific blocker with an unsuccessful command outcome, continues independent checks and makes no lifecycle mutation
+
+### Requirement: Bind Task recovery to its original workload
+
+Task creation SHALL retain an explicit workload bound to its operation and launch evidence. Provisioning recovery SHALL verify the requested workload against that evidence before returning a resource or granting access. Writer and command-only workloads MUST NOT be interchangeable, even when their other operation inputs match.
+
+#### Scenario: Command recovery encounters a writer
+
+- **WHEN** an existing writer Task is requested as command-only work with otherwise identical operation inputs
+- **THEN** recovery refuses before resource reuse, resume or worker access, creates no replacement, and preserves the original Task and evidence
+
+#### Scenario: Writer recovery encounters command-only work
+
+- **WHEN** an existing command-only Task is requested as writer work with otherwise identical operation inputs
+- **THEN** recovery refuses without adding model providers, changing its Gateway, admitting input or allocating another Task
+
+#### Scenario: The original workload recovers after a lost reply
+
+- **WHEN** creation may have completed and recovery requests the same workload and immutable inputs
+- **THEN** it observes the original Task and actor, retains the original grant and custody, and does not replay the creation merely because its reply was lost
+
+#### Scenario: A workload receipt is missing or changed
+
+- **WHEN** retained workload or launch evidence is absent, unsupported or inconsistent with the observed Task
+- **THEN** access remains unavailable with a bounded identity diagnostic and no workload is inferred from current defaults
+
+### Requirement: Qualify the managed launch contract
+
+Qualification SHALL exercise the same worker launch semantics used by managed provisioning for the selected workload. Workspace inheritance, commands, environment, provider placeholders, Gateway selection and immutable launch identity SHALL agree. Probe-specific identities and permissions MUST NOT grant production authority or bypass qualification on normal creation.
+
+#### Scenario: Writer launch behavior changes
+
+- **WHEN** the worker startup command or environment construction changes
+- **THEN** qualification and managed creation observe the same updated launch semantics and each retains evidence for its own operation
+
+#### Scenario: Command isolation is qualified
+
+- **WHEN** qualification or managed provisioning creates command-only work
+- **THEN** it uses only the captured command Gateway selection, including absence, and no writer provider configuration or model grant is inherited
+
+#### Scenario: A managed Task is not qualified
+
+- **WHEN** ordinary creation lacks applicable installation and workload qualification
+- **THEN** it refuses before allocation even though operator qualification can allocate dedicated owned probe Tasks
+
+### Requirement: Confirm suspension after temporary archive access
+
+When retirement temporarily resumes a stopped Task to recover session archives, it SHALL retain the original installation, Task and actor identities through capture and suspension. Interruption, defect, timeout or lost mutation response MUST NOT authorize deletion or release ownership. Recovery SHALL reconcile the original Task and require confirmed suspension and complete archives for every affected session before deletion.
+
+#### Scenario: An interrupted resume finishes remotely
+
+- **WHEN** retirement is interrupted while resume is pending and AX subsequently reports that the original Task is running
+- **THEN** cleanup or restart reconciliation confirms suspension of that Task; while confirmation is unavailable, custody is retained and deletion stays blocked
+- **AND** recovery does not repeat the uncertain resume or act on a same-name replacement
+
+#### Scenario: Capture or release fails
+
+- **WHEN** archive capture fails or defects, or the suspension reply is lost
+- **THEN** the controller retains recoverable evidence, reconciles the original Task and verifies archive completeness for all its sessions before any retirement
+- **AND** an ordinary operator-requested resume continues to follow its own requested lifecycle
+
+### Requirement: Bound an AX operation across acquisition and observation
+
+An AX operation SHALL have one elapsed-time budget covering client acquisition, RPC attempts, retry waits, readiness polling and pagination. Wall-clock adjustments MUST NOT extend that budget. Exhaustion SHALL stop further owned attempts and report the original resource and applicable uncertainty without allocating a replacement.
+
+#### Scenario: Client acquisition stalls
+
+- **WHEN** readiness or client acquisition consumes the operation's remaining budget
+- **THEN** the caller receives the bounded failure and no later RPC is dispatched by that attempt
+
+#### Scenario: Wall time changes during resume
+
+- **WHEN** the wall clock changes while resume waits for the captured Task's readiness
+- **THEN** the elapsed budget remains bounded and the retained Task and assignment stay unchanged
+
+#### Scenario: Inventory requires multiple pages
+
+- **WHEN** a later inventory page would exceed the shared observation budget
+- **THEN** the operation reports incomplete observation without restarting the budget or changing custody
+
+#### Scenario: Lifecycle reconciliation uses several nested calls
+
+- **WHEN** provision, suspend or retire performs acquisition, custody reads, mutation and subsequent postcondition reads
+- **THEN** those calls consume one top-level budget, no further call is dispatched after exhaustion and any already dispatched mutation retains its applicable uncertainty
+
+### Requirement: Propagate AX cancellation without replay authority
+
+Canceling an AX call SHALL cancel its owned cancellable acquisition, request and retry waits and prevent further dispatch. Cancellation after mutating dispatch MUST preserve the original operation's possible effect until reconciled. Automatic transport retry SHALL remain limited to eligible read-only operations within the original budget.
+
+#### Scenario: Read RPC is canceled in flight
+
+- **WHEN** a caller cancels an active read RPC
+- **THEN** its transport receives cancellation, its owned waits end and the attempt schedules no further RPC
+
+#### Scenario: Caller cancels during retry delay
+
+- **WHEN** cancellation occurs between eligible read attempts
+- **THEN** the delay ends and no next attempt is sent
+
+#### Scenario: Mutating RPC loses its acknowledgment
+
+- **WHEN** cancellation or timeout follows create, resume, suspend or delete dispatch without a confirmed result
+- **THEN** recovery observes the same captured resource and no generic retry reissues the mutation or releases unconfirmed custody
+
+### Requirement: Resource release preserves preview revocation ordering
+
+Closing or invalidating an assignment connection SHALL end its owned listeners and requests without authorizing resource deletion. Pause, handoff and retirement SHALL continue revoking and draining HTTP and upgraded preview connections before the AX lifecycle transition, including when a browser or transport disconnects mid-transition.
+
+#### Scenario: Preview and worker listener are active during pause
+
+- **WHEN** pause begins for the captured assignment
+- **THEN** preview traffic and its upgraded sockets are revoked and drained before suspension, and released connection state cannot reconnect implicitly
+
+#### Scenario: A successor reuses a resource name
+
+- **WHEN** a cached connection remains after the captured Task or actor identity changes
+- **THEN** it cannot deliver worker input or preview traffic to the successor
+
+### Requirement: Nested AX work retains original operation ownership
+
+All nested work for one AX action SHALL inherit its original elapsed deadline and cancellation. Reusing an observation or lifecycle helper MUST NOT implicitly create a new operation or extend the action's lifetime. After expiry or cancellation, late acquisition or response completion MUST NOT dispatch further AX mutations. Independent actions SHALL retain independent lifetimes.
+
+#### Scenario: Nested lifecycle work omits deadline plumbing
+
+- **WHEN** an AX action invokes nested custody, mutation and postcondition work without specifying a new deadline at each step
+- **THEN** all steps remain bounded by the original action and cannot obtain a fresh timeout through default arguments
+
+#### Scenario: Acquisition finishes after the action expires
+
+- **WHEN** a stalled acquisition becomes available after its requesting action expires
+- **THEN** that action reports its bounded uncertainty and dispatches no late mutation using the acquired connection
+
+#### Scenario: An uncooperative RPC completes late
+
+- **WHEN** an RPC ignores cancellation and completes after its action has ended
+- **THEN** its completion cannot advance that action into another read, mutation or readiness attempt
+
+#### Scenario: Readiness or pagination consumes the remaining time
+
+- **WHEN** nested readiness polling, an eligible read retry or a later inventory page exhausts the original action's elapsed budget
+- **THEN** the action stops scheduling further attempts without restarting its deadline or changing custody
+
+#### Scenario: Mutation dispatch precedes cancellation
+
+- **WHEN** cancellation occurs after a lifecycle mutation was dispatched but before its effect is confirmed
+- **THEN** the original resource and possible effect remain subject to custody reconciliation and the mutation is not automatically replayed
+
+#### Scenario: Another action uses shared acquisition
+
+- **WHEN** one action ends while an independent eligible action still awaits the same shared connection acquisition
+- **THEN** the independent action can continue under its own deadline while the ended action cannot dispatch further work
+
+#### Scenario: Wall time changes during an action
+
+- **WHEN** the wall clock changes while an AX action is awaiting acquisition or readiness
+- **THEN** its remaining elapsed budget is not extended by that wall-clock change

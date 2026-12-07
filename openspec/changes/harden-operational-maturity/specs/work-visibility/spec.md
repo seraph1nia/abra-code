@@ -26,6 +26,11 @@ Authorized management inspection SHALL return bounded message summaries, deliver
 - **WHEN** a worker question is already retained as a decision
 - **THEN** issue detail shows that same question, owning issue/role, answer owner, progress impact and authorized next action without a second question record
 
+#### Scenario: Worker question already owns a decision
+
+- **WHEN** a retained communication references an existing decision
+- **THEN** the interface links to that same obligation and answer owner without creating a second question record
+
 ### Requirement: Derive concise aggregate supervision summaries
 
 The existing work surface and Supervisor status route SHALL provide bounded aggregate counts and per-task summaries distinguishing running, pending admission, dependency wait, supervisor decision, human decision, suspected stall, provider failure, validation failure, review failure, delivery/CI wait, unsafe recovery and completed work. These SHALL be projections of existing authoritative phases, native observations, obligations and evidence, with explicit observation time and unknown/stale availability, rather than a separately editable lifecycle. Counts SHALL use a documented mutually exclusive primary classification while preserving additional blockers and exact delivery/cleanup/closure evidence in detail. Native Work home SHALL expose compact fleet and per-repository running, queued and attention counts, distinguish native queued work from ready work waiting for capacity, and provide attention-first navigation to human decisions, unanswered requests, failures, stalls, recovery, delivery approval and lead proposals. Completed-today counts SHALL use retained completion/closure timestamps with a stated day boundary, never infer recency from the loaded closed-history page. Aggregate coverage and truncation SHALL be explicit and independent of visible ticket pagination.
@@ -54,6 +59,11 @@ The existing work surface and Supervisor status route SHALL provide bounded aggr
 
 - **WHEN** an unanswered request or lead proposal belongs to work outside the current loaded ticket page
 - **THEN** attention navigation still exposes it within declared coverage or explicitly reports a truncated/unavailable aggregate
+
+#### Scenario: Attention exists beyond loaded work
+
+- **WHEN** an unanswered request, user decision, failure or configured lead proposal belongs outside the loaded finder page
+- **THEN** attention navigation exposes it within declared coverage or clearly reports truncation/unavailability
 
 ## ADDED Requirements
 

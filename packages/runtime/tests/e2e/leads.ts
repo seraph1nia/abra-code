@@ -520,7 +520,7 @@ function leadCalls(user: string) {
       });
   } else if (
     user.startsWith(
-      "AbraCode response-only reminder for original project-lead request native-lead-recovery-answer",
+      "AbraCode response-only follow-up for original project-lead request native-lead-recovery-answer",
     )
   ) {
     calls.push({

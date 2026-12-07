@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -356,8 +357,7 @@ test("restart blocks replacement on conflicting earlier custody without replayin
       status: "prepared",
     }),
   );
-  const { Records } = await import("../../src/storage/store.ts");
-  const reopened = new Records(f.records.store, f.records.coordination);
+  const reopened = new FixtureRecords(f.records.store, f.records.coordination);
   const retire = vi
     .spyOn(Ax.prototype, "retire")
     .mockRejectedValue(new CrewError("SANDBOX_IDENTITY", "Actor name belongs to a different UID"));
@@ -414,8 +414,7 @@ test("uncertain command replies retain exact custody through failed cleanup, res
   assert.equal(uncertain.verification_receipt, undefined);
   assert.equal(uncertain.verifier_custody?.state, "active");
   assert.match(uncertain.verifier_custody?.command_error?.message ?? "", /no confirmed result/);
-  const { Records } = await import("../../src/storage/store.ts");
-  const reopened = new Records(f.records.store, f.records.coordination);
+  const reopened = new FixtureRecords(f.records.store, f.records.coordination);
   await assert.rejects(run(verifyRemote(reopened, uncertain, access)), /Cleanup unconfirmed/);
   assert.equal(provision.mock.calls.length, 1);
   assert.deepEqual(commands, [0]);

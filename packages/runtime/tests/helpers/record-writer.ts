@@ -1,9 +1,10 @@
+import { FixtureRecords } from "./fixture-records.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { readFile, writeFile, rename } from "node:fs/promises";
 import { Effect } from "effect";
 import { CrewError } from "../../src/domain.ts";
 import { IssueId, StorageKey, AbsolutePath } from "@abracode/contracts/identities";
-import { Records, type Store } from "../../src/storage/store.ts";
+import { type Store } from "../../src/storage/store.ts";
 import { FileLocks } from "../../src/storage/lock.ts";
 
 /** Child-process fixture for the actual repository and kernel coordination code. */
@@ -51,7 +52,10 @@ const store: Store = {
   entries: (prefix) =>
     read(file).pipe(Effect.map((value) => (key.startsWith(prefix) ? [{ key, value }] : []))),
 };
-const records = new Records(store, new Coordination(new FileLocks(AbsolutePath.make(locks))));
+const records = new FixtureRecords(
+  store,
+  new Coordination(new FileLocks(AbsolutePath.make(locks))),
+);
 const result = await Effect.runPromise(
   Effect.gen(function* () {
     let e = yield* records.execution(IssueId.make(issue));

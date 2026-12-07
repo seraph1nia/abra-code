@@ -69,6 +69,7 @@ export class LeadActions {
       scoped: (lead, issue) => this.store.scoped(lead, issue),
       root: (parent) => this.root(parent),
       reconcileOne: this.lifecycle.reconcileOne,
+      followUp: this.lifecycle.followUp,
     };
   }
 

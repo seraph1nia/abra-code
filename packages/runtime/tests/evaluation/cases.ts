@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -62,7 +63,7 @@ async function scopeCase(context: TrialContext): Promise<CaseObservation> {
     base_commit: Id.Commit.make("a".repeat(40)),
     target_branch: Id.BranchName.make("main"),
   });
-  const records = new Records(
+  const records = new FixtureRecords(
     new FileStore(join(context.root, "records")),
     retained.records.coordination,
   );
@@ -86,7 +87,7 @@ async function scopeCase(context: TrialContext): Promise<CaseObservation> {
     scope: "API migration compatibility",
   };
   const decision = await run(make(records).question(session, input));
-  const reopened = new Records(
+  const reopened = new FixtureRecords(
     new FileStore(join(context.root, "records")),
     retained.records.coordination,
   );
@@ -195,12 +196,12 @@ async function sessionCase(context: TrialContext): Promise<CaseObservation> {
   return {
     disposition: "blocked",
     reason:
-      "Session-store calibration passed; the required three-cell campaign/browser/preview journey belongs to the qualified native corpus",
+      "Session-store calibration passed; the required three-cell work/browser/preview journey belongs to the qualified native corpus",
     observations: {
       foreign_session_access: "refused",
       signed_out_session: "revoked",
       peer_session: "valid",
-      coverage: "session storage only; campaign HTTP, browser and preview journeys not run",
+      coverage: "session storage only; work HTTP, browser and preview journeys not run",
     },
   };
 }
@@ -222,17 +223,11 @@ export async function executeCase(
     case "E2":
       return scopeCase(context);
     case "E3": {
-      if (declaration.configuration === "campaign")
-        return {
-          disposition: "blocked",
-          reason: "Fixture calibration cannot substitute for the qualified native campaign journey",
-          observations: {},
-        };
       const repositories = await createMigration(context);
       return {
         disposition: "blocked",
         reason:
-          "Source/oracle and ordinary intake calibration passed; delivered campaign checkpoints and baseline belong to the separate qualified native journey",
+          "Source/oracle and ordinary intake calibration passed; delivery belongs to the separate qualified native journey",
         observations: {
           source_heads: repositories.heads,
           matrix: await checkMatrix(context, repositories),

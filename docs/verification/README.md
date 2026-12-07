@@ -1,7 +1,7 @@
 # AbraCode verification recipe
 
-For the opt-in mission corpus, independent migration oracle and current native
-qualification gate, see [mission evaluation](mission-evaluation.md).
+For the opt-in evaluation corpus, independent oracle and native qualification
+gate, see [work evaluation](mission-evaluation.md).
 
 For sandbox shell permissions, contained native edits and unchanged-source report acceptance, see [sandbox guard verification](sandbox-guards.md).
 

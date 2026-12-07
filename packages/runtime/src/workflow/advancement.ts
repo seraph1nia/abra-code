@@ -15,6 +15,7 @@ import type { WorkAdmission } from "./admission.ts";
 import { type Messages } from "./messaging/messages.ts";
 import {
   MessageSendSchema,
+  MessageFollowUpSchema,
   messageRequests,
   requiresResponse,
 } from "@abracode/contracts/workflow/message-contracts";
@@ -58,6 +59,7 @@ import { Queries } from "./queries.ts";
 import { CodingChecks } from "./checks.ts";
 import { specVerificationPassed } from "@abracode/contracts/workflow/review-contracts";
 import { WorkerSessions, workerSessionID } from "./sessions.ts";
+import { decideVerificationContinuation } from "./verification-continuation.ts";
 import { Operations } from "./operations.ts";
 
 export interface AdvancementDependencies {
@@ -169,11 +171,9 @@ export class Advancement {
       Effect.gen({ self: this }, function* () {
         yield* this.idle(e);
         const issue = yield* this.c.work.show(id);
-        if (issue.status === "blocked") e = { ...e, pending_issue_status: "in_progress" };
         const revised = yield* this.c.scopes.revise(e, input, (record) =>
-          this.c.records.commitControl(record),
+          this.c.records.commitControl(record, issue.status === "blocked" ? "resume" : undefined),
         );
-        if (revised.pending_issue_status) yield* this.c.operations.reflectIssue(revised);
         const delivered = yield* this.c.authorizations.reconcilePlan(revised);
         yield* this.c.operations.notifyControl(id);
         return delivered;
@@ -235,7 +235,11 @@ export class Advancement {
                 error.code,
               )
             )
-              yield* this.c.transitions.fail(e, error);
+              yield* this.c.transitions.fail(
+                e,
+                error,
+                error.code === "PUBLICATION_UNCERTAIN" ? "recovery_required" : "blocked",
+              );
             return yield* error;
           }),
         ),
@@ -305,7 +309,12 @@ export class Advancement {
   );
   private checkpointVerifying = Effect.fn("Advancement.checkpointVerifying")(
     { self: this },
-    function* (e: Execution, p: Project, completedRole?: Role) {
+    function* (
+      e: Execution,
+      p: Project,
+      completedRole: Role | undefined,
+      trigger: "advance" | "resume" | "retry" | "background",
+    ) {
       if (
         e.review_receipt?.passed &&
         p.delivery === "github-pr" &&
@@ -318,9 +327,7 @@ export class Advancement {
             "DRAFT_UNSUPPORTED",
             "Delivery adapter does not support provisional publication",
           );
-        const draft = yield* this.c.delivery.provisional(p, e, () =>
-          this.c.finalization.publicationPreflight(e),
-        );
+        const draft = yield* this.c.delivery.provisional(p, e);
         if (!draft.pr)
           return yield* new WorkflowError(
             "DRAFT_PR",
@@ -344,33 +351,25 @@ export class Advancement {
           "pull_request_reference",
           "pr_screenshot_warning",
         ]);
-        e = yield* this.c.finalization.publicationObservation(e);
       }
-      if (completedRole === "review" && !e.review_receipt)
-        return yield* new WorkflowError(
-          "REVIEW_MISSING",
-          "Independent Review completed without a matching report",
-        );
-      if (!e.review_receipt) return yield* this.verify(e, p);
-      const fp = yield* contentFingerprint(this.c.git, e);
-      if (!e.review_receipt.passed || e.review_receipt.fingerprint !== fp)
-        return yield* new WorkflowError(
-          "REVIEW_FAILED",
-          "Review failed or reviewed content changed",
-        );
-      if (
-        e.workflow_policy === "full-openspec" &&
-        !specVerificationPassed(e.review_receipt.spec_verification)
-      )
-        return yield* new WorkflowError(
-          "SPEC_VERIFICATION_REQUIRED",
-          "Full-spec Review evidence is missing or incomplete; retry independent Review",
-        );
-      if (e.verification_receipt?.fingerprint !== fp)
-        return yield* new WorkflowError(
-          "VERIFICATION_STALE",
-          "Repository checks do not cover current content",
-        );
+      const review = e.review_receipt;
+      const fingerprint = review?.passed ? yield* contentFingerprint(this.c.git, e) : undefined;
+      const decision = decideVerificationContinuation({
+        stage: "review-result",
+        trigger,
+        evidence: {
+          review: review ? (review.passed ? "passed" : "failed") : "missing",
+          completedReview: completedRole === "review",
+          currentContent: review?.fingerprint === fingerprint,
+          completeSpec:
+            e.workflow_policy !== "full-openspec" ||
+            specVerificationPassed(review?.spec_verification),
+          currentChecks: e.verification_receipt?.fingerprint === fingerprint,
+        },
+      });
+      if (decision.action === "refuse")
+        return yield* new WorkflowError(decision.code, decision.reason);
+      if (decision.action === "verify") return yield* this.verify(e, p);
       const steps =
         e.workflow_policy === "full-openspec"
           ? planSteps(e, yield* this.c.spec.implemented(e))
@@ -392,75 +391,80 @@ export class Advancement {
       return yield* this.c.finalization.archive(yield* verifiedEvidence(e), p);
     },
   );
-  checkpointExecution: (e: Execution) => Effect.Effect<Execution, CrewError> = Effect.fn(
-    "Advancement.checkpoint",
-  )({ self: this }, function* (e: Execution) {
-    // A delayed explicit advance may arrive after scheduler-owned retirement.
-    // Completed evidence is authoritative; its former worktree need not exist.
-    if (terminal(e)) return e;
-    if (planConflictOnStartedWork(e))
-      return yield* new WorkflowError(
-        "APPROVAL_REQUIRED",
-        "Request a fresh plan approval before advancing this task.",
-      );
-    const p = yield* this.project(e);
-    yield* this.c.git.validate(p, e);
-    const obligations = yield* this.c.obligations.recheck(e);
-    e = obligations.execution;
-    if (obligations.blocked) {
-      e = yield* this.c.sessions.releaseWaitingTurn(e);
-      return e;
-    }
-    if (
-      messageRequests(e.messages).some(
-        (m) =>
-          m.generation === e.control_generation &&
-          m.assignment_id === e.prompt_id &&
-          requiresResponse(m),
+  checkpointExecution: (
+    e: Execution,
+    trigger?: "advance" | "resume" | "retry" | "background",
+    recoveredRole?: Role,
+  ) => Effect.Effect<Execution, CrewError> = Effect.fn("Advancement.checkpoint")(
+    { self: this },
+    function* (e: Execution, trigger = "advance", recoveredRole) {
+      // A delayed explicit advance may arrive after scheduler-owned retirement.
+      // Completed evidence is authoritative; its former worktree need not exist.
+      if (terminal(e)) return e;
+      if (planConflictOnStartedWork(e))
+        return yield* new WorkflowError(
+          "APPROVAL_REQUIRED",
+          "Request a fresh plan approval before advancing this task.",
+        );
+      const p = yield* this.project(e);
+      yield* this.c.git.validate(p, e);
+      const obligations = yield* this.c.obligations.recheck(e);
+      e = obligations.execution;
+      if (obligations.blocked) {
+        e = yield* this.c.sessions.releaseWaitingTurn(e);
+        return e;
+      }
+      if (
+        messageRequests(e.messages).some(
+          (m) =>
+            m.generation === e.control_generation &&
+            m.assignment_id === e.prompt_id &&
+            requiresResponse(m),
+        )
       )
-    )
-      return e;
-    yield* this.idle(e);
-    yield* this.c.corrections.assertArchives(e);
-    const completed = yield* this.c.sessions.requireCompleted(e);
-    e = completed.execution;
-    const completedRole = completed.role;
-    return yield* Match.value(e.current_phase).pipe(
-      Match.whenOr("exploring", "planning", () => this.checkpointPlanning(e, p)),
-      Match.when("awaiting_plan_approval", () => this.beginApply(e, p)),
-      Match.when("researching", () =>
-        this.c.reports.verify(e).pipe(
-          Effect.flatMap((verified) => this.c.transitions.move(verified, "cleaning")),
-          Effect.flatMap((cleaning) => this.c.finalization.cleanup(cleaning, p)),
-        ),
-      ),
-      Match.when("applying", () => this.checkpointApplying(e)),
-      Match.when("verifying", () => this.checkpointVerifying(e, p, completedRole)),
-      Match.when("archiving", () =>
-        verifiedEvidence(e).pipe(
-          Effect.flatMap((verified) => this.c.finalization.archive(verified, p)),
-        ),
-      ),
-      Match.when("delivering", () => this.c.finalization.deliver(e, p)),
-      Match.when("awaiting_merge", () => this.c.finalization.finish(e, p)),
-      Match.when("cleaning", () => this.c.finalization.cleanup(e, p)),
-      Match.when("completed", () => Effect.succeed(e)),
-      Match.whenOr(
-        "queued",
-        "claiming",
-        "provisioning",
-        "blocked",
-        "failed",
-        "interrupted",
-        "recovery_required",
-        (phase) =>
-          Effect.fail(
-            new WorkflowError("PHASE", `Cannot advance ${phase}; use retry/resume/reconcile`),
+        return e;
+      yield* this.idle(e);
+      yield* this.c.corrections.assertArchives(e);
+      const completed = yield* this.c.sessions.requireCompleted(e);
+      e = completed.execution;
+      const completedRole = completed.role ?? recoveredRole;
+      return yield* Match.value(e.current_phase).pipe(
+        Match.whenOr("exploring", "planning", () => this.checkpointPlanning(e, p)),
+        Match.when("awaiting_plan_approval", () => this.beginApply(e, p)),
+        Match.when("researching", () =>
+          this.c.reports.verify(e).pipe(
+            Effect.flatMap((verified) => this.c.transitions.move(verified, "cleaning")),
+            Effect.flatMap((cleaning) => this.c.finalization.cleanup(cleaning, p)),
           ),
-      ),
-      Match.exhaustive,
-    );
-  });
+        ),
+        Match.when("applying", () => this.checkpointApplying(e)),
+        Match.when("verifying", () => this.checkpointVerifying(e, p, completedRole, trigger)),
+        Match.when("archiving", () =>
+          verifiedEvidence(e).pipe(
+            Effect.flatMap((verified) => this.c.finalization.archive(verified, p)),
+          ),
+        ),
+        Match.when("delivering", () => this.c.finalization.deliver(e, p)),
+        Match.when("awaiting_merge", () => this.c.finalization.finish(e, p)),
+        Match.when("cleaning", () => this.c.finalization.cleanup(e, p)),
+        Match.when("completed", () => Effect.succeed(e)),
+        Match.whenOr(
+          "queued",
+          "claiming",
+          "provisioning",
+          "blocked",
+          "failed",
+          "interrupted",
+          "recovery_required",
+          (phase) =>
+            Effect.fail(
+              new WorkflowError("PHASE", `Cannot advance ${phase}; use retry/resume/reconcile`),
+            ),
+        ),
+        Match.exhaustive,
+      );
+    },
+  );
   private assertPlan = (...args: Parameters<CodingChecks["assertPlan"]>) =>
     this.c.checks.assertPlan(...args);
   beginApply = Effect.fn("Advancement.beginApply")(
@@ -564,6 +568,20 @@ export class Advancement {
       );
     },
   );
+  workMessageFollowUp = Effect.fn("Advancement.workMessageFollowUp")(
+    { self: this },
+    function* (input: typeof MessageFollowUpSchema.Type, sender: SessionId) {
+      return yield* this.withOwnedRecord(input.issue_id, "message-follow-up", (e) =>
+        this.c.messages
+          .followUp(e, sender, input.request_id, input.follow_up_id)
+          .pipe(
+            Effect.map((saved) =>
+              messageRequests(saved.messages).find((m) => m.request_id === input.request_id)!,
+            ),
+          ),
+      );
+    },
+  );
   private steer = Effect.fn("Advancement.steer")(
     { self: this },
     function* (e: Execution, text?: string, request?: ControlRequest) {
@@ -626,7 +644,6 @@ export class Advancement {
         e,
         "planning",
         {
-          ...(issue.status === "blocked" && { pending_issue_status: "in_progress" }),
           active_role: removeOwnedField,
           plan_fingerprint: removeOwnedField,
           verification_receipt: removeOwnedField,
@@ -634,8 +651,8 @@ export class Advancement {
           retry_instructions: text ?? removeOwnedField,
         },
         "replan",
+        issue.status === "blocked" ? "resume" : undefined,
       );
-      if (e.pending_issue_status) e = yield* this.c.operations.reflectIssue(e);
       e = yield* this.launch(e, "explore");
       return e;
     },
@@ -643,17 +660,25 @@ export class Advancement {
   private resume = Effect.fn("Advancement.resume")(
     { self: this },
     function* (e: Execution, action: "resume" | "retry", text?: string) {
-      if (!["blocked", "failed", "interrupted", "recovery_required"].includes(e.current_phase))
-        return yield* new WorkflowError("CONTROL_PHASE", "Execution does not need retry/resume");
-      if (e.stop_status === "requested")
-        return yield* new WorkflowError(
-          "STOP_PENDING",
-          "Wait for owned operation and native worker termination before replacing a writer",
-        );
-      if (e.paused_session_id && e.stop_status === "confirmed" && e.resume_phase) {
+      const checkpoint = decideVerificationContinuation({
+        stage: "resume-checkpoint",
+        trigger: action,
+        condition: !["blocked", "failed", "interrupted", "recovery_required"].includes(
+          e.current_phase,
+        )
+          ? "running"
+          : e.stop_status === "requested"
+            ? "stopping"
+            : e.paused_session_id && e.stop_status === "confirmed" && e.resume_phase
+              ? "suspended"
+              : "retained",
+      });
+      if (checkpoint.action === "refuse")
+        return yield* new WorkflowError(checkpoint.code, checkpoint.reason);
+      if (checkpoint.action === "resume-worker") {
         const resumed = yield* this.c.sessions.resumeSuspended(e);
         if (!resumed.admitted) return resumed.execution;
-        return yield* this.c.transitions.move(resumed.execution, e.resume_phase, {
+        return yield* this.c.transitions.move(resumed.execution, e.resume_phase!, {
           paused_session_id: removeOwnedField,
           stop_status: removeOwnedField,
           capacity_reservation: {
@@ -672,38 +697,48 @@ export class Advancement {
         ...(action === "retry" && text && { retry_instructions: text }),
       };
       let phase = e.resume_phase;
-      if (
-        action === "retry" &&
-        phase === "verifying" &&
-        e.workflow_policy === "full-openspec" &&
-        e.review_receipt?.passed &&
-        !specVerificationPassed(e.review_receipt.spec_verification)
-      ) {
-        changes.review_receipt = removeOwnedField;
-        changes.verification_receipt = removeOwnedField;
-        changes.retry_instructions =
-          text ?? "Complete specification verification for the approved change";
-      } else if (
-        action === "retry" &&
-        phase === "verifying" &&
-        (e.review_receipt?.passed === false || text)
-      ) {
-        if (
-          e.review_receipt?.passed === false &&
-          e.review_receipt.scope_status !== "in_scope" &&
-          e.decisions?.some((d) => d.generation === e.control_generation && d.status === "open")
-        )
-          return yield* new WorkflowError(
-            "REVIEW_SCOPE_DECISION",
-            "Resolve the Review scope conflict before retrying; use replan for changed requirements or revise the short scope",
-          );
-        changes.retry_instructions = text ?? e.review_receipt?.findings ?? removeOwnedField;
-        changes.review_receipt = removeOwnedField;
-        changes.verification_receipt = removeOwnedField;
-        phase = "applying";
+      if (phase === "verifying") {
+        const review = e.review_receipt;
+        const decision = decideVerificationContinuation({
+          stage: "blocked-verification",
+          trigger: action,
+          evidence: {
+            incompleteSpec:
+              e.workflow_policy === "full-openspec" &&
+              review?.passed === true &&
+              !specVerificationPassed(review.spec_verification),
+            failedReview: review?.passed === false,
+            scopeConflict:
+              review?.scope_status !== "in_scope" &&
+              e.decisions?.some(
+                (d) => d.generation === e.control_generation && d.status === "open",
+              ),
+            suppliedCorrection: Boolean(text),
+          },
+        });
+        if (decision.action === "refuse")
+          return yield* new WorkflowError(decision.code, decision.reason);
+        if (decision.action === "retry-checks" || decision.action === "retry-apply") {
+          changes.review_receipt = removeOwnedField;
+          changes.verification_receipt = removeOwnedField;
+          changes.retry_instructions =
+            text ??
+            (decision.action === "retry-checks"
+              ? decision.reason
+              : (review?.findings ?? removeOwnedField));
+          if (decision.action === "retry-apply") phase = "applying";
+        }
       }
-      if (!phase)
-        return yield* new WorkflowError("RECOVERY_REQUIRED", "No verifiable resume checkpoint");
+      if (!phase) {
+        const missing = decideVerificationContinuation({
+          stage: "resume-checkpoint",
+          trigger: action,
+          condition: "missing",
+        });
+        if (missing.action === "refuse")
+          return yield* new WorkflowError(missing.code, missing.reason);
+        return yield* new WorkflowError("RECOVERY_REQUIRED", missing.reason);
+      }
       yield* this.idle(e);
       const issue = yield* this.c.work.show(e.issue_id);
       if (
@@ -714,7 +749,6 @@ export class Advancement {
           "CLAIM_LOST",
           "Cannot resume work owned by another execution",
         );
-      if (issue.status === "blocked") changes.pending_issue_status = "in_progress";
       if ((phase === "claiming" || phase === "provisioning") && !e.capacity_reservation)
         changes.capacity_observed_idle = true;
       e = yield* this.c.transitions.move(
@@ -722,8 +756,8 @@ export class Advancement {
         phase,
         changes,
         action === "retry" ? "review_retry" : undefined,
+        issue.status === "blocked" ? "resume" : undefined,
       );
-      if (e.pending_issue_status) e = yield* this.c.operations.reflectIssue(e);
       if (
         e.capacity_wait ||
         ["claiming", "provisioning", "awaiting_plan_approval", "awaiting_merge"].includes(phase)
@@ -736,7 +770,7 @@ export class Advancement {
         );
         return e;
       }
-      return yield* this.checkpointExecution(e);
+      return yield* this.checkpointExecution(e, action);
     },
   );
   control = (id: IssueId, action: ControlAction, text?: string, request?: ControlRequest) =>
@@ -820,7 +854,7 @@ export class Advancement {
         if (!("action" in outcome)) return Effect.succeed(outcome);
         if (outcome.action === "beginApply")
           return this.beginApply(outcome.execution, outcome.project);
-        return this.checkpointExecution(outcome.execution);
+        return this.checkpointExecution(outcome.execution, "background", outcome.completedRole);
       }),
     );
 }

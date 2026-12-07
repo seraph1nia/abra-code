@@ -23,7 +23,6 @@ import { type Git } from "./repository.ts";
 export type Publication = {
   commit: Commit;
   destination: PublicationDestination;
-  beforeSubmit?: () => Effect.Effect<void, CrewError>;
 };
 export type InspectPR = (
   p: Project,
@@ -84,7 +83,7 @@ export function deliverPublication(
   inspect: InspectPR,
   p: Project,
   e: ManagedExecution,
-  { commit, destination, beforeSubmit }: Publication,
+  { commit, destination }: Publication,
   draft = false,
   store?: Store,
 ): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl; screenshot_warning?: string }, CrewError> {
@@ -147,13 +146,16 @@ export function deliverPublication(
             head: predecessor,
           });
         }
-        if (beforeSubmit) yield* beforeSubmit();
-        yield* git.run(objects, [
-          "push",
-          `--force-with-lease=${ref}:${predecessor ?? ""}`,
-          remoteURL,
-          `${commit}:${ref}`,
-        ]);
+        yield* git
+          .run(objects, [
+            "push",
+            `--force-with-lease=${ref}:${predecessor ?? ""}`,
+            remoteURL,
+            `${commit}:${ref}`,
+          ])
+          .pipe(
+            Effect.mapError((error) => new GitError("PUBLICATION_UNCERTAIN", error.message, error)),
+          );
         if ((yield* readRemote()) !== intended) {
           return yield* new GitError("DELIVERY_CHANGED", "Remote did not confirm the bound commit");
         }
@@ -267,7 +269,6 @@ export function provisionalPublication(
   inspect: InspectPR,
   p: Project,
   e: ManagedExecution,
-  beforeSubmit?: () => Effect.Effect<void, CrewError>,
   store?: Store,
 ): Effect.Effect<{ commit: Commit; pr?: PullRequestUrl; screenshot_warning?: string }, CrewError> {
   return Effect.gen(function* () {
@@ -292,7 +293,7 @@ export function provisionalPublication(
       inspect,
       p,
       e,
-      { commit, destination: publicationDestination(e), beforeSubmit },
+      { commit, destination: publicationDestination(e) },
       true,
       store,
     );

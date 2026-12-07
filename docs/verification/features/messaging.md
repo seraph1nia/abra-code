@@ -1,5 +1,19 @@
 # Correlated native messaging
 
+## Current missing-reply verification
+
+Run the native lead follow-up journey and the controller worker cases together.
+
+```sh
+pnpm test:one packages/runtime/tests/extended/native-lead-follow-up.test.ts   packages/runtime/tests/unit/worker-follow-up.test.ts
+```
+
+The native lead journey retains the incident through restart and confirms one
+original input and one explicitly requested follow-up in the OpenCode
+conversation. The worker tests exercise the same public commands with fixture
+records and SQLite. Earlier reminder experiments below describe their original
+implementation and evidence.
+
 Use the existing [disposable verification prerequisites](../README.md). The
 native harness holds Explore, sends a queued answer-required request through
 `abra_work_message`, retries its identity, then releases the provider. The worker

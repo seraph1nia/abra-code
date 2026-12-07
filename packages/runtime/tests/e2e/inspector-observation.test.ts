@@ -6,15 +6,21 @@ import { Form } from "@opencode/schema/form";
 import { SessionMessage } from "@opencode/schema/session-message";
 import { Schema } from "effect";
 import { ReceiptSchema, selectionMarker } from "@abracode/contracts/web/workspace-wire";
-import { test } from "vite-plus/test";
+import { afterAll, beforeAll, test } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { IssueId, SessionId } from "@abracode/contracts/identities";
 import { launchReportBrowser } from "@abracode/report-renderer/browser";
 import { workspaceBrowserFixture } from "../helpers/workspace-browser.ts";
 
+let browser: Awaited<ReturnType<typeof launchReportBrowser>>;
+beforeAll(async () => {
+  browser = await launchReportBrowser();
+});
+afterAll(async () => {
+  await browser?.close();
+});
+
 test("a delayed inspector read completes during live work observations", async (t) => {
-  const browser = await launchReportBrowser();
-  t.onTestFinished(() => browser.close());
   const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const work = f.source.value.work.work[0];
@@ -25,7 +31,7 @@ test("a delayed inspector read completes during live work observations", async (
       work: [{ ...work, issue_id: IssueId.make("abra-slow"), title: "Live slow inspector" }],
     },
   };
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  const page = await f.browser.newPage({ viewport: { width: 1600, height: 1000 } });
   let aborted = 0;
   page.on("requestfailed", (request) => {
     if (request.url().includes("/api/work/overview")) aborted++;
@@ -58,11 +64,9 @@ test("a delayed inspector read completes during live work observations", async (
 });
 
 test("an observation arriving in flight retains a pending Overview refresh and explicit refresh still works", async (t) => {
-  const browser = await launchReportBrowser();
-  t.onTestFinished(() => browser.close());
   const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  const page = await f.browser.newPage({ viewport: { width: 1600, height: 1000 } });
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -126,7 +130,7 @@ test("an observation arriving in flight retains a pending Overview refresh and e
 });
 
 test("a diff selection and draft survive inspection of another task and reload", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const page = await f.browser.newPage();
   const first = f.source.value.work.work[0];
@@ -168,7 +172,7 @@ test("a diff selection and draft survive inspection of another task and reload",
 });
 
 test("a retired selection reopens its captured excerpt and linked worker result after reload", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const request_id = "retired-question";
   const text = "Did the worker recheck this?";
@@ -223,7 +227,7 @@ test("a retired selection reopens its captured excerpt and linked worker result 
 });
 
 test("Verification uses one responsive canvas and keyboard resizing preserves the draft and route", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const page = await f.browser.newPage({ viewport: { width: 1600, height: 980 } });
   await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Activity", { activity: "checks" }));
@@ -253,50 +257,8 @@ test("Verification uses one responsive canvas and keyboard resizing preserves th
   assert.ok(!f.calls.some((c) => ["document", "diff", "worker-history"].includes(c.name)));
 });
 
-test("verification keeps a superseded check inspectable and distinguishes missing Review and research scope", async (t) => {
-  const f = await workspaceBrowserFixture();
-  t.onTestFinished(f.close);
-  f.source.value = {
-    ...f.source.value,
-    work: {
-      ...f.source.value.work,
-      work: f.source.value.work.work.map((work) => ({ ...work, policy: "lightweight-fix" })),
-    },
-  };
-  const old = "a".repeat(64);
-  f.detailOverrides.set("abra-web", {
-    verification: {
-      scope: { goal: "Keep the deadline", acceptance: ["Stop on timeout"], constraints: [] },
-      observed: "b".repeat(64),
-      checks: [{ fingerprint: old, at: f.source.value.at, commands: ["pnpm test"] }],
-    },
-  });
-  const page = await f.browser.newPage({ viewport: { width: 1600, height: 900 } });
-  await page.goto(f.origin);
-  await page.getByLabel("Message Abra").waitFor();
-  assert.ok(
-    !f.calls.some((c) => ["verification", "document", "diff", "worker-history"].includes(c.name)),
-  );
-  await page.goto(inspectorUrl(f.origin + "/", "abra-web", "Verification"));
-  await page.getByRole("heading", { name: "Lightweight scope" }).waitFor();
-  await page.getByText("Stop on timeout").waitFor();
-  await page.getByText("Earlier pass · content has changed").click();
-  await page.getByText("pnpm test", { exact: true }).waitFor();
-  await page.getByText("No independent review receipt is available.").waitFor();
-  f.source.value = {
-    ...f.source.value,
-    work: {
-      ...f.source.value.work,
-      work: f.source.value.work.work.map((work) => ({ ...work, policy: "research-only" })),
-    },
-  };
-  await f.changed();
-  await page.getByRole("button", { name: "Inspect research report" }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "Inspect changes" }).count(), 0);
-});
-
 test("a retained screenshot loads only when its receipt is expanded", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const target = await f.browser.newPage({ viewport: { width: 640, height: 320 } });
   await target.setContent("<h1>Original browser behavior</h1>");
@@ -395,7 +357,7 @@ test("a retained screenshot loads only when its receipt is expanded", async (t) 
 });
 
 test("recent visits reopen unchanged and off-page tasks after reload", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const current = f.source.value.work.work[0];
   const previous = {
@@ -434,7 +396,7 @@ test("recent visits reopen unchanged and off-page tasks after reload", async (t)
 });
 
 test("disabled local history leaves the main conversation and attention available", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const page = await f.browser.newPage();
   await page.addInitScript(() => {
@@ -455,7 +417,7 @@ test("disabled local history leaves the main conversation and attention availabl
 });
 
 test("the busy composer submits the developer's delivery choice to Abra", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   f.source.value = { ...f.source.value, busy: true };
   const page = await f.browser.newPage();
@@ -474,7 +436,7 @@ test("the busy composer submits the developer's delivery choice to Abra", async 
 });
 
 test("a plan passage attaches to the existing composer and retains its exact source lines", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   f.detailOverrides.set("abra-web", {
     document: { content: "Same criterion\nFirst context\nSame criterion\nSecond context" },
@@ -508,7 +470,7 @@ test("a plan passage attaches to the existing composer and retains its exact sou
 });
 
 test("matching checks and independent review are reported separately for a pending decision", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const task = f.source.value.work.work[0];
   const formID = Form.ID.make("frm_verification_decision");
@@ -557,7 +519,7 @@ test("matching checks and independent review are reported separately for a pendi
 });
 
 test("canvas refresh reads each visible section once and Retry recovers only its failed read", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const page = await f.browser.newPage({ viewport: { width: 1500, height: 900 } });
   const reads: string[] = [];
@@ -584,7 +546,7 @@ test("canvas refresh reads each visible section once and Retry recovers only its
 });
 
 test("a deliberate reader split follows open tabs and tasks through reload and phone layout", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const context = await f.browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -641,7 +603,7 @@ test("a deliberate reader split follows open tabs and tasks through reload and p
 });
 
 test("a briefing source opens its bound form and offers the next decision when the binding changes", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const work = f.source.value.work.work[0];
   const form = (key: string): (typeof f.source.value.forms)[number] => ({
@@ -706,7 +668,7 @@ test("a briefing source opens its bound form and offers the next decision when t
 });
 
 test("a plan approval preserves the requested changes when its editor is dismissed", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const work = f.source.value.work.work[0];
   const id = Form.ID.make("frm_plan_checkpoint");
@@ -757,7 +719,7 @@ test("a plan approval preserves the requested changes when its editor is dismiss
 
 test("structured clarification preserves prefilled scope and field errors until a valid answer", async (t) => {
   const { scopeFields } = await import("../../src/opencode/forms.ts");
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const id = Form.ID.make("frm_scope_fields"),
     scope = { goal: "Read existing output", constraints: ["Preserve formatting"] };
@@ -798,7 +760,7 @@ test("structured clarification preserves prefilled scope and field errors until 
 });
 
 test("Work task keeps evidence and draft through optional chat and scopes live token reads", async (t) => {
-  const f = await workspaceBrowserFixture();
+  const f = await workspaceBrowserFixture(browser);
   t.onTestFinished(f.close);
   const issue = f.source.value.work.work[0];
   const worker = SessionId.make("ses_repair_two");

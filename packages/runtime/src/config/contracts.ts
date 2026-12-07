@@ -135,7 +135,6 @@ export const SupervisionModeSchema = Schema.Literals([
 ]);
 export const ConfigInputSchema = Schema.Struct({
   version: Schema.Literal(1),
-  mission_pilot: Schema.optional(Schema.Boolean),
   models: ModelsSchema,
   memory: Schema.optional(
     Schema.Struct({

@@ -1,3 +1,4 @@
+import { receiptRevision } from "./receipt-revision.ts";
 import { ImageRegion } from "./image-region.tsx";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -69,9 +70,12 @@ export function VerificationPanel({
     <section className="verification-evidence inspector-stack" aria-label="Verification evidence">
       <RequestState query={queries.verification(work.issue_id)} unavailable={actions}>
         {(result) => {
-          const checksCurrent = result.checks.some(
-            (check) => check.fingerprint === result.observed,
-          );
+          const checks = result.checks.map((check) => ({
+            ...check,
+            revision: receiptRevision(result.observed, check.fingerprint),
+          }));
+          const checksCurrent = checks.some((check) => check.revision === "matching");
+          const reviewRevision = receiptRevision(result.observed, result.review?.fingerprint);
           const checkTone = !result.checks.length
             ? "neutral"
             : checksCurrent
@@ -80,7 +84,7 @@ export function VerificationPanel({
           const reviewTone = !result.review
             ? "neutral"
             : result.review.passed
-              ? result.review.fingerprint === result.observed
+              ? reviewRevision === "matching"
                 ? "success"
                 : "attention"
               : "danger";
@@ -118,13 +122,13 @@ export function VerificationPanel({
                           : "An earlier check passed. Current content is unconfirmed."}
                     </p>
                   )}
-                  {result.checks.map((check) => (
+                  {checks.map((check) => (
                     <EvidenceDisclosure
                       key={check.fingerprint}
                       summary={
-                        check.fingerprint === result.observed
+                        check.revision === "matching"
                           ? "Passed on observed content"
-                          : result.observed
+                          : check.revision === "earlier"
                             ? "Earlier pass · content has changed"
                             : "Retained pass · current revision unconfirmed"
                       }
@@ -162,7 +166,7 @@ export function VerificationPanel({
                       <p>
                         {result.review.passed ? "Passed" : "Findings reported"} by{" "}
                         <code>{result.review.session_id}</code> ·{" "}
-                        {result.review.fingerprint === result.observed
+                        {reviewRevision === "matching"
                           ? "matches observed content"
                           : "current revision unconfirmed"}
                       </p>

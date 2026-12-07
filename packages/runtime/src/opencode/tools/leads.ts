@@ -8,7 +8,7 @@ export function leadTools(c: Controller): DefinedTool[] {
     define({
       name: "lead_control",
       description:
-        "Abra-only registration, revision, scoped requests and acceptance of project-lead proposals. Inspect status before changing a registration.",
+        "Abra-only registration, revision, scoped requests, explicit missing-reply follow-up and acceptance of project-lead proposals. Inspect status before changing a registration.",
       input: LeadControlSchema,
       output: toolOutputs.lead_control,
       runJson: (a, s) => c.leads.control(s, a),

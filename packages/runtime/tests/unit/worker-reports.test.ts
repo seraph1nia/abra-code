@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { axFixtureEnvironment, axFixtureTask } from "../helpers/ax-fixture.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -183,7 +184,7 @@ test("concurrent independent command owners and restarted mailbox replay retain 
   };
   const delivery = reportDelivery(report),
     session = f.assignment.session_id;
-  const peer = new Records(f.records.store, new Coordination(f.locks));
+  const peer = new FixtureRecords(f.records.store, new Coordination(f.locks));
   const observed = signal();
   let observations = 0;
   for (const records of [f.records, peer]) {
@@ -208,7 +209,7 @@ test("concurrent independent command owners and restarted mailbox replay retain 
   assert.deepEqual(results[0], results[1]);
   const committed = (await run(f.records.execution(f.e.issue_id)))!;
   assert.equal(committed.sandbox_actor!.receipts!.length, 1);
-  const restarted = obligations(new Records(f.records.store, new Coordination(f.locks)));
+  const restarted = obligations(new FixtureRecords(f.records.store, new Coordination(f.locks)));
   assert.deepEqual(
     await run(restarted.progress(session, 0, "Observed candidate", undefined, undefined, delivery)),
     results[0],
@@ -271,25 +272,17 @@ test("native and mailbox research submissions wait outside global coordination a
   t.onTestFinished(() => rm(home, { recursive: true, force: true }));
   let reads = 0;
   let retired = false;
-  const reports = new Reports(
-    home,
-    f.records,
-    {} as never,
-    f.locks,
-    {} as never,
-    () => Effect.void,
-    {
-      assertClean: () =>
-        retired
-          ? Effect.fail(new CrewError("WORKSPACE_UNAVAILABLE", "Retired actor"))
-          : Effect.promise(async () => {
-              if (++reads === 1) {
-                f.entered.resolve();
-                await f.release.promise;
-              }
-            }),
-    },
-  );
+  const reports = new Reports(home, f.records, f.locks, {} as never, () => Effect.void, {
+    assertClean: () =>
+      retired
+        ? Effect.fail(new CrewError("WORKSPACE_UNAVAILABLE", "Retired actor"))
+        : Effect.promise(async () => {
+            if (++reads === 1) {
+              f.entered.resolve();
+              await f.release.promise;
+            }
+          }),
+  });
   const input = {
     generation: 0,
     report_id: Id.ReportId.make("research-one"),
@@ -374,15 +367,9 @@ test("research semantic refusals answer the mailbox and allow a corrected next c
   const f = await mailbox("research");
   const home = Id.AbsolutePath.make(await mkdtemp(join(tmpdir(), "abra-report-refusal-")));
   t.onTestFinished(() => rm(home, { recursive: true, force: true }));
-  const reports = new Reports(
-    home,
-    f.records,
-    {} as never,
-    f.locks,
-    {} as never,
-    () => Effect.void,
-    { assertClean: () => Effect.void },
-  );
+  const reports = new Reports(home, f.records, f.locks, {} as never, () => Effect.void, {
+    assertClean: () => Effect.void,
+  });
   f.c.reports.submit = reports.submit;
   const input = {
     generation: 0,
@@ -466,7 +453,7 @@ test("lost mailbox acknowledgement replays one captured evidence item after rest
   const retained = (await run(f.records.execution(f.e.issue_id)))!;
   assert.equal(retained.worker_evidence!.length, 1);
   f.c.obligations.progress = obligations(
-    new Records(f.records.store, new Coordination(f.locks)),
+    new FixtureRecords(f.records.store, new Coordination(f.locks)),
   ).progress;
   await run(
     collectWorkerReport(f.c, f.assignment, {

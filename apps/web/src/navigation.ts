@@ -10,7 +10,6 @@ import { Schema } from "effect";
 import { ResourceSelectionSchema, type ResourceSelection } from "@abracode/contracts/web/resources";
 
 import type { AttentionForm } from "@abracode/contracts/web/contracts";
-import { MissionSelection } from "@abracode/contracts/web/missions";
 
 export function formLocation(item: AttentionForm) {
   const issue = item.checkpoint?.issue_id;
@@ -47,7 +46,6 @@ export function destinationFor(path: string): Destination | undefined {
   return Object.hasOwn(destinations, path) ? (path as Destination) : undefined;
 }
 const CollectionState = Schema.Struct({
-  mission: Schema.optional(MissionSelection),
   work: Schema.optional(WorkDiscoveryQuery),
   section: Schema.optional(Schema.Literals(["tasks", "sessions", "capacity", "recent"])),
   github: Schema.optional(

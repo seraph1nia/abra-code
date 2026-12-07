@@ -1,6 +1,6 @@
 import { workerDirectory } from "../worker-assignment.ts";
 import { Effect } from "effect";
-import { type MessageId, type SessionId } from "@abracode/contracts/identities";
+import { type MessageId, type RequestId, type SessionId } from "@abracode/contracts/identities";
 import {
   messageRequests,
   requiresResponse,
@@ -15,7 +15,6 @@ import type { AttentionService } from "../attention.ts";
 import type { Capacity } from "../capacity.ts";
 import type { Queries } from "../queries.ts";
 import { isActiveWorker, workerSessionID } from "../worker-assignment.ts";
-import { diagnosticTurnsExhausted } from "../diagnostic-budget.ts";
 import {
   DurableRequestChannel,
   isResolvableUncertainReminder,
@@ -126,9 +125,7 @@ export class WorkerMessageTransport {
             "MESSAGE_REBIND",
             "Recovery identity changed",
           );
-          const suppressed =
-            recovery.status === "pending" &&
-            suppressReminder(entry, this.queries.settings.supervisionMode === "manual");
+          const suppressed = recovery.status === "pending" && suppressReminder(entry);
           allowed = !suppressed && status !== "suppressed";
           return {
             ...entry,
@@ -212,7 +209,101 @@ export class WorkerMessageTransport {
       return outcome.settled;
     },
   );
-  /** Called only with execution operation ownership; all native work stays outside coordination. */
+  private responseHost(
+    e: Execution,
+    m: MessageIntent,
+    followUp?: RequestId,
+  ): Parameters<DurableRequestChannel<MessageIntent>["recover"]>[0] {
+    return {
+      validateState: (state) =>
+        state.directory === workerDirectory(e, state.id)
+          ? Effect.void
+          : Effect.fail(
+              new CrewError(
+                "SESSION_LOCATION",
+                "Response recipient moved outside its owned worktree",
+              ),
+            ),
+      escalate: (reason, state) => this.attention.responseIncident(e, m, reason, state),
+      reserve: (prepare) =>
+        this.records.withActiveIndex(() =>
+          Effect.gen({ self: this }, function* () {
+            const current = yield* this.records.ownedSnapshot(e);
+            yield* tryDomainValue(workerRecipient, current, m);
+            const request = messageRequests(current.messages).find(
+              (entry) => entry.request_id === m.request_id,
+            );
+            if (!request || !requiresResponse(request) || request.response_recovery)
+              return { kind: "skip" } as const;
+            if (
+              current.messages?.some(
+                (entry) =>
+                  entry.request_id === followUp ||
+                  (entry.type !== "finding" && entry.response_recovery?.follow_up_id === followUp),
+              )
+            )
+              return yield* new CrewError("MESSAGE_REBIND", "Follow-up identity is already in use");
+            const capacity = yield* this.capacity.reserve(
+              current,
+              m.role,
+              yield* this.queries.effectiveProject(current),
+              false,
+              m.request_id,
+            );
+            e = capacity.execution;
+            if (!capacity.admitted)
+              return {
+                kind: "escalate",
+                reason: "Worker capacity unavailable for follow-up",
+              } as const;
+            const recovery = yield* prepare;
+            e = yield* this.records.update(e.issue_id, (fresh) => {
+              workerRecipient(fresh, m);
+              const active = messageRequests(fresh.messages).find(
+                (entry) => entry.request_id === m.request_id,
+              );
+              if (!active || !requiresResponse(active) || active.response_recovery) return;
+              return {
+                ...fresh,
+                messages: fresh.messages!.map((entry) =>
+                  entry === active ? { ...active, response_recovery: recovery } : entry,
+                ),
+              };
+            });
+            const retained = messageRequests(e.messages).find(
+              (entry) => entry.request_id === m.request_id,
+            );
+            if (!retained?.response_recovery) {
+              yield* this.capacity.releaseIfPreparing(e, m.role);
+              return { kind: "skip" } as const;
+            }
+            return { kind: "reserved", request: retained } as const;
+          }),
+        ),
+      transport: (request) =>
+        this.recoveryTransport(e, request).pipe(
+          Effect.map((settled) => ({ settled, submitted: !settled })),
+        ),
+    };
+  }
+
+  followUp = Effect.fn("WorkerMessageTransport.followUp")(
+    { self: this },
+    function* (e: Execution, request: RequestId, followUp: RequestId) {
+      const current = yield* this.records.ownedSnapshot(e);
+      const m = messageRequests(current.messages).find((entry) => entry.request_id === request);
+      if (!m)
+        return yield* new CrewError("MESSAGE_MISSING", "Original worker request is unavailable");
+      if (m.response_recovery?.follow_up_id === followUp && !requiresResponse(m)) return current;
+      yield* tryDomainValue(workerRecipient, current, m);
+      yield* new DurableRequestChannel(this.runtime, m)
+        .followUp("worker", followUp, this.responseHost(current, m, followUp))
+        .pipe(Effect.onError(() => this.capacity.releaseIfPreparing(current, m.role)));
+      return yield* this.records.ownedSnapshot(current);
+    },
+  );
+
+  /** Record an unanswered request without opening another turn. */
   recover = Effect.fn("Messages.recover")({ self: this }, function* (e: Execution) {
     for (const m of messageRequests(e.messages)) {
       if (
@@ -221,93 +312,16 @@ export class WorkerMessageTransport {
         m.assignment_id !== e.prompt_id
       )
         continue;
-      yield* Effect.gen({ self: this }, function* () {
-        yield* tryDomainValue(workerRecipient, e, m);
-        yield* new DurableRequestChannel(this.runtime, m).recover("worker", {
-          manual: this.queries.settings.supervisionMode === "manual",
-          validateState: (state) =>
-            state.directory === workerDirectory(e, state.id)
-              ? Effect.void
-              : Effect.fail(
-                  new CrewError(
-                    "SESSION_LOCATION",
-                    "Recovery recipient moved outside its owned worktree",
-                  ),
-                ),
-          escalate: (reason, state) => this.attention.responseIncident(e, m, reason, state),
-          reserve: (reminder) =>
-            this.records.withActiveIndex(() =>
-              Effect.gen({ self: this }, function* () {
-                const current = yield* this.records.execution(e.issue_id);
-                if (!current)
-                  return yield* new CrewError(
-                    "MESSAGE_STALE",
-                    "Execution disappeared before recovery reservation",
-                  );
-                yield* tryDomainValue(workerRecipient, current, m);
-                const request = messageRequests(current.messages).find(
-                  (entry) => entry.request_id === m.request_id,
-                )!;
-                e = current;
-                if (!requiresResponse(request) || request.response_recovery)
-                  return { kind: "skip" } as const;
-                if (
-                  yield* diagnosticTurnsExhausted(
-                    this.records,
-                    e.issue_id,
-                    current.attention_turns,
-                    current.effective_policy.diagnostic_turns,
-                  )
-                )
-                  return {
-                    kind: "escalate",
-                    reason: "Diagnostic budget exhausted; no automatic reminder admitted",
-                  } as const;
-                const reservation = yield* this.capacity.reserve(
-                  e,
-                  m.role,
-                  yield* this.queries.effectiveProject(e),
-                  false,
-                  m.request_id,
-                );
-                e = reservation.execution;
-                if (!reservation.admitted) return { kind: "skip" } as const;
-                const recovery = yield* reminder;
-                e = yield* this.records.update(e.issue_id, (fresh) => ({
-                  ...fresh,
-                  attention_turns: (fresh.attention_turns ?? 0) + 1,
-                  messages: fresh.messages?.map((entry) =>
-                    entry.request_id === m.request_id && entry.type !== "finding"
-                      ? { ...entry, response_recovery: recovery }
-                      : entry,
-                  ),
-                }));
-                const retained = messageRequests(e.messages).find(
-                  (entry) => entry.request_id === m.request_id,
-                )!;
-                return { kind: "reserved", request: retained } as const;
-              }),
-            ),
-          transport: (retained) =>
-            this.recoveryTransport(e, retained).pipe(
-              Effect.map((settled) => ({ settled, submitted: !settled })),
-            ),
-        });
-      }).pipe(
-        Effect.onError(() => this.capacity.releaseIfPreparing(e, m.role)),
+      yield* tryDomainValue(workerRecipient, e, m).pipe(
+        Effect.andThen(() =>
+          new DurableRequestChannel(this.runtime, m).recover(this.responseHost(e, m)),
+        ),
         Effect.catch((error) =>
-          this.attention.responseIncident(
-            e,
-            m,
-            `Native recovery unavailable (${error.code}); inspect before explicit retry`,
-          ),
+          this.attention.responseIncident(e, m, `Native reply outcome unavailable (${error.code})`),
         ),
       );
-      e = yield* this.records.ownedSnapshot(e);
-      // A reserved reminder owns capacity and may now be queued or executing.
-      if (e.capacity_reservation) break;
     }
-    return e;
+    return yield* this.records.ownedSnapshot(e);
   });
   /** False keeps capacity/checkpoints held; absence after submission is not non-admission. */
   reconcile = Effect.fn("WorkerMessageTransport.reconcile")(

@@ -13,7 +13,6 @@ import {
 } from "@abracode/contracts/identities";
 import { CrewError, type Execution } from "../domain.ts";
 import { decode } from "../decode.ts";
-import { type Git } from "../git/repository.ts";
 import { type Runtime } from "../opencode/runtime.ts";
 import { type Locks } from "../storage/lock.ts";
 import { type Records } from "../storage/store.ts";
@@ -42,7 +41,6 @@ export class Reports {
   constructor(
     private home: AbsolutePath,
     private records: Records,
-    git: Git,
     private locks: Locks,
     work: WorkGraph,
     notify: Runtime["notify"],
@@ -51,7 +49,7 @@ export class Reports {
       "assertClean"
     >,
   ) {
-    this.exports = new ReportExports(home, locks, new ReactDocumentRenderer(home, git.runner));
+    this.exports = new ReportExports(home, locks, new ReactDocumentRenderer(home));
     this.surfaces = new SurfacePublications(records.store, locks);
     this.visual = new VisualReports(
       home,

@@ -57,16 +57,12 @@ import {
 } from "./read-model/worker-queries.ts";
 import { readWorkerContext } from "./worker-context.ts";
 import { retainedEvidence } from "./worker-evidence.ts";
-import { CampaignObservations } from "./campaign-observations.ts";
-import { MissionReads } from "./read-model/missions.ts";
 
 export type { ExternalReadinessContext, ReadBundle };
 
 /** Read-only workflow surface. No adapter or storage mutation is exposed to observers. */
 export class Queries {
   private readonly snapshots: SnapshotQueries;
-  readonly campaigns: CampaignObservations;
-  readonly missions: MissionReads;
 
   constructor(
     private config: Config,
@@ -78,14 +74,11 @@ export class Queries {
     private reportReader?: (e: Execution) => Effect.Effect<string, CrewError>,
     private checkpoints = new CheckpointEvidence(git),
   ) {
-    this.campaigns = new CampaignObservations(config, records, work, git);
-    this.missions = new MissionReads(config, records, work, this.campaigns);
     this.snapshots = new SnapshotQueries({
       config: this.config,
       records: this.records,
       work: this.work,
       automaticAuthority: this.automaticAuthority,
-      campaignReadiness: (issues) => this.campaigns.blockers(issues),
     });
   }
 

@@ -56,7 +56,7 @@ export const evaluationSummary = (declaration: Declaration, results: readonly Tr
   limitations: [
     "Deterministic fixture assertions do not prove autonomous model quality",
     "Tokens, cost and human labor savings are unavailable",
-    "Native campaign and browser evidence require separate declared journeys",
+    "Native workflow and browser evidence require separate declared journeys",
   ],
 });
 
@@ -68,8 +68,6 @@ export async function runEvaluation(declaration: Declaration, options: Options =
       implementation_digest: declaration.implementation_digest,
       seed: declaration.seed,
       mode: declaration.mode,
-      configuration: declaration.configuration,
-      profile: declaration.profile,
       cases: declaration.cases.map((entry) => entry.id),
       output: declaration.output,
     }),

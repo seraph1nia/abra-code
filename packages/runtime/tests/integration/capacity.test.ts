@@ -1,3 +1,4 @@
+import { FixtureRecords } from "../helpers/fixture-records.ts";
 import { Coordination } from "../../src/workflow/coordination.ts";
 import { FileLocks } from "../../src/storage/lock.ts";
 import * as Id from "@abracode/contracts/identities";
@@ -8,7 +9,6 @@ import { join, resolve } from "node:path";
 import { writeFile, mkdir } from "node:fs/promises";
 import { fixture } from "../fixtures.ts";
 import { run } from "../effects.ts";
-import { Records } from "../../src/storage/store.ts";
 import { FileStore } from "../helpers/file-store.ts";
 import { ProcessRunner } from "../../src/process.ts";
 import { exists } from "../../src/filesystem.ts";
@@ -23,7 +23,7 @@ for (const limit of ["active", "repository", "role"] as const) {
       join(root, "abracode.yaml"),
       `version: 1\nmodels: { default: { providerID: fixture, id: gpt-fixture } }\nmax_workers: ${limit === "active" ? 1 : 2}\nmax_executions: 4\nexplore_capacity: ${limit === "role" ? 1 : 2}\n`,
     );
-    const records = new Records(
+    const records = new FixtureRecords(
       new FileStore(join(root, "records")),
       new Coordination(new FileLocks(Id.AbsolutePath.make(join(root, "locks")))),
     );

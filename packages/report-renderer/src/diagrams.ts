@@ -1,12 +1,10 @@
-import { createHash } from "node:crypto";
 import {
   captureText,
-  captureRegularFile,
-  ManifestJSON,
   PointerJSON,
   readPreparedBundle,
+  rendererSegments,
 } from "./renderer-cache.ts";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { chromium } from "playwright";
@@ -15,37 +13,15 @@ import { launchReportBrowser } from "./browser.ts";
 import { createEngineScriptRenderer } from "./prepared-diagram-host.ts";
 import { DiagramError, rendered, type DiagramRenderResult } from "./diagram-error.ts";
 
-const sha256 = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
-
-/** Reuse the prepared diagram-engine.js bundle when present and current for local engine sources. */
+/** Prepared report assets can also serve the standalone diagram tooling. */
 async function loadPreparedEngineScript(): Promise<string | undefined> {
-  const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
-  const rendererRoot = join(repoRoot, ".abracode/reports/renderers/v4");
+  const installation = fileURLToPath(new URL("../../..", import.meta.url));
+  const root = join(installation, ...rendererSegments);
   try {
-    const pointer = Schema.decodeResult(PointerJSON)(
-      await captureText(join(rendererRoot, "current.json"), 4096),
+    const { fingerprint } = Schema.decodeSync(PointerJSON)(
+      await captureText(join(root, "current.json"), 4096),
     );
-    if (pointer._tag === "Failure") return undefined;
-    const bundle = await readPreparedBundle(rendererRoot, pointer.success.fingerprint);
-    const manifest = Schema.decodeResult(ManifestJSON)(bundle.manifest);
-    if (manifest._tag === "Failure") return undefined;
-    const hashes = new Map<string, string>(
-      manifest.success.inputs.map((entry) => [entry.file, entry.hash]),
-    );
-    for (const file of [
-      "packages/report-renderer/src/mermaid-engine.ts",
-      "packages/report-renderer/src/diagram-error.ts",
-      "packages/presentation/src/diagram-svg.ts",
-      "packages/contracts/src/presentation/diagrams.ts",
-    ]) {
-      const expected = hashes.get(file);
-      if (!expected) return undefined;
-      const actual = sha256(
-        (await captureRegularFile(resolve(repoRoot, file), 16 * 1024 * 1024)).buffer,
-      );
-      if (actual !== expected) return undefined;
-    }
-    return bundle.engine;
+    return (await readPreparedBundle(join(root, fingerprint), fingerprint)).engine;
   } catch {
     return undefined;
   }
@@ -55,7 +31,7 @@ export async function createDiagramRenderer(options: { cacheDir?: string } = {})
   const preparedScript = await loadPreparedEngineScript();
   if (preparedScript) return createEngineScriptRenderer(preparedScript, chromium);
 
-  // Fallback when no current prepared diagram-engine.js is available yet.
+  // Standalone developer diagram tooling also works before preparing the report bundle.
   const server = await createServer({
     configFile: false,
     root: fileURLToPath(new URL("../", import.meta.url)),

@@ -1,3 +1,4 @@
+import { prepareRenderer } from "../../src/reporting/renderer-preparation.ts";
 import { analysisCharts } from "../helpers/chart-fixtures.ts";
 import { mixedDiagrams, denseFlowchart } from "../helpers/diagram-fixtures.ts";
 import { validateReportDocument } from "@abracode/contracts/presentation/report-document";
@@ -43,8 +44,8 @@ test(
     const f = await run(fixture);
     t.onTestFinished(() => run(f.close()));
     await installSource(f.config.home, { buildWeb: false });
-    const renderer = new ReactDocumentRenderer(f.config.home, new ProcessRunner());
-    await run(renderer.prepare);
+    const renderer = new ReactDocumentRenderer(f.config.home);
+    await run(prepareRenderer(f.config.home, new ProcessRunner()));
     const bundle = await run(renderer.acquire);
     const baseline = coveredReportDocument(true);
     const fixtures = mixedDiagrams(30);

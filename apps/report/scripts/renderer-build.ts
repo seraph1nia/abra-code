@@ -1,13 +1,4 @@
 import { join } from "node:path";
-export { rendererStyleInputs } from "./renderer-styles.ts";
-
-export const requiredRendererInputs = [
-  "apps/report/src/main.tsx",
-  "apps/report/index.html",
-  "apps/report/vite.config.ts",
-  "apps/report/scripts/renderer-manifest.ts",
-  "apps/report/scripts/renderer-build.ts",
-];
 
 export function rendererBuildConfiguration(home: string, directory: string) {
   return `import {exportConfiguration} from ${JSON.stringify(join(home, "apps/report/vite.config.ts"))};

@@ -52,11 +52,6 @@ export class IssueRepository {
           "REQUEST_REBIND",
           "Request identity belongs to batch intake",
         );
-        ensure(
-          !this.sql.get`SELECT request_id FROM campaigns WHERE request_id = ${request.request_id}`,
-          "REQUEST_REBIND",
-          "Request identity belongs to campaign intake",
-        );
         const saved = this.sql
           .get`SELECT id, request_input FROM issues WHERE request_id = ${request.request_id}`;
         if (saved) {
@@ -96,35 +91,33 @@ export class IssueRepository {
   }
   claim(id: IssueId, execution: ExecutionId) {
     return sqlEffect((at) =>
-      runTransaction(this.db, () => {
-        identifier(execution);
-        const issue = this.queries.issue(id);
-        if (issue.assignee === execution && issue.status === "in_progress") return;
-        ensure(!issue.assignee, "CLAIM_LOST", "Another execution owns issue");
-        const dependencies =
-          issue.status === "open"
-            ? new Map(
-                this.queries
-                  .issuesByID(issue.dependencies)
-                  .map((dependency) => [dependency.id, dependency]),
-              )
-            : new Map<IssueId, Issue>();
-        ensure(
-          issue.status === "open" &&
-            issue.dependencies.every((depId) => {
-              const dependency = dependencies.get(depId);
-              ensure(dependency, "ISSUE_MISSING", `Missing issue ${depId}`);
-              return dependency.status === "closed";
-            }),
-          "NOT_READY",
-          "Issue status/dependencies prevent readiness",
-        );
-        void this.sql
-          .run`UPDATE issues SET assignee = ${execution}, status = 'in_progress' WHERE id = ${id}`;
-        this.recordEvent(id, "claimed", execution, at);
-      }),
+      runTransaction(this.db, () => this.claimInTransaction(id, execution, at)),
     ).pipe(Effect.tap(() => committedScope({ finder: true, work_all: true })));
   }
+
+  claimInTransaction(id: IssueId, execution: ExecutionId, at: Timestamp) {
+    identifier(execution);
+    const issue = this.queries.issue(id);
+    if (issue.assignee === execution && issue.status === "in_progress") return;
+    ensure(!issue.assignee, "CLAIM_LOST", "Another execution owns issue");
+    ensure(issue.status === "open", "NOT_READY", "Issue status/dependencies prevent readiness");
+    const dependencies = new Map(
+      this.queries.issuesByID(issue.dependencies).map((dependency) => [dependency.id, dependency]),
+    );
+    ensure(
+      issue.dependencies.every((dependencyId) => {
+        const dependency = dependencies.get(dependencyId);
+        ensure(dependency, "ISSUE_MISSING", `Missing issue ${dependencyId}`);
+        return dependency.status === "closed";
+      }),
+      "NOT_READY",
+      "Issue status/dependencies prevent readiness",
+    );
+    void this.sql
+      .run`UPDATE issues SET assignee = ${execution}, status = 'in_progress' WHERE id = ${id}`;
+    this.recordEvent(id, "claimed", execution, at);
+  }
+
   transition(
     id: IssueId,
     execution: ExecutionId,
@@ -133,15 +126,26 @@ export class IssueRepository {
     reason = "",
   ) {
     return sqlEffect((at) =>
-      runTransaction(this.db, () => {
-        identifier(execution);
-        const issue = this.queries.issue(id);
-        ensure(issue.assignee === execution, "CLAIM_LOST", "Another execution owns issue");
-        if (issue.status === to) return;
-        ensure(issue.status === from, "WORK_DRIFT", `Expected ${from}, found ${issue.status}`);
-        void this.sql.run`UPDATE issues SET status = ${to} WHERE id = ${id}`;
-        this.recordEvent(id, to, execution, at, reason);
-      }),
+      runTransaction(this.db, () =>
+        this.transitionInTransaction(id, execution, from, to, at, reason),
+      ),
     ).pipe(Effect.tap(() => committedScope({ finder: true, work_all: true })));
+  }
+
+  transitionInTransaction(
+    id: IssueId,
+    execution: ExecutionId,
+    from: Issue["status"],
+    to: Issue["status"],
+    at: Timestamp,
+    reason = "",
+  ) {
+    identifier(execution);
+    const issue = this.queries.issue(id);
+    ensure(issue.assignee === execution, "CLAIM_LOST", "Another execution owns issue");
+    if (issue.status === to) return;
+    ensure(issue.status === from, "WORK_DRIFT", `Expected ${from}, found ${issue.status}`);
+    void this.sql.run`UPDATE issues SET status = ${to} WHERE id = ${id}`;
+    this.recordEvent(id, to, execution, at, reason);
   }
 }

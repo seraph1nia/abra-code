@@ -56,7 +56,6 @@ export function observeOverview(queries: Queries, issueID: IssueId) {
     return {
       execution: e,
       overview: {
-        mission: yield* queries.missions.forMember(issueID),
         work,
         description: issue.description ?? "",
         intent: {
